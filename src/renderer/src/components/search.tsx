@@ -27,6 +27,7 @@ import { useWorking } from './haligtree/beam'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { MenuGlyph, menuIcon } from '@/components/ui/menu-icon'
 import { IslandBox, useFold, useIslands } from './haligtree/islands'
+import { MORE_STEP, ShowMore } from './haligtree/show-more'
 import { CalendarDays, Command, Plus } from 'lucide-react'
 import { Orb } from './haligtree/orb'
 import { isReadable, isWebPdf, openArticle } from './pdf/pdf-reader'
@@ -49,6 +50,7 @@ import { sideMenu, useFullMenu } from './haligtree/side-menu'
 import { recentlyOpened } from '@/lib/open-today'
 import { PriorityWord } from './haligtree/task-input'
 import { BUCKETS, bucket, taskName } from '@/lib/tasks'
+import { FOUND_FEW } from '../../../main/kinds'
 import { PRIORITY_NAMES } from '../../../main/task-words'
 import { GlossLine, openGloss } from './haligtree/gloss-line'
 import { age, dayjs, num, plural } from '../../../main/dates'
@@ -215,8 +217,6 @@ const islandOf = (one: Capture): string =>
     // (a book, a play) under Sources, where its page is: among the notes, a note named with the words left the fifth
     // of Shakespeare's works behind "Show 1 more" (18 Dec).
     : ({ work: 'Sources', task: 'Tasks', goal: 'Goals', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
-/** Which "Kind" chip a result answers to: a gem (a note marked to remember) or a goal to Gems, a note to Captures. */
-const chipOf = (one: Capture): string => (one.type === 'capture' ? (one.remembered ? 'gem' : 'capture') : one.type === 'goal' ? 'gem' : one.type)
 const byKind = (list: Capture[]): [string, Capture[]][] => {
   const by = new Map<string, Capture[]>()
   for (const one of list) {
@@ -292,6 +292,12 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const [titleOnly, setTitleOnly] = useState(false)
   const [types, setTypes] = useState<string[]>([])
   const [kinds, setKinds] = useState<string[]>([])
+  const chipped = titleOnly || types.length > 0 || kinds.length > 0
+  // How many rows are asked for: a common word brings the first lot, “Show 100 more” under them the next, and other
+  // words or chips start again from the first.
+  const [wide, setWide] = useState({ of: '', most: FOUND_FEW })
+  const askedFor = JSON.stringify([query, titleOnly, types, kinds])
+  const most = wide.of === askedFor ? wide.most : FOUND_FEW
   const flip = (list: string[], id: string): string[] => (list.includes(id) ? list.filter((one) => one !== id) : [...list, id])
   // The words that narrow a search (`rating:5`, `kind:quote`): this book's own, so none is offered that finds nothing.
   const inUse = useLive(() => (menus ? notes.propNames() : Promise.resolve([])), NO_NAMES, [menus])
@@ -299,10 +305,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const words = plainOf(query, narrows)
   const narrowed = words.length < query.trim().split(/\s+/).filter(Boolean).length
   // A highlight is opened in its book, never picked as a place to put or link something (menus off: a pick is all a result is for).
-  const matching = (slow ? [] : found).filter((one) => (menus || one.type !== 'highlight') && !leaveOut?.(one.type, one.id) &&
-    (!titleOnly || words.every((word) => one.label.toLowerCase().includes(word))) &&
-    (!types.length || types.includes(chipOf(one))) &&
-    (!kinds.length || kinds.includes(one.kind)))
+  const matching = (slow ? [] : found).filter((one) => (menus || one.type !== 'highlight') && !leaveOut?.(one.type, one.id))
   // Before anything is typed, what you pick most and most lately comes first, under Suggested (Raycast's), then the
   // notes you opened last, under Recent. Typed, what you picked after these same words before ("ke" and then Kepler)
   // is lifted out of its kind, under Suggested.
@@ -313,6 +316,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const recent = query.trim() ? [] : opened.map((key) => matching.find((one) => `${one.type}:${one.id}` === key)).filter((one): one is Capture => !!one && !suggested.includes(one))
   const rest = matching.filter((one) => !suggested.includes(one) && !recent.includes(one))
   const results = [...suggested, ...recent, ...rest]
+  const left = found.at(-1)?.left ?? 0
   // The Inbox's islands: before typing, one of what was opened and kept last; searched, one a kind, in the Inbox's
   // order, each its best matches first (main/captures.ts ranks them), a few showing and "Show N more" under them.
   const toIslands = useIslands('cmdk', true)
@@ -513,11 +517,12 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const roomy = useSyncExternalStore(followRoomy, () => matchMedia(ROOMY).matches) && !inCard
   // This box, by name: of its asks, one main has not begun gives way to the next letter's.
   const asker = useId()
+  const lookFor = (): Promise<Capture[]> => window.api.captures.find(query, takes, asker, { titles: titleOnly, chips: types, kinds, most })
   useEffect(() => {
     let old = false
     const late = setTimeout(() => setSlow(true), 300)
     // Asked at every letter, at once: a reply for words since changed is dropped, so an older one never lands over a newer.
-    void window.api.captures.find(query, takes, asker).then((list) => {
+    void lookFor().then((list) => {
       if (old) return
       clearTimeout(late)
       setSlow(false)
@@ -528,7 +533,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
       old = true
       clearTimeout(late)
     }
-  }, [query])
+  }, [askedFor, most]) // eslint-disable-line react-hooks/exhaustive-deps
   // The kinds are many: one Kind chip opens them.
   const [kindsOpen, setKindsOpen] = useState(false)
   useEffect(() => setAt(0), [titleOnly, types, kinds])
@@ -774,7 +779,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                       <AskWho id={capture.id} onDone={() => {
                         setAsking(false)
                         box.current?.focus()
-                        void window.api.captures.find(query, takes).then(setFound)
+                        void lookFor().then(setFound)
                       }} />
                     </div>
                   )}
@@ -999,7 +1004,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
             )}
             {!pre && query.trim() && searched === query && !results.length && !acting.length && !keeping.length && (
               <p className="px-2 py-3 text-sm text-muted-foreground">
-                <Typed text={types.length || kinds.length || titleOnly
+                <Typed text={chipped
                   ? 'Nothing matches with those filters. Turn a chip off to widen it.'
                   : 'Nothing matches. Try fewer words: every word has to appear somewhere.'} />
               </p>
@@ -1023,6 +1028,12 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                 return isle ? <IslandBox key={name} plain name={name} island={isle} shown={list.length} icon={ISLAND_ICON[name] ?? (Sign && <Sign.icon aria-hidden className="size-4 shrink-0" style={{ color: Sign.tint }} />)}>{rows}</IslandBox> : <Fragment key={name}>{rows}</Fragment>
               })
             })()}
+            {/* A word half the book holds: how many more there are, and the next lot of them. */}
+            {!slow && !pre && (chipped || !!query.trim()) && (
+              <ShowMore total={found.length + left} shown={found.length} few={FOUND_FEW} className="mt-1 w-full"
+                onMore={() => (chime('open'), setWide({ of: askedFor, most: most + MORE_STEP }), box.current?.focus())}
+                onFewer={() => (chime('fold'), setWide({ of: askedFor, most: FOUND_FEW }), box.current?.focus())} />
+            )}
             {/* Under your own results: Wikipedia and the other free sites, each asked when its line is picked, or as you type where Settings says so. */}
             {lookRows.length > 0 && (
               <IslandBox plain name={pre ? pre.site.word : 'Look it up'} island={{ ...lookIsland, whole: false }} shown={lookRows.length} uncounted

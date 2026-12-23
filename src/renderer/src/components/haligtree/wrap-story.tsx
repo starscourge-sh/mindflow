@@ -1480,7 +1480,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         )}
         {facts && rise && prelude > 0 && openingNow && !skipped && (() => {
           const figures = nonZero([
-            { n: facts.captures, one: 'thing caught', many: 'things caught' },
+            { n: facts.captures, one: 'note caught', many: 'notes caught' },
             { n: facts.gems, one: 'gem kept', many: 'gems kept' },
             { n: facts.book.journal.days, one: 'day in your journal', many: 'days in your journal' },
             { n: facts.counts.reviews, one: 'card reviewed', many: 'cards reviewed' },
@@ -2062,7 +2062,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       // Said plainly, in one line: what there was, and the first thing not done at all ("A quiet week: 3 notes, nothing
       // reviewed", work list 311). No figure is drawn as a 0.
       const said = quietLine(f.period === 'year' ? 'year' : f.period, [
-        { n: f.captures, one: 'thing caught', many: 'things caught' },
+        { n: f.captures, one: 'note caught', many: 'notes caught' },
         { n: f.gems, one: 'gem kept', many: 'gems kept' },
         { n: b.journal.days, one: 'day in the journal', many: 'days in the journal' },
         { n: b.pages, one: 'page begun', many: 'pages begun' },
@@ -2072,7 +2072,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         a: <>
           <div><h2 data-wrap-quiet-head className="m-0 text-balance" style={ROLE.headLead}>{said}</h2></div>
           <div className="mt-[0.6em]"><Note>{now ? `${f.period === 'week' ? 'This week' : f.name} is still running.` : 'Kept as it was.'}</Note></div>
-          <div className="mt-[1.2em]"><Note>Once a few more things are caught, kept or written in the journal, these pages fill with your own lines.</Note></div>
+          <div className="mt-[1.2em]"><Note>Once a few more notes are caught, kept or written in the journal, these pages fill with your own lines.</Note></div>
           {/* A first week with little in it still has Hal AI's read of what there was, set apart as Hal AI's. */}
           {f.drafts.length > 0 && <motion.div data-wrap-quiet-drafts className="overflow-hidden" initial={still() ? false : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} transition={{ duration: 0.4, ease: MOVE }}>
             <div className="pt-[1.6em]"><DraftWeeks f={f} /></div>
@@ -2085,7 +2085,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
     }
     case 'intro': {
       const held: [number, string][] = ([
-        [f.captures, f.captures === 1 ? 'thing caught' : 'things caught'],
+        [f.captures, f.captures === 1 ? 'note caught' : 'notes caught'],
         [b.quotes, b.quotes === 1 ? 'line kept' : 'lines kept'],
         [f.gems, f.gems === 1 ? 'gem kept' : 'gems kept'],
         [b.journal.days, b.journal.days === 1 ? 'day in the journal' : 'days in the journal']
@@ -2681,7 +2681,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       // The note put in front of you most, by the app or by you opening it: a count of returns, never a verdict.
       const c = b.back!
       const total = c.shown + c.opened
-      const parts = [c.shown ? `it came up on its own ${times(c.shown)}` : '', c.opened ? `you opened it on ${plural(c.opened, 'day')}` : ''].filter(Boolean).join(', and ')
+      const parts = [c.shown ? `it was shown to you on ${plural(c.shown, 'day')}` : '', c.opened ? `you opened it on ${plural(c.opened, 'day')}` : ''].filter(Boolean).join(', and ')
       return sheet({
         ratio: '1fr 0.9fr',
         a: <>
@@ -2763,7 +2763,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       const rows: { label: string; value: ReactNode }[] = []
       const add = (label: string, value: ReactNode): void => void rows.push({ label, value })
       if (b.words) add('Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={(accent ?? 0) + FIGURES_IN + 0.4} takes={ACCENT * 1.4} />)
-      if (f.captures) add('Things caught', num(f.captures))
+      if (f.captures) add('Notes caught', num(f.captures))
       if (f.counts.reviews) add('Cards reviewed', num(f.counts.reviews))
       if (f.gems) add('Gems kept', num(f.gems))
       if (f.counts.tasksDone) add('Tasks done', num(f.counts.tasksDone))
@@ -3034,12 +3034,12 @@ const headlineOf = (f: SpanFacts, week: { kept: number; pages?: number; lifted?:
   const keptSaid = pages && gems ? `${plural(gems, 'gem')} and ${plural(pages, 'page')} kept` : pages ? `${plural(pages, 'page')} kept` : `${plural(gems, 'gem')} kept`
   const picks: [number, string][] = [
     [kept, `${keptSaid}${from && from.n >= 2 && !lifted && !pages ? `, most from ${quoted(from.title, 40)}` : ''}`],
-    [f.captures * 0.6, `${plural(f.captures, 'thing')} caught`],
+    [f.captures * 0.6, `${plural(f.captures, 'note')} caught`],
     [f.book.wroteOn.length * 2, `You wrote on ${plural(f.book.wroteOn.length, 'day')}`],
     [f.reads.finished * 3, `${plural(f.reads.finished, 'article')} read to the end`],
     [hours * 2, `${plural(hours, 'hour')} of focus`]
   ]
-  return picks.filter(([n]) => n > 0).sort((a, b) => b[0] - a[0])[0]?.[1] ?? `${plural(f.captures, 'thing')} caught`
+  return picks.filter(([n]) => n > 0).sort((a, b) => b[0] - a[0])[0]?.[1] ?? `${plural(f.captures, 'note')} caught`
 }
 
 /** What is out, read once a session for each set of spans: Home's cover, the corner, the dot and the tiles share it. */

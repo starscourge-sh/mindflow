@@ -33,12 +33,14 @@ import { LABEL, LIST, bookFunctions } from './book-words'
 import { makeFindTables } from './find-files'
 import { addPick, makePicks, readPicks } from './picks'
 import { ask, endReader, forgetWords, startReader } from './reader'
+import type { Narrow } from './book-find'
 import { OLDER_CAPTURES } from './name'
 import { LINK_OPENS } from './link-opens'
 import { keepLinkFacts, linkOut, oneAddress, withLinkFacts } from './link-facts'
 import { KEPT_COLUMNS, ownTitle, passagesFolder, termCard, termOf, termOut } from './kept-things'
 import { PICTURE_END } from './media-words'
 import { siteAt } from './site-hosts'
+import { keepTyped } from './word-log'
 
 export { KEPT_IN, LABEL, LIST, like } from './book-words'
 
@@ -119,6 +121,8 @@ export interface Capture extends CaptureMeta {
  */
 export type CapturePatch = Partial<Pick<Capture, 'title' | 'kind' | 'status' | 'body'>> & {
   markdown?: string
+  /** The words of a new note its writer typed or spoke, a space between each (word-log.ts). */
+  typed?: string
   elapsedMs?: number
   /** The capture, gem or article it was lifted out of, if any. */
   origin?: string
@@ -222,6 +226,7 @@ const makePatch = () => z.object({
   status: z.enum(['open', 'filed', 'promoted', 'resolved', 'discarded']).optional(),
   body: z.unknown().optional(),
   markdown: z.string().optional(),
+  typed: z.string().optional(),
   /** How long the capture took to write, from the box opening to saving it. */
   elapsedMs: z.number().optional(),
   origin: z.string().optional(),
@@ -599,7 +604,7 @@ export function registerCaptures(): void {
   // New words read in a picture: every note's words and search's list are read again.
   registerPictureWords(() => (forgetRead(), forgetWords()))
   ipcMain.handle('captures:search', (_event, query: unknown) => ask('search', [query]))
-  ipcMain.handle('captures:find', (event, query: unknown, only: unknown, asker: unknown) => ask('find', [bookStamp(), query, only], typeof asker === 'string' ? `find:${event.sender.id}:${asker}` : undefined))
+  ipcMain.handle('captures:find', (event, query: unknown, only: unknown, asker: unknown, narrow: Narrow | null) => ask('find', [bookStamp(), query, only, narrow], typeof asker === 'string' ? `find:${event.sender.id}:${asker}` : undefined))
   ipcMain.handle('captures:named', (_event, query: unknown, exact: unknown) => ask('named', [bookStamp(), query, exact]))
 
   // What search previews: 30 blocks of one note, which fill the pane (a 2 MB note whole took longer to draw than to
@@ -717,6 +722,7 @@ export function registerCaptures(): void {
     if (patch.body !== undefined) syncLineCards(`capture:${id}`, patch.body, (db.prepare('select private from captures where id = ?').get(id) as { private: number }).private)
     // Made already named: links waiting for that name point at it now.
     if (patch.body !== undefined || patch.title !== undefined || patch.markdown !== undefined) resolveWaiting(id)
+    if (patch.typed) keepTyped('captures', id, patch.typed)
     changed()
     celebrateAfter('captures:create', event.sender, [raw], id)
     nameIfLong('capture', id)

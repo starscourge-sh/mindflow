@@ -38,7 +38,7 @@ export function propertySorts<T extends { fields?: string | null }>(rows: T[], t
     const values = all.map((one) => one[name]).filter((v) => v !== undefined && v !== null && v !== '')
     return new Set(values.map((v) => JSON.stringify(v))).size > 1 && values.filter(inOrder).length * 2 > values.length
   }
-  const names = [...new Set(all.flatMap((one) => Object.keys(one)))].filter((name) => !NO_ORDER.has(name) && sorts(name)).sort((a, b) => a.localeCompare(b)).slice(0, 12)
+  const names = [...new Set(all.flatMap((one) => Object.keys(one)))].filter((name) => !NO_ORDER.has(name) && sorts(name)).sort((a, b) => a.localeCompare(b))
   const compare: Record<string, (a: T, b: T) => number> = {}
   for (const name of names) {
     compare[`prop:${name}`] = (a, b) => {

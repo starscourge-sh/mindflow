@@ -5,7 +5,7 @@ import { LABEL, changed, database, keptNote } from './captures'
 import { dayjs, num } from './dates'
 import { gate } from './haligtree'
 import { noteTags } from './book-tags'
-import { sinceFresh } from './counts'
+import { ADDED_NOTE, sinceFresh } from './counts'
 
 /**
  * Weeks and months read back like issues of a magazine you wrote without
@@ -50,7 +50,7 @@ export function registerIssues(): void {
       if (!first || end.isBefore(first)) break
       const key = scale === 'week' ? `week:${start.format('YYYY-MM-DD')}` : `month:${start.format('YYYY-MM')}`
       const page = db.prepare('select fields from period_pages where period = ?').get(key) as { fields: string | null } | undefined
-      const { n } = db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ?').get(sinceFresh(db, start.toISOString()), end.toISOString()) as { n: number }
+      const { n } = db.prepare(`select count(*) n from captures where captured_at >= ? and captured_at < ? and ${ADDED_NOTE}`).get(sinceFresh(db, start.toISOString()), end.toISOString()) as { n: number }
       out.push({ key, start: start.format('YYYY-MM-DD'), fields: parse<Record<string, string>>(page?.fields, {}), captures: n })
     }
     return out
@@ -63,8 +63,7 @@ export function registerIssues(): void {
     const end = start.add(1, 'month')
     // From “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's notes tell no month.
     const [since, until] = [sinceFresh(db, start.toISOString()), end.toISOString()]
-    // A passage is a line lifted from somewhere, kept as a gem: never something caught.
-    const rows = db.prepare(`select ${LABEL} as title, body, fields, status, private, attribution, captured_at as at from captures where kind != 'passage' and captured_at >= ? and captured_at < ?`)
+    const rows = db.prepare(`select ${LABEL} as title, body, fields, status, private, attribution, captured_at as at from captures where captured_at >= ? and captured_at < ? and ${ADDED_NOTE}`)
       .all(since, until) as { title: string; body: string | null; fields: string | null; status: string; private: number; attribution: string | null; at: string }[]
     const shown = rows.filter((row) => !row.private)
     const count = <T extends string | number>(values: T[]): Map<T, number> => values.reduce((all, value) => all.set(value, (all.get(value) ?? 0) + 1), new Map<T, number>())
@@ -83,7 +82,7 @@ export function registerIssues(): void {
     const questions = db.prepare(`select ${LABEL} as title from captures where kind = 'question' and status != 'discarded' and private = 0 and captured_at >= ? and captured_at < ? order by captured_at`).all(since, until) as { title: string }[]
     const reviewed = db.prepare(`select gem_name(n.title, n.body) as title, count(*) n from review_log r join nuggets n on n.id = r.item_id
       where r.reviewed_at >= ? and r.reviewed_at < ? and n.private = 0 group by r.item_id order by n desc limit 1`).get(since, until) as { title: string; n: number } | undefined
-    const before = (db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ?').get(sinceFresh(db, start.subtract(1, 'month').toISOString()), since) as { n: number }).n
+    const before = (db.prepare(`select count(*) n from captures where captured_at >= ? and captured_at < ? and ${ADDED_NOTE}`).get(sinceFresh(db, start.subtract(1, 'month').toISOString()), since) as { n: number }).n
     const page = db.prepare('select fields from period_pages where period = ?').get(`month:${month}`) as { fields: string | null } | undefined
     return {
       month,
@@ -97,8 +96,6 @@ export function registerIssues(): void {
       sources: sources.map(([name, n]) => ({ name, n })),
       questions: questions.map((row) => row.title),
       articles: made('article').map((row) => row.title),
-      promoted: rows.filter((row) => row.status === 'promoted').length,
-      letGo: rows.filter((row) => row.status === 'discarded').length,
       reviewed: reviewed ?? null,
       fields: parse<Record<string, string>>(page?.fields, {})
     }

@@ -84,7 +84,7 @@ export const POWERS: Power[] = [
     show: { view: 'day', at: '.tiptap.ProseMirror', text: 'Type /drawing on a new line, then press the arrows in its corner for the whole screen.' } },
   { id: 'board', group: 'Writing', name: 'Lists become a board', line: 'A note of headings with lists under them flips into columns of cards, and back again.', keys: ['⌥⌘B'],
     show: { view: 'inbox', at: ROW, text: 'Open a note of headings with lists under them, or of bullets with bullets under them, then press ⌥⌘B.' }, used: (s) => s.board },
-  { id: 'versions', group: 'Writing', name: 'Every version, a slider away', line: 'Drag back through what a note has been: a version is kept every ten minutes you write, and before any big cut.',
+  { id: 'versions', group: 'Writing', name: 'Every version, a slider away', line: 'Drag back through what a note has been: a version is kept every ten minutes you write, and before any big cut. A note with more than a hundred keeps its first draft, all of today’s, and fewer of those between.',
     show: { view: 'inbox', at: ROW, text: 'Open a note, then “Version history” in its ··· menu.' } },
   { id: 'readaloud', group: 'Writing', name: 'Read it to me', needs: 'every', tryIt: 'Open a note, press ⌘K and choose “Read it to me”.', line: 'Your Mac reads a note, a Journal day or the words in a picture aloud, lighting each word as it says it.', keys: ['⌘K'],
     show: { view: 'inbox', at: ROW, text: 'Open a note, then “Read it to me” in its ··· menu or in ⌘K. Esc stops it.' } },

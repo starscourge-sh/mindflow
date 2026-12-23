@@ -168,16 +168,12 @@ export type Recap = {
   label: string
   finished: boolean
   captures: number
-  words: number
   busiestDay: { name: string; n: number } | null
   /** Captures in each hour of the day (0 to 23), local time. */
   hours: number[]
   busiestMonth: { name: string; n: number } | null
   tags: { name: string; n: number }[]
   sources: { name: string; n: number }[]
-  kept: number
-  resolved: number
-  discarded: number
   reviews: number
   mostReviewed: { title: string; n: number } | null
   /** The books begun in it, finished or still going, and how many lines were kept from each. */
@@ -458,7 +454,7 @@ export const haligtree = {
   /** The GIF pinned for this kind of moment, ready to play (offline too), or null. */
   giphyPinned: (kind: MomentKind) => call<GiphyMedia | null>('celebrations:giphy:pinned', kind),
   /** GIFs, pictures or clips, picked in the system's own chooser. */
-  celebrationFiles: () => call<string[]>('celebrations:choose'),
+  celebrationFiles: () => call<{ files: string[]; big: { name: string; size: number }[]; most: number }>('celebrations:choose'),
   // Up for private, down for not, from whichever menu or button switched it.
   setPrivate: (table: 'captures' | 'nuggets' | 'tasks', id: string, on: boolean, quiet = false) => (quiet || chime(on ? 'on' : 'off'), call('private', table, id, on)),
   pin: (table: 'captures' | 'nuggets', id: string, on: boolean) => call<boolean>('pin', table, id, on),
@@ -530,7 +526,7 @@ export const haligtree = {
   /** A goal's colour, one of GOAL_COLORS (lib/goal-colors). */
   setGoalColor: (id: string, color: string) => call<boolean>('goal:color:set', id, color),
   /** A question still open, come back as a hint; null most of the time. */
-  questionBack: () => call<{ id: string; title: string; createdAt: string; clues: number; event: number } | null>('question:back'),
+  questionBack: () => call<{ id: string; title: string; createdAt: string; clues: number } | null>('question:back'),
   item: (id: string) => call<KeptWhole | null>('item', id),
   saveItem: (id: string, patch: Partial<{ body: unknown; base: unknown; /** An editor's save: the words as they are kept, and the words they were made from (lib/same-words.ts). */ words: Uint8Array; wordsBase: Uint8Array; title: string; prompt: string | null; kind: string; suspended: boolean; attribution: string | null; medium: string | null; context: string | null; mode: string; why: string | null; answer: string | null }>) =>
     call('item:save', id, patch),

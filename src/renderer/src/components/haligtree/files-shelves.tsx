@@ -340,10 +340,8 @@ const monthOf = (iso: string): string => (iso ? MONTH.format(new Date(iso)) : 'U
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 const dayOf = (iso: string): string => {
   if (!iso) return 'Undated'
-  const date = new Date(iso)
-  const today = new Date()
-  const days = Math.round((new Date(today.toDateString()).getTime() - new Date(date.toDateString()).getTime()) / 86_400_000)
-  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : DAY.format(date)
+  const days = daysFromToday(iso)
+  return days === 0 ? 'Today' : days === -1 ? 'Yesterday' : DAY.format(new Date(iso))
 }
 
 type Line = { key: string; head: string; count: number } | { key: string; files: Media[]; from: number }

@@ -1294,6 +1294,23 @@ try {
   // right beside midnight, and something every hour. Most other pages are emptied so the hours page is in the run.
   if (ONLY.includes('month') && !FIRST) {
     const id = await h.evaluate(() => { const d = new Date(); return `month:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` })
+    // A reader keeps a line out of a book: somebody else's words are no page and no word of theirs, and never “one line you wrote”.
+    const lifted = await h.evaluate(async () => {
+      const d = new Date()
+      const day = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+      const read = async () => {
+        const book = await window.api.haligtree('wrap:book', day(new Date(d.getFullYear(), d.getMonth(), 1)), day(new Date(d.getFullYear(), d.getMonth() + 1, 0)))
+        const recap = await window.api.haligtree('recap', 'month', day(d))
+        return { words: book.words, pages: book.pages, kept: book.kept, line: recap.study?.line }
+      }
+      const before = await read()
+      const said = 'The sea is everything, and it covers seven tenths of the globe, and its breath is pure and healthy, an immense desert where a man is never lonely at all.'
+      const note = await window.api.haligtree('gem:from', said, { medium: 'Twenty Thousand Leagues Under the Seas', passage: 'p. 65' })
+      const after = await read()
+      await window.api.haligtree('lifted:undo', 'capture', note)
+      return { before, after, said }
+    })
+    check('a passage kept from a book is counted as kept, and never as a page, a word or a line the person wrote', lifted.after.kept === lifted.before.kept + 1 && lifted.after.pages === lifted.before.pages && lifted.after.words === lifted.before.words && lifted.after.line !== lifted.said, JSON.stringify(lifted))
     const worst = await h.evaluate(async (id) => {
       const d = new Date()
       const day = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`

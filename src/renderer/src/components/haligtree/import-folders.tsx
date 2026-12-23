@@ -137,7 +137,7 @@ export function ImportFolders(): React.JSX.Element | null {
               event.preventDefault()
               return setCursor((at) => Math.max(0, Math.min(folders.length - 1, at + (event.key === 'ArrowDown' ? 1 : -1))))
             }
-            if (event.key === ' ' && folders[cursor]) return (event.preventDefault(), toggle(folders[cursor].id))
+            if (event.key === ' ' && folders[cursor]) return (event.preventDefault(), folders[cursor].count ? toggle(folders[cursor].id) : chime('nope'))
             if (event.key === 'a' && event.metaKey) return (event.preventDefault(), all(!every))
             if (event.key === 'Enter') return (event.preventDefault(), bring())
           }}
@@ -207,7 +207,7 @@ export function ImportFolders(): React.JSX.Element | null {
                       disabled={!one.count}
                       onMouseEnter={() => setCursor(at)}
                       onClick={() => toggle(one.id)}
-                      className={cn('flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors disabled:opacity-45', at === cursor && 'bg-accent')}
+                      className={cn('flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors', !one.unread && 'disabled:opacity-45', at === cursor && 'bg-accent')}
                     >
                       {/* Haligtree's own tick box: filled with the brand colour when chosen. */}
                       <span aria-hidden className={cn('flex size-[1.0588rem] shrink-0 items-center justify-center rounded-[5px] border transition-colors duration-150', on ? 'border-transparent bg-[var(--tt-brand-color-500)] text-white' : 'border-foreground/25 bg-background')}>
@@ -215,7 +215,7 @@ export function ImportFolders(): React.JSX.Element | null {
                       </span>
                       <FolderClosed className="size-4 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1 truncate text-base text-foreground" title={one.name}>{one.name}{ask.from === 'Obsidian' && !one.id && <span className="text-muted-foreground"> (notes at the top)</span>}</span>
-                      <span className="shrink-0 text-control text-foreground tabular-nums">{num(one.count)} {one.count === 1 ? 'note' : 'notes'}</span>
+                      <span data-folder-unread={one.unread ? '' : undefined} className="shrink-0 text-control text-foreground tabular-nums">{one.unread ? `Could not be read: ${one.unread}` : `${num(one.count)} ${one.count === 1 ? 'note' : 'notes'}`}</span>
                     </button>
                   )
                 })}

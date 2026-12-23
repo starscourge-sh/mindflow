@@ -3,7 +3,7 @@
 // later. The owner, 26 Nov, called four sandbox picks "poor suggestions"; these are those lines and more from the sandbox.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { gemPieces, ownLines, whyNot } from '../src/main/gem-worth.ts'
+import { bestInTurns, gemPieces, ownLines, TURN, whyNot } from '../src/main/gem-worth.ts'
 
 const LOCKE = 'Locke kept one, and wrote a whole method for indexing it in 1685: a heading for each subject, a page for each heading, and an index of two letters at the front.'
 const NAMED = 'A commonplace book is a notebook of the lines you want to keep, each copied under its subject.'
@@ -44,4 +44,18 @@ test('a note that teaches the app (its first lines, then "Try it:") offers only 
   assert.deepEqual(kept, [myth])
   assert.deepEqual(kept.flatMap(gemPieces), [myth])
   assert.deepEqual(ownLines([myth]), [myth], 'a note with no lesson keeps every line')
+})
+
+test('a folder of 400 lines whose one good line is the 390th offers it in the end, and no line is read twice (22 Dec: only the first 60 were read)', async () => {
+  const lines = Array.from({ length: 400 }, (_, n) => `Line ${n + 1} of the folder`)
+  const rated = new Map<string, number>()
+  const asked: string[] = []
+  const rate = async (turn: string[]): Promise<number[]> => (asked.push(...turn), turn.map((line) => (line === lines[389] ? 5 : 1)))
+  assert.deepEqual(await bestInTurns(lines, rated, rate, 3), [], 'the first look stops before the Mac has worked for long')
+  assert.ok(asked.length < 400 && asked.length > TURN)
+  assert.deepEqual(await bestInTurns(lines, rated, rate, 3), [lines[389]], 'the next goes on from there')
+  assert.equal(asked.length, 400)
+  await bestInTurns(lines, rated, rate, 3)
+  assert.equal(asked.length, 400)
+  assert.equal(await bestInTurns(['One more'], new Map(), async () => null, 3), null, 'no answer from the Mac is said as none')
 })

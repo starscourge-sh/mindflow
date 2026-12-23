@@ -179,7 +179,9 @@ export function PeriodSteps({ scale, onScale, atNow, go, unit, scales = ['day', 
  * One field of a period's page: a name, why it is there, and room to write.
  * Kept on leaving it, never required.
  */
-function Field({ label, hint, value, placeholder, long = false, onSave }: {
+function Field({ page, label, hint, value, placeholder, long = false, onSave }: {
+  /** The page it is on, 'week:' or 'month:' and its day, which the words written in it count for. */
+  page: string
   label: string
   hint?: string
   value: string
@@ -197,7 +199,7 @@ function Field({ label, hint, value, placeholder, long = false, onSave }: {
       {/* Clear of "Speak" (and "Listening…") in the corner: a year's long question ran under it. */}
       <span className={`${WRITE_LABEL} pr-28`}>{label}{hint && <span className="text-muted-foreground"> · {hint}</span>}</span>
       <SpeakHere editor={editor} label={label} />
-      <PlainField journal value={value} placeholder={placeholder} label={label} line={!long} onEditor={setEditor} onSave={(text) => text !== value && onSave(text)}
+      <PlainField journal value={value} placeholder={placeholder} label={label} line={!long} onEditor={setEditor} onSave={(text) => text !== value && onSave(text)} writes={{ table: 'period', id: page }}
         className={`${long === true ? 'min-h-[2lh]' : ''} text-foreground`} />
     </div>
   )
@@ -269,7 +271,7 @@ function CarriedOver({ lines }: { lines: ([string, string] | [string, string, { 
       {/* Still the month's own words, written here or there: the same field, kept where it lives, in the Journal's one
           place to write (WRITE_BOX), never an editable row inside an island beside rows that only read. */}
       {shown.map(([label, text, home]) => home && (
-        <div key={label} data-carried={label}><Field label={label} long value={text} placeholder="" onSave={(words) => saveField(home.period, home.field, words)} /></div>
+        <div key={label} data-carried={label}><Field page={home.period} label={label} long value={text} placeholder="" onSave={(words) => saveField(home.period, home.field, words)} /></div>
       ))}
       {read.length > 0 && (
         <Island className="mt-0">
@@ -519,10 +521,10 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
             {/* Hal AI's suggested summary, written as the page opens, kept only when asked (ai-offers.tsx). */}
             <Shown on={show.read} name="read"><WeekParagraph monday={monday} had={fields.summary ?? ''} onKeep={(text) => saveField(key, 'summary', text)} /></Shown>
             <div data-week-fields className={FIELDS}>
-              <Field label="Summary" long="short" hint="A line or two, shown in the digest and beside the week on the Calendar" value={fields.summary ?? ''} placeholder="What you would tell a friend about it" onSave={(text) => saveField(key, 'summary', text)} />
-              <Field label="People" value={fields.people ?? ''} placeholder="Who was in it" onSave={(text) => saveField(key, 'people', text)} />
-              <Field label="Theme" value={fields.theme ?? ''} placeholder="What it was about, or what you were going for" onSave={(text) => saveField(key, 'theme', text)} />
-              <Field label="Projects" value={fields.projects ?? ''} placeholder="What you worked on" onSave={(text) => saveField(key, 'projects', text)} />
+              <Field page={key} label="Summary" long="short" hint="A line or two, shown in the digest and beside the week on the Calendar" value={fields.summary ?? ''} placeholder="What you would tell a friend about it" onSave={(text) => saveField(key, 'summary', text)} />
+              <Field page={key} label="People" value={fields.people ?? ''} placeholder="Who was in it" onSave={(text) => saveField(key, 'people', text)} />
+              <Field page={key} label="Theme" value={fields.theme ?? ''} placeholder="What it was about, or what you were going for" onSave={(text) => saveField(key, 'theme', text)} />
+              <Field page={key} label="Projects" value={fields.projects ?? ''} placeholder="What you worked on" onSave={(text) => saveField(key, 'projects', text)} />
             </div>
             {/* The weekly review: what failed, what was learned, what to do differently. What went well is the Summary
                 above, and next week's plan is next week's Theme. */}
@@ -534,9 +536,9 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
               </ul>
             )}
             <div data-week-review className={FIELDS}>
-              <Field label="What failed" long value={fields.failed ?? ''} placeholder="What did not work, said plainly" onSave={(text) => saveField(key, 'failed', text)} />
-              <Field label="What I learned" long value={fields.learned ?? ''} placeholder="What it taught you" onSave={(text) => saveField(key, 'learned', text)} />
-              <Field label="Next time" long value={fields.nextTime ?? ''} placeholder="What you would do differently" onSave={(text) => saveField(key, 'nextTime', text)} />
+              <Field page={key} label="What failed" long value={fields.failed ?? ''} placeholder="What did not work, said plainly" onSave={(text) => saveField(key, 'failed', text)} />
+              <Field page={key} label="What I learned" long value={fields.learned ?? ''} placeholder="What it taught you" onSave={(text) => saveField(key, 'learned', text)} />
+              <Field page={key} label="Next time" long value={fields.nextTime ?? ''} placeholder="What you would do differently" onSave={(text) => saveField(key, 'nextTime', text)} />
             </div>
             <div className="mt-8"><PlannedVsDid monday={monday} /></div>
             <AboutYou scale="week" from={monday} to={addDays(monday, 7)} />
@@ -667,9 +669,9 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
         <div className="list-out mt-5"><DayGrid key={month} calendar label={`${monthName(month)}, day by day`} days={Array.from({ length: dayjs(`${month}-01`).daysInMonth() }, (_, at) => `${month}-${String(at + 1).padStart(2, '0')}`)} onOpenDay={onDay} /></div>
         {page && (
           <div key={key} data-month-fields className={`${FIELDS} mt-6`}>
-            <Field label="The month's story" long hint="Looking back: was there a story happening that you did not notice at the time?" value={fields.season ?? ''}
+            <Field page={key} label="The month's story" long hint="Looking back: was there a story happening that you did not notice at the time?" value={fields.season ?? ''}
               placeholder="What the month was about, in a line" onSave={(text) => saveField(key, 'season', text)} />
-            <Field label="Intentions for next month" long hint="They show at the top of next month's page." value={fields.intentions ?? ''}
+            <Field page={key} label="Intentions for next month" long hint="They show at the top of next month's page." value={fields.intentions ?? ''}
               placeholder="What you mean to do next month" onSave={(text) => saveField(key, 'intentions', text)} />
           </div>
         )}
@@ -774,7 +776,7 @@ function YearQuestions({ year }: { year: string }): React.JSX.Element | null {
           return (
             <div key={field} data-write-box data-field={label} className="flex cursor-text flex-col px-5 pt-2.5 pb-1.5" onMouseDown={writeHere}>
               <span className={`${WRITE_LABEL} mb-0`}>{label}</span>
-              <PlainField journal value={fields[field] ?? ''} placeholder="A line or two" label={label} line={false} onSave={(text) => text !== (fields[field] ?? '') && saveField(key, field, text)} className="text-foreground" />
+              <PlainField journal value={fields[field] ?? ''} placeholder="A line or two" label={label} line={false} onSave={(text) => text !== (fields[field] ?? '') && saveField(key, field, text)} writes={{ table: 'period', id: key }} className="text-foreground" />
             </div>
           )
         })}

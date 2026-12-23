@@ -1,16 +1,19 @@
 import { ipcMain } from 'electron'
 import { database } from './captures'
 import { dayjs, dayKey } from './dates'
-import { bookOf as workOf, keptFrom as keptFromGems, SITE, sinceFresh, type KeptFrom } from './counts'
+import { ADDED_NOTE, bookOf as workOf, keptFrom as keptFromGems, SITE, sinceFresh, type KeptFrom } from './counts'
 import { tagsIn, withoutTags } from './tag-words'
 import { tagsBeside } from './property-tags'
 import { gate, plain } from './haligtree'
 import { ask } from './reader'
-import { keyIds } from './book-feed'
+import { timesShown } from './shown-days'
 import { LEARN_TAG } from './name'
 import { ownLines } from './gem-worth'
 import { LINK_ADDRESS } from './link-facts'
 import { clip } from './clip'
+import { ownWords } from './kept-things'
+import { feltIn } from './feeling-words'
+import { wordsBetween, wordsOf, writtenBetween } from './word-count'
 
 /** What a site gave a line from, said as a kind, never its address: "a video", "a thread", "a web page". */
 const kindOfSite = (words: string): string => (/youtu/i.test(words) ? 'From a video' : /reddit|forum|news\.ycombinator/i.test(words) ? 'From a thread' : /podcast|spotify/i.test(words) ? 'From a podcast' : 'From a web page')
@@ -28,7 +31,7 @@ const kindOfSite = (words: string): string => (/youtu/i.test(words) ? 'From a vi
 const STOP = new Set(`the and for are but not you all any can had her was one our out has his how its may new now old see two way who did get let put say she too use that with have this will your from they know want been good much some time very when come here just like long make many more only over such take than them well were what into also each then there their about would these other which could after first never where those being while again under might every because before should thing things think really still going today tomorrow yesterday something nothing anything everything though through without within around another always often once even back away down made said says does done doing came come went goes gone onto upon just maybe perhaps quite rather same seem seems whose whom whether itself myself yourself himself herself ourselves themselves cannot could would should shall must ought last next little less least most much lots enough every both either neither none several few week weeks month months year years days day morning evening night tonight one two three four five six seven eight nine ten first second third left right line lines kept keep part parts page pages note notes`.split(/\s+/))
 
 export type WrapBook = {
-  /** Words in everything you wrote in the span (notes caught, gems, pages, journal days, your thoughts on gems); quotes of other people's words left out. */
+  /** Words you typed or spoke in the span, in any note, quick capture or page of the Journal (word-log.ts); a paste, a quote and an import left out. */
   words: number
   /** The longest thing you wrote in it, by words; null with nothing written. */
   longest: { title: string; words: number } | null
@@ -167,12 +170,6 @@ const counted = (words: string[]): { word: string; n: number }[] => {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([stem, n]) => ({ word: said(stem), n }))
 }
 
-/**
- * The words people use for how they feel, as plain words to look for (no model, nothing inferred): the ones that lift
- * and the ones that weigh, so the page can say which way the month leaned, with the line each came from.
- */
-const LIFTS = ['glad', 'grateful', 'thankful', 'happy', 'calm', 'proud', 'excited', 'hopeful', 'rested', 'content', 'joy', 'relieved', 'loved', 'peaceful', 'good']
-const WEIGHS = ['tired', 'anxious', 'worried', 'stressed', 'sad', 'angry', 'lonely', 'frustrated', 'overwhelmed', 'afraid', 'bored', 'exhausted', 'restless', 'low']
 export type JournalInsight = {
   /** The weekday written on most, and on how many of the days written. */
   weekday: { name: string; n: number } | null
@@ -194,23 +191,20 @@ function journalInsight(entries: { day: string; text: string }[], from: string, 
   const [best] = [...tally].sort((a, b) => b[1] - a[1])
   const sizes = entries.map((one) => ({ day: one.day, words: wordsIn(one.text).length }))
   const fullest = [...sizes].sort((a, b) => b.words - a.words)[0] ?? null
-  const feelings = new Map<string, { n: number; line: string; day: string }>()
-  for (const one of entries) {
-    for (const sentence of one.text.split(/(?<=[.!?])\s+|\n+/)) {
-      for (const word of new Set(sentence.toLowerCase().match(/\p{L}+/gu) ?? [])) {
-        if (!LIFTS.includes(word) && !WEIGHS.includes(word)) continue
-        const was = feelings.get(word)
-        feelings.set(word, { n: (was?.n ?? 0) + 1, line: was?.line ?? clip(sentence.trim(), 160), day: was?.day ?? one.day })
-      }
+  const feelings = new Map<string, { n: number; line: string; day: string; lifts: boolean }>()
+  const days = entries.map((one) => ({ day: one.day, felt: feltIn(one.text) }))
+  for (const one of days)
+    for (const { word, sentence, lifts } of one.felt) {
+      const was = feelings.get(word)
+      feelings.set(word, { n: (was?.n ?? 0) + 1, line: was?.line ?? clip(sentence, 160), day: was?.day ?? one.day, lifts })
     }
-  }
-  const felt = [...feelings].map(([word, one]) => ({ word, ...one, lifts: LIFTS.includes(word) })).sort((a, b) => b.n - a.n).filter((one) => (one.word !== 'good' && one.word !== 'low') || one.n >= 3)
+  const felt = [...feelings].map(([word, one]) => ({ word, ...one })).sort((a, b) => b.n - a.n).filter((one) => (one.word !== 'good' && one.word !== 'low') || one.n >= 3)
   const lean = { lifts: felt.filter((one) => one.lifts).reduce((n, one) => n + one.n, 0), weighs: felt.filter((one) => !one.lifts).reduce((n, one) => n + one.n, 0) }
   // The same span a year before, read the same way.
   const [then0, then1] = [dayjs(from).subtract(1, 'year').format('YYYY-MM-DD'), dayjs(to).subtract(1, 'year').format('YYYY-MM-DD')]
   const before = (db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""')`).all(then0, then1) as { day: string; body: string }[])
     .map((one) => mine(plain(parse(one.body)))).filter((text) => /\p{L}/u.test(text))
-  const thenWords = before.flatMap((text) => text.toLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => LIFTS.includes(word) || WEIGHS.includes(word))
+  const thenWords = before.flatMap((text) => feltIn(text).map((one) => one.word))
   const thenTally = new Map<string, number>()
   for (const word of thenWords) thenTally.set(word, (thenTally.get(word) ?? 0) + 1)
   const thenWord = [...thenTally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
@@ -222,10 +216,10 @@ function journalInsight(entries: { day: string; text: string }[], from: string, 
     feelings: felt.slice(0, 4),
     lean,
     yearAgo: before.length ? { days: before.length, word: thenWord } : null,
-    moods: entries.map((one) => {
+    moods: days.map((one) => {
       // "good" and "low" mean too many other things to count a day by.
-      const words = (one.text.toLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => word !== 'good' && word !== 'low')
-      return { day: one.day, lifts: words.filter((word) => LIFTS.includes(word)).length, weighs: words.filter((word) => WEIGHS.includes(word)).length }
+      const words = one.felt.filter(({ word }) => word !== 'good' && word !== 'low')
+      return { day: one.day, lifts: words.filter((word) => word.lifts).length, weighs: words.filter((word) => !word.lifts).length }
     })
   }
 }
@@ -338,13 +332,12 @@ const linksIn = (body: unknown): string[] => {
 
 const hasTable = (name: string): boolean => !!database().prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name)
 
-/** How many times a note was put in front of you again in all its life: a hint, a day of the Feed, a day you opened it. */
+/** How many times a note was put in front of you again in all its life: a day the app showed it (shown-days.ts), a day you opened it. */
 function backCounter(db: ReturnType<typeof database>): (id: string) => number {
   const times = new Map<string, number>()
   const add = (id: string, n = 1): void => void times.set(id, (times.get(id) ?? 0) + n)
   try {
-    for (const row of db.prepare('select nugget_id as id, count(*) as n from hint_events group by nugget_id').all() as { id: string; n: number }[]) add(row.id, row.n)
-    for (const row of db.prepare('select keys from feed_days').all() as { keys: string }[]) for (const key of (parse(row.keys) as string[] | null) ?? []) for (const id of keyIds(key)) add(id)
+    for (const [id, n] of timesShown(db)) add(id, n)
     if (hasTable('note_open_days')) for (const row of db.prepare('select id, count(*) as n from note_open_days group by id').all() as { id: string; n: number }[]) add(row.id, row.n)
   } catch { /* an older book without them: no one went back to anything */ }
   return (id) => times.get(id) ?? 0
@@ -399,7 +392,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   const from = sinceFresh(db, asked)
   const [since, until] = [sinceFresh(db, dayjs(from).startOf('day').toISOString()), dayjs(to).endOf('day').toISOString()]
   const notes = db.prepare(`select id, title, body, kind, private, status, captured_at as at, fields from captures
-    where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; status: string; at: string; fields: string | null }[]
+    where ${ADDED_NOTE} and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; status: string; at: string; fields: string | null }[]
   // Gems: notes marked to remember in the span (kept-things.ts), a passage opened at the note it came from. A gem is a note too: it is written once below, never as a note and again as a gem.
   const gems = db.prepare(`select id, coalesce(origin_id, id) as note, title, body, kind, private, attribution, medium, remembered_at as at, fields,
       coalesce(nullif(page_url, ''), ${LINK_ADDRESS}, (select page_url from captures c where c.id = captures.origin_id)) as url from captures
@@ -410,17 +403,21 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     where g.author = 'user' and n.remembered_at is not null and n.status != 'discarded' and n.archived_at is null and g.created_at >= ? and g.created_at <= ? order by g.created_at`).all(since, until) as { item: string; body: string; at: string; title: string | null; passage: string | null; attribution: string | null; medium: string | null; private: number }[]
   const days = db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(from, to) as { day: string; body: string }[]
 
-  // Every written thing once, with its own words: a quote's words are someone else's and count nowhere here.
+  // Every written thing once, with its own words: a quote's or a passage's words are someone else's and count nowhere here.
   type Written = { title: string; text: string; at: string; open: boolean; own: boolean }
   const written: Written[] = [
-    ...notes.map((one) => ({ title: (one.title ?? '').trim(), text: mine(plain(parse(one.body)), one.title), at: one.at, open: !one.private, own: one.kind !== 'quote' })),
-    ...gemsOnly.map((one) => ({ title: (one.title ?? '').trim(), text: mine(plain(parse(one.body)), one.title), at: one.at, open: !one.private, own: one.kind !== 'quote' && one.kind !== 'word' })),
+    ...notes.map((one) => ({ title: (one.title ?? '').trim(), text: mine(plain(parse(one.body)), one.title), at: one.at, open: !one.private, own: ownWords(one.kind) })),
+    ...gemsOnly.map((one) => ({ title: (one.title ?? '').trim(), text: mine(plain(parse(one.body)), one.title), at: one.at, open: !one.private, own: ownWords(one.kind) })),
     ...glosses.map((one) => ({ title: '', text: mine(one.body), at: one.at, open: !one.private, own: true })),
     ...days.map((one) => ({ title: dayjs(one.day).format('D MMMM'), text: mine(plain(parse(one.body))), at: dayjs(one.day).hour(12).toISOString(), open: true, own: true }))
   ].filter((one) => one.text.trim() || one.title)
   const own = written.filter((one) => one.own)
-  const words = own.reduce((sum, one) => sum + wordsIn(one.text).length, 0)
-  const long = own.filter((one) => one.open).map((one) => ({ title: one.title || clip(firstLine(one.text), 80), words: wordsIn(one.text).length })).sort((a, b) => b.words - a.words)[0]
+  // The words you wrote, and where: only those you typed or spoke (word-count.ts), the one count Stats and Today's line read
+  // too. A note's own text can hold pasted words, so it is never counted for them.
+  const mostWritten = writtenBetween(db, from, to).filter((one) => !one.private)
+    .map((one) => ({ ...one, text: mine(plain(parse(one.body)), one.title) }))
+    .map((one) => ({ ...one, title: one.kind === 'day' ? dayjs(one.id).format('D MMMM') : (one.title ?? '').trim() || clip(firstLine(one.text), 80) }))
+  const long = mostWritten.find((one) => one.title)
   const wroteOn = [...new Set(written.map((one) => dayKey(one.at)))].filter((day) => day >= from && day <= to).sort()
   // `own` runs notes, gems, thoughts, then the journal, so read from its end the journal's line is the day's, where it has one.
   const dayLines: Record<string, string> = {}
@@ -435,7 +432,6 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   const total = hours.reduce((sum, n) => sum + n, 0)
 
   // Lines: quotes kept, never private. One with a thought of yours first, then the most quotable length.
-  // Times a note was put in front of you again in all its life: a hint, a day of the Feed, a day you opened it.
   const backOf = backCounter(db)
   const thoughtOf = new Map(glosses.filter((one) => !one.private).map((one) => [one.item, one.body.trim()]))
   const said = gems.filter((one) => !one.private && (one.kind === 'quote' || one.attribution))
@@ -497,9 +493,12 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   for (const one of answers) if (/\p{L}/u.test(one.answer)) byDay.set(one.day, `${byDay.get(one.day) ?? ''}\n${one.answer.trim()}`.trim())
   const journalDays = [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([day, text]) => ({ day, text })).filter((one) => /\p{L}/u.test(one.text))
   const journalWord = counted(journalDays.flatMap((one) => wordsIn(one.text))).find((one) => one.n >= 2) ?? null
-  const used = counted(own.filter((one) => one.open).flatMap((one) => wordsIn(one.text))).filter((one) => one.n >= 2).slice(0, 12)
-  // The sentence the top word sits in, nearest a quotable length (about ninety letters), from something open.
-  const usedLine = used[0] ? own.filter((one) => one.open).flatMap((one) => one.text.split(/(?<=[.!?])\s+|\n+/).map((text) => ({ text: withoutTags(text).trim(), title: one.title })))
+  const used = counted(mostWritten.flatMap((one) => one.typed.split(' '))).filter((one) => one.n >= 2).slice(0, 12)
+  // The sentence the top word sits in, nearest a quotable length (about ninety letters), from something open: every word of it one you wrote.
+  const usedLine = used[0] ? mostWritten.flatMap((one) => {
+    const typed = new Set(one.typed.split(' '))
+    return one.text.split(/(?<=[.!?])\s+|\n+/).map((text) => ({ text: withoutTags(text).trim(), title: one.title })).filter((line) => wordsOf(line.text).every(({ word }) => typed.has(word)))
+  })
     .filter((one) => one.text.length >= 30 && one.text.length <= 180 && new RegExp(`\\b${used[0].word}\\b`, 'i').test(one.text))
     .sort((a, b) => Math.abs(a.text.length - 90) - Math.abs(b.text.length - 90))[0] ?? null : null
   const nightly = (question: string): { day: string; text: string }[] => answers.filter((one) => one.question === question && /\p{L}/u.test(one.answer)).map((one) => ({ day: one.day, text: one.answer.trim() }))
@@ -510,7 +509,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
 
   // The same idea written again and again (book-repeats.ts, asked of the reading thread): the span's own notes that say
   // nearly the same as two or more others. The biggest run of the span's own, shown oldest first.
-  const mineNow = notes.filter((one) => !one.private && one.kind !== 'quote' && (one.title ?? '').trim().length >= 12).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 80)
+  const mineNow = notes.filter((one) => !one.private && ownWords(one.kind) && (one.title ?? '').trim().length >= 12).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 80)
   const inSpan = new Map(mineNow.map((one) => [one.id, one.at]))
   let again: WrapBook['again'] = null
   if (inSpan.size >= 2 && !gate().blackout) {
@@ -519,12 +518,11 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     if (best) again = { n: best.here.length, notes: best.here.map((note) => ({ id: note.id, title: note.title, at: inSpan.get(note.id)! })).sort((a, b) => a.at.localeCompare(b.at)).slice(0, 4) }
   }
 
-  // The note put in front of you most in the span, by the app (a hint, a day of the Feed) or by you opening it.
+  // The note put in front of you most in the span: the days the app showed it (on your screen, read or not: shown-days.ts) and the days you opened it.
   const came = new Map<string, { shown: number; opened: number }>()
   const comes = (id: string, key: 'shown' | 'opened', n = 1): void => void came.set(id, { shown: 0, opened: 0, ...came.get(id), [key]: (came.get(id)?.[key] ?? 0) + n })
   try {
-    for (const row of db.prepare('select nugget_id as id, count(*) as n from hint_events where shown_at >= ? and shown_at <= ? group by nugget_id').all(since, until) as { id: string; n: number }[]) comes(row.id, 'shown', row.n)
-    for (const row of db.prepare('select keys from feed_days where day >= ? and day <= ?').all(from, to) as { keys: string }[]) for (const key of (parse(row.keys) as string[] | null) ?? []) for (const id of keyIds(key)) comes(id, 'shown')
+    for (const [id, n] of timesShown(db, from, to)) comes(id, 'shown', n)
     if (hasTable('note_open_days')) for (const row of db.prepare('select id, count(*) as n from note_open_days where day >= ? and day <= ? group by id').all(from, to) as { id: string; n: number }[]) comes(row.id, 'opened', row.n)
   } catch { /* an older book: nothing came back */ }
   let back: WrapBook['back'] = null
@@ -559,8 +557,8 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     margins: glosses.length,
     quotes: said.length,
     hands: new Set(said.map((one) => one.who?.toLowerCase()).filter(Boolean)).size,
-    words,
-    longest: long && long.words ? long : null,
+    words: wordsBetween(db, from, to),
+    longest: long ? { title: long.title, words: long.words } : null,
     used,
     usedLine,
     streak: runOf(wroteOn),
@@ -568,8 +566,8 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     perDay: written.reduce<Record<string, number>>((all, one) => { const day = dayKey(one.at); if (day >= from && day <= to) all[day] = (all[day] ?? 0) + 1; return all }, {}),
     dayLines,
     hour: total >= 8 && order[0].n > order[1].n ? order[0] : null,
-    // Notes begun in the span and kept in Writing.
-    pages: notes.filter((one) => one.status === 'filed').length,
+    // Notes begun in the span and kept in Writing, as Stats counts them (counts.ts `pages`).
+    pages: notes.filter((one) => one.status === 'filed' && ownWords(one.kind)).length,
     finished: finished.slice(0, 6),
     lines,
     thought: sparked,

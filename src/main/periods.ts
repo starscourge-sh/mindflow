@@ -7,6 +7,7 @@ import { dayjs } from './dates'
 import { linkOf, resolveWaiting } from './renames'
 import { fileLink } from './pdf-highlights'
 import { clueCount } from './links-in'
+import { ADDED_NOTE } from './counts'
 import { QUESTION_NOTE } from './kept-things'
 
 /**
@@ -164,11 +165,11 @@ export function registerPeriods(): void {
     return { pages, reviews }
   })
 
-  // --- how many things were captured each day, for the month calendar's second mark (Bin included: it was still caught)
+  // --- how many notes were added each day, for the month calendar's second mark: the one count of them (counts.ts)
   handle('days:captures', (from: string, to: string) => {
     const [a, b] = [String(from).slice(0, 10), String(to).slice(0, 10)]
     const first = (db.prepare("select date(min(captured_at), 'localtime') as day from captures").get() as { day: string | null }).day
-    const counts = Object.fromEntries((db.prepare(`select date(captured_at, 'localtime') as day, count(*) as n from captures where date(captured_at, 'localtime') between ? and ? group by day`).all(a, b) as { day: string; n: number }[]).map((row) => [row.day, row.n]))
+    const counts = Object.fromEntries((db.prepare(`select date(captured_at, 'localtime') as day, count(*) as n from captures where date(captured_at, 'localtime') between ? and ? and ${ADDED_NOTE} group by day`).all(a, b) as { day: string; n: number }[]).map((row) => [row.day, row.n]))
     return { first, counts }
   })
 

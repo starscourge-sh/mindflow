@@ -2,17 +2,22 @@ import type { DatabaseSync } from 'node:sqlite'
 import { dayKey, dayjs, plural } from './dates.ts'
 import { LINK_ADDRESS } from './link-facts.ts'
 import { siteSaid } from './site-hosts.ts'
+import { OWN_NOTE } from './kept-things.ts'
 
 /**
  * The one place a span of the book is counted (work list 303, owner 1 Dec: "150 vs 19", "623 vs 45", the year page
  * counting all time). Stats, the digest, Home and Close the week read their numbers from here, so a thing is counted
  * one way everywhere. Each definition is said once:
- * - a capture: caught in the span and not put away (archived: by you, by Start fresh or as an old capture);
+ * - a capture: a note you added here in the span, of any kind, on the day you added it (`ADDED_NOTE`): not one in the Bin or
+ *   put away (archived: by you, by Start fresh or as an old capture), not one an import brought in, and not a task, nor a
+ *   note that became one;
+ * - where they went (`went`): everything caught in the span, the Bin and the notes that became tasks among it, since
+ *   that is what it says; an import and what was put away left out;
  * - the Inbox: a capture still open and not put away, now (a span does not change what waits today);
  * - a gem: a note marked to remember (`captures.remembered_at`, kept-things.ts) in the span, not in the Bin or put away;
  *   it is a note too, so it is never added to the notes; a term (a word kept with its meaning) is counted apart, as
  *   `terms`, never as a gem;
- * - a page: a note kept in Writing (`captures.status = 'filed'`) caught in the span and not put away, never a passage
+ * - a page: a note kept in Writing (`captures.status = 'filed'`) caught in the span and not put away, never a passage or a quote
  *   (a line kept out of a note, PDF or page: Passages, not Writing); it is a capture too, so `pages` is a part of
  *   `captures`, never added to it;
  * - a question: a question note (`kind = 'question'`) made in the span, not in the Bin or put away;
@@ -46,6 +51,15 @@ export const sinceFresh = (db: DatabaseSync, from: string): string => {
   return floor > from ? floor : from
 }
 
+/**
+ * A note you added here, as SQL on `captures`: the one meaning of "notes you added" (or "caught") in Stats, the digest,
+ * Home, Close the week and the Journal's pages. An import marks what it brings (`imported_at`); a recording kept from a
+ * meeting bears the mark too and is yours.
+ */
+const BROUGHT_IN = "(captures.imported_at is not null and captures.source != 'Meeting')"
+export const ADDED_NOTE = `(captures.status != 'discarded' and captures.archived_at is null and not ${BROUGHT_IN} and captures.kind != 'todo'
+  and not (captures.status = 'resolved' and exists (select 1 from tasks where tasks.origin_capture_id = captures.id)))`
+
 export type SpanName = 'today' | 'week' | 'month' | 'year'
 export type Named = { name: string; n: number; /** People and sources: the first time the span named them (the digest's timeline). */ first?: string }
 export type Counts = {
@@ -54,7 +68,7 @@ export type Counts = {
   kinds: Named[]
   /** Captures by local hour, 24 counts. */
   hours: number[]
-  /** Where the span's captures went: open (still in the Inbox), a gem, resolved, the Bin, Writing ('filed'), a question ('asked'). */
+  /** Where everything caught in the span went, more than `captures` (the Bin and tasks are among it): open (still in the Inbox), a gem, resolved, the Bin, Writing ('filed'), a question ('asked'). */
   went: Record<string, number>
   inbox: number
   gems: number; terms: number; pages: number; questions: number
@@ -160,7 +174,7 @@ export function countSpan(db: DatabaseSync, asked: string, to: string): Counts {
   const fresh = freshSince(db)
   const one = (sql: string, ...args: (string | number)[]): number => Number((db.prepare(sql).get(...args) as { n: number | null } | undefined)?.n ?? 0)
   const all = <T>(sql: string, ...args: (string | number)[]): T[] => db.prepare(sql).all(...args) as T[]
-  const inSpan = 'captured_at >= ? and captured_at <= ? and archived_at is null'
+  const inSpan = `captured_at >= ? and captured_at <= ? and ${ADDED_NOTE}`
   const kinds = all<Named>(`select kind as name, count(*) n from captures where ${inSpan} group by kind order by n desc`, from, to)
   const hours = Array.from({ length: 24 }, () => 0)
   for (const row of all<{ hour: number; n: number }>(`select cast(strftime('%H', captured_at, 'localtime') as integer) hour, count(*) n from captures where ${inSpan} group by hour`, from, to)) hours[row.hour] = row.n
@@ -169,7 +183,7 @@ export function countSpan(db: DatabaseSync, asked: string, to: string): Counts {
   const went = Object.fromEntries(all<{ status: string; n: number }>(`select case when status != 'promoted' then status
       when kind = 'word' then 'term'
       when exists (select 1 from captures a where a.origin_id = captures.id and a.status = 'filed') then 'writing'
-      else status end as status, count(*) n from captures where ${inSpan} group by 1`, from, to).map((row) => [row.status, row.n]))
+      else status end as status, count(*) n from captures where captured_at >= ? and captured_at <= ? and archived_at is null and not ${BROUGHT_IN} group by 1`, from, to).map((row) => [row.status, row.n]))
   // Gems by when they were marked, questions by when they were asked; neither in the Bin or put away.
   const marked = (extra: string): number =>
     one(`select count(*) n from captures where remembered_at >= ? and remembered_at <= ? and status != 'discarded' and archived_at is null ${extra}`, from, to)
@@ -208,8 +222,8 @@ export function countSpan(db: DatabaseSync, asked: string, to: string): Counts {
     inbox: one("select count(*) n from captures where status = 'open' and archived_at is null"),
     gems: marked("and kind != 'word'"),
     terms: one(`select count(*) n from captures where kind = 'word' and ${inSpan}`, from, to),
-    pages: one(`select count(*) n from captures where status = 'filed' and kind != 'passage' and ${inSpan}`, from, to),
-    questions: one(`select count(*) n from captures where kind = 'question' and status != 'discarded' and ${inSpan}`, from, to),
+    pages: one(`select count(*) n from captures where status = 'filed' and ${OWN_NOTE} and ${inSpan}`, from, to),
+    questions: one(`select count(*) n from captures where kind = 'question' and ${inSpan}`, from, to),
     reviews: review.n, recalled: review.recalled, reviewDays: review.days,
     tasksDone: one("select count(*) n from task_done where done_at >= ? and done_at <= ? and task_id not in (select id from tasks where status = 'dropped')", from, to),
     focusMinutes: Math.round(focus.minutes), sessions: focus.n,

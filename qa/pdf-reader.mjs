@@ -2,6 +2,7 @@
 // readable and selectable, with its page count.
 //   QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-pdf/main/index.js HALIGTREE_QA_AWAY=1 node qa/pdf-reader.mjs
 import zlib from 'node:zlib'
+import { DatabaseSync } from 'node:sqlite'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -278,6 +279,13 @@ try {
   await h.keyboard.press('g'); await h.keyboard.press('g'); await wait(500)
   const pdfTop = await pdfScroll()
   check('g g goes back to its first page', !!pdfTop && pdfTop.top === 0, JSON.stringify(pdfTop))
+  // Read is what stayed on the screen: the first page, a few seconds on, and not the last, seen for half a second on the way.
+  await wait(3500)
+  const pagesRead = await (async () => {
+    const db = new DatabaseSync(join(await c.electron.evaluate(({ app }) => app.getPath('userData')), 'haligtree.db'), { readOnly: true })
+    try { return db.prepare('select page from pdf_pages where src = (select src from pdf_reading order by read_at desc limit 1) order by page').all().map((one) => one.page) } finally { db.close() }
+  })()
+  check('a page that stayed on the screen counts as read, the last page flicked to does not', pagesRead.includes(1) && !pagesRead.includes(3), JSON.stringify(pagesRead))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-pane-open.png` })
   const widthAt = () => h.evaluate(() => document.querySelector('.pdf-reader .pdf-page')?.getBoundingClientRect().width ?? 0)
   const before = await widthAt()

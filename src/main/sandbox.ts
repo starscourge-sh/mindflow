@@ -8,7 +8,10 @@ import { join } from 'path'
 import { changed, database, holdOutside, shutDatabase } from './captures'
 import { retireKinds } from './kinds'
 import { readTheDays } from './day-moods'
-import { dayKey } from './dates'
+import { dayKey, dayjs, startOfDay } from './dates'
+import { plain } from './haligtree'
+import { PDF_PAGES, readUpTo } from './pdf-highlights'
+import { addWords, wordsOf } from './word-count'
 import { refuseRun } from './real-folder'
 import { moveOldIn } from './old-data'
 import type { SandboxLay } from './reading-store'
@@ -493,23 +496,24 @@ export function registerSandbox(): void {
     put.run('readyShown', JSON.stringify(['feed']))
     // The book's owner kept a few favourite tags, so the sidebar shows what one looks like; a new book has none.
     put.run('sideTags', JSON.stringify(['learn-haligtree', 'reading', 'renaissance', 'history', 'greek-myth']))
-    // Setting the sandbox out wrote no words of yours: Stats' writing starts from here.
     // The book's owner wrote before you came, though: a few weeks of their
     // writing days, all before today, so Stats' Writing reads lived in and
     // today's count is only what you write here. Only in the sandbox's own file.
     try {
       const db = database()
-      db.exec('delete from word_days')
-      const notes = (db.prepare("select id from captures where status != 'discarded' and length(coalesce(body, '')) > 200 order by captured_at desc limit 6").all() as { id: string }[]).map((one) => one.id)
+      const notes = (db.prepare("select id, body from captures where kind = 'note' and status != 'discarded' and length(coalesce(body, '')) > 200 order by captured_at desc limit 6").all() as { id: string; body: string }[])
+        .map((one) => ({ id: one.id, words: wordsOf(plain(JSON.parse(one.body))).map(({ word }) => word) }))
       if (notes.length) {
-        const put = db.prepare("insert into word_days (day, id, kind, words) values (date('now', 'localtime', ?), ?, 'capture', ?) on conflict (day, id) do update set words = words + excluded.words")
+        // So many of a note's own words, from the start again when it runs out.
+        const put = (ago: number, note: (typeof notes)[number], words: number): void =>
+          addWords(db, { day: dayjs().subtract(ago, 'day').format('YYYY-MM-DD'), id: note.id, kind: 'capture', typed: Array.from({ length: words }, (_, at) => note.words[(ago * 31 + at) % note.words.length]).join(' ') })
         for (let ago = 1; ago <= 28; ago++) {
           // Most days, not every day: a rest now and then, and a run of a few without.
           if (ago % 5 === 3 || (ago >= 16 && ago <= 18)) continue
           const words = 90 + ((ago * 137) % 520)
           const first = notes[ago % notes.length]
-          put.run(`-${ago} days`, first, Math.round(words * 0.7))
-          put.run(`-${ago} days`, notes[(ago + 2) % notes.length], words - Math.round(words * 0.7))
+          put(ago, first, Math.round(words * 0.7))
+          put(ago, notes[(ago + 2) % notes.length], words - Math.round(words * 0.7))
         }
       }
     } catch {
@@ -682,7 +686,7 @@ async function layReading(lay: SandboxLay[]): Promise<number> {
       db.prepare('insert or replace into pdf_reading (src, page, pages, read_at) values (?, ?, ?, ?)').run(one.src, one.page, one.pages, new Date(Date.now() - (one.ago ?? 0) * 86_400_000).toISOString())
       // Read a little most days for a fortnight before, so a pace is there for the books still in hand.
       for (const back of [12, 8, 5, 2, 0])
-        db.prepare('insert or replace into pdf_days (src, day, furthest) values (?, ?, ?)').run(one.src, dayKey(new Date(Date.now() - ((one.ago ?? 0) + back) * 86_400_000)), Math.max(1, Math.round(one.page * (1 - back / 16))))
+        readUpTo(one.src, Math.max(1, Math.round(one.page * (1 - back / 16))), dayKey(startOfDay(-(one.ago ?? 0) - back)))
     }
     if (one.want) keeping.setStatus(one.src, 'want')
     else if (one.said) keeping.setStatus(one.src, one.said)
@@ -726,7 +730,7 @@ async function localLibrary(): Promise<{ books: number; paintings: number }> {
     const result = await addMedia(found.map(({ path, title }) => ({ path, name: `${title}.pdf` })))
     db.exec('create table if not exists pdf_titles (src text primary key, title text not null)')
     db.exec('create table if not exists pdf_reading (src text primary key, page integer not null, pages integer not null, read_at text not null)')
-    db.exec('create table if not exists pdf_days (src text not null, day text not null, furthest integer not null, primary key (src, day))')
+    db.exec(PDF_PAGES)
     for (const one of result.added) {
       const book = found.find(({ title }) => `${title}.pdf` === one.name)
       if (!book) continue
@@ -736,7 +740,7 @@ async function localLibrary(): Promise<{ books: number; paintings: number }> {
       if (book.read && pages && pages > book.read) {
         db.prepare('insert or replace into pdf_reading (src, page, pages, read_at) values (?, ?, ?, ?)').run(one.src, book.read, pages, new Date(Date.now() - books * 5 * 3600_000).toISOString())
         for (const back of [12, 8, 5, 2, 0])
-          db.prepare('insert or replace into pdf_days (src, day, furthest) values (?, ?, ?)').run(one.src, dayKey(new Date(Date.now() - back * 86_400_000)), Math.round(book.read * (1 - back / 16)))
+          readUpTo(one.src, Math.round(book.read * (1 - back / 16)), dayKey(startOfDay(-back)))
       }
       books++
     }

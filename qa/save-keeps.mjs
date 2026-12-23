@@ -19,6 +19,7 @@ import { homedir } from 'os'
 import { DatabaseSync } from 'node:sqlite'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
+import { paste } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
@@ -86,9 +87,11 @@ try {
   check('the editor shows both', (await shown('written-elsewhere')) && (await shown('mine-words')))
   const versions = book('select count(*) as n from versions where item_id = ?', id)[0].n
   console.log(`  (versions kept of it: ${versions})`)
-  // The words each of those saves gained are counted (the word log is handed them as they are kept, as bytes).
+  // Words you wrote are the ones typed here: not the word written elsewhere, nor a line pasted in.
+  await paste(h, ' four words pasted in')
+  await wait(2200)
   const counted = await v('words:note', id)
-  check('the words those saves gained are counted for the note: three, one for each', counted.words === 3, JSON.stringify(counted))
+  check('only the two words typed here count as written: not the one from elsewhere, nor the pasted ones', kept(id).includes('four words pasted in') && counted.words === 2, JSON.stringify(counted))
 
   // --- a card written on a line, then taken out
   await h.keyboard.press('Meta+ArrowDown')

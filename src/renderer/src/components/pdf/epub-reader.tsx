@@ -14,6 +14,7 @@ import { call, haligtree, useLive, type Settings } from "@/lib/haligtree"
 import { named, useStudyAi } from "@/lib/study-ai"
 import { said } from "@/lib/host"
 import { touch } from "@/lib/open-today"
+import { useReadPages } from "@/lib/pages-read"
 import { chime, pageTurn } from "@/lib/sound"
 import { keysHere, usePane } from "@/lib/split"
 import { still } from "@/lib/motion"
@@ -638,6 +639,8 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
     bookPlaces.set(src, { cfi: here.cfi, page: at })
     void call("pdf:read", src, at, Math.max(at, pages || here.location?.total || at), here.cfi)
   }, [here?.cfi, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The pages read: those on the spread, once the book is counted.
+  useReadPages(src, ready ? onSpread.join() : "", () => (host.current?.offsetWidth ? onSpread.filter((one) => one !== null) : []))
   // The book's pages once counted, kept with its place, so the count the reader lays out is the one said everywhere
   // (its details, the shelf, "Continue at p."): a book opened on its first page and closed unturned kept no count, and
   // its details went on saying "Not counted yet" (13 Dec). Its place is left as it stands; only the count is new.

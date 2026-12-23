@@ -136,3 +136,7 @@ test('the owner\'s paste (2 Dec): a paragraph is a note by its shape, whatever "
   assert.equal(kindOf('Call the bank today. Ask about the fee.'), 'todo')
   assert.equal(isProse('e.g. buy oat milk at 3.5 per litre'), false)
 })
+
+test('words said by someone whose name has an accent, or is in Cyrillic, are a quote as Ada\'s are (22 Dec)', () => {
+  for (const who of ['Ada Lovelace', 'Émile Zola', 'Лев Толстой']) assert.equal(guessKind(`${who}: the truth is on the march and nothing will stop it`, 'note'), 'quote', who)
+})

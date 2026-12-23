@@ -20,8 +20,8 @@ import { assetsDir, lookAhead } from './pictures'
  * (HALIGTREE_QA_APPLE_NOTES, a JSON file) where the real Notes cannot be driven.
  */
 
-export type NotesFolder = { id: string; name: string; count: number }
-type NotesNote = { folder: string; id: string; title: string; html: string; created: string; modified: string; locked?: boolean }
+export type NotesFolder = { id: string; name: string; count: number; /** A folder of a vault that could not be read, and why: shown, never chosen. */ unread?: string }
+type NotesNote = { folder: string; id: string; title: string; html: string; created: string; modified: string; locked?: boolean; /** Notes would not give its words. */ unread?: boolean }
 /** What asking Notes came to: its folders, or why there are none to show. */
 export type Asked = { folders: NotesFolder[] } | { refused: 'denied' | 'waiting' | 'none' | 'failed'; detail?: string } | { stopped: true }
 type NotesReader = {
@@ -61,13 +61,16 @@ function run(argv) {
     const names = notes.name()
     const made = notes.creationDate()
     const changed = notes.modificationDate()
-    let locked = []
+    let locked = null
     try { locked = notes.passwordProtected() } catch (e) {}
     for (let i = 0; i < ids.length; i++) {
-      if (locked[i]) { console.log(JSON.stringify({ folder: id, id: ids[i], title: names[i], html: '', created: '', modified: '', locked: true })); continue }
+      if (locked && locked[i]) { console.log(JSON.stringify({ folder: id, id: ids[i], title: names[i], html: '', created: '', modified: '', locked: true })); continue }
       let html = ''
-      try { html = N.notes.byId(ids[i]).body() } catch (e) {}
-      console.log(JSON.stringify({ folder: id, id: ids[i], title: names[i], html: html, created: made[i].toISOString(), modified: changed[i].toISOString() }))
+      let unread = false
+      try { html = N.notes.byId(ids[i]).body() } catch (e) { unread = true }
+      // Which are locked could not be asked, and this one has no words to give: locked or not, it was not read.
+      if (!locked && !html) unread = true
+      console.log(JSON.stringify({ folder: id, id: ids[i], title: names[i], html: html, unread: unread, created: made[i].toISOString(), modified: changed[i].toISOString() }))
     }
   }
   return 'done'
@@ -193,7 +196,7 @@ export async function keepPicture(data: string): Promise<string | null> {
   return `haligtree://assets/${name}`
 }
 
-type NotesBrought = { made: string[]; byFolder: Map<string, string[]>; already: number; locked: number; empty: number; pictures: number; missing: number; stopped: boolean; denied: boolean }
+type NotesBrought = { made: string[]; byFolder: Map<string, string[]>; already: number; locked: number; empty: number; pictures: number; missing: number; /** The names of those Notes would not give, or that could not be kept: not made, so the next import tries them again. */ unread: string[]; stopped: boolean; denied: boolean; /** Notes stopped answering part way. */ failed: boolean }
 
 /**
  * The chosen folders' notes as notes, each filed in its folder by the caller (index.ts), dated as Notes has them. A note brought in before (by its id in Notes) is
@@ -201,14 +204,15 @@ type NotesBrought = { made: string[]; byFolder: Map<string, string[]>; already: 
  */
 export async function bringAppleNotes(reader: NotesReader, folders: NotesFolder[], signal: AbortSignal, told: (done: number, total: number) => void): Promise<NotesBrought> {
   const total = folders.reduce((sum, one) => sum + one.count, 0)
-  const got: NotesBrought = { made: [], byFolder: new Map(), already: 0, locked: 0, empty: 0, pictures: 0, missing: 0, stopped: false, denied: false }
+  const got: NotesBrought = { made: [], byFolder: new Map(), already: 0, locked: 0, empty: 0, pictures: 0, missing: 0, unread: [], stopped: false, denied: false, failed: false }
   let seen = 0
   told(0, total)
-  const ended = await reader.read(folders.map((one) => one.id), async (note) => {
-    told(++seen, total)
+  const bring = async (note: NotesNote): Promise<void> => {
     if (note.locked) return void (got.locked += 1)
     const source = `apple-notes:${note.id}`
     if (alreadyImported(source)) return void (got.already += 1)
+    // No note of its name with nothing in it: that one was then “already here” for good (22 Dec).
+    if (note.unread) return void got.unread.push(note.title.trim() || 'Untitled')
     const stored = new Map<string, string>()
     for (const data of dataPictures(note.html)) {
       const url = await keepPicture(data)
@@ -223,8 +227,16 @@ export async function bringAppleNotes(reader: NotesReader, folders: NotesFolder[
     const id = importedNote({ title, markdown, source, at: made, edited: changed, private: looksPrivate(title) })
     got.made.push(id)
     ;(got.byFolder.get(note.folder) ?? got.byFolder.set(note.folder, []).get(note.folder)!).push(id)
+  }
+  const ended = await reader.read(folders.map((one) => one.id), async (note) => {
+    told(++seen, total)
+    await bring(note).catch((error) => {
+      console.error('apple notes: a note could not be kept', error)
+      got.unread.push(note.title.trim() || 'Untitled')
+    })
   }, signal)
   got.stopped = ended === 'stopped'
   got.denied = ended === 'denied'
+  got.failed = ended === 'failed'
   return got
 }

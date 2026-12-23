@@ -45,7 +45,7 @@ import { ActionRow, Island, Prop, Props, Rolling, Tip, Typed, ask, refuse, showT
 import { Term } from './term'
 import { openGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
-import { age, ago, dayMonth, heldFor, num, plural } from '../../../../main/dates'
+import { age, ago, dayjs, dayMonth, daysAgo, heldFor, num, plural } from '../../../../main/dates'
 import { MenuButton } from './collection-header'
 import { call } from '@/lib/haligtree'
 import { readAgain, useSameWords } from '@/lib/same-words'
@@ -304,9 +304,9 @@ export const comesBack = (item: KeptNote, on = true): string | null => {
   if (item.private) return 'private, so it never comes back'
   // Off for the whole book: said once, under the tabs (QuestionsSaid), never on every row.
   if (!on) return null
-  const next = item.backAt ? new Date(new Date(item.backAt).getTime() + 14 * 86_400_000) : null
+  const next = item.backAt ? dayjs(item.backAt).add(14, 'day') : null
   // Any day is the usual way, and not said: "can come back any day" stood on every row of the list (22 Dec).
-  return next && next.getTime() > Date.now() ? `can come back from ${dayMonth(next.toISOString())}` : null
+  return next && next.valueOf() > Date.now() ? `can come back from ${dayMonth(next.toISOString())}` : null
 }
 
 /**
@@ -553,7 +553,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
             exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease: EASE }}>
             <div data-write-box data-question-answer-box className={`mt-3 flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
               <span className={WRITE_LABEL}>Answer</span>
-              <PlainField key={item.id} line value={item.answer ?? ''} label="Answer" placeholder="What you concluded, in a line" className="text-reading text-foreground"
+              <PlainField key={item.id} line writes={{ table: 'captures', id: item.id }} value={item.answer ?? ''} label="Answer" placeholder="What you concluded, in a line" className="text-reading text-foreground"
                 onSave={(typed) => {
                   const line = typed.replace(/\s+/g, ' ').trim()
                   if (line !== (item.answer ?? '')) void haligtree.saveItem(item.id, { answer: line || null }).then(() => chime('noted'))
@@ -901,7 +901,7 @@ export function StillWondering({ onOpen, className = '' }: { onOpen: (type: stri
   const oldest = open.reduce<KeptNote | null>((first, one) => (!first || one.createdAt < first.createdAt ? one : first), null)
   // Today's, still: the same one all day. A week on from the last: the oldest now.
   const shownToday = record?.day === today() ? open.find((one) => one.id === record!.id) : undefined
-  const due = !record || Date.now() - new Date(`${record.day}T00:00`).getTime() >= WEEK_MS
+  const due = !record || daysAgo(record.day) >= 7
   const back = shownToday ?? (due ? oldest : null)
   if (!back || (shownToday && record?.gone)) return null
   if (!shownToday) {

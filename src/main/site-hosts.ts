@@ -160,3 +160,42 @@ export function hoursEnd(hours: Hours | undefined, now: Date): number | null {
   if (today && minutes >= from) return ends(1)
   return yesterday && minutes < to ? ends(0) : null
 }
+
+type BrowserKind = 'safari' | 'chromium'
+/**
+ * The browsers whose address can be read, by their bundle id, with how to ask
+ * each. Every test build of a browser speaks its browser's AppleScript. A
+ * Chrome web app (com.google.Chrome.app.*) has no AppleScript of its own, so
+ * it cannot be read and is left out.
+ */
+export const BROWSERS: Record<string, { name: string; kind: BrowserKind }> = {
+  'com.apple.Safari': { name: 'Safari', kind: 'safari' },
+  'com.apple.SafariTechnologyPreview': { name: 'Safari Technology Preview', kind: 'safari' },
+  // Orion (Kagi) answers as Safari does.
+  'com.kagi.kagimacOS': { name: 'Orion', kind: 'safari' },
+  'com.google.Chrome': { name: 'Google Chrome', kind: 'chromium' },
+  'com.google.Chrome.beta': { name: 'Google Chrome Beta', kind: 'chromium' },
+  'com.google.Chrome.dev': { name: 'Google Chrome Dev', kind: 'chromium' },
+  'com.google.Chrome.canary': { name: 'Google Chrome Canary', kind: 'chromium' },
+  'company.thebrowser.Browser': { name: 'Arc', kind: 'chromium' },
+  // Dia, Arc's makers' newer browser: asked the same way; if it does not answer, it is simply not blocked.
+  'company.thebrowser.dia': { name: 'Dia', kind: 'chromium' },
+  'com.brave.Browser': { name: 'Brave', kind: 'chromium' },
+  'com.brave.Browser.beta': { name: 'Brave Beta', kind: 'chromium' },
+  'com.brave.Browser.nightly': { name: 'Brave Nightly', kind: 'chromium' },
+  'com.microsoft.edgemac': { name: 'Microsoft Edge', kind: 'chromium' },
+  'com.microsoft.edgemac.Beta': { name: 'Microsoft Edge Beta', kind: 'chromium' },
+  'com.microsoft.edgemac.Dev': { name: 'Microsoft Edge Dev', kind: 'chromium' },
+  'com.microsoft.edgemac.Canary': { name: 'Microsoft Edge Canary', kind: 'chromium' },
+  'com.vivaldi.Vivaldi': { name: 'Vivaldi', kind: 'chromium' },
+  'com.vivaldi.Vivaldi.snapshot': { name: 'Vivaldi Snapshot', kind: 'chromium' },
+  'com.operasoftware.Opera': { name: 'Opera', kind: 'chromium' },
+  'com.operasoftware.OperaGX': { name: 'Opera GX', kind: 'chromium' },
+  'org.chromium.Chromium': { name: 'Chromium', kind: 'chromium' }
+}
+/** The browsers in words, for Settings: each once, its test builds with it ("Safari, Orion, Chrome, Arc … and Chromium"). */
+export const browsersSaid = (): string => {
+  const names = Object.values(BROWSERS).map((one) => one.name)
+  const own = names.filter((name) => !names.some((other) => name.startsWith(`${other} `))).map((name) => name.replace(/^(?:Google|Microsoft) /, ''))
+  return `${own.slice(0, -1).join(', ')} and ${own.at(-1)}`
+}

@@ -332,6 +332,20 @@ try {
   // depending on whether the capture is a task or a note"): projects and folders together, each row saying which it is.
   const rowKinds = await page.evaluate(() => [...document.querySelectorAll('.tiptap-slash-menu button')].map((one) => one.textContent ?? ''))
   check('the list of places holds projects and folders together, each row saying “Project” or “Folder”', rowKinds.some((one) => /· Project/.test(one)) && rowKinds.some((one) => /· Folder/.test(one)), JSON.stringify(rowKinds))
+  // A new folder from “>” that cannot be made says why, where the press did nothing at all (22 Dec).
+  await electron.evaluate(({ ipcMain }) => {
+    globalThis.__makeFolder = ipcMain._invokeHandlers.get('haligtree:folders:make')
+    ipcMain.removeHandler('haligtree:folders:make')
+    ipcMain.handle('haligtree:folders:make', () => { throw new Error('SQLITE_FULL: database or disk is full') })
+  })
+  await page.keyboard.type('postoffice', { delay: 30 }); await page.waitForTimeout(500)
+  await page.locator('.tiptap-slash-menu button', { hasText: 'New folder' }).first().click()
+  const notMade = await page.waitForFunction(() => [...document.querySelectorAll('[role="status"]')].map((one) => one.textContent ?? '').find((one) => /did not go through/.test(one)), null, { timeout: 5000 }).then((one) => one.jsonValue(), () => null)
+  check('“New folder” from “>” that fails says why', /your disk is full/.test(notMade ?? ''), String(notMade))
+  await electron.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('haligtree:folders:make')
+    ipcMain.handle('haligtree:folders:make', globalThis.__makeFolder)
+  })
   await page.keyboard.press('Escape'); await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
   // "/quote" on the empty line under a thought quotes that line only (the owner, 13 Dec: "why????, i wasnt on that line",
   // the whole note had gone into the quote), typed as the owner typed it: a tag, words, a new line, then the menu.
@@ -542,6 +556,8 @@ try {
     const filed = (await v('tasks')).find((one) => one.title.includes(THOUGHT))
     check('…and it is a task in that project', filed?.projectId === project.id, JSON.stringify(filed ? { title: filed.title, projectId: filed.projectId } : null))
   }
+  // The one failure staged above (“New folder” from “>”) is the walk's own doing.
+  c.errors.splice(0, c.errors.length, ...c.errors.filter((one) => !/folders:make.*SQLITE_FULL/.test(one)))
   check('no page errors', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()

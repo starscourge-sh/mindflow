@@ -1,6 +1,7 @@
 import { BLANK } from "@/lib/blanks"
 import { Marquee } from "@/components/haligtree/marquee"
 import { openReader } from "@/lib/reader-here"
+import { useReadPages } from "@/lib/pages-read"
 import { markOpened } from '@/lib/media-opened'
 import { useReaderInMenu } from '@/lib/menu-readers'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -977,6 +978,19 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     holdPlace.current = false
     void call("pdf:read", src, page, doc.numPages)
   }, [doc, src, page])
+  // The pages read: the one on show and those beside it (two pages, or short ones in a narrow pane), each when half of
+  // it, or of the window, is in sight.
+  useReadPages(src, doc ? String(page) : "", () => {
+    const box = scroller.current
+    const sheet = box?.querySelector<HTMLElement>(`.pdf-page[data-page="${page}"]`)
+    if (!placed.current || !box || !sheet || box.clientHeight < 50) return []
+    const frame = box.getBoundingClientRect()
+    return [sheet.previousElementSibling, sheet, sheet.nextElementSibling].flatMap((one) => {
+      if (!(one instanceof HTMLElement) || !one.dataset.page) return []
+      const at = one.getBoundingClientRect()
+      return Math.min(at.bottom, frame.bottom) - Math.max(at.top, frame.top) >= Math.min(at.height, frame.height) / 2 ? [Number(one.dataset.page)] : []
+    })
+  })
 
   // The ribbon (ribbon.tsx): laid by hand, it wins over the page kept as you read.
   const [ribbon, setRibbon] = useState<RibbonPlace | null>(null)

@@ -17,6 +17,10 @@ import { Command, CommandList } from "@/components/ui/command"
 import { type TagPick } from "@/lib/tag-picks"
 import { hoverNote } from "@/components/haligtree/note-preview"
 import { Kbd } from "@/components/haligtree/ui"
+import { ShowMore, useShowMore } from "@/components/haligtree/show-more"
+
+/** Rows drawn before “Show more”: a long note has a thousand lines to link to. */
+const FEW = 60
 
 /** A code like `H-85` typed: the rows say theirs, so it can be told which matched. */
 const typingCode = (query = ""): boolean => /^[a-z]{1,3}-\d/i.test(query.trim())
@@ -37,6 +41,9 @@ export const NoteList = forwardRef<SuggestionListHandle, Pick<SuggestionProps<No
       revealRow(selectedRef.current)
     }, [selected])
     useEffect(() => setSelected(0), [items])
+    const open = useShowMore(items, FEW, items)
+    // The arrows walk the whole list: a row past the fold comes out as they reach it.
+    const shown = selected < open.shown.length ? open.shown : items.slice(0, selected + 1)
 
     useImperativeHandle(ref, () => ({
       onKeyDown: ({ event }) => {
@@ -73,7 +80,7 @@ export const NoteList = forwardRef<SuggestionListHandle, Pick<SuggestionProps<No
               <span data-ask-how className="text-xs font-normal text-muted-foreground">{stepIn ? <>Type to search · <Kbd>⇥</Kbd> one part</> : "Type to search"}</span>
             </div>
           ) : null}
-          {items.map((item, index) => (
+          {shown.map((item, index) => (
             <Fragment key={`${item.id}#${item.heading ?? ""}#${item.blockIndex ?? ""}#${item.makeKind ?? ""}`}>
               {item.group && item.group !== items[index - 1]?.group ? <div className="tiptap-slash-menu-group">{item.group}</div> : null}
               <button
@@ -100,6 +107,7 @@ export const NoteList = forwardRef<SuggestionListHandle, Pick<SuggestionProps<No
               </button>
             </Fragment>
           ))}
+          <ShowMore total={items.length} shown={shown.length} few={FEW} onMore={open.onMore} onFewer={open.onFewer} />
         </div>
       </div>
     )

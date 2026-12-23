@@ -22,3 +22,10 @@ test('nothing the app keeps for itself, no address and no sentence is offered to
     { _card: { none: 'offline' }, _width: 'narrow', url: 'https://b.org', title: 'Pale Blue Dot', ask: 'Still true?', back: '2027-01-02', call: 'The cake', 'The call': 'Tell them on Friday.', Source: 'https://b.org/2', Pages: 300 }
   ]), ['By Pages'])
 })
+
+test('a reader whose notes hold fifteen properties can sort by every one of them, the last too (22 Dec: only twelve were offered)', () => {
+  const note = (n: number): Record<string, unknown> => Object.fromEntries(Array.from({ length: 15 }, (_, at) => [`p${String(at + 1).padStart(2, '0')}`, at + n]))
+  const offered = said([note(1), note(2)])
+  assert.equal(offered.length, 15)
+  assert.equal(offered.at(-1), 'By P15')
+})

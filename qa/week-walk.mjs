@@ -1060,7 +1060,7 @@ try {
     // Its figures roll up to their value as they come into sight: read once the whole has stopped.
     const exits = () => h.evaluate(() => {
       const chart = document.querySelector('[data-chart="exits"]')
-      const whole = chart?.parentElement?.innerText.match(/Captures made in \d{4}[^\d]*([\d,]+)/)?.[1]
+      const whole = chart?.parentElement?.innerText.match(/Everything caught in \d{4}[^\d]*([\d,]+)/)?.[1]
       return { parts: [...(chart?.querySelectorAll('p strong') ?? [])].map((one) => Number(one.textContent.replace(/,/g, ''))), whole: Number((whole ?? '').replace(/,/g, '')) }
     })
     let split = await exits()

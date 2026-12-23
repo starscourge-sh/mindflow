@@ -114,7 +114,8 @@ export function registerPdfHighlights(): void {
   ipcMain.handle('haligtree:pdf:unhighlight', (_event, id: unknown) => db.prepare('delete from pdf_highlights where id = ?').run(String(id)).changes > 0)
   // Where each PDF was last read: its page, how many it has, and when, so it opens where you left it.
   db.exec('create table if not exists pdf_reading (src text primary key, page integer not null, pages integer not null, read_at text not null)')
-  db.exec('create table if not exists pdf_days (src text not null, day text not null, furthest integer not null, primary key (src, day))')
+  // The pages read, each on the first day it was (lib/pages-read.ts says when a page is read): for your pace (pace.ts) and for how many pages you read.
+  db.exec(PDF_PAGES)
   // An EPUB's place, exactly: the CFI of the first words on screen (its `page` is the book's counted page, for progress).
   if (!(db.prepare('pragma table_info(pdf_reading)').all() as { name: string }[]).some((one) => one.name === 'cfi')) db.exec('alter table pdf_reading add column cfi text')
   // The furthest page read, kept here and never lowered by reading: "You read on to p. 3, past your ribbon" offers it.
@@ -128,12 +129,18 @@ export function registerPdfHighlights(): void {
     const at = Math.min(page as number, pages as number)
     db.prepare('insert into pdf_reading (src, page, pages, read_at, cfi, furthest) values (?, ?, ?, ?, ?, ?) on conflict (src) do update set page = excluded.page, pages = excluded.pages, read_at = excluded.read_at, cfi = excluded.cfi, furthest = max(excluded.page, coalesce(furthest, page))')
       .run(src, at, pages as number, new Date().toISOString(), typeof cfi === 'string' && cfi ? cfi : null, at)
-    // The furthest page each day, for your pace (pace.ts).
-    db.prepare('insert into pdf_days (src, day, furthest) values (?, ?, ?) on conflict (src, day) do update set furthest = max(furthest, excluded.furthest)').run(src, localDay(), Math.min(page as number, pages as number))
     // The Books page reads its shelf again (once a second at most, reading-shelf.ts): its "Last read" and "Continue at
     // p." said the day and page from before a book was read until something else in the book was written.
     for (const tell of whenPlaceKept) tell()
     return true
+  })
+  ipcMain.handle('haligtree:pdf:pages', (_event, src: unknown, pages: unknown) => {
+    if (typeof src !== 'string' || !Array.isArray(pages)) return false
+    const read = db.prepare('insert or ignore into pdf_pages (src, page, day) values (?, ?, ?)')
+    const fresh = pages.filter((page) => Number.isInteger(page) && page >= 1 && read.run(src, page as number, localDay()).changes > 0)
+    // The shelf's pace is worked out from these, so it is read again.
+    if (fresh.length) for (const tell of whenPlaceKept) tell()
+    return fresh.length > 0
   })
   // The ribbon laid in a book by hand: where you mean to come back to, which wins over the page kept as you read.
   // A PDF's by its page; an article's (src its link, page 0) by its paragraph, counted from the top, and that
@@ -279,7 +286,7 @@ export async function libraryRows(): Promise<LibraryRow[]> {
     try { return file ? statSync(join(assetsDir(), file)).size : null } catch { return null }
   }
   const days = new Map<string, Day[]>()
-  for (const one of db.prepare('select src, day, furthest from pdf_days').all() as (Day & { src: string })[]) (days.get(one.src) ?? days.set(one.src, []).get(one.src)!).push(one)
+  for (const one of db.prepare('select src, day, count(*) as pages, min(page) as "from" from pdf_pages group by src, day').all() as (Day & { src: string })[]) (days.get(one.src) ?? days.set(one.src, []).get(one.src)!).push(one)
   const ribbons = new Map((db.prepare('select src, page from ribbons where slot = 0 and page > 0').all() as { src: string; page: number }[]).map((one) => [one.src, one.page]))
   const covers = new Map((db.prepare('select src, author, pages from pdf_covers').all() as { src: string; author: string; pages: number | null }[]).map((one) => [one.src, one]))
   return pdfs.map((one) => {
@@ -294,6 +301,10 @@ export async function libraryRows(): Promise<LibraryRow[]> {
 export const libraryCount = async (): Promise<number> => (await ask('pdfs', [bookStamp()])).length
 
 const whenPlaceKept: (() => void)[] = []
+export const PDF_PAGES = 'create table if not exists pdf_pages (src text not null, page integer not null, day text not null, primary key (src, page)) without rowid'
+/** A book read from its first page to this one by a day, for the sandbox's own: a page read before that day keeps its day. */
+export const readUpTo = (src: string, page: number, day: string): void =>
+  void database().prepare('insert or ignore into pdf_pages (src, page, day) with recursive read(page) as (select 1 union all select page + 1 from read where page < ?) select ?, page, ? from read').run(page, src, day)
 /** Told each time a book's place is kept as it is read. */
 export const onPlaceKept = (tell: () => void): void => void whenPlaceKept.push(tell)
 

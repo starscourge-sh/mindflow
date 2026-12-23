@@ -122,6 +122,13 @@ try {
   await shot('import-missing')
   await h.keyboard.press('Escape')
   check('Esc puts it away', await waitFor(() => h.evaluate(() => !document.querySelector('[data-import-done]'))))
+  // “Send files to Haligtree” in Finder, on three: one with words, one empty, one gone since. One came in, so one is said.
+  writeFileSync(join(vault, 'Packing list.md'), '# Packing list\n\nTickets, charger, a book.\n')
+  writeFileSync(join(vault, 'Empty page.md'), '')
+  await electron.evaluate((_, paths) => globalThis.servicesSendFiles(paths), ['Packing list.md', 'Empty page.md', 'Gone page.md'].map((name) => join(vault, name)).join('\n'))
+  let fromFinder
+  await waitFor(async () => (fromFinder = await electron.evaluate(() => globalThis.servicesSaid ?? null)))
+  check('files sent from Finder: only the one that came in is counted', fromFinder === 'A file from Finder', String(fromFinder))
   await c.theme('dark')
   await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:import-done', { detail: { from: 'Engineering Codex', made: 1240, inbox: 1240, pictures: 212, files: 14, links: 3020, missing: [{ link: 'x', title: 'Diagram', names: ['missing.png'] }], notes: ['18 were already here, from an earlier import, and were left as they were.'] } })))
   await h.waitForTimeout(700)

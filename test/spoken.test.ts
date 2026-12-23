@@ -30,3 +30,9 @@ test('words spoken in front of a word stand apart from it, and before a mark or 
   assert.equal(spokenGap('nobody missed a beat', ''), '')
   assert.equal(spokenGap('', 'One page'), '')
 })
+
+test('a sentence said in French or Russian starts with its capital, and one going on does not (22 Dec)', () => {
+  assert.equal(spoken('école fermée. à demain'), 'École fermée. À demain')
+  assert.equal(spoken('привет', 'Дом. '), 'Привет')
+  assert.equal(spoken('Élan', 'un'), ' élan')
+})

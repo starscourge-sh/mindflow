@@ -6,7 +6,7 @@ import { inkShade } from '@/lib/heat-days'
 import { Later, N, Section } from './stats-view'
 import { ActivityHeatmap } from './activity-heatmap'
 import { DotRule, SQUARE } from './time-dots'
-import { dayMonth, dayjs, num, plural } from '../../../../main/dates'
+import { dayMonth, dayjs, num, plural, startOfDay } from '../../../../main/dates'
 
 /** What `study:stats` hands back (haligtree.ts). */
 type Studied = { streak: { current: number; longest: number; /** Rest days in hand: one for each week in a row, three at most. */ banked?: number }; average: number; month: { day: string; reviews: number }[]; year: Record<string, number>; checked: number; recalled: number; due: number[]; known: number; cards: number; seconds: number | null; days: { reviewed: number; of: number }
@@ -151,7 +151,7 @@ function StudyCards({ studied }: { studied: Studied }): React.JSX.Element {
         <MonoCard name="due" title="Cards coming due" value={coming} unit="in two weeks" chips={<Chip>{`${num(studied.due[0])} today`}</Chip>}
           hovered={onDue} point={`${plural(studied.due[0], 'card is', 'cards are')} due today.`} enough={dueDays >= DRAW_DAYS}
           sparse={!coming ? 'Nothing falls due in the next two weeks.' : dueDays === 1 && studied.due[0] ? `${coming === 1 ? 'It is' : 'All are'} due today.` : `Due on ${plural(dueDays, 'day', 'days')} in the next two weeks.`}>
-          <PillBars values={studied.due} say={(at) => `${plural(studied.due[at], 'card', 'cards')} due ${at === 0 ? 'today' : at === 1 ? 'tomorrow' : dayMonth(new Date(Date.now() + at * 86400000))}`} onHover={sayDue} className="h-16" />
+          <PillBars values={studied.due} say={(at) => `${plural(studied.due[at], 'card', 'cards')} due ${at === 0 ? 'today' : at === 1 ? 'tomorrow' : dayMonth(startOfDay(at))}`} onHover={sayDue} className="h-16" />
           <Ends left="today" right="in two weeks" />
         </MonoCard>
       </div>

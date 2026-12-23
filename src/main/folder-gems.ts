@@ -6,12 +6,13 @@ import { caps, shaped } from './understand'
 import { kindOf, saidBy } from './import'
 import { cut } from './clip'
 import { LIST } from './folders'
-import { gemPieces, ownLines, whyNot } from './gem-worth'
+import { bestInTurns, gemPieces, ownLines, whyNot } from './gem-worth'
 import { noteTags } from './book-tags'
 import { LEARN_TAG } from './name'
 import { mentionsIn } from './links-in'
 import { plain } from './card-words'
 import { withoutTags } from './tag-words'
+import { OWN_NOTE, ownWords } from './kept-things'
 
 /**
  * What a folder offers out of its own notes, as the plan's 19 Nov sections ask (plan-folders-kinds-groups.md):
@@ -77,6 +78,9 @@ export function linesOf(body: string | null): { lines: string[]; marked: string[
 
 /** At most this many lines offered at once: the best few, never a list to wade through. */
 const MOST = 3
+/** What each line was rated, kept while the app runs: a folder looked at again is never read again from its top. */
+const rated = new Map<string, number>()
+const JUDGE = 'You judge lines from someone\'s notes for a commonplace book. For each line, rate from 1 to 5: would a thoughtful reader copy it into a commonplace book and still understand it read cold months later, with no other notes? 5: a striking idea, insight, definition, image or someone\'s words, complete on its own. 1: a note about the note itself (where it came from, what a folder or file holds), how software or an app works, a line explaining how a notes app works (pages, links, folders, cards, review), a thing to do, a bug or a complaint about software, a meeting transcript, a link, code, a heading, a fragment, or a line that leans on words that are not there ("it", "this", "one"). Be strict: most lines in notes are 1 or 2.'
 /** The same line however it was marked or spaced, for "already kept or let go". */
 const keyOf = (line: string): string => line.toLowerCase().replace(/[“”"'’]/g, '').replace(/\s+/g, ' ').trim()
 
@@ -102,7 +106,7 @@ export function registerFolderGems(): void {
       union all select prompt, null from nuggets where tier = 'card' and binned_at is null`).all() as { title: string | null; passage: string | null }[]
     for (const gem of gems) for (const said of [gem.title, gem.passage]) if (said) seen.add(keyOf(said))
     const notes = [
-      ...(db.prepare("select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status != 'discarded' and archived_at is null and kind not in ('quote', 'passage')").all(folder) as (Omit<GemIdea, 'line'> & { body: string | null })[])
+      ...(db.prepare(`select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status != 'discarded' and archived_at is null and ${OWN_NOTE}`).all(folder) as (Omit<GemIdea, 'line'> & { body: string | null })[])
     ]
     const all: GemIdea[] = []
     const ruled: GemIdea[] = []
@@ -135,19 +139,22 @@ export function registerFolderGems(): void {
     const { all, ruled } = candidates(folder)
     const have = process.env.HALIGTREE_QA_CAPS === 'ai' ? 'available' : (await caps()).ai
     if (have !== 'available' || !all.length) return { by: 'rules', lines: ruled.slice(0, MOST), offered }
-    const asked = all.slice(0, 60)
     // Every line rated, not picked: only those rated 4 or 5 are shown, the best first, so a folder with nothing worth
-    // keeping shows nothing.
-    const said = await shaped<{ ratings: number[] }>(
-      'You judge lines from someone\'s notes for a commonplace book. For each line, rate from 1 to 5: would a thoughtful reader copy it into a commonplace book and still understand it read cold months later, with no other notes? 5: a striking idea, insight, definition, image or someone\'s words, complete on its own. 1: a note about the note itself (where it came from, what a folder or file holds), how software or an app works, a line explaining how a notes app works (pages, links, folders, cards, review), a thing to do, a bug or a complaint about software, a meeting transcript, a link, code, a heading, a fragment, or a line that leans on words that are not there ("it", "this", "one"). Be strict: most lines in notes are 1 or 2.',
-      asked.map((idea, at) => `${at + 1}. ${idea.line}`).join('\n'),
-      { type: 'object', properties: [{ name: 'ratings', type: 'array', min: asked.length, max: asked.length, description: 'One rating from 1 to 5 for each line, in the order given', items: { type: 'int', min: 1, max: 5 } }] },
-      // The stand-in rates what the rules pick a 5 and the rest a 1, so a test sees the same lines either way.
-      () => ({ ratings: asked.map((idea) => (ruled.includes(idea) ? 5 : 1)) })
-    )
-    if ('error' in said || !Array.isArray(said.ratings)) return { by: 'rules', lines: ruled.slice(0, MOST), offered }
-    const rated = asked.map((idea, at) => ({ idea, score: Number(said.ratings[at]) || 0 })).filter((one) => one.score >= 4)
-    return { by: 'ai', lines: rated.sort((a, b) => b.score - a.score).slice(0, MOST).map((one) => one.idea), offered }
+    // keeping shows nothing. What the person marked and someone's words are read first, then the rest in their order.
+    const first = new Set(ruled)
+    const byLine = new Map([...ruled, ...all.filter((idea) => !first.has(idea))].map((idea) => [idea.line, idea]))
+    const best = await bestInTurns([...byLine.keys()], rated, async (turn) => {
+      const said = await shaped<{ ratings: number[] }>(
+        JUDGE,
+        turn.map((line, at) => `${at + 1}. ${line}`).join('\n'),
+        { type: 'object', properties: [{ name: 'ratings', type: 'array', min: turn.length, max: turn.length, description: 'One rating from 1 to 5 for each line, in the order given', items: { type: 'int', min: 1, max: 5 } }] },
+        // The stand-in rates what the rules pick a 5 and the rest a 1, so a test sees the same lines either way.
+        () => ({ ratings: turn.map((line) => (first.has(byLine.get(line)!) ? 5 : 1)) })
+      )
+      return 'error' in said || !Array.isArray(said.ratings) ? null : said.ratings
+    }, MOST)
+    if (!best) return { by: 'rules', lines: ruled.slice(0, MOST), offered }
+    return { by: 'ai', lines: best.map((line) => byLine.get(line)!), offered }
   })
   // The folder's line answered: never shown again for it.
   handle('folders:gems-offered', (folder: string) => {
@@ -214,7 +221,7 @@ export function registerFolderGems(): void {
       if (!note) return []
       const { body, named, ...row } = note
       // Its own words, signed with the name you gave it (a term's meaning, signed with the term); a quote or a passage is its words already.
-      const words = row.kind !== 'quote' && row.kind !== 'passage' ? cut(plain(readBody(body)).replace(/\n{2,}/g, '\n').trim(), 400) : ''
+      const words = ownWords(row.kind) ? cut(plain(readBody(body)).replace(/\n{2,}/g, '\n').trim(), 400) : ''
       return [{ type: 'capture', ...row, label: words || row.label, medium: words && named ? row.label : row.medium }]
     })
     const kept = (db.prepare('select id, body from glosses where item_id = ? order by created_at').all(question.id) as { id: string; body: string }[]).filter((one) => !only || one.id === only)

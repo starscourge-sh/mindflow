@@ -12,7 +12,8 @@ import { gotDone, placed, taskName } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { Button } from '@/components/ui/button'
 import { CloseBeside, Kbd, Tags, Tip, listEnd, toast, WRITE_BOX, writeHere } from './ui'
-import { PlainField } from './presets'
+import { PlainField, type PlainHandle } from './presets'
+import { tellTyped } from '@/lib/same-words'
 import { carried, shiftTo } from './tasks-view'
 import { ClosingRows, useClosing, useSheetRows } from './closing-rows'
 import { Sticker } from './home-brief'
@@ -297,10 +298,12 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   }
   // The line handed to today's page already (↵, “Close the day”, Esc or ×), so its going adds it no second time.
   const handed = useRef(false)
+  const lineField = useRef<PlainHandle>(null)
   const keepLine = async (): Promise<void> => {
     const text = line.trim()
     if (!text || handed.current) return
     handed.current = true
+    tellTyped('day', today, lineField.current?.typed() ?? '')
     await addToPage(text)
     chime('noted')
     setLineKept(true)
@@ -326,6 +329,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     const sent = Object.values(chosen).filter((one) => one === 'tomorrow').length
     const closing = [`Closed at ${clock(dayjs())}`, sent ? `${num(sent)} carried` : '', frog ? `one big thing for ${dayjs(tomorrow).format('dddd')}` : ''].filter(Boolean).join(' · ')
     // The day's page keeps the line typed and the closing line, in one write.
+    if (!handed.current) tellTyped('day', today, lineField.current?.typed() ?? '')
     void addToPage(...[!lineKept && !handed.current && line.trim() ? line.trim() : '', closing].filter(Boolean))
     handed.current = true
     if (!lineKept && line.trim()) setLineKept(true)
@@ -527,7 +531,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
               // The Journal's one place to write (WRITE_BOX), as the Day's page this line goes to: a ruled line was another kind
               // of input. ↵ keeps it, never the ↵ that picks a word in a Japanese or Chinese input (the editor waits for it).
               <div data-write-box data-close-field="line" className={`flex items-center gap-2 ${WRITE_BOX}`} onMouseDown={writeHere}>
-                <PlainField line journal vimStart="insert" value={line} onChange={setLine} placeholder="What today was, in a line" label="One line for today's page" className="min-w-0 flex-1 text-foreground"
+                <PlainField handle={lineField} line journal vimStart="insert" value={line} onChange={setLine} placeholder="What today was, in a line" label="One line for today's page" className="min-w-0 flex-1 text-foreground"
                   onKey={(event) => void (event.key === 'Enter' && !event.shiftKey && (event.preventDefault(), void keepLine()))} />
                 <Kbd>↵</Kbd>
               </div>

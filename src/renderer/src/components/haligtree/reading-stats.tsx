@@ -1,6 +1,7 @@
 import { useLive } from '@/lib/haligtree'
 import { useReading } from '@/lib/reads-in'
 import { chime } from '@/lib/sound'
+import { ShowMore, useShowMore } from './show-more'
 import { N, Section } from './stats-view'
 import { dayMonth, num, plural } from '../../../../main/dates'
 
@@ -24,11 +25,13 @@ const whyLeft = (one: Read): string => {
 export function ReadingSections({ from }: { from?: string }): React.JSX.Element | null {
   const reads = useLive(() => window.api.haligtree('read:stats', from) as Promise<Reads>, null as Reads | null, [from])
   useReading(!reads)
+  const left = reads?.rows.filter((one) => !one.finished) ?? []
+  const kept = reads?.turned.filter((one) => one.highlights || one.gems || one.cards) ?? []
+  const back = useShowMore(left, 8, from)
+  const turned = useShowMore(kept, 8, from)
   if (!reads) return null
   const since = dayMonth(reads.since)
   const done = reads.rows.filter((one) => one.finished)
-  const left = reads.rows.filter((one) => !one.finished)
-  const kept = reads.turned.filter((one) => one.highlights || one.gems || one.cards)
   const sum = (key: 'highlights' | 'gems' | 'cards'): number => kept.reduce((all, one) => all + one[key], 0)
   const rule = <p data-read-rule className="text-meta text-(--mf-muted-strong)">A read counts as finished when you reached its end and spent at least half its reading time on it, counted while the reader was in front and you scrolled, typed or pointed in the last minute. Counted since {since}.</p>
   return (
@@ -42,7 +45,7 @@ export function ReadingSections({ from }: { from?: string }): React.JSX.Element 
           <div data-pick-up>
             <p className="mb-1 font-semibold text-foreground">Pick back up</p>
             <ul className="flex flex-col">
-              {left.slice(0, 8).map((one) => (
+              {back.shown.map((one) => (
                 <li key={one.href}>
                   <button type="button" data-pick-up-row onClick={() => open(one.href)} className="flex w-full cursor-pointer flex-col items-start rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/60">
                     <span className="max-w-full truncate text-foreground">{one.title}</span>
@@ -51,7 +54,7 @@ export function ReadingSections({ from }: { from?: string }): React.JSX.Element 
                 </li>
               ))}
             </ul>
-            {left.length > 8 && <p className="text-meta text-muted-foreground">And {plural(left.length - 8, 'more')}.</p>}
+            <ShowMore total={left.length} shown={back.shown.length} few={8} onMore={back.onMore} onFewer={back.onFewer} />
           </div>
         )}
       </Section>
@@ -60,7 +63,7 @@ export function ReadingSections({ from }: { from?: string }): React.JSX.Element 
           <>
             <p data-turned-said>From <N>{plural(kept.length, 'article')}</N> you kept <N>{plural(sum('highlights'), 'highlight')}</N>, made <N>{plural(sum('gems'), 'gem')}</N>, and <N>{plural(sum('cards'), 'card')}</N> of them Review asks you.</p>
             <ul data-turned className="flex flex-col">
-              {kept.slice(0, 8).map((one) => (
+              {turned.shown.map((one) => (
                 <li key={one.href}>
                   <button type="button" onClick={() => open(one.href)} className="flex w-full cursor-pointer flex-col items-start rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/60">
                     <span className="max-w-full truncate text-foreground">{one.title}</span>
@@ -69,6 +72,7 @@ export function ReadingSections({ from }: { from?: string }): React.JSX.Element 
                 </li>
               ))}
             </ul>
+            <ShowMore total={kept.length} shown={turned.shown.length} few={8} onMore={turned.onMore} onFewer={turned.onFewer} />
           </>
         ) : <p data-turned-said>{reads.rows.length ? 'Nothing kept yet from what you read: no highlight, gem or card.' : `Nothing read in the reader since ${since}, so nothing kept from it yet.`}</p>}
       </Section>

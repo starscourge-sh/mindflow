@@ -39,3 +39,12 @@ test('a Better BibTeX file comes in as works, then reads right in APA, MLA and C
   assert.equal(note(cited, 'chicago').map((run) => run.text).join(''), 'Mary Shelley, Frankenstein: Or, the Modern Prometheus (Henry Colburn, 1831), 82.')
   assert.ok(note(cited, 'chicago').some((run) => run.italic && run.text.startsWith('Frankenstein')), 'the title is in italics')
 })
+
+test('a paper by twenty-three people, as physics and medicine have them: APA writes the first nineteen, three dots and the last (22 Dec: the last three were left out, the twentieth said to be the last)', () => {
+  const people = Array.from({ length: 23 }, (_, n) => `Author${String.fromCharCode(65 + n)}, Ada`)
+  const paper = { title: 'One Paper', year: '2020', authors: people.join('; ') }
+  const said = entryText(paper, 'apa')
+  assert.ok(said.startsWith('AuthorA, A., AuthorB, A.,') && said.includes('AuthorS, A., . . . AuthorW, A. (2020).'), said)
+  assert.ok(!said.includes('AuthorT') && !said.includes('&'), said)
+  assert.ok(entryText({ ...paper, authors: people.slice(0, 20).join('; ') }, 'apa').includes('AuthorS, A., & AuthorT, A. (2020).'), 'twenty are all named')
+})

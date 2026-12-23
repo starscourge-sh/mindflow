@@ -8,10 +8,11 @@
 //
 //   npx electron-vite build --outDir out-imports
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=out-imports/main/index.js HALIGTREE_QA_AWAY=1 node qa/note-imports.mjs [shots folder]
-import { mkdirSync, mkdtempSync, writeFileSync } from 'fs'
+import { chmodSync, mkdirSync, mkdtempSync, truncateSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { sandbox } from './sandbox-lib.mjs'
+import { paste } from './pasteboard.mjs'
 
 const shots = process.argv[2] ?? process.env.QA_SHOTS ?? mkdtempSync(join(tmpdir(), 'note-imports-shots-'))
 mkdirSync(shots, { recursive: true })
@@ -45,6 +46,12 @@ for (const [folder, count] of [['Daily', 3], ['Projects', 4], ['Archive', 2]]) {
   for (let n = 0; n < count; n++) writeFileSync(join(vault, folder, `${folder} ${n + 1}.md`), `---\ntags: [${folder.toLowerCase()}]\n---\n# ${folder} ${n + 1}\n\nSome words in ${folder} ${n + 1}.\n`)
 }
 writeFileSync(join(vault, 'Top note.md'), 'At the top of the vault.\n')
+// A folder the Mac will not open for the app, and a film of 101 MB (an empty one: it takes no room).
+mkdirSync(join(vault, 'Locked'))
+writeFileSync(join(vault, 'Locked', 'Hidden.md'), 'Not to be read.\n')
+chmodSync(join(vault, 'Locked'), 0o000)
+writeFileSync(join(vault, 'party film.mov'), 'x')
+truncateSync(join(vault, 'party film.mov'), 101 * 1048576)
 writeFileSync(join(root, 'obsidian.json'), JSON.stringify({ vaults: { a: { path: vault, ts: 1, open: true } } }))
 process.env.HALIGTREE_OBSIDIAN_CONFIG = join(root, 'obsidian.json')
 
@@ -228,6 +235,28 @@ try {
   check('a second import brings nothing twice', /Nothing new came in/.test(again) && /49 were already here/.test(again), again.slice(0, 200))
   await h.keyboard.press('Escape')
 
+  // 5b. A note Notes will not give the words of: named, no empty note made of it, and there the next time (22 Dec: it
+  // came in as a title with nothing under it, and was “already here” ever after).
+  const letters = ['To Ada', 'To Mary', 'To Emmy'].map((title, n) => ({ ...note('Letters', n), title, html: `<div><h1>${title}</h1></div><div>Dear friend ${n + 1}.</div>` }))
+  const bringLetters = async (all) => {
+    writeFileSync(notesFile, JSON.stringify({ folders: [...folders, { id: 'folder-Letters', name: 'Letters', notes: all }] }))
+    await h.evaluate(() => void window.api.importFrom('apple-notes'))
+    await h.waitForSelector('[data-import-folders="choose"]', { timeout: 8000 })
+    await h.click('[data-folders-all]')
+    await h.click('[data-import-folder="Letters"]')
+    await h.click('[data-folders-bring]')
+    await h.waitForSelector('[data-import-done]', { timeout: 15000 })
+    await h.waitForTimeout(400)
+    const said = await h.textContent('[data-import-done]')
+    await h.keyboard.press('Escape')
+    await h.waitForTimeout(300)
+    return { said, here: (await articles()).filter((one) => /^To (Ada|Mary|Emmy)$/.test(one.title)).map((one) => one.title).sort().join() }
+  }
+  const partly = await bringLetters([letters[0], { ...letters[1], html: '', unread: true }, letters[2]])
+  check('a note that could not be read is named, and no empty note is made of it', /1 note could not be read out of Notes/.test(partly.said) && partly.said.includes('“To Mary”') && partly.here === 'To Ada,To Emmy', JSON.stringify(partly))
+  const whole = await bringLetters(letters)
+  check('the next import tries it again and brings it in', whole.here === 'To Ada,To Emmy,To Mary', JSON.stringify(whole))
+
   // 6. Stopped part way: what came in stays, filed the same way.
   folders.push({ id: 'folder-Long', name: 'Long', notes: Array.from({ length: 60 }, (_, n) => note('Long', n)) })
   writeFileSync(notesFile, JSON.stringify({ folders }))
@@ -266,7 +295,8 @@ try {
   await h.waitForSelector('[data-import-folders="choose"]', { timeout: 8000 })
   await h.waitForTimeout(400)
   const vaultRows = await h.$$eval('[data-import-folder]', (all) => all.map((one) => one.textContent))
-  check('the vault\'s folders with counts, the top of it first', vaultRows.length === 4 && vaultRows[0].includes('Garden') && vaultRows.some((one) => one.includes('Projects') && one.includes('4 notes')), vaultRows.join(' | '))
+  check('a folder the Mac will not open is in the list, with why, and cannot be chosen', vaultRows.some((one) => /Locked.*Could not be read: your Mac does not let Haligtree open it/.test(one)) && await h.isDisabled('[data-import-folder="Locked"]'), vaultRows.join(' | '))
+  check('the vault\'s folders with counts, the top of it first', vaultRows.length === 5 && vaultRows[0].includes('Garden') && vaultRows.some((one) => one.includes('Projects') && one.includes('4 notes')), vaultRows.join(' | '))
   await h.screenshot({ path: join(shots, 'obsidian-choose.png') })
   // Leave Archive out.
   await h.click('[data-import-folder="Archive"]')
@@ -276,6 +306,7 @@ try {
   await h.waitForTimeout(500)
   const obsidian = await h.textContent('[data-import-done]')
   check('8 notes in, said as kept in folders under “Obsidian”', /8 notes are in/.test(obsidian) && /kept in .*“Obsidian”/.test(obsidian), obsidian.slice(0, 300))
+  check('…and the folder left behind is named with why', /1 folder could not be read.*Locked \(your Mac does not let Haligtree open it\)/.test(obsidian), obsidian.slice(0, 500))
   const keptNow = await folderList()
   const obsidianTop = keptNow.find((one) => one.name === 'Obsidian' && !one.parent)
   // The sandbox's own “Obsidian” folder already holds “Old reading notes”; the import adds to it.
@@ -286,6 +317,34 @@ try {
   const vaultIn = (await h.evaluate(() => window.api.captures.list())).filter((one) => /^(Daily|Projects) \d|^Top note/.test(one.label))
   check('Obsidian writes its 8 notes as notes kept in their folders, and no page of the old kind', (await v('items', 'article')).length === 0 && vaultIn.length === 8 && vaultIn.every((one) => one.status === 'filed'),
     JSON.stringify({ notes: vaultIn.length, statuses: [...new Set(vaultIn.map((one) => one.status))] }))
+  await h.keyboard.press('Escape')
+  // A note copied out of Obsidian that shows a film too big for a note: said as that, never as not found (22 Dec).
+  const filmNote = await h.evaluate(() => window.api.captures.create({ kind: 'note', title: 'The party', body: { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'The party' }] }, { type: 'paragraph' }] } }))
+  await h.evaluate((id) => window.api.openInHome('capture', id), filmNote)
+  await waitFor(() => h.evaluate(() => /The party/.test(document.querySelector('.tiptap.ProseMirror.haligtree-editor')?.textContent ?? '')), 8000)
+  await h.locator('.tiptap.ProseMirror.haligtree-editor p').first().click()
+  await paste(h, '![[party film.mov]]')
+  const film = await waitFor(() => h.evaluate(() => { const said = document.querySelector('.tiptap.ProseMirror.haligtree-editor .tiptap-image-placeholder')?.textContent ?? ''; return /party film/.test(said) ? said : null }), 8000)
+  check('a film too big for a note says so, with its size and the most a note takes', /Too big to keep in a note.*party film\.mov, 101 MB \(100 MB is the most\)/.test(film ?? ''), String(film))
+  // A link to a note left in the vault, pressed: the file will not open, then the whole vault will not. Each is said as
+  // it is, and the first makes no empty page (22 Dec: either was “nothing named this in your book yet”).
+  const pointing = await h.evaluate(() => window.api.captures.create({ kind: 'note', title: 'Two links', body: { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Two links' }] },
+    { type: 'paragraph', content: [{ type: 'noteLink', attrs: { id: '', label: 'Archive 1' } }, { type: 'text', text: ' and ' }, { type: 'noteLink', attrs: { id: '', label: 'Archive 2' } }] }] } }))
+  const press = async (name) => {
+    await h.evaluate((id) => window.api.openInHome('capture', id), pointing)
+    await h.locator('.tiptap.ProseMirror.haligtree-editor .tiptap-note-link', { hasText: name }).first().click()
+  }
+  chmodSync(join(vault, 'Archive', 'Archive 1.md'), 0o000)
+  await press('Archive 1')
+  const refusedFile = await waitFor(() => h.evaluate(() => [...document.querySelectorAll('[role="status"]')].map((one) => one.textContent).find((one) => /did not go through/.test(one ?? '')) ?? null), 8000)
+  check('a vault note that will not open: the link says why, and makes no empty page', /your Mac does not let Haligtree use .*Archive 1\.md/.test(refusedFile ?? '') && !(await articles()).some((one) => one.title === 'Archive 1'), String(refusedFile))
+  chmodSync(vault, 0o000)
+  await press('Archive 2')
+  const refusedVault = await waitFor(() => h.evaluate(() => /A new note:[^.]*\./.exec(document.body.innerText)?.[0] ?? null), 8000)
+  check('a vault that will not open: the new note says so, never “nothing named this”', /could not be read at .*Garden \(your Mac does not let Haligtree open it\)/.test(refusedVault ?? ''), String(refusedVault))
+  chmodSync(vault, 0o755)
+  // The one failure staged above (a file that will not open) is the walk's own doing.
+  c.errors.splice(0, c.errors.length, ...c.errors.filter((one) => !/vault:bring.*EACCES/.test(one)))
   check('no page errors', !c.errors.length, c.errors.join(' | '))
 
   // Dark, for the look.
@@ -301,6 +360,8 @@ try {
   await h.waitForTimeout(400)
   await h.screenshot({ path: join(shots, 'obsidian-choose-dark.png') })
 } finally {
+  chmodSync(vault, 0o755)
+  chmodSync(join(vault, 'Locked'), 0o755)
   await c.close()
 }
 console.log(`${results.filter(Boolean).length}/${results.length} passed; shots in ${shots}`)

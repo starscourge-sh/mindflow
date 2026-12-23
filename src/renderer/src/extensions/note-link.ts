@@ -17,7 +17,7 @@ import { linesIn, nameBlock, BLOCK_TYPES } from "@/extensions/block-ids"
 import { typedOnly } from "@/lib/typed-suggestion"
 import { changedSpan } from "@/lib/text-edit"
 import { iconMarkup } from "@/lib/icon-markup"
-import { nameWithoutTags } from "../../../main/tag-words"
+import { goesOn, nameWithoutTags } from "../../../main/tag-words"
 import { num } from "../../../main/dates"
 import { keepClick } from "@/lib/split"
 import { ghosts, haunt, letGo } from "@/lib/ghosts"
@@ -312,15 +312,12 @@ export async function noteNamed(label: string, findNotes: NoteLinkOptions["findN
   const name = label.trim()
   const make = typeof window !== "undefined" ? window.api?.captures?.create : undefined
   if (!name || !make) return null
-  const found = (await Promise.resolve(findNotes(name)).catch(() => [] as NoteSuggestion[])).find((one) => one.label.trim().toLowerCase() === name.toLowerCase() && !/^(person|work|tag|task):/.test(one.id))
+  // A look that fails is said as itself (ui.tsx `onFail`): taken for “no such note”, it made a second one, empty.
+  const found = (await findNotes(name)).find((one) => one.label.trim().toLowerCase() === name.toLowerCase() && !/^(person|work|tag|task):/.test(one.id))
   if (found || !making) return found ?? null
-  try {
-    // Its name as its first line, so words written under it never rename it.
-    const body = { type: "doc", content: [{ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: name }] }, { type: "paragraph" }] }
-    return { id: await make({ kind: "note", title: name, body }), label: name, kind: "note", made: true }
-  } catch {
-    return null
-  }
+  // Its name as its first line, so words written under it never rename it.
+  const body = { type: "doc", content: [{ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: name }] }, { type: "paragraph" }] }
+  return { id: await make({ kind: "note", title: name, body }), label: name, kind: "note", made: true }
 }
 
 /** A page made by a link that may yet go: no other link is pointed at it meanwhile. */
@@ -331,7 +328,7 @@ const madeWhy = new Map<string, string>()
 export const madeByLink = (id: string): string | null => (unsure(id) ? madeWhy.get(id) ?? null : null)
 
 /** What main found for a link's name in the Obsidian vault (index.ts bringLinked). */
-export type Brought = { found: "brought" | "here"; link: string; title: string; path: string; groups?: string[] } | { found: "several"; paths: string[]; names: string[] } | { found: "none"; vault: boolean; unread: string[] } | { found: "busy" }
+export type Brought = { found: "brought" | "here"; link: string; title: string; path: string; groups?: string[] } | { found: "several"; paths: string[]; names: string[] } | { found: "none"; vault: boolean; /** Each vault that could not be read, and why. */ unread: string[]; /** Found, with no words in it. */ empty?: boolean } | { found: "busy" }
 
 /**
  * The note of this name in the Obsidian vault the book's notes came from (or
@@ -340,7 +337,7 @@ export type Brought = { found: "brought" | "here"; link: string; title: string; 
  */
 export async function bringFromVault(label: string, path?: string): Promise<Brought | null> {
   const ask = typeof window !== "undefined" ? window.api?.haligtree : undefined
-  const brought = ((await ask?.("vault:bring", label, path).catch(() => null)) ?? null) as Brought | null
+  const brought = ((await ask?.("vault:bring", label, path)) ?? null) as Brought | null
   if (brought?.found !== "brought") return brought
   // A note, its link its bare id (every note one kind, 18 Dec).
   const id = brought.link
@@ -404,7 +401,7 @@ async function makeGhost(label: string, findNotes: NoteLinkOptions["findNotes"],
     // Said after "A new note:".
     madeWhy.set(note.id, brought?.found === "busy" ? "an import is under way, so nothing was brought in from your vault yet."
       : brought?.found === "none" && brought.vault
-      ? unread.length ? `your Obsidian vault could not be read at ${unread[0].replace(/^\/Users\/[^/]+/, "~")} (moved or renamed?), so nothing was brought in.` : "nothing named this in your book or your vault yet."
+      ? unread.length ? `your Obsidian vault could not be read at ${unread[0]}, so nothing was brought in.` : brought.empty ? "the note of this name in your vault has no words in it." : "nothing named this in your book or your vault yet."
       : "nothing named this in your book yet.")
   }
   go(note.id)
@@ -761,7 +758,6 @@ export const NoteLink = Node.create<NoteLinkOptions>({
       const headings = note.id ? ((await findHeadings?.(note.id)) ?? []) : headingsOf(editor).map((one) => one.text)
       const found = [...new Set(headings)]
         .filter((heading) => heading.toLowerCase().includes(part))
-        .slice(0, 12)
         .map((heading) => ({ ...note, heading, group: note.label ? `Headings in ${note.label}` : "Headings in this note" }))
       // Then its lines, any one of which a link can land on (block-ids.ts).
       // `#^words` asks for lines only, as Obsidian has it.
@@ -769,7 +765,6 @@ export const NoteLink = Node.create<NoteLinkOptions>({
       const lines = note.id ? ((await linkKinds.lines?.(note.id).catch(() => [])) ?? []) : linesIn(editor.getJSON())
       const rows = lines
         .filter((line) => !line.heading && line.text.toLowerCase().includes(wanted))
-        .slice(0, 12)
         .map((line) => ({ ...note, heading: undefined, block: line.id ?? undefined, blockIndex: line.index, blockText: line.text.slice(0, 80), group: note.label ? `Lines in ${note.label}` : "Lines in this note" }))
       return part.startsWith("^") ? rows : [...found, ...rows]
     }
@@ -787,7 +782,6 @@ export const NoteLink = Node.create<NoteLinkOptions>({
       const rows = lines
         // The title line is the note itself, already the first row.
         .filter((line) => line.text.trim() && !(line.heading && line.text.trim() === note.label.trim()) && line.text.toLowerCase().includes(part))
-        .slice(0, 40)
         .map((line) => ({ ...note, hint: undefined, heading: undefined, block: line.id ?? undefined, blockIndex: line.index, blockText: line.text.slice(0, 120), headingLine: line.heading, group: `Parts of ${note.label}` }))
       return part ? rows : [{ ...note, group: "The whole note" }, ...rows]
     }
@@ -985,7 +979,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
         shouldShow: typedOnly(),
         // Only at the end of a tag being typed: with the caret inside one
         // already written, offering to replace half of it splits it in two.
-        allow: ({ state, range }) => !/[\w-]/.test(state.doc.textBetween(range.to, Math.min(range.to + 1, state.doc.content.size), "", "")),
+        allow: ({ state, range }) => !goesOn(state.doc.textBetween(range.to, Math.min(range.to + 2, state.doc.content.size), "", "")),
         items: async ({ query }) => {
           if (!query) tags = tagSource()
           const word = query.toLowerCase()

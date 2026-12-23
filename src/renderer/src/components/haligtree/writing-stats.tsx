@@ -15,13 +15,13 @@ type Written = {
   notes: { id: string; type: string; title: string; private: boolean; words: number }[]
 }
 
-/** Writing days (any day words were added to a note, a page or the Journal) before Writing has a week to tell of. */
+/** Writing days (any day you typed or spoke words in a note or the Journal) before Writing has a week to tell of. */
 const FEW_DAYS = 3
 
 const NAMED: Record<string, string> = { day: 'Journal', period: 'A week or month page' }
 
 /**
- * Words written: today, this week against the same days of last week, and in
+ * Words you wrote (word-log.ts): today, this week against the same days of last week, and in
  * all; today's notes, each with the words it gained; and a year of writing
  * days, shaded by how much. Said as a record, never a target: no goal, no
  * run to keep. Until a few days of writing are in, one quiet line in its place.
@@ -55,7 +55,7 @@ export function WritingSection({ onOpen }: { onOpen?: (type: string, id: string)
       {/* What a square is, in one line; the key under the squares says which ink is more. */}
       <DotRule>Each square is a day, the bolder the more words you wrote</DotRule>
       <div data-words-year><ActivityHeatmap amount={amount} unit={['word', 'words']} label="Words written each day" weeks={52} /></div>
-      <p className="text-control">Counted as you write: words you add to a note, a gem, a page or a day's page. Words taken out never count against you.</p>
+      <p className="text-control">Words you typed or spoke, in any note, in quick capture or on a page of the Journal. Pasted words, quotes and imports don’t count, and words taken out later never count against you.</p>
     </Section>
   )
 }

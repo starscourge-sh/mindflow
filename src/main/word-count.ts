@@ -1,56 +1,47 @@
+import type { DatabaseSync } from 'node:sqlite'
+
 /**
- * Counting words, and nothing else (no Electron in it): how many a stored
- * body holds, and how many a save gained. Every word of a long note is read
- * for it (about 45 ms for a 4 MB note), so the word log (word-log.ts) asks it
- * of the reading thread (reader.ts) rather than count inside the save, on
- * main's one thread.
+ * Words, and nothing else (no Electron in it): what a word is, and the one record of the words you wrote (`word_days`).
+ * Which words those are is said where they are typed (the editor, extensions/typed-words.ts): only the editor knows a
+ * letter typed from a paste, a quote carried in, an undo or something the app put there. Here they are only kept and
+ * added up, so Stats, the digest, Today's line and a note's Details all read one count.
  */
 
 /** Words a minute, an adult reading prose silently (Brysbaert 2019): every “min read” and “to read” in the app. */
 export const READING_PACE = 238
 
-type Part = { type?: string; text?: string; content?: Part[] }
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu
-const utf8 = new TextDecoder()
-/** A body as its text: text as it is, or the bytes it is kept as (how a save hands its words over, word-log.ts). */
-const textOf = (body: unknown): string => (body instanceof Uint8Array ? utf8.decode(body) : String(body ?? ''))
-
-/** How many words a stored body holds: a document's text, or Markdown as it is. */
-export function wordsIn(body: unknown): number {
-  const raw = textOf(body)
-  if (!raw) return 0
-  let text = raw
-  try {
-    const doc = JSON.parse(raw) as unknown
-    const walk = (node: Part): string => [node.text ?? '', ...(node.content ?? []).map(walk)].join(' ')
-    text = typeof doc === 'string' ? doc : doc && typeof doc === 'object' ? walk(doc as Part) : ''
-  } catch {
-    // Markdown, as it is.
-  }
-  return text.match(WORD)?.length ?? 0
-}
+/** The words of a piece of text, each with where it starts. */
+export const wordsOf = (text: string): { at: number; word: string }[] => [...text.matchAll(WORD)].map((one) => ({ at: one.index, word: one[0] }))
 
 /**
- * The words a save gained, never less than none. The last few wordings keep their count, by their text: the words
- * as they were are the ones the save before counted as they are, so a save counts once.
+ * A row is one note (or one day's, week's or month's page) on one day: how many words you wrote there (`words`), the
+ * words themselves in the order they were typed (`typed`, a space between each), and the time spent at it (`seconds`).
+ * About six letters a word: 1,000 words written every day of a year is about 2 MB. Rows from before 22 Dec 2026 have no
+ * `typed`, and count pasted words as the app then did.
  */
-export function wordCounter(): (was: unknown, now: unknown) => number {
-  const counted = new Map<string, number>()
-  const count = (body: unknown): number => {
-    const raw = textOf(body)
-    const kept = counted.get(raw)
-    if (kept !== undefined) return kept
-    const words = wordsIn(raw)
-    // Only a wording long enough to be worth it, and three at most: each is held whole.
-    if (raw.length > 20_000) {
-      if (counted.size >= 3) counted.delete(counted.keys().next().value!)
-      counted.set(raw, words)
-    }
-    return words
-  }
-  return (was, now) => {
-    // As they were first: it is the one already counted, and must not be let go of to make room for the new one.
-    const before = count(was)
-    return Math.max(0, count(now) - before)
-  }
+export function makeWordDays(db: DatabaseSync): void {
+  db.exec("create table if not exists word_days (day text not null, id text not null, kind text not null, words integer not null default 0, primary key (day, id))")
+  for (const [name, shape] of [['seconds', 'integer not null default 0'], ['typed', "text not null default ''"]])
+    if (!db.prepare('select 1 from pragma_table_info(?) where name = ?').get('word_days', name)) db.exec(`alter table word_days add column ${name} ${shape}`)
 }
+
+/** Words written in one note or page on a day, added to what was written there before. */
+export function addWords(db: DatabaseSync, one: { day: string; id: string; kind: string; typed: string; seconds?: number }): void {
+  const words = wordsOf(one.typed).length
+  if (!words) return
+  db.prepare(`insert into word_days (day, id, kind, words, typed, seconds) values (?, ?, ?, ?, ?, ?)
+    on conflict (day, id) do update set words = words + excluded.words, typed = trim(typed || ' ' || excluded.typed), seconds = seconds + excluded.seconds`)
+    .run(one.day, one.id, one.kind, words, one.typed.trim(), one.seconds ?? 0)
+}
+
+/** How many words you wrote from one day to another ('YYYY-MM-DD', both counted): the one sum of them. */
+export const wordsBetween = (db: DatabaseSync, from: string, to: string): number =>
+  Number((db.prepare('select coalesce(sum(words), 0) as n from word_days where day >= ? and day <= ?').get(from, to) as { n: number }).n)
+
+/** What you wrote from one day to another, by note and page of the Journal, the most words first: the words themselves too, and the note as it is now. None in the Bin or put away. */
+export const writtenBetween = (db: DatabaseSync, from: string, to: string): { id: string; kind: 'capture' | 'day' | 'period'; words: number; typed: string; title: string | null; body: string | null; private: number }[] =>
+  db.prepare(`select w.id, w.kind, sum(w.words) as words, group_concat(w.typed, ' ') as typed, c.title, coalesce(c.body, d.body) as body, coalesce(c.private, 0) as private
+    from word_days w left join captures c on w.kind = 'capture' and c.id = w.id and c.status != 'discarded' and c.archived_at is null
+      left join day_pages d on w.kind = 'day' and d.day = w.id
+    where w.day >= ? and w.day <= ? and (c.id is not null or w.kind in ('day', 'period')) group by w.kind, w.id order by words desc`).all(from, to) as never

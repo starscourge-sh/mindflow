@@ -49,6 +49,9 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
   useEffect(() => void (!due && setDueWords('')), [due])
   useEffect(() => void (due && !away.current && chime('memory')), [due?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const shownAt = useRef(0)
+  // The card's line in the record of hints, made as it comes on the screen and never as it is picked (main's hints:shown): what its votes and its time on screen are kept on.
+  const event = useRef<Promise<number> | null>(null)
+  const onScreen = (id: string): void => void (event.current = call<number>('hints:shown', id))
   // The box put away (main's window:hiding) and not yet shown again: what is drawn now is its next first frame.
   const away = useRef(false)
   // What the card says, set a beat after it arrives so the words roll in
@@ -115,8 +118,10 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
     const pick = async (): Promise<void> => {
       const coming = await returningHint()
       if (!still()) return
+      // In a note's own window the card is on the screen as it is picked; in the box, once the box shows.
+      const seen = (id: string): void => void (!boxed && onScreen(id))
       setDue(coming)
-      if (coming) return setHint(null)
+      if (coming) return (seen(coming.id), setHint(null))
       const { rate } = await haligtree.hintRate()
       if (!still()) return
       if (Math.random() >= rate) return setHint(null)
@@ -124,10 +129,10 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
       // once a day, gated and switched off in Settings by the main process.
       const question = Math.random() < 1 / 4 ? await haligtree.questionBack() : null
       if (!still()) return
-      if (question) return (setHint(null), setBack(question))
+      if (question) return (seen(question.id), setHint(null), setBack(question))
       // A third of the time, a memory, when there is one to give.
       const next: Hint | null = (Math.random() < 1 / 3 ? await haligtree.memory() : null) ?? (await window.api.hints.next())
-      if (still()) (setHint(next), (shownAt.current = Date.now()))
+      if (still()) (next && seen(next.id), setHint(next), (shownAt.current = Date.now()))
     }
     // Every card put away at once (none drawn on its way out) as the box goes, and the next open's picked.
     const goes = (): void => void (boxed && ((away.current = true), clearAll(), pick()))
@@ -138,6 +143,8 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
     document.addEventListener('visibilitychange', hidden)
     const offShown = window.api.onShown(() => {
       if (!boxed) return void (clearAll(), pick())
+      // Brought up again with the same card on it, it was shown already.
+      const came = away.current
       away.current = false
       setAsking(false)
       shownAt.current = Date.now()
@@ -147,6 +154,8 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
       const alive = async (): Promise<boolean> => !shown || !!shown.memory || (await call<boolean>('hints:alive', shown.id).catch(() => true))
       void alive().then((ok) => {
         if (!ok) return void setHint(null)
+        const card = owed ?? shown ?? held
+        if (card && came) onScreen(card.id)
         if (shown) chime(shown.memory ? 'memory' : 'hint')
         else if (held || owed) chime('memory')
       })
@@ -166,7 +175,8 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
   useEffect(() => {
     if (!hint) return
     const onHide = (): void => {
-      if (document.visibilityState === 'hidden') void window.api.hints.dwell(hint.event, Date.now() - shownAt.current)
+      const ms = Date.now() - shownAt.current
+      if (document.visibilityState === 'hidden') void event.current?.then((one) => window.api.hints.dwell(one, ms))
     }
     document.addEventListener('visibilitychange', onHide)
     return () => document.removeEventListener('visibilitychange', onHide)
@@ -177,7 +187,7 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
   const [asking, setAsking] = useState(false)
   const react = (reaction: 'up' | 'down'): void => {
     if (!hint) return
-    void window.api.hints.react(hint.event, hint.id, reaction)
+    void event.current?.then((one) => window.api.hints.react(one, hint.id, reaction))
     if (reaction === 'up') {
       chime('promote')
       // Attention it earned is evidence: a gem is asked for a question, an

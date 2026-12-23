@@ -2,6 +2,8 @@
 // (the same after a reload), quotes signed by their author, a picture post,
 // never a private note, Reply keeps a thought under the post, and it ends.
 import { mkdirSync } from 'fs'
+import { join } from 'path'
+import { DatabaseSync } from 'node:sqlite'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 
@@ -9,7 +11,13 @@ const SHOTS = process.env.SHOTS ?? '/private/tmp/claude-501/-Users-starscourge-D
 mkdirSync(SHOTS, { recursive: true })
 const { check, done } = checks()
 const s = await sandbox({ width: 1400, height: 900 })
-const { h, v, go, errors, theme, close } = s
+const { h, v, go, errors, theme, close, electron } = s
+const folder = await electron.evaluate(({ app }) => app.getPath('userData'))
+/** The notes the book says the app has shown you, read beside the running app. */
+const shownIds = () => {
+  const db = new DatabaseSync(join(folder, 'haligtree.db'), { readOnly: true })
+  try { return new Set(db.prepare('select id from shown_days').all().map((one) => one.id)) } finally { db.close() }
+}
 try {
   // One gem made private before the day's set is picked: it must never come up.
   const gems = (await v('gems')).filter((one) => !one.archivedAt)
@@ -50,11 +58,17 @@ try {
   await h.waitForTimeout(500)
   await h.keyboard.press('Enter')
   await h.waitForTimeout(1500)
+  const onHome = shownIds()
   check('⌘K "Feed" opens the Feed', await h.locator('[data-page="feed"] [data-feed]').count() === 1)
 
   const ids = () => h.locator('[data-feed-post]:not([data-feed-post="insight"])').evaluateAll((all) => all.map((one) => `${one.dataset.feedPost}:${one.dataset.feedId}`))
   const first = await ids()
   check('15 to 25 posts', first.length >= 15 && first.length <= 25, first.length)
+  // Shown to you is what stood on the screen, not the day's whole list: the post at the top, and none of the last five, far down the page.
+  await h.waitForTimeout(1200)
+  const noted = (keys) => keys.flatMap((key) => key.slice(key.indexOf(':') + 1).split('+').map((id) => id.slice(id.lastIndexOf(':') + 1)))
+  const shownNow = shownIds()
+  check('only the posts that were on the screen count as shown to you', noted(first.slice(0, 1)).every((id) => shownNow.has(id)) && noted(first.slice(-5)).every((id) => onHome.has(id) || !shownNow.has(id)), `${shownNow.size - onHome.size} of ${first.length}`)
   // No note twice in a day: a pair's two notes, a poll's or quiz card's, and each post's own, all different.
   const notes = first.flatMap((key) => key.slice(key.indexOf(':') + 1).split('+').map((id) => id.slice(id.lastIndexOf(':') + 1)))
   check('no note twice, a pair\'s notes counted too', new Set(notes).size === notes.length, `${notes.length} notes`)

@@ -102,3 +102,9 @@ export const nameOf = (ref: string): string => ref.split(/[/\\]/).pop() ?? ref
  * whose folder is not known, this is the best guess at its place in the vault.
  */
 export const tailOf = (ref: string): string => ref.replace(/\\/g, '/').replace(/^(?:\.{1,2}\/)+/, '').replace(/^\/+/, '')
+
+/** The biggest file a note takes from a vault, in bytes. */
+export const EMBED_MOST = 100 * 1024 * 1024
+/** What stands where a picture or file from Obsidian would: not found, or found and too big to keep in a note (`size`, its bytes). */
+export const goneSaid = (name: string, size?: number | null): string =>
+  size ? `Too big to keep in a note, so it stays in your Obsidian vault: ${name}, ${Math.ceil(size / 1048576).toLocaleString('en-US')} MB (100 MB is the most)` : `Picture not found in your Obsidian vaults: ${name}`

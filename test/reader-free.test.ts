@@ -32,6 +32,6 @@ test('nothing the reading thread loads imports Electron', () => {
   }
   walk(START, '')
   // The files this was written for are among them: if they are not, the walk has stopped following imports.
-  for (const one of ['reader-jobs', 'book-find', 'book-offers', 'book-home', 'book-feed', 'book-repeats', 'book-mentions', 'book-tags', 'book-map', 'word-count', 'card-words', 'links-in'])
+  for (const one of ['reader-jobs', 'book-find', 'book-offers', 'book-home', 'book-feed', 'book-repeats', 'book-mentions', 'book-tags', 'book-map', 'card-words', 'links-in'])
     assert.ok(seen.has(`src/main/${one}.ts`), `src/main/${one}.ts is not among the ${seen.size} files the reading thread loads`)
 })

@@ -7,6 +7,9 @@ import { HaligtreeEditor, type HaligtreeEditorProps } from "@/components/haligtr
 import { vimPluginKey } from "@/extensions/vim-mode"
 import { useFocusWhenShown } from "@/lib/reads-in"
 import { findCaptures, findHeadings, follow } from "@/lib/capture-links"
+import { tellTyped } from "@/lib/same-words"
+import type { WordsTable } from "@/lib/notes"
+import { takeTyped } from "@/extensions/typed-words"
 
 /**
  * The editor, dressed for a few common jobs.
@@ -109,6 +112,8 @@ export type PlainHandle = {
   focus: () => void
   blur: () => void
   readonly value: string
+  /** The words typed in it so far, given once (extensions/typed-words.ts): asked for as they are kept, before the field is cleared. */
+  typed: () => string
   setSelectionRange: (from: number, to: number) => void
 }
 
@@ -127,7 +132,7 @@ const plainOf = (editor: Editor, line = false): string =>
  * to keep, ↑ for what came before, Escape to put it away) and takes it by `preventDefault`; Escape goes to Vim first
  * while Vim has a use for it (leaving insert mode, cancelling a half-typed command).
  */
-export function PlainField({ value, placeholder, label, line = false, journal = false, className = "", autoFocus = false, vimStart = "normal", style, handle, onChange, onSave, onLeave, onKey, onEditor, ...rest }: {
+export function PlainField({ value, placeholder, label, line = false, journal = false, className = "", autoFocus = false, vimStart = "normal", style, handle, onChange, onSave, writes, onLeave, onKey, onEditor, ...rest }: {
   value: string
   /** A field summoned to write in (a thought, a log) starts Vim in insert mode, as quick capture does; a page's field in normal. */
   vimStart?: "normal" | "insert"
@@ -142,6 +147,8 @@ export function PlainField({ value, placeholder, label, line = false, journal = 
   handle?: React.Ref<PlainHandle | null>
   onChange?: (text: string) => void
   onSave?: (text: string) => void
+  /** The note or Journal page its words are written on: those typed count there as they are kept (main/word-log.ts). */
+  writes?: { table: WordsTable; id: string }
   /** The caret gone elsewhere (not into its own menus): a field that closes when left empty. */
   onLeave?: () => void
   onKey?: (event: KeyboardEvent) => void
@@ -157,8 +164,12 @@ export function PlainField({ value, placeholder, label, line = false, journal = 
   keyed.current = onKey
   const made = useRef(onEditor)
   made.current = onEditor
-  const saving = useRef(onSave)
-  saving.current = onSave
+  const save = (text: string): void => {
+    if (writes) tellTyped(writes.table, writes.id, takeTyped(editor.current, true))
+    onSave?.(text)
+  }
+  const saving = useRef(save)
+  saving.current = save
   // The words as last typed, and the words last handed to `onSave`: a field taken away with the caret still in it (Back
   // with ⌘[, a key that changes the page) gets no blur, so what was typed since is kept as it goes, as a blur keeps it.
   const typed = useRef<string | null>(null)
@@ -168,7 +179,7 @@ export function PlainField({ value, placeholder, label, line = false, journal = 
   useEffect(() => () => {
     const text = typed.current?.trim()
     if (text === undefined || text === kept.current.trim() || text === sent.current) return
-    saving.current?.(text)
+    saving.current(text)
   }, [])
   // The caller's words changed by the caller (cleared once kept, a thought put back to reword): laid in. Its own
   // typing comes back the same, and lays nothing in.
@@ -187,6 +198,7 @@ export function PlainField({ value, placeholder, label, line = false, journal = 
   useImperativeHandle(handle, () => ({
     focus: () => void editor.current?.commands.focus(),
     blur: () => void editor.current?.commands.blur(),
+    typed: () => takeTyped(editor.current, true),
     get value() {
       return editor.current ? plainOf(editor.current, line) : kept.current
     },
@@ -218,7 +230,7 @@ export function PlainField({ value, placeholder, label, line = false, journal = 
         const one = editor.current
         if (!one || one.isDestroyed || !onSave) return
         const text = plainOf(one, line).trim()
-        if (text !== kept.current.trim()) (sent.current = text, onSave(text))
+        if (text !== kept.current.trim()) (sent.current = text, save(text))
       }}>
       <HaligtreeEditor
         // A field, not a page (lib/editor-kinds.ts): no numbers, no word count, no page furniture at its foot.

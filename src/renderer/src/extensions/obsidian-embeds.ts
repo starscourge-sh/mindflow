@@ -14,6 +14,8 @@ type Brought = { src: string; name: string; size: number; image: boolean }
 // needs no second look. One not found is asked again next time; it may be there by then.
 const found = new Map<string, Brought>()
 const asking = new Map<string, Promise<Brought | null>>()
+/** Found, and too big for a note: each one's size, said where it would stand. */
+const tooBig = new Map<string, number>()
 
 /** Each reference as what it became, asking the main process only for the ones not already known. */
 async function bring(refs: string[]): Promise<Map<string, Brought | null>> {
@@ -23,8 +25,11 @@ async function bring(refs: string[]): Promise<Map<string, Brought | null>> {
     const all = call ? call(fresh).catch(() => []) : Promise.resolve([])
     fresh.forEach((ref, at) =>
       asking.set(ref, all.then((list) => {
-        const one = list[at] ?? null
+        const said = list[at] ?? null
+        const one = said && !("tooBig" in said) ? said : null
         if (one) found.set(ref, one)
+        if (said && "tooBig" in said) tooBig.set(ref, said.size)
+        else tooBig.delete(ref)
         asking.delete(ref)
         return one
       })))
@@ -197,7 +202,10 @@ async function settle(view: EditorView, again = false): Promise<void> {
     if (into) tr.replaceWith(pos, pos + node.nodeSize, into)
     // Its mark alone (a picture asked again and still not there keeps the mark it has): no place in the note moves,
     // so a pass that looks at what changed has nothing to go over.
-    else if (!node.attrs.missing) tr.setNodeAttribute(pos, "missing", nameOf(ref))
+    else {
+      if (!node.attrs.missing) tr.setNodeAttribute(pos, "missing", nameOf(ref))
+      if ((node.attrs.tooBig ?? null) !== (tooBig.get(ref) ?? null)) tr.setNodeAttribute(pos, "tooBig", tooBig.get(ref) ?? null)
+    }
   }
   // Not its own undo step: ⌘Z takes back the paste, not the picture arriving in it. As a note opens (`again`) the
   // pictures found are shown, not saved: the note is written only once the person changes it, and they are found

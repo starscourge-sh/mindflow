@@ -54,6 +54,7 @@ import { Term } from './term'
 import { Button } from '@/components/ui/button'
 import { Orb } from './orb'
 import { LINGER } from './getting-started'
+import { browsersSaid } from '../../../../main/site-hosts'
 import { tryCelebration } from './celebrate'
 import { drawingFor, GrainFill, PAINTED } from './grain'
 import { PageContents } from './page-contents'
@@ -1012,7 +1013,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
           <Setting title="Dim all but…" note="While you write, all but the line, sentence or paragraph you are on fades back." more="The line: everywhere you write more than one line (notes, the Journal and quick capture). The sentence or paragraph: in the quiet room, whose Tools choose it too. Click away, select a stretch or read, and the whole page is back." keywords="dim focus mode focus on current line sentence paragraph fade iA writer concentrate writing distraction"
             below={<Choices label="Dim all but" options={([['off', 'Nothing'], ['line', 'Line'], ['sentence', 'Sentence'], ['paragraph', 'Paragraph']] as const).map(([id, label]) => ({ id, label, show: <DimLinesSample on={id !== 'off'} /> }))} on={(id) => id === dimAll} pick={(id) => setFocus(id as Focus)} />} />
-          <Setting title="Words to write each day" note="Today shows a line that fills as you write toward it." more="Counted as Stats counts your writing: only words you add here, never an import. Starts again each morning. At 0, no line." keywords="session target word count goal words today write writing daily target progress">
+          <Setting title="Words to write each day" note="Today shows a line that fills as you write toward it." more="Counted as Stats counts your writing: only words you type or speak in a note, in quick capture or in the Journal, never a paste, a quote or an import. Starts again each morning. At 0, no line." keywords="session target word count goal words today write writing daily target progress">
             <SettingSlider min={0} max={3000} step={50} rest={0} value={settings.writeTarget ?? 0} onSave={(writeTarget) => set({ writeTarget })} />
             <span className={SLIDER_VALUE}><Rolling text={settings.writeTarget ? `${num(settings.writeTarget)} words` : 'None'} /></span>
           </Setting>
@@ -2253,13 +2254,17 @@ function CelebrationPicks({ settings, on, set }: { settings: Settings; on: boole
                 toast(`${label}: ${says}`, () => set(was))
               }
             }
-            const addFiles = (): void => void haligtree.celebrationFiles().then((chosen) => {
+            const addFiles = (): void => void haligtree.celebrationFiles().then(({ files: chosen, big, most }) => {
+              // Too big for a card: said as it is picked, with the limit, never taken and then never played.
+              const megabytes = (bytes: number): string => `${num(Math.ceil(bytes / 1048576))} MB`
+              const tooBig = !big.length ? '' : `${big.length === 1 ? `“${big[0].name}” is ${megabytes(big[0].size)}` : `${num(big.length)} files are too big`}, and a celebration plays files of up to ${megabytes(most)}`
+              if (tooBig && !chosen.length) return refuse(tooBig)
               if (!chosen.length) return
               const fresh = [...new Set(chosen)].filter((path) => !paths.includes(path))
               if (!fresh.length) return refuse(chosen.length === 1 ? 'That file is already chosen' : 'Those files are already chosen')
               set({ celebrationPicks: { ...picks, [kind]: [...paths, ...fresh] }, celebrationSources: { ...sources, [kind]: 'file' } })
               chime('settled')
-              toast(`${label}: ${fresh.length === 1 ? `plays ${fresh[0].split('/').pop()}` : `plays one of ${paths.length + fresh.length} files`}`, () => set(was))
+              toast(`${label}: ${fresh.length === 1 ? `plays ${fresh[0].split('/').pop()}` : `plays one of ${paths.length + fresh.length} files`}${tooBig && `. ${tooBig}`}`, () => set(was))
             })
             // What comes, as a picture and in words.
             const random = today?.gifs[MOMENT_NAMES.findIndex(([one]) => one === kind) % Math.max(1, today?.gifs.length ?? 1)]
@@ -2757,7 +2762,7 @@ function SiteBlockGroup({ settings, set }: { settings: Settings; set: (patch: Pa
   return (
     <Group section="Tasks" title="Blocking websites">
       <Setting title="Block websites in focus sessions" note="While a round runs, a blocked site's tab says until when; sites open again on breaks."
-        more={`After a round, the tab goes on to the page you asked for. It works in Safari, Chrome, Arc, Dia, Brave, Edge, Vivaldi, Opera and Chromium. Not in Firefox: it does not let other apps read its address. The first time, your Mac asks whether ${APP_NAME} may read that browser's address.`}
+        more={`After a round, the tab goes on to the page you asked for. It works in ${browsersSaid()}. Not in Firefox: it does not let other apps read its address. The first time, your Mac asks whether ${APP_NAME} may read that browser's address.`}
         off={(!on && 'Off, every site stays open in sessions.') || (none && 'Add a site below to start.') || undefined}
         keywords="website blocker block sites social media distraction focus session browser safari chrome arc firefox youtube x twitter instagram reddit tiktok">
         <Switch checked={on} onCheckedChange={(siteBlock) => set({ siteBlock })} />

@@ -9,7 +9,8 @@ import { chipLabel } from './cite-ids'
 import { mediaForget, mediaFromBin, mediaInBin, mediaPeek } from './media'
 import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './meeting-doc'
 import { awayDays } from './away'
-import { NOTES_IN_BOOK, countSpan, freshSince, sessionMs, sinceFresh, spanBounds, type SpanName } from './counts'
+import { keepShown, makeShownDays } from './shown-days'
+import { ADDED_NOTE, NOTES_IN_BOOK, countSpan, freshSince, sessionMs, sinceFresh, spanBounds, type SpanName } from './counts'
 import { overIntoWorked, settleOver } from './overrun'
 import { BrowserWindow, Notification, app, dialog, ipcMain, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
@@ -36,7 +37,7 @@ import { docList, tasksSaid } from './day-lines'
 import { advance, dateIn, leadingTag, lengthApart, readTask } from './task-words'
 import { linkTaskPeople } from './sources'
 import { linkName, linkOut, wordsLeft } from './task-links'
-import { clock, dayKey, dayjs, daysFromToday, monthName, noon, num, startOfDay, plural } from './dates'
+import { clock, dayKey, dayjs, daysApart, daysFromToday, monthName, noon, num, startOfDay, plural } from './dates'
 import { backUpWatched, backupBase, backupDir, backupStatus, checkMarkdown, chooseFolder, why, writeMarkdown } from './backup'
 import { copyBook, here as hereBook, nameOf as nameOfBook } from './books'
 import { bookFolder, bookIn, clearOldCopy, keepFolder, kept as keptFolder, oldCopyFiles, writeBack } from './book-folder'
@@ -65,7 +66,7 @@ import { hintedTimes } from './study-ai'
 import { LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
 import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, readKept, textOf, wordsOf, type SavedWords } from './kept-words'
-import { GEM_NOTE, LIFTED_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
+import { GEM_NOTE, LIFTED_NOTE, OWN_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
 import { askIt, unaskIt } from './questions-apart'
 import { PLACES, saveWords } from './saved-words'
 import { busy } from './busy'
@@ -1112,8 +1113,7 @@ const dueLoad = (): DayLoad => {
   // Counted by your own calendar day in SQLite: a big deck has 20,000 cards ahead, and placing each one's day here took
   // 6 ms of every grade.
   for (const { day: on, n } of database().prepare("select date(due_at, 'localtime') as day, count(*) as n from nuggets where due_at >= ? and suspended = 0 and archived_at is null group by 1").all(new Date(from).toISOString()) as { day: string; n: number }[]) {
-    const [y, m, d] = on.split('-').map(Number)
-    const day = Math.round((new Date(y, m - 1, d).getTime() - from) / 86400000)
+    const day = daysFromToday(on)
     counts.set(day, (counts.get(day) ?? 0) + n)
   }
   const made = new Map<number, ReturnType<typeof fsrs>>()
@@ -1129,9 +1129,9 @@ const dueLoad = (): DayLoad => {
 
 /** Heavy days spread out: a card coming back in 3 days or more lands on the lightest day near its own, and off a lighter weekday if one is set. */
 const landed = (due: Date, load: DayLoad): Date => {
-  const days = Math.round((startOfDay(0, due) - startOfDay()) / 86400000)
+  const days = daysFromToday(due)
   const moved = balancedDay(days, load, (day) => load.lighter.includes(new Date(startOfDay(day)).getDay()))
-  return moved === days ? due : new Date(due.getTime() + (moved - days) * 86400000)
+  return moved === days ? due : dayjs(due).add(moved - days, 'day').toDate()
 }
 
 /**
@@ -1800,7 +1800,7 @@ export function registerHaligtree(): void {
   toReminders(db)
   goalsOut(db, (capture) => {
     const named = dateIn(capture.title ?? '')
-    const target = dayKey(named && named.getTime() > Date.now() ? named : new Date(Date.now() + 30 * 86400000))
+    const target = dayKey(named && named.getTime() > Date.now() ? named : startOfDay(30))
     db.prepare("insert into nuggets (id, capture_id, tier, kind, title, body, goal_at, goal_from, goal_color, private, created_at, updated_at) values (?, ?, 'goal', 'note', ?, ?, ?, ?, ?, ?, ?, ?)")
       .run(randomUUID(), capture.id, cut(String(capture.title ?? '').trim(), 300) || 'Untitled', capture.body ?? 'null', target, dayKey(), freeGoalColor(), capture.private, now(), now())
   })
@@ -1959,7 +1959,7 @@ export function registerHaligtree(): void {
   const mcpBook = {
     // The search ⌘K has (book-find.ts), without anything private. Read out of the notes as they are stored, "text" or
     // "paragraph" gave twenty notes with no such word in them: every note's own JSON says both.
-    search: async (query: string) => (await askReader('find', [bookStamp(), query, ['capture', 'goal'], true]))
+    search: async (query: string) => (await askReader('find', [bookStamp(), query, ['capture', 'goal'], { forOthers: true }]))
       .filter((one) => one.match !== 'near').slice(0, 20).map(({ id, label }) => ({ id, title: label.trim() || 'Note' })),
     read: (id: string) => {
       const cap = db.prepare(`select ${LABEL} as title, body, private from captures where id = ?`).get(id) as { title: string; body: string | null; private: number } | undefined
@@ -2259,7 +2259,7 @@ export function registerHaligtree(): void {
     // A goal kept is a goal: on the Goals page, aiming for the day its words name, or a month on.
     if (capture.kind === 'goal') {
       const named = dateIn(capture.title ?? '')
-      const target = dayKey(named && named.getTime() > Date.now() ? named : new Date(Date.now() + 30 * 86400000))
+      const target = dayKey(named && named.getTime() > Date.now() ? named : startOfDay(30))
       const goal = randomUUID()
       db.prepare("insert into nuggets (id, capture_id, tier, kind, title, body, why, goal_at, goal_from, goal_color, private, created_at, updated_at) values (?, ?, 'goal', 'note', ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         .run(goal, id, cut(String(capture.title ?? '').trim(), 300) || 'Untitled', capture.body ?? 'null', line?.trim() || null, target, dayKey(), freeGoalColor(), capture.private, now(), now())
@@ -2512,7 +2512,6 @@ export function registerHaligtree(): void {
       // and a card for it would only say the same thing twice.
       .all(ago(1), ago(3))
       .map(body)
-    for (const row of rot) db.prepare('update captures set surfaced_at = ? where id = ?').run(now(), row.id as string)
     return rot
   })
 
@@ -2559,14 +2558,24 @@ export function registerHaligtree(): void {
       )
       .get(ago(3), keptKind) as Record<string, string> | undefined)
     if (!hint) return null
-    // That it was shown is kept quietly (captures.ts): no list, search or kept answer reads it, and moving the book's
-    // stamp for it read every list again after each hint (a big book's Inbox, files and focus totals, on every page).
-    // A note's one "last seen" is `surfaced_at`, the Feed's too (kept things).
-    if (!old) quietly(() => db.prepare('update captures set surfaced_at = ? where id = ?').run(now(), hint.id))
-    // A capture's id goes in the same column: either way, what was shown.
-    const { lastInsertRowid } = quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(hint.id, now()))
     // Both are notes, so the card is told which it is: a gem (pushed, or drawn from the gems), or a note still in the Inbox.
-    return { ...body(hint), gem: !old, event: Number(lastInsertRowid) }
+    return { ...body(hint), gem: !old }
+  })
+  // Older notes the app has put on your screen (lib/shown.ts), told once they are really there, never as they are picked:
+  // a hint is picked while quick capture is still away. `rests`: a hint, or one of Home's to tidy, not to come up again
+  // for a few days; a note's one "last seen" is `surfaced_at`, the Feed's too (kept things).
+  // Kept quietly (captures.ts): no list, search or kept answer reads it, and moving the book's stamp for it read every
+  // list again after each hint (a big book's Inbox, files and focus totals, on every page).
+  makeShownDays(db)
+  const shown = (ids: string[], rests: boolean): void => quietly(() => {
+    keepShown(db, dayKey(), ids)
+    if (rests) for (const id of ids) db.prepare('update captures set surfaced_at = ? where id = ?').run(now(), id)
+  })
+  handle('shown', (ids: string[], rests?: boolean) => void (Array.isArray(ids) && shown(ids.map(String), rests === true)))
+  // A hint on the screen: its line in the record of hints, for how long it stayed and what you made of it.
+  handle('hints:shown', (id: string): number => {
+    shown([String(id)], true)
+    return Number(quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(String(id), now())).lastInsertRowid)
   })
   // Dwell: how long the hint was in front of you before the window went. The
   // signal every hint produces, where a vote is the rare one.
@@ -3635,9 +3644,8 @@ export function registerHaligtree(): void {
       where ${QUESTION_NOTE} and closed_at is null and archived_at is null and private = 0 and id not in (select nugget_id from hint_events where shown_at >= ?)
       order by random() limit 1`).get(ago(14)) as { id: string; title: string; createdAt: string; body: string | null; named: number } | undefined
     if (!row || nudgedToday('question')) return null
-    const { lastInsertRowid } = quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(row.id, now()))
     const kept = (db.prepare('select count(*) as n from glosses where item_id = ?').get(row.id) as { n: number }).n
-    return { id: row.id, title: row.title, createdAt: row.createdAt, clues: clueCount(row.body, !!row.named) + kept, event: Number(lastInsertRowid) }
+    return { id: row.id, title: row.title, createdAt: row.createdAt, clues: clueCount(row.body, !!row.named) + kept }
   })
 
   // --- goals: a day you are working toward, and the road to it. A goal
@@ -3773,7 +3781,7 @@ export function registerHaligtree(): void {
     // How many were reviewed today, and when the last was: Review counts the day, not the sitting.
     const day = db.prepare('select count(*) n, max(reviewed_at) last from review_log where reviewed_at >= ?').get(since) as { n: number; last: string | null }
     // Days reviewed in the last seven, today included: one day off cannot break it, unlike a run.
-    const week = (db.prepare("select count(distinct date(reviewed_at, 'localtime')) n from review_log where reviewed_at >= ?").get(new Date(startOfDay() - 6 * 86400000).toISOString()) as { n: number }).n
+    const week = (db.prepare("select count(distinct date(reviewed_at, 'localtime')) n from review_log where reviewed_at >= ?").get(new Date(startOfDay(-6)).toISOString()) as { n: number }).n
     return { seconds: pace ? Math.round(pace / 1000) : null, kept: prompt ? { prompt, days: Math.floor(best!.gap!) } : null, done: day.n, last: day.last, week }
   })
   // How long a card takes you, from your last 200 reviews, each counted as 60 seconds at most (a card left open is not a slow card).
@@ -4089,8 +4097,8 @@ export function registerHaligtree(): void {
     // The day the pressed button showed, kept: its days were read when the card was put up, and the cards graded
     // since may have filled that day, which would move this one a day off what it promised. Only a day or two, only
     // ahead of today, so a card left on screen for a week is still set by today's schedule.
-    const off = shown ? Math.round((startOfDay(0, new Date(shown)) - startOfDay(0, due)) / 86400000) : 0
-    if (off && Math.abs(off) <= 2 && startOfDay(0, new Date(shown!)) > startOfDay()) due = new Date(due.getTime() + off * 86400000)
+    const off = shown ? daysApart(due, shown) : 0
+    if (off && Math.abs(off) <= 2 && daysFromToday(shown!) > 0) due = dayjs(due).add(off, 'day').toDate()
     card.due = due
     db.prepare('update nuggets set state = ?, due_at = ?, edited_since_review = 0 where id = ?').run(JSON.stringify(card), due.toISOString(), id)
     // The example deck's cards are scheduled but never logged: no streak, heatmap or stats of yours counts them.
@@ -4985,8 +4993,7 @@ export function registerHaligtree(): void {
       const found = kind()
       if (!found) continue
       delete found.weight
-      const { lastInsertRowid } = quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(String(found.id), now()))
-      return { ...body(found), gem: !!found.gem, event: Number(lastInsertRowid) }
+      return { ...body(found), gem: !!found.gem }
     }
     return null
   })
@@ -5124,10 +5131,10 @@ export function registerHaligtree(): void {
     const read = db.prepare('select src from pdf_reading where read_at >= ? and read_at < ? order by page desc limit 1').get(since, until) as { src: string } | undefined
     // Called as the shelf calls it (bookNamer): the name it came under, never a junk title written inside the file.
     const book = read && { src: read.src, title: bookNamer(db)(read.src) }
-    // One line you wrote that month, the longest plain sentence of a note of your own (no quote, no web clip, nothing
+    // One line you wrote that month, the longest plain sentence of a note of your own (no quote or passage, no web clip, nothing
     // private, and never from a note built round a picture, whose lines describe the picture: the 3 Dec run quoted a
     // painting's caption as the person's own words).
-    const lines = (db.prepare("select body from captures where kind not in ('quote', 'link') and coalesce(body, '') not like '%\"type\":\"image\"%' and private = 0 and status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").all(since, until) as { body: string | null }[])
+    const lines = (db.prepare(`select body from captures where ${OWN_NOTE} and kind != 'link' and coalesce(body, '') not like '%"type":"image"%' and private = 0 and status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?`).all(since, until) as { body: string | null }[])
       .flatMap((row) => plain(JSON.parse(row.body ?? 'null')).split(/(?<=[.!?])\s+|\n+/)).map((one) => one.trim()).filter((one) => one.length >= 24 && one.length <= 160 && !/[#@[\]]/.test(one))
     return {
       seconds: Math.round(kept.ms / 1000), checked: seen.n, recalled: seen.recalled, newCards, days,
@@ -5144,7 +5151,7 @@ export function registerHaligtree(): void {
     // if anything was caught in it; otherwise this month so far.
     if (!from && period === 'month' && end.date() < 7) {
       const before = start.subtract(1, 'month')
-      if ((db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ? and archived_at is null').get(sinceFresh(db, before.toISOString()), start.toISOString()) as { n: number }).n) {
+      if ((db.prepare(`select count(*) n from captures where captured_at >= ? and captured_at < ? and ${ADDED_NOTE}`).get(sinceFresh(db, before.toISOString()), start.toISOString()) as { n: number }).n) {
         end = start
         start = before
         finished = true
@@ -5152,7 +5159,7 @@ export function registerHaligtree(): void {
     }
     // From “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's captures, reviews and kinds count for nothing.
     const [since, until] = [sinceFresh(db, start.toISOString()), end.toISOString()]
-    const rows = db.prepare(`select ${LABEL} as title, body, status, attribution, private, captured_at as at, fields from captures where captured_at >= ? and captured_at < ? and archived_at is null`).all(since, until) as { title: string; body: string; fields: string | null; status: string; attribution: string | null; private: number; at: string }[]
+    const rows = db.prepare(`select ${LABEL} as title, body, status, attribution, private, captured_at as at, fields from captures where captured_at >= ? and captured_at < ? and ${ADDED_NOTE}`).all(since, until) as { title: string; body: string; fields: string | null; status: string; attribution: string | null; private: number; at: string }[]
     // Counted whole, but a private one never named: its tags and source stay out.
     const open = rows.filter((row) => !row.private)
     const top = (values: string[], limit = 5): { name: string; n: number }[] =>
@@ -5176,7 +5183,7 @@ export function registerHaligtree(): void {
       .map((book) => ({ title: book.title, by: book.by, finished: book.state === 'Finished', lines: (lines.get(since, until, book.title) as { n: number }).n }))
     // What was caught, by kind, and the same for the span before it, for the
     // shape of it: counts only, so a private one counts here as everywhere.
-    const byKind = db.prepare('select kind, count(*) n from captures where captured_at >= ? and captured_at < ? and archived_at is null group by kind order by n desc')
+    const byKind = db.prepare(`select kind, count(*) n from captures where captured_at >= ? and captured_at < ? and ${ADDED_NOTE} group by kind order by n desc`)
     const before = start.subtract(1, period)
     const kindsBefore = byKind.all(sinceFresh(db, before.toISOString()), start.toISOString()) as { kind: string; n: number }[]
     return {
@@ -5184,16 +5191,12 @@ export function registerHaligtree(): void {
       // A month already over has no "yet" about it.
       finished,
       captures: rows.length,
-      words: rows.reduce((sum, row) => sum + plain(JSON.parse(row.body ?? 'null')).split(/\s+/).filter(Boolean).length, 0),
       busiestDay,
       // Each hour of the day, its captures in the span (local time): when ideas tend to come, for Wrapped.
       hours: rows.reduce((counts, row) => (counts[new Date(row.at).getHours()] += 1, counts), Array<number>(24).fill(0)),
       busiestMonth: busiestMonth && { name: monthName(Number(busiestMonth.name)), n: busiestMonth.n },
       tags: top(open.flatMap((row) => tagsBeside(tagsIn(`${row.title} ${plain(JSON.parse(row.body ?? 'null'))}`), row.fields))),
       sources: top(open.map((row) => row.attribution ?? '').filter(Boolean)),
-      kept: rows.filter((row) => row.status === 'promoted').length,
-      resolved: rows.filter((row) => row.status === 'resolved').length,
-      discarded: rows.filter((row) => row.status === 'discarded').length,
       reviews: (db.prepare('select count(*) n from review_log where reviewed_at >= ? and reviewed_at < ?').get(since, until) as { n: number }).n,
       mostReviewed: reviewed ?? null,
       books,
@@ -6193,7 +6196,7 @@ export function registerHaligtree(): void {
       stopped: one<{ n: number }>("select count(*) n from hint_events where shown_at >= ? and (reaction = 'up' or dwell_ms >= 4000)", month).n,
       firstUse: one<{ days: number | null }>('select avg(julianday(first_used_at) - julianday(captured_at)) days from captures where first_used_at >= ? and archived_at is null', month).days,
       // Private notes' tags are not counted: a tag can say as much as a title.
-      tagsMonth: (db.prepare('select title, body, fields from captures where captured_at >= ? and private = 0 and archived_at is null').all(month) as { title: string; body: string; fields: string | null }[])
+      tagsMonth: (db.prepare(`select title, body, fields from captures where captured_at >= ? and private = 0 and ${ADDED_NOTE}`).all(month) as { title: string; body: string; fields: string | null }[])
         .flatMap((row) => tagsBeside(tagsIn(`${row.title} ${plain(JSON.parse(row.body ?? 'null'))}`), row.fields))
         .reduce<Record<string, number>>((counts, tag) => ({ ...counts, [tag]: (Object.hasOwn(counts, tag) ? counts[tag] : 0) + 1 }), {}),
       retention: settings().retention,
@@ -6212,7 +6215,7 @@ export function registerHaligtree(): void {
       // What waited in the Inbox a week ago, by the Inbox's one definition (open, not put away).
       inboxWeekAgo: one<{ n: number }>("select coalesce(sum(captured_at < ? and (status = 'open' or exited_at >= ?)), 0) n from captures where archived_at is null", ago(7), ago(7)).n,
       busiestMonth: one<{ month: string | null } | undefined>(
-        "select strftime('%m', captured_at, 'localtime') month from captures where captured_at >= ? and archived_at is null group by month order by count(*) desc limit 1", year)?.month ?? null,
+        `select strftime('%m', captured_at, 'localtime') month from captures where captured_at >= ? and ${ADDED_NOTE} group by month order by count(*) desc limit 1`, year)?.month ?? null,
       // Leeches, named: a card forgotten four times wants rewriting, not hiding.
       // Private cards never by name, and none at all in safe mode or quiet hours, as the recap.
       leeches: gate().held ? [] : all<{ title: string }>(
@@ -6742,10 +6745,7 @@ export function registerHome(): void {
     const { blackout, held } = gate()
     if (blackout || held) return null
     const shown = new Set((db.prepare('select nugget_id as id from hint_events where shown_at >= ?').all(new Date(startOfDay()).toISOString()) as { id: string }[]).map((row) => row.id))
-    const one = returning().find((row) => !row.private && !shown.has(row.id))
-    if (!one) return null
-    quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(one.id, now()))
-    return one
+    return returning().find((row) => !row.private && !shown.has(row.id)) ?? null
   })
 
   ipcMain.handle('haligtree:home', () => {

@@ -10,6 +10,7 @@
 
 import { byKeys } from "./motion"
 import { cut } from "../../../main/clip"
+import { tagWord } from "../../../main/deck-fields"
 
 /**
  * Every scheme, in the order the picker lists them.
@@ -322,7 +323,8 @@ export function importTheme(fileName: string, text: string): (CustomTheme & { un
   // Named in part, the page would mix with the theme worn: all three, or none (Haligtree's own --variables only).
   const missing = ["bg", "ink", "accent"].filter((key) => given[key] === undefined)
   if (missing.length && missing.length < 3) return `The theme file is missing ${missing.join(" and ")}: bg, ink and accent are all needed`
-  const id = `custom-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || Date.now()}` as const
+  // A CSS class made from the name in any script, as a deck's tag is: “Ночь 2” and “Утро 2” are two themes.
+  const id = `custom-${tagWord(name) || Date.now()}` as const
   const theme: CustomTheme = { id, name, vars, light: lightColour(given.bg ?? given["--black"] ?? given["--background"]) }
   // Undo puts things as they were: an earlier theme of the same name comes
   // back rather than going with it, and the theme worn before is worn again.
