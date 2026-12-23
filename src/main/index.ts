@@ -1944,7 +1944,7 @@ const PATIENCE = is.dev || process.env.HALIGTREE_ARRIVAL ? 9000 : 3000
 /** Stickies whose page has drawn what it holds: only these are ever shown. */
 const stickyReady = new WeakSet<BrowserWindow>()
 /** Shows a card whose page never says it has drawn: called PATIENCE after the card was asked for. */
-const showAnyway = new WeakMap<BrowserWindow, () => void>()
+const comesAnyway = new WeakMap<BrowserWindow, () => void>()
 /**
  * For the probes only (HALIGTREE_QA_TRACE, a folder): what a window showed in
  * its first frame on screen, and when, from any run, a relaunched one too.
@@ -2355,7 +2355,7 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   made?.setBounds(place)
   // Counted from here, not from when its window was made: one made ahead had used its wait up before it was asked for,
   // and stood there without its page, losing the first words typed (23 Dec).
-  setTimeout(() => showAnyway.get(win)?.(), PATIENCE)
+  setTimeout(() => comesAnyway.get(win)?.(), PATIENCE)
   stickies.set(key, win)
   for (const event of ['show', 'hide', 'closed'] as const) win.on(event as 'show', tellStickiesOut)
   tellStickiesOut()
@@ -2396,7 +2396,7 @@ function makeCard(type: string, id: string, place: Electron.Rectangle, ahead = f
   const arrive = (): void => void (painted && filled && (stickyReady.add(win), onDeskNow()) && dealCard(key, win))
   win.once('ready-to-show', () => ((painted = true), arrive()))
   readyWaits.set(win.webContents.id, () => ((filled = true), arrive()))
-  showAnyway.set(win, () => ((filled = true), (painted = true), arrive()))
+  comesAnyway.set(win, () => ((filled = true), (painted = true), arrive()))
   // Where you leave it is where it comes back.
   const remember = (): void => {
     // Folded, its window is away: the card's own place is kept as it was.
