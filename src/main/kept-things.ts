@@ -51,7 +51,7 @@ export const isLifted = (row: { kind?: unknown; passage?: unknown; origin_id?: u
  * passage for the person's own words, and Stats a quote for a page they wrote). `OWN_NOTE` asks it of a row.
  */
 export const ownWords = (kind: string): boolean => kind !== 'quote' && kind !== 'passage'
-export const OWN_NOTE = "kind not in ('quote', 'passage')"
+export { OWN_NOTE } from './kinds.ts'
 /** A question as the Questions view lists it. */
 export const QUESTION_NOTE = "kind = 'question' and status != 'discarded'"
 

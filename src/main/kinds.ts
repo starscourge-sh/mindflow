@@ -16,6 +16,13 @@ export const RETIRED: Record<string, { kind: string; tag?: string }> = {
   book: { kind: 'note', tag: 'book' }
 }
 
+/**
+ * A row that is the person's own words (kept-things.ts `ownWords`, asked of a row). Here, where nothing else is loaded:
+ * the windows read counts.ts for its sentences, and through kept-things.ts it brought the files and folders only main
+ * has, so the app no longer built.
+ */
+export const OWN_NOTE = "kind not in ('quote', 'passage')"
+
 /** The kinds called something else on the screen than in the book: a person types the word they see (`kind:task`). */
 export const KIND_SHOWN: Record<string, string> = { task: 'todo', term: 'word' }
 
