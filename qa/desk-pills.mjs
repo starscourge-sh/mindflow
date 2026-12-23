@@ -33,7 +33,12 @@ mkdirSync(shots, { recursive: true })
 const c = await sandbox({ width: 1200, height: 860 })
 const { h, v, electron, send } = c
 const wait = (ms) => h.waitForTimeout(ms)
-const stickies = () => electron.windows().filter((w) => w.url().includes('view=sticky'))
+/** The cards out on the desk now, whole (the note kept ready behind the “+” is on it only once that is pressed), each with its place. */
+const cards = () => electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()
+  .filter((win) => win.webContents.getURL().includes('view=sticky') && win.isVisible())
+  .map((win) => ({ id: new URL(win.webContents.getURL()).searchParams.get('id'), box: { ...win.getBounds(), ...win.qaBounds }, clear: win.qaOpacity ?? win.getOpacity() })))
+/** A card's page, by its note. */
+const pageOf = (id) => electron.windows().find((w) => w.url().includes('view=sticky') && w.url().includes(`id=${id}`))
 const shot = (w, name) => w.screenshot({ path: join(shots, `${name}.png`), omitBackground: true }).catch(() => undefined)
 const day = (n) => { const d = new Date(Date.now() + Number(process.env.HALIGTREE_QA_SHIFT ?? 0)); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
@@ -336,14 +341,36 @@ try {
   await notch.mouse.move(...await centre('plus')); await wait(500)
   const plusSays = (await read()).names
   check('the “+” says “New note”, and no other name is out', plusSays.length === 1 && plusSays[0].lines.join() === 'New note', JSON.stringify(plusSays))
-  const count = stickies().length
+  const before = (await cards()).map((one) => one.id)
+  // Timed in main, from the press it hears to the card on the screen: the pointer has been on the “+” half a second and
+  // more, as a hand's has, so its card is ready behind it (the owner, 23 Dec: "why is there such a delay in opening").
+  // The main window is closed, as it is for whoever writes from the desk: a new card once waited 5 seconds for it.
+  await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes('view=home')).close())
+  await electron.evaluate(({ ipcMain, BrowserWindow }) => {
+    const out = () => BrowserWindow.getAllWindows().filter((win) => win.webContents.getURL().includes('view=sticky') && win.isVisible()).length
+    ipcMain.prependOnceListener('notch:new-note', () => {
+      const [from, was] = [performance.now(), out()]
+      const look = setInterval(() => { if (out() > was || performance.now() - from > 9000) (clearInterval(look), (globalThis.qaNoteTook = Math.round(performance.now() - from))) }, 2)
+    })
+  })
+  await wait(1500)
   await notch.click('[data-notch-ring="plus"]')
   // Typed in the moment the card is out, as a person does: nothing waited for but the card itself.
-  for (let n = 0; n < 100 && stickies().length === count; n++) await wait(50)
-  const fresh = stickies().at(-1)
-  check('the “+” makes a new note on the desktop', stickies().length === count + 1)
-  await (await electron.browserWindow(fresh)).evaluate((win) => new Promise((go) => { const look = () => (win.isVisible() ? go() : setTimeout(look, 10)); look() }))
-  await fresh.keyboard.type('milk'); await wait(500)
+  for (let n = 0; n < 400 && (await electron.evaluate(() => globalThis.qaNoteTook ?? null)) === null; n++) await wait(10)
+  const born = (await cards()).filter((one) => !before.includes(one.id))
+  check('the “+” makes a new note on the desktop', born.length === 1, JSON.stringify(born))
+  const fresh = pageOf(born[0]?.id)
+  await fresh.keyboard.type('milk'); await wait(700)
+  const took = await electron.evaluate(() => globalThis.qaNoteTook)
+  check('it is there as the “+” is pressed (within 250 ms)', took <= 250, `${took} ms`)
+  // Beside the strip and level with the “+”, not halfway across the screen (the owner, 23 Dec: "why does it open so far from the notch").
+  const lies = (await cards()).find((one) => one.id === born[0].id).box
+  const plusAt = await notch.evaluate(() => document.querySelector('[data-notch-ring="plus"]').getBoundingClientRect().top)
+  const stands = (await places()).box
+  const off = { fromStrip: at.area.x + at.area.width - 54 - (lies.x + lies.width - 20), fromPlus: Math.round(lies.y + 20 - stands.y - plusAt) }
+  check('it stands beside the strip, 16 clear of it, level with the “+”', off.fromStrip === 16 && Math.abs(off.fromPlus) <= 2, JSON.stringify(off))
+  check('the “+” no longer says its name over it', (await read()).names.length === 0)
+  await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes('view=home')).showInactive())
   check('that can be typed in at once', await fresh.evaluate(() => document.body.textContent?.includes('milk')))
   const first = (await read()).rings.find((one) => one.key.startsWith('goal:')).key
   await notch.click(`[data-notch-ring="${first}"]`); await wait(800)

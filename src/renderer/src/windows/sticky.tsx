@@ -47,11 +47,14 @@ clearRoom()
 // Ready once its words are in: the page has drawn and stopped changing for a moment (its reads answered, its
 // dots and numbers set), with its fonts loaded. Before, a card came onto the desktop blank and filled in after.
 // A new note waits for its editor too, so the first key pressed is its first letter (the owner's “+”, on a busy Mac: the
-// card was out before there was anything to type in, and the keys were lost).
+// card was out before there was anything to type in, and the keys were lost). One made ahead of the “+” (main's readyNote)
+// holds nothing but that editor: ready the moment it stands, with no quiet spell to wait out for words that are not coming.
+const ahead = new URLSearchParams(location.search).has('ahead')
 void document.fonts.ready.then(() => {
   let quiet = 0
   const said = (): void => (watch.disconnect(), clearTimeout(quiet), clearTimeout(cap), window.api.stickyReady())
-  const settle = (): void => (clearTimeout(quiet), void (quiet = window.setTimeout(() => document.querySelector('[aria-busy=true]') || said(), 220)))
+  const spell = (): number => (ahead && document.querySelector('.tiptap.ProseMirror') ? 0 : 220)
+  const settle = (): void => (clearTimeout(quiet), void (quiet = window.setTimeout(() => document.querySelector('[aria-busy=true]') || said(), spell())))
   const watch = new MutationObserver(settle)
   watch.observe(document.body, { childList: true, subtree: true, characterData: true })
   const cap = window.setTimeout(said, 2500)

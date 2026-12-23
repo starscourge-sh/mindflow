@@ -1764,7 +1764,8 @@ function keyInAddress(win: BrowserWindow): string | null {
   return `${query.get('type')}:${query.get('id')}`
 }
 /** The sticky a window is, by its key ("capture:…", "today:today"). */
-const keyOfSticky = (win: BrowserWindow | null): string | undefined => (win ? [...stickies].find(([, one]) => one === win)?.[0] : undefined)
+const keyOfSticky = (win: BrowserWindow | null): string | undefined =>
+  win ? [...stickies].find(([, one]) => one === win)?.[0] ?? (win === nextNote?.win ? `capture:${nextNote.id}` : undefined) : undefined
 type Box = Electron.Rectangle
 /**
  * One drag's guides (snap-lines.ts, guides.ts), the same for every window carried with them: a sticky or a goal's card
@@ -1898,6 +1899,8 @@ const passThrough = (win: BrowserWindow, on: boolean): void => {
 ipcMain.on('window:solid', (event, solid: unknown) => {
   const win = BrowserWindow.fromWebContents(event.sender)
   if (win && !win.isDestroyed() && through.has(win)) passThrough(win, !solid)
+  // The pointer on the strip: the “+” may be next.
+  if (solid && win && win === notch) readyNote()
 })
 ;(globalThis as { haligtreeThrough?: (id: number) => boolean | null }).haligtreeThrough = (id) => {
   const win = BrowserWindow.fromId(id)
@@ -1966,20 +1969,24 @@ ipcMain.on('sticky:ready', (event) => {
  * On screen, not only painted: a switch into the sandbox or a book paints the
  * new main window well before it shows (the run before keeps its own up until
  * then), and the cards came in over the old one. Never later than 5 seconds.
+ * Only as the app starts: once it has been waited for, a main window that is not on screen is one closed or put in the
+ * Dock, not one on its way, and nothing waits for it (every new card did, those 5 seconds, 23 Dec).
  */
+let homeCame = false
 function afterHome(go: () => void): void {
   const home = BrowserWindow.getAllWindows().find((one) => !one.isDestroyed() && /[?&]view=home/.test(one.webContents.getURL()))
-  if (!home || home.isVisible()) return go()
+  if (home?.isVisible()) homeCame = true
+  if (!home || homeCame) return go()
   let done = false
-  const once = (): void => void (!done && ((done = true), setTimeout(go, 250)))
+  const once = (): void => void (!done && ((done = homeCame = true), setTimeout(go, 250)))
   home.once('show', once)
   setTimeout(once, PATIENCE + 2000)
 }
 /** When each sticky came on screen, beside the main window's own times, for a probe (qa/stickies-after-home.mjs). */
 const stickyTimes: number[] = []
 ;(globalThis as { haligtreeStickyTimes?: number[] }).haligtreeStickyTimes = stickyTimes
-/** Where a sticky on its way comes in from, when not from just above its place (the notch). */
-const arriveFrom = new Map<string, Electron.Point>()
+/** Where a sticky on its way comes in from, when not from just above its place (the notch); `keys`: asked for to write in, so it has them as it comes. */
+const arriveFrom = new Map<string, Electron.Point & { keys?: boolean }>()
 function arriveSticky(win: BrowserWindow): void {
   if (win.isDestroyed()) return
   // Folded, it is its ring in the notch: that comes in, never its window.
@@ -1988,21 +1995,25 @@ function arriveSticky(win: BrowserWindow): void {
   stickyTimes.push(Math.round(performance.now()))
   // Its guides ready before it can be carried (guides.ts).
   readyGuides()
-  if (stillness()) return win.showInactive()
+  // A card out of the notch (a ring pressed, the “+”) comes from there, in one short glide to its place beside it.
+  const from = arriveFrom.get(keyOfSticky(win) ?? '')
+  arriveFrom.delete(keyOfSticky(win) ?? '')
+  // The “+”'s note has the keys from its first moment, as quick capture has (it is a panel: the app you are in stays
+  // where it is), and once it lies there the next one is made.
+  const come = (): void => (win.showInactive(), from?.keys ? win.focus() : undefined)
+  const landed = (): void => void (from?.keys && readyNote())
+  if (stillness()) return (come(), landed())
   const drop = 8
   const go = (): void => {
     // Put away while it waited its turn (Show sticky notes unticked as they came): it stays away.
     const key = keyOfSticky(win)
     if (win.isDestroyed() || win.isVisible() || (key && (!stickyUp(key) || peeking.has(key)))) return
     const rest = win.getBounds()
-    // A card out of the notch (a ring pressed, the “+”) comes from there, gliding toward the screen's middle to its place.
-    const from = arriveFrom.get(key ?? '')
-    arriveFrom.delete(key ?? '')
     const start = from ?? { x: rest.x, y: rest.y - drop }
     win.setOpacity(0)
     placed.set(win, start)
     win.setPosition(start.x, start.y)
-    win.showInactive()
+    come()
     qaTrace(`sticky-${(key ?? '').replace(/[^a-z0-9]+/gi, '-')}`, win, { ready: stickyReady.has(win), key, bounds: rest, peek: peeking.has(key ?? '') })
     win.webContents.send('sticky:arrive')
     moving.add(win)
@@ -2016,7 +2027,7 @@ function arriveSticky(win: BrowserWindow): void {
       placed.set(win, at)
       win.setPosition(at.x, at.y)
       return true
-    }, () => (moving.delete(win), !win.isDestroyed() && win.setOpacity(1)))
+    }, () => (moving.delete(win), !win.isDestroyed() && win.setOpacity(1), landed()))
   }
   arrivals.push(go)
   if (!arrivalTimer) nextArrival()
@@ -2294,7 +2305,7 @@ function onDesk(win: BrowserWindow): void {
 }
 function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangle): void {
   // A run that handed off to another book never puts a sticky up again: they belong to the book it left.
-  if (on && handedOff()) return
+  if (on && (quitting || handedOff())) return
   const key = `${type}:${id}`
   const open = stickies.get(key)
   // A goal's page says whether its card is up, so it hears when that changes.
@@ -2316,9 +2327,12 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
     // Still drawing what it holds: it comes in by itself once it has, never shown empty.
     return void (gate().blackout || (deskIsAway() && !askedFor.has(key)) || !stickyReady.has(open) || arriveSticky(open))
   }
+  // The “+”'s note, its window made before it was asked for.
+  const made = nextNote?.id === id && !nextNote.win.isDestroyed() ? nextNote.win : null
+  if (made) nextNote = null
   // One window per sticky, ever: a copy left behind (not its own, not on its way out) goes now.
   for (const other of BrowserWindow.getAllWindows())
-    if (!other.isDestroyed() && !leaving.has(other) && keyInAddress(other) === key) other.destroy()
+    if (other !== made && !other.isDestroyed() && !leaving.has(other) && keyInAddress(other) === key) other.destroy()
   const { workArea } = screen.getPrimaryDisplay()
   // A new one lands top right, each fanned a little down and to the side of the last.
   // The window is the note plus room for its lean and shadow.
@@ -2335,6 +2349,27 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   const place = frame
     ? cardInView({ ...frame, ...stickySize(fixed ? size.width : frame.width, fixed ? size.height : frame.height, frame) }, insetOf(key), screen.getDisplayMatching(frame).workArea)
     : freeSpot(workArea, size.width, size.height, insetOf(key))
+  const win = made ?? makeCard(type, id, place)
+  made?.setBounds(place)
+  stickies.set(key, win)
+  for (const event of ['show', 'hide', 'closed'] as const) win.on(event as 'show', tellStickiesOut)
+  tellStickiesOut()
+  // A new note starts open, pinned where it lands; Today and a goal's card start as rings in the notch.
+  if (!stuck.some((one) => `${one.type}:${one.id}` === key)) stuck.push({ type, id, bounds: cardOf(place, insetOf(key)), touched: Date.now(), ...(!handStuck.delete(key) && (pillWish.get(key) ?? (type === 'today' || fixed)) ? { pill: true } : {}) })
+  keepStuck()
+  // Drawn already: it comes in now. One still drawing comes in by itself once it has.
+  if (stickyReady.has(win) && stickyUp(key)) dealCard(key, win)
+}
+/** A drawn card onto the desk, whole or as its ring, after the main window if that is on its way. */
+const dealCard = (key: string, win: BrowserWindow): void => afterHome(() => (shapeCard(key, win), arriveSticky(win)))
+/**
+ * A card's window, hidden, its page loading: everything a card is but its place on the desk. It comes in once `stick` has
+ * put it there and its page has drawn what it holds. `ahead`: made for a note that is not in the book yet (readyNote).
+ */
+function makeCard(type: string, id: string, place: Electron.Rectangle, ahead = false): BrowserWindow {
+  const key = `${type}:${id}`
+  const fixed = type === 'goal' || type === 'goals'
+  const onDeskNow = (): boolean => stickies.get(key) === win && stickyUp(key)
   const win = new BrowserWindow({
     ...place,
     // 6 points either side of its limits, for the corner grip's give (see sticky:resize).
@@ -2348,12 +2383,12 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   if (process.env.HALIGTREE_QA_VIRTUAL) win.setBounds(place)
   onDesk(win)
   // The desktop picture, blurred, behind its paper (frost.ts).
-  frostWindow(win, () => stickyUp(key))
+  frostWindow(win, onDeskNow)
   // Shown once its page has drawn what it holds (sticky:ready, a blank card was seen first) and the main window, if it
   // is opening, has painted: the desk comes in first, the cards are dealt onto it. Never later than PATIENCE.
   let painted = false
   let filled = false
-  const arrive = (): void => void (painted && filled && (stickyReady.add(win), stickyUp(key)) && afterHome(() => (shapeCard(key, win), arriveSticky(win))))
+  const arrive = (): void => void (painted && filled && (stickyReady.add(win), onDeskNow()) && dealCard(key, win))
   win.once('ready-to-show', () => ((painted = true), arrive()))
   readyWaits.set(win.webContents.id, () => ((filled = true), arrive()))
   setTimeout(() => ((filled = true), (painted = true), arrive()), PATIENCE)
@@ -2535,17 +2570,34 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
     keepStuck()
     if (type === 'goal') changed({ kind: 'item', id })
   })
-  stickies.set(key, win)
-  for (const event of ['show', 'hide', 'closed'] as const) win.on(event as 'show', tellStickiesOut)
-  tellStickiesOut()
-  // A new note starts open, pinned where it lands; Today and a goal's card start as rings in the notch.
-  if (!stuck.some((one) => `${one.type}:${one.id}` === key)) stuck.push({ type, id, bounds: cardOf(place, insetOf(key)), touched: Date.now(), ...(!handStuck.delete(key) && (pillWish.get(key) ?? (type === 'today' || fixed)) ? { pill: true } : {}) })
-  keepStuck()
   guard(win)
   // Its place in line, so neighbours lean opposite ways.
-  const nth = stuck.findIndex((one) => `${one.type}:${one.id}` === key)
+  const listed = stuck.findIndex((one) => `${one.type}:${one.id}` === key)
+  const nth = listed < 0 ? stuck.length : listed
   const tint = tintOf(key)
-  load(win, `?view=sticky&type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}&nth=${nth}${tint && tint !== 'plain' ? `&tint=${tint}` : ''}`)
+  load(win, `?view=sticky&type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}&nth=${nth}${tint && tint !== 'plain' ? `&tint=${tint}` : ''}${ahead ? '&ahead=1' : ''}`)
+  return win
+}
+/**
+ * The “+”'s next note, made before it is pressed: its card's window, hidden, its page drawn and its editor open, on an id
+ * that is written into the book only once the “+” is. A card made at the press took a window, a page and an editor
+ * to load first, and stood there a second and more later (the owner, 23 Dec: "why is there such a delay in opening").
+ * Made as the pointer comes to the strip, and again once one is used; with the strip left alone ten minutes it is let go,
+ * so whoever never uses the “+” carries nothing for it.
+ */
+let nextNote: { id: string; win: BrowserWindow } | null = null
+let nextNoteRests: ReturnType<typeof setTimeout> | undefined
+function readyNote(): void {
+  if (!notchUp()) return
+  clearTimeout(nextNoteRests)
+  if (!nextNote || nextNote.win.isDestroyed()) {
+    const id = randomUUID()
+    nextNote = { id, win: makeCard('capture', id, besideStrip(notchRings.length, madeSize('capture'), insetOf()), true) }
+  }
+  nextNoteRests = setTimeout(() => {
+    if (nextNote && !nextNote.win.isDestroyed()) nextNote.win.destroy()
+    nextNote = null
+  }, 10 * 60_000)
 }
 /** A sticky's paper in another colour: kept, and the card told so it can change before your eyes. */
 function tintSticky(key: string, tint: string): void {
@@ -3342,7 +3394,7 @@ const timerOnStrip = (): number => (timerNear || (timerWhere === 'strip' && !tim
 /** Whether the notch is up: with the session timer or any ring, or with the stickies shown at all (its “+” alone), never over the welcome. */
 const notchUp = (): boolean => {
   const { blackout, away } = gate()
-  return !handedOff() && !blackout && (timerOnStrip() > 0 || (!writingAlone.size && (notchRings.length > 0 || (stickiesRestored && stickyPrefs().shown && !deskAway(away, shownAnyway()) && !isWelcoming()))))
+  return !quitting && !handedOff() && !blackout && (timerOnStrip() > 0 || (!writingAlone.size && (notchRings.length > 0 || (stickiesRestored && stickyPrefs().shown && !deskAway(away, shownAnyway()) && !isWelcoming()))))
 }
 /** A screen's room for cards, without the notch's strip while it stands there; `card`: only where that card is level with it. */
 function besideNotch(area: Electron.Rectangle, card?: Electron.Rectangle): Electron.Rectangle {
@@ -3504,23 +3556,24 @@ function notchMenu(lines: PopupLine[], x: unknown, y: unknown): void {
   void popupMenu(notch, { x: at.x + (Number(x) || 0), y: at.y + (Number(y) || 0) }, lines, load).then((path) => path && lineAt(lines, path)?.())
 }
 /**
- * The “+”: a new empty note, stuck on the desktop open and ready to write in, as a note stuck by hand is. It comes out
- * of the “+” and glides toward the screen's middle, level with the “+”, to a place clear of the notch.
+ * Beside the strip: a card's window level with the ring it comes out of (the `nth` down the strip; the “+” is the one past
+ * the last), clear of the cards already there (freeSpot).
  */
-ipcMain.on('notch:new-note', () => {
-  const id = blankNote()
-  const key = `capture:${id}`
+function besideStrip(nth: number, size: { width: number; height: number }, inset: Inset): Electron.Rectangle {
   const { area, middle } = notchPlace()
-  const size = madeSize('capture')
-  // The card's own frame, without the clear room a paper card's window keeps round it (insetOf).
-  const room = 20
-  const plusY = middle + notchTall(notchRings.length) / 2 - NOTCH.pad - NOTCH.ring
-  const y = Math.round(Math.max(area.y, Math.min(plusY - size.height / 3, area.y + area.height - size.height)))
-  const x = Math.round(area.x + area.width * (notchSide === 'right' ? 0.62 : 0.38) - size.width / 2)
-  arriveFrom.set(key, { x: notchSide === 'right' ? area.x + area.width - size.width : area.x, y: Math.round(plusY - size.height / 2) })
+  return freeSpot(area, size.width, size.height, inset, { side: notchSide, y: middle - notchTall(notchRings.length) / 2 + NOTCH.pad + nth * STEP })
+}
+/** Where a card coming to this place beside the strip sets out from: a little way back toward it. */
+const outOfStrip = (at: Electron.Point): Electron.Point => ({ x: at.x + (notchSide === 'right' ? 40 : -40), y: at.y })
+/** The “+”: a new empty note, stuck on the desktop open and with the keys. It comes out of the “+” to stand beside it. */
+ipcMain.on('notch:new-note', () => {
+  const id = blankNote(nextNote && !nextNote.win.isDestroyed() ? nextNote.id : undefined)
+  const key = `capture:${id}`
+  const at = besideStrip(notchRings.length, madeSize('capture'), insetOf(key))
+  arriveFrom.set(key, { ...outOfStrip(at), keys: true })
   byHand(key)
   handStuck.add(key)
-  stick('capture', id, true, { x: x + room, y: y + room, width: size.width - 2 * room, height: size.height - 2 * room })
+  stick('capture', id, true, cardOf(at, insetOf(key)))
   handStuck.delete(key)
 })
 /**
@@ -3649,17 +3702,11 @@ function pinCard(key: string, win: BrowserWindow): void {
   beaconHeld.delete(key)
   const rest = peeking.get(key)
   if (rest) {
-    const { area, middle } = notchPlace()
     const inset = insetOf(key)
-    const right = notchSide === 'right'
-    const nth = Math.max(0, notchRings.findIndex((ring) => ring.key === key))
-    const ring = middle - notchTall(notchRings.length) / 2 + NOTCH.pad + nth * STEP
-    const wide = cardWide(key)
-    const x = right ? area.x + area.width - NOTCH.wide - NOTCH.gap - wide : area.x + NOTCH.wide + NOTCH.gap
-    const at = { x: x - inset.left, y: Math.round(Math.max(area.y, Math.min(ring - inset.top, area.y + area.height - rest.height))), width: wide + inset.left + inset.right, height: rest.height }
+    const at = besideStrip(Math.max(0, notchRings.findIndex((ring) => ring.key === key)), { width: cardWide(key) + inset.left + inset.right, height: rest.height }, inset)
     showCard(key, win, at)
     one.bounds = cardFrame(key, win)
-    arriveFrom.set(key, { x: at.x + (right ? 40 : -40), y: at.y })
+    arriveFrom.set(key, outOfStrip(at))
     if (stickyUp(key)) arriveSticky(win)
   }
   keepStuck()
@@ -3704,8 +3751,9 @@ ipcMain.on('sticky:pin', (event, on: unknown) => {
  * Where a new sticky goes when it has no place of its own: down the right of
  * the screen, under the ones already there with a small gap, then the next
  * column to the left when a column is full. Never on top of another.
+ * `beside`: out of the strip instead, from its own edge of the screen inward, each column's free place nearest to `y`.
  */
-function freeSpot(area: Electron.Rectangle, width: number, height: number, inset: Inset): Electron.Rectangle {
+function freeSpot(area: Electron.Rectangle, width: number, height: number, inset: Inset, beside: { side: 'left' | 'right'; y: number | null } = { side: 'right', y: null }): Electron.Rectangle {
   const gap = 16
   // Cards apart and on screen, not windows: a paper card's clear room may overlap a neighbour's and hang past the edge.
   // A folded card is none: the notch's own strip is left out of the room instead, so no card is laid over it.
@@ -3715,17 +3763,23 @@ function freeSpot(area: Electron.Rectangle, width: number, height: number, inset
   const clear = (spot: Electron.Rectangle): boolean =>
     taken.every((one) => spot.x + spot.width + gap <= one.x || one.x + one.width + gap <= spot.x || spot.y + spot.height + gap <= one.y || one.y + one.height + gap <= spot.y)
   const windowAt = (x: number, y: number): Electron.Rectangle => ({ x: x - inset.left, y: y - inset.top, width, height })
-  // Columns lined up on their right edges, as the Mac's notifications are: the next column starts left of the
+  const { side, y: level } = beside
+  const top = area.y + gap
+  const foot = Math.max(top, area.y + area.height - gap - card.height)
+  // Down the column from its top; or from the height asked for, outward both ways.
+  const heights: number[] = []
+  for (let y = top; y <= area.y + area.height - card.height; y += 8) heights.push(y)
+  if (level !== null) (heights.push(Math.round(Math.max(top, Math.min(level, foot)))), heights.sort((a, b) => Math.abs(a - level) - Math.abs(b - level)))
+  // Columns lined up on their outer edges, as the Mac's notifications are: the next column starts inward of the
   // cards already in this one, whatever their widths.
-  for (let right = area.x + area.width - gap; right - card.width >= area.x;) {
-    const x = right - card.width
-    for (let y = area.y + gap; y + card.height <= area.y + area.height; y += 8) {
-      if (clear({ x, y, width: card.width, height: card.height })) return windowAt(x, y)
-    }
-    const inColumn = taken.filter((one) => one.x < right && one.x + one.width > x)
-    right = Math.min(x, ...inColumn.map((one) => one.x)) - gap
+  const first = side === 'right' ? area.x + area.width - gap - card.width : area.x + gap
+  for (let x = first; x >= area.x && x + card.width <= area.x + area.width;) {
+    const y = heights.find((one) => clear({ x, y: one, width: card.width, height: card.height }))
+    if (y !== undefined) return windowAt(x, y)
+    const inColumn = taken.filter((one) => one.x < x + card.width && one.x + one.width > x)
+    x = side === 'right' ? Math.min(x, ...inColumn.map((one) => one.x)) - gap - card.width : Math.max(x + card.width, ...inColumn.map((one) => one.x + one.width)) + gap
   }
-  return windowAt(area.x + area.width - card.width - gap, area.y + gap)
+  return windowAt(first, level === null ? top : Math.round(Math.max(top, Math.min(level, foot))))
 }
 
 /**
@@ -5473,6 +5527,8 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
  * tiling window manager off them. So they are made closable first, and only
  * then asked to go.
  */
+// Said once, and for good: whatever holds a quit back for a moment quits again by itself. From here no card and no notch is
+// made: one made while the others closed could not close itself, and kept the app, and itself, on screen (23 Dec).
 let quitting = false
 // However the app is told to quit (the menu bar, ⌘Q in any window, the
 // system at log out, Ctrl+C in a terminal), every window may close first:

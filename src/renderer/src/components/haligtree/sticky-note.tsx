@@ -45,6 +45,9 @@ import { Swatch } from './dot'
 // The editor only once you edit: at rest a sticky is just the light drawing below.
 const HaligtreeEditor = lazy(() => import('@/components/haligtree').then((one) => ({ default: one.HaligtreeEditor })))
 
+/** The strip's next note before it is one: as `blankNote` (captures.ts) writes it. */
+const UNWRITTEN = { title: '', body: { type: 'doc', content: [{ type: 'paragraph' }] }, kind: 'note', status: 'open' } as unknown as NonNullable<Awaited<ReturnType<typeof window.api.captures.get>>>
+
 // Where a press picks the sticky up, said down the page as a custom property (it passes to children, as a drag region
 // did): Haligtree carries it (windows/sticky.tsx, main's handDrags), so it can hold firm on a guide.
 export const DRAG = { '--mf-drag': '1' } as CSSProperties
@@ -458,9 +461,12 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
   useEffect(() => onVimChange(setVimOn), [])
   // Sounds, Motion and tag colours obey Settings here as in any window.
   useAppearance()
+  // Made ahead of the strip's “+” (main's readyNote): an empty note that is in the book only once the “+” is pressed, so
+  // until it has been found there once, not finding it is no note deleted.
+  const ahead = useRef(new URLSearchParams(location.search).has('ahead'))
   const note = useLive(
     () => (type === 'capture'
-      ? window.api.captures.get(id).then((found) => found && { title: found.title || '', body: found.body, private: !!found.private, tier: 'capture', kind: found.kind, who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: found.status === 'discarded', done: !!found.archivedAt })
+      ? window.api.captures.get(id).then((found) => (found && (ahead.current = false), found ?? (ahead.current ? UNWRITTEN : found))).then((found) => found && { title: found.title || '', body: found.body, private: !!found.private, tier: 'capture', kind: found.kind, who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: found.status === 'discarded', done: !!found.archivedAt })
       : haligtree.item(id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, tier: keptType(found) as string, kind: found.kind, who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: !!(found as { binnedAt?: string | null }).binnedAt, done: false })),
     undefined as { title: string; body: unknown; private: boolean; tier: string; kind?: string | null; who: string | null; where?: string | null; year?: string | null; binned: boolean; done?: boolean } | null | undefined,
     [type, id]
