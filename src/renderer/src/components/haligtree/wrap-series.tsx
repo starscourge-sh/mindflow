@@ -136,7 +136,8 @@ export function Receipt({ title, when, rows, total, totalSaid, foot, at }: { tit
         <div className="my-[0.9em] border-t" style={{ borderColor: 'rgb(34 29 26 / 0.55)' }} />
         <div className="flex items-baseline justify-between gap-[1em]">
           <span style={caps('0.72em', { letterSpacing: '0.2em' })}>{total}</span>
-          <span className="tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '2.4em', lineHeight: 1 }}><RollText text={totalSaid} at={at === undefined ? undefined : at + 0.12 * Math.pow(shown.length, 0.85)} /></span>
+          {/* A long one ("1,234 h 45 min") a size down, so it stays on the paper's one line beside its label. */}
+          <span data-series-receipt-total className="shrink-0 whitespace-nowrap tabular-nums" style={{ fontFamily: TYPE.display, fontSize: totalSaid.length > 11 ? '1.8em' : '2.4em', lineHeight: 1 }}><RollText text={totalSaid} at={at === undefined ? undefined : at + 0.12 * Math.pow(shown.length, 0.85)} /></span>
         </div>
         <div aria-hidden className="mt-[1em] flex h-[2.2em] items-stretch justify-center gap-[1.5px]">
           {barsOf(title + when).map((wide, i) => <span key={i} style={{ width: wide * 1.4, background: PRINT.ink }} />)}

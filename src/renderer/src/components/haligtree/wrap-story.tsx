@@ -2025,9 +2025,9 @@ const ink = (seed: string, className: string): React.JSX.Element => <Painting se
  * smaller tasks, or with none named). The 13 Dec walk's receipt listed 3 h of rows under a total of 3 h 50 min.
  */
 const focusRows = (f: Facts): { name: string; said: string }[] => {
-  const rows = f.focusTasks.map((one) => ({ name: clip(one.name, 60), said: howLong(one.minutes) }))
+  const rows = f.focusTasks.map((one) => ({ name: cut(one.name, 60), said: howLong(one.minutes, true) }))
   const rest = f.minutes - f.focusTasks.reduce((sum, one) => sum + one.minutes, 0)
-  if (rest >= 1) rows.push({ name: rows.length ? 'Everything else' : 'Focus, no task named', said: howLong(rest) })
+  if (rest >= 1) rows.push({ name: rows.length ? 'Everything else' : 'Focus, no task named', said: howLong(rest, true) })
   return rows
 }
 /** How many lines of its inlay each side of the year's cassette has, and how many letters stand on one. */
@@ -2550,7 +2550,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
           </div> : <div className="my-auto" />}
         </>,
         b: <div className="my-auto"><Held by={6}><Receipt at={accent} title={`${APP_NAME} · focus`} when={spanSaid(f)} total="Total"
-          totalSaid={howLong(f.minutes)} foot={plural(f.sessions, 'session')}
+          totalSaid={howLong(f.minutes, true)} foot={plural(f.sessions, 'session')}
           rows={focusRows(f)} /></Held></div>
       })
     }
@@ -2584,8 +2584,13 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         </>,
         // Each task's done against its planned; nothing done is said in words, never a 0%.
         b: <div className="my-auto"><Held by={6}><Receipt at={accent} title="Planned · done" when={spanSaid(f)} total={f.did ? 'Done' : 'Planned'}
+<<<<<<< HEAD
           totalSaid={f.did ? howLong(f.did) : howLong(f.planned)} foot={f.did ? `of ${howLong(f.planned)} planned` : undefined}
           rows={rows.map((row) => ({ name: clip(row.name, 60), said: row.did ? `${howLong(row.did)} / ${howLong(row.planned)}` : `0 / ${howLong(row.planned)}` }))} /></Held></div>
+=======
+          totalSaid={howLong(f.did || f.planned, true)} foot={f.did ? `of ${howLong(f.planned, true)} planned` : undefined}
+          rows={rows.map((row) => ({ name: cut(row.name, 60), said: `${row.did ? howLong(row.did, true) : '0'} / ${howLong(row.planned, true)}` }))} /></Held></div>
+>>>>>>> timer-23dec
       })
     }
     case 'goals':
