@@ -386,9 +386,8 @@ common place book is"; "i want high fidelitiiy examples, reference the haligtree
 3d and also high fidelity". The mock-up has 8 pages where there were 19 (4 kept as they are, 11 joined into 3 new
 pages, the book as set moved to the end). Nothing is built in the app until the owner says go.
 
-1. "please reference template 3 of the haligtree website, isee you referenced some of the uglier versions". **working**:
-   pages 4, 5 and 8 redrawn in look 3 (its type, its gold button, its theme pictures on page 5); page 1 next, from look
-   3's drawn parts in place of the older site's stills.
+1. "please reference template 3 of the haligtree website, isee you referenced some of the uglier versions". **Done in
+   the mock-up**: pages 1, 4, 5 and 8 drawn from look 3 (its type, its gold button, its drawn parts and pictures).
 2. "tacky looking button" (“Open my book”). **Done in the mock-up**: every page's main button is look 3's gold button.
 3. "for all pages we have this in the backgorund (themed)" (React Bits' Grainient). **Done in the mock-up** for the new
    pages, a shader of our own in the theme's colours; on page 5 it follows the picked theme and colour. React Bits is
@@ -396,10 +395,21 @@ pages, the book as set moved to the end). Nothing is built in the app until the 
 4. "Should I cut the theme dial from the welcome, with its 14 themes becoming the tiles on page 5?" "yes". **Decided**:
    the dial goes; its 14 themes are page 5's pictures.
 5. "should we have one for the person who feels overwelmed by having ot maintian things that are connect , but in
-   multiple apps , inclujding tasks" (a sixth kind of person on page 4's “You are”). **ask first**: being discussed.
+   multiple apps , inclujding tasks" (a sixth kind of person on page 4's “You are”). "yes" to “Too many apps”, with
+   "Notes in one app, tasks in another, cards in a third, and you are the glue holding them together." **Done in the
+   mock-up**, as the sixth face.
 6. "why lockdown the app while this happens? why not lock down the files or something?" (Tidy names holding the whole
    window). **working** on branch tidy-names-free: naming runs on the page's own line with Stop, a note renamed by hand
    meanwhile keeps its name, and finding unused files in Settings no longer holds the window either.
+7. "liked your previous styling" (page 4's “Before, you used” chips). **Done in the mock-up**: the filled chips are back.
+8. "i liked the previous layout, its its the graphics of the contents that felt tacky, i like the at a glance
+   everytihhing" (page 1). **Done in the mock-up**: the four columns are back; every part in them is now a picture of
+   look 3 (the page, the PDF, the gem, Mary Shelley, book club) or drawn as look 3 draws it (capture, the card, the
+   Feed, Home, the letter).
+9. "try again, the website has better customization options and ui especilly when it comes ot sidebar . website sitll
+   looks better" (page 5). **Done in the mock-up**: the site's own theme card and its window with the sidebar's six
+   switches (look, side, style, dark frame, grain, icons), all changing the window in place; covers, torn edges and bars
+   beside them.
 
 ## 22 Dec, 10:59: thirteen points from the owner
 
