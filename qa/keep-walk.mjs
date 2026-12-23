@@ -1196,8 +1196,10 @@ try {
     const both = await beside(all?.id)
     check('…with both its clues beside it, under “Clues”', both.of.length === 2 && [note, page.id].every((id) => both.of.includes(id)) && /Clues · 2/.test(both.words), JSON.stringify(both.of) + both.words.slice(0, 300))
     await both.margin.locator('[data-folder-quote]').first().hover().catch(() => {})
-    await both.margin.locator('[data-folder-quote-insert]').first().click({ timeout: 4000 }).catch(() => {}); await wait(900)
-    const quotedIn = JSON.stringify((await h.evaluate((id) => window.api.captures.get(id), all?.id ?? ''))?.body ?? null)
+    await both.margin.locator('[data-folder-quote-insert]').first().click({ timeout: 4000 }).catch(() => {})
+    // Read once the note has saved it, not 900 ms on: on a busy Mac the quote stood in the note and was not kept yet (23 Dec).
+    let quotedIn = 'null'
+    for (let i = 0; i < 40 && !quotedIn.includes('"blockquote"'); i++) { await wait(100); quotedIn = JSON.stringify((await h.evaluate((id) => window.api.captures.get(id), all?.id ?? ''))?.body ?? null) }
     check('“Insert” puts a clue in the note as a quote that links back to it', /"type":"blockquote"/.test(quotedIn) && quotedIn.includes(both.of[0]), quotedIn.slice(0, 300))
     had.add(all?.id)
     await openQuestion()

@@ -32,13 +32,15 @@ const openNamed = (name) => v('tasks').then((list) => list.filter((one) => one.s
 const capture = (name) => h.evaluate((n) => window.api.captures.list().then((all) => all.filter((one) => (one.label ?? '').trim().toLowerCase() === n).map((one) => ({ id: one.id, status: one.status }))), name)
 
 /** The box opened and the words typed: what it says before the send, once it has read them. */
-async function typed(words) {
+async function typed(words, joins = null) {
   await boxUp()
   await page.waitForSelector(EDITOR, { state: 'visible' })
   await page.click(EDITOR)
   await page.keyboard.type(words, { delay: 30 })
-  // Read after a pause in the typing; whether a task of that name is open comes from main after that.
+  // Read after a pause in the typing; whether a task of that name is open comes from main after that, and on a big book
+  // with the Mac busy the line went from “A task” to “Join your task …” after the pause (23 Dec): waited for as long as it asks.
   await page.waitForTimeout(1200)
+  if (joins) await page.waitForFunction((words) => document.querySelector('[data-will-do]')?.textContent?.includes(words), joins, { timeout: 4000 }).catch(() => {})
   return page.evaluate(() => ({
     will: document.querySelector('[data-will-do]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     like: [...document.querySelectorAll('button')].map((one) => one.textContent?.trim() ?? '').find((w) => /^(Similar to|You kept this already)/.test(w)) ?? '',
@@ -91,7 +93,7 @@ try {
   // 1. The user's case: "test 3" is a task on your list already.
   await v('task:add', 'test 3')
   const had = await capture('test 3')
-  const before = await typed('test 3')
+  const before = await typed('test 3', 'Join your task')
   console.log(`(before the send, the box says: “${before.will}”${before.like ? `, and “${before.like}”` : ''})`)
   check('a task already on your list: the box says it will join it, before the send', before.will.includes('Join your task “test 3”, already on your list'), before.will)
   await shot('join')
@@ -199,7 +201,9 @@ try {
     const title = row?.querySelector('[data-task-title]')
     return { found: !!row, private: !!row?.querySelector('[data-private]'), filter: title ? getComputedStyle(title).filter : '' }
   })
-  check('a to-do made private in the box is a private task: its name blurred under All’s “New”', secret.found && secret.private && /blur/.test(secret.filter), JSON.stringify(secret))
+  // Blurred unless Settings' “Blur private notes” is off, as it is in the owner's book.
+  const blurs = (await v('settings')).blur !== false
+  check('a to-do made private in the box is a private task: its name blurred under All’s “New”, unless blurring is off', secret.found && secret.private && /blur/.test(secret.filter) === blurs, JSON.stringify({ ...secret, blurs }))
   // And it can stop being private as a note does: its row's right-click menu, “Mark it” › “Make it not private”.
   const row = h.locator('[data-page="alltasks"] [data-task-row]', { hasText: /buy a gift for sam/i }).first()
   await row.click({ button: 'right' }); await h.waitForTimeout(400)
@@ -500,6 +504,8 @@ try {
     await boxAway(); await mainUp(); await h.waitForTimeout(1200)
     const signGone = !(await h.locator(`${NOTE} [data-note-lock]`).first().isVisible().catch(() => false))
     await h.locator(`${NOTE} .tiptap.ProseMirror p`).first().click({ timeout: 3000 }).catch(() => {}); await h.keyboard.press('Meta+ArrowRight')
+    // With Vim on, as in the owner's book, a note taken up again is in its normal mode: “A” writes on at the line's end.
+    if (await h.evaluate((sel) => document.querySelector(`${sel} [data-vim-mode]`)?.getAttribute('data-vim-mode') === 'normal', NOTE)) await h.keyboard.press('Shift+A')
     await h.keyboard.type(' again', { delay: 40 }); await h.waitForTimeout(2000)
     const typedAgain = await words()
     const keptAgain = (await h.evaluate((id) => window.api.captures.get(id), kept?.id))?.label ?? ''

@@ -35,7 +35,8 @@ try {
   await h.keyboard.press('Enter'); await wait(900)
   const list = await order()
   check('↵ after ⌥↑ ⌥↑ makes the task two places up, above "Kappa one"', at(list, 'Kappa three') >= 0 && at(list, 'Kappa three') < at(list, 'Kappa one') && at(list, 'Kappa one') < at(list, 'Kappa two'), list.filter((one) => one.includes('Kappa')).join(' | '))
-  await h.keyboard.press('Escape'); await wait(300)
+  // Out of the line: with Vim on (the owner's setup) the first Esc is Vim's, to normal mode, and the second leaves.
+  for (let n = 0; n < 2 && await h.locator('[data-line-key="write"]').count(); n++) (await h.keyboard.press('Escape'), await wait(300))
   // Then a run picked on the keys (the owner, 19 Dec: "would be cool if shift+j or k selected too ... from notes to tasks"):
   // g g to the first task, ⇧J ⇧J ⇧K picks it and the one under it; ⌫ puts exactly those two in the Bin, ⌘Z brings
   // both back, and Esc lets a keyed pick go.

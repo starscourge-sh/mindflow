@@ -97,7 +97,8 @@ try {
     check(`/${title} makes what its name says`, right, `${got.block?.type} ${JSON.stringify(got.block).slice(0, 140)} | peek: ${peek}`)
     await h.keyboard.press('Escape')
     // “/Text” on an empty line leaves it as it was: nothing for ⌘Z to take back, and the note must hold what it held.
-    if (JSON.stringify(got.all) === JSON.stringify(JSON.parse(before).content)) { check(`/${title}: nothing changed, the "/${title}" typed is gone`, title === 'Text'); await h.keyboard.press('Meta+ArrowDown'); continue }
+    // With no menu open that Escape left the note, as it does everywhere: the keys go back in before the next name.
+    if (JSON.stringify(got.all) === JSON.stringify(JSON.parse(before).content)) { check(`/${title}: nothing changed, the "/${title}" typed is gone`, title === 'Text'); await h.locator(MINE).last().focus(); await h.keyboard.press('Meta+ArrowDown'); continue }
     // Undo, as many as it takes up to three, back to the note as it was.
     let back = false
     const undone = []
