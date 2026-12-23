@@ -50,6 +50,8 @@ try {
   const hits = await h.evaluate(() => [...document.querySelectorAll('[data-look-kind="hit"]')].map((one) => ({ title: one.querySelector('[data-look-title]')?.textContent, line: one.querySelector('[data-look-line]')?.textContent ?? '', picture: one.querySelector('img')?.getAttribute('src')?.slice(0, 22) ?? null, lit: one.hasAttribute('data-search-at') })))
   check('picking the line asks Wikipedia once, for the words typed and nothing else', searches().length === 1 && new URL(searches()[0], 'http://x').searchParams.get('q') === 'roman empire', JSON.stringify(searches()))
   check('its answers are listed: title and one line each', hits.map((one) => one.title).join('|') === 'Roman Empire|Holy Roman Empire|Byzantine Empire' && hits[0].line === 'State and civilisation, 27 BC to AD 476' && hits[2].line.startsWith('The Byzantine Empire, also called the Eastern Roman Empire'), JSON.stringify(hits))
+  // One line of an answer is read as words, never as a web page: the library for those held every window up to 1.4 s, 23 Dec.
+  check('an answer’s line is read without main loading the library that reads whole web pages', !(await electron.evaluate(() => Object.keys(process.getBuiltinModule('node:module')._cache).some((one) => /[\\/]linkedom[\\/]/.test(one)))))
   check('a picture where it is free (Commons), none where it is not', hits[0].picture === 'data:image/png;base64,' && hits[1].picture === null, JSON.stringify(hits.map((one) => one.picture)))
   check('the light goes to the first answer, so ↵ reads it', hits[0].lit, JSON.stringify(hits.map((one) => one.lit)))
   const peek = await h.evaluate(() => document.querySelector('[data-look-peek]')?.textContent ?? '')
