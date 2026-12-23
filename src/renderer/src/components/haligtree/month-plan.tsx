@@ -136,7 +136,7 @@ export function MonthShowMenu({ children }: { /** More lines under the switches:
  * the month named above changing as a month's first week reaches the top.
  * Sideways swipes are never the month's: they are Back and Forward.
  */
-export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onOpen, onWeek, onMonth, onShown, month: held, bare = false, dayExtra, extraSaid = [], bars = [], onPickDay, dayMenu, onDrawDays, pictures, fresh, onPut, weekSaid }: {
+export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onOpen, onWeek, onMonth, onShown, month: held, bare = false, dayExtra, extraSaid, bars = [], onPickDay, dayMenu, onDrawDays, pictures, fresh, onPut, weekSaid }: {
   /** The Calendar's own heading month, which its run tells as it scrolls (`makePassing`). */
   passing?: PassingMonth
   /** A task carried onto a day here: its id, for that day to keep it in sight (`fresh`). */
@@ -156,8 +156,8 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
   dayMenu?: (day: string) => RowItem[]
   /** More chips for a day, before its tasks: the Calendar's events. */
   dayExtra?: (day: string) => React.ReactNode[]
-  /** What `dayExtra` and `bars` are drawn from, compared item by item: a week of the run is drawn again only when it changed. */
-  extraSaid?: unknown[]
+  /** What `dayExtra` and `bars` draw in one week (its seven days), compared item by item: that week of the run is drawn again only when it changed. */
+  extraSaid?: (week: string[]) => unknown[]
   /** Things that run over several days (the Calendar's multi-day events): one bar across the days each covers, as in Week. */
   bars?: Bar[]
   /** The month shown, when the page above steps it (the Calendar); left out, it steps itself. */
@@ -205,6 +205,16 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
   const skyOn = useMemo(() => new Map(skies.map((one) => [one.day, one])), [skies])
   const on = useMemo(() => byDay(tasks, back), [tasks, back])
   const kids = useKidCounts(tasks)
+  // A day's tasks and marked days as its words, not as the lists they were read into: every read makes those afresh, so
+  // one task ticked, or the next month's marks read in, drew all eleven weeks of the run again in one frame (23 Dec).
+  const daysSaid = useMemo(() => new Map<string, string>(), [on, kids, marks]) // eslint-disable-line react-hooks/exhaustive-deps
+  const daySaid = (key: string): string => {
+    const known = daysSaid.get(key)
+    if (known !== undefined) return known
+    const said = JSON.stringify([linesOf(on.get(key), kids), marksOn(marks, key)])
+    daysSaid.set(key, said)
+    return said
+  }
   // Everything drawn on the month's days: tasks, the Calendar's events (chips and bars across days) and milestones. Tasks
   // alone said "Nothing planned in December" over a month of holidays and a reading plan (the user, 22 Nov).
   const monthFrom = dayKey(month.startOf('month')), monthTo = dayKey(month.endOf('month'))
@@ -340,11 +350,9 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
 
   /** Everything a week of the run is drawn from, for it to be drawn again only when one of them changed. */
   const sign = (monday: Dayjs): unknown[] => {
-    const said: unknown[] = [today, marks, adding, drawn?.kind, draftColor, marking, counting, wide, !onTask, ...extraSaid]
-    for (let at = 0; at < 7; at++) {
-      const key = dayKey(monday.add(at, 'day'))
-      said.push(on.get(key), caught.get(key), opens.get(key), pictures?.get(key), skyOn.get(key)?.sky)
-    }
+    const week = Array.from({ length: 7 }, (_, at) => dayKey(monday.add(at, 'day')))
+    const said: unknown[] = [today, adding, drawn?.kind, draftColor, marking, counting, wide, !onTask, ...(extraSaid?.(week) ?? [])]
+    for (const key of week) said.push(daySaid(key), caught.get(key), opens.get(key), pictures?.get(key), skyOn.get(key)?.sky)
     return said
   }
   /** How many lines a day in a week `height` tall holds, before its bars. */

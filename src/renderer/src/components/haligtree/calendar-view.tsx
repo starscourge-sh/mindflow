@@ -495,11 +495,9 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const taskBars = shownTasks.flatMap((task) => taskBar(task) ?? [])
   const shownTaskBars = putAt ? taskBars.map((one) => (one.key !== putAt.key ? one : { ...one, start: putAt.start, end: putAt.end })) : taskBars
   useEffect(() => void (placed && ![...allEvents, ...taskBars].some((one) => one.key === placed.key && (one.start !== placed.start || one.end !== placed.end)) && setPlaced(null)))
-  const barsSaid = shownTaskBars.map((one) => `${one.key}|${one.title}|${one.start}|${one.end}|${one.task.priority}|${running(one.task)}`).join('\n')
   // Each week's line of its summary (week-line.tsx): the month's weeks, and the one before it the run shows above them; the week's own.
   const lineFrom = mode === 'month' ? anchor.startOf('month').startOf('week').subtract(1, 'week') : anchor.startOf('week')
   const weekLines = useWeekLines(Array.from({ length: mode === 'month' ? 8 : 1 }, (_, at) => dayKey(lineFrom.add(at, 'week'))))
-  const linesSaid = [...weekLines].map(([monday, one]) => `${monday}|${one.kept}|${one.text}`).join('\n')
   const openWeek = (monday: string): void => onOpen?.('week', monday)
   // Its days drawn as a bar, a running task is not drawn again as a line on its first day.
   const dayTasks = taskBars.length ? shownTasks.filter((task) => !taskBars.some((one) => one.task.id === task.id)) : shownTasks
@@ -507,8 +505,6 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // Month's events by day, sorted once a draw rather than sought again for each day: a fling draws a new week every few frames.
   // A single day's all-day event sits on its day; those over several days are the month's bars.
   const eventsByDay = new Map<string, Shown[]>()
-  // What a week's events are drawn from, as one line: a week of the month is drawn again only when it changed.
-  const eventsSaid = monthUp ? shownEvents.map((one) => `${one.key}|${one.title}|${one.color}|${one.start}|${one.end}|${one.allDay}`).join('\n') : ''
   if (monthUp) for (const one of shownEvents) if (!manyDays(one)) (eventsByDay.get(dayKey(one.start)) ?? (eventsByDay.set(dayKey(one.start), []), eventsByDay.get(dayKey(one.start))!)).push(one)
   // The study plan for the days shown: cards due and books' finishing days ("Study" in My calendars).
   const study = useStudy(dayKey(span[0]), dayKey(span[1].subtract(1, 'minute')), layers.study)
@@ -516,6 +512,25 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const goalItems = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'], 'cal-goals')
   const startedFresh = useLive(() => call<string>('fresh:since'), '', [], ['item'], 'cal-fresh')
   const goalsOn = useMemo(() => goalDays(goalItems, startedFresh), [goalItems, startedFresh])
+  // What one week of the month is drawn from: its own events, bars, study, goals and summary, so it is drawn again only
+  // when one of those changed. Said for the whole run at once, a month come to rest on read its own days in and drew all
+  // eleven weeks again in one frame (60 to 90 ms, 23 Dec). Worked out once a draw: the run asks at every week it passes.
+  const weeksAre = new Map<string, unknown[]>()
+  const weekIs = (week: string[]): unknown[] => {
+    const [first, last] = [week[0], week[week.length - 1]]
+    const known = weeksAre.get(first)
+    if (known) return known
+    const across = (one: Pick<Shown, 'start' | 'end'>): boolean => { const [from, to] = firstLast(one); return from <= last && to >= first }
+    const line = weekLines.get(first)
+    const said = [
+      [...week.flatMap((day) => eventsByDay.get(day) ?? []), ...shownEvents.filter((one) => manyDays(one) && across(one))].map((one) => `${one.key}|${one.title}|${one.color}|${one.start}|${one.end}|${one.allDay}`).join('\n'),
+      shownTaskBars.filter(across).map((one) => `${one.key}|${one.title}|${one.start}|${one.end}|${one.task.priority}|${running(one.task)}`).join('\n'),
+      line && `${line.kept}|${line.text}`,
+      JSON.stringify(week.map((day) => [study.get(day), goalsOn.get(day)]))
+    ]
+    weeksAre.set(first, said)
+    return said
+  }
   // Drawn once every read it is made of has answered: drawn before, the calendars' list comes in above the
   // unscheduled tasks and pushes them down, and the late count and the blocks fill in a beat apart.
   const ready = !unloaded(tasks) && !unloaded(captures) && !unloaded(own) && layers.ready
@@ -1018,7 +1033,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                 <Kept still={!top} of={`${one.mode} ${dayKey(one.anchor)}`}>
                 {one.mode === 'month' ? (
                   <div className="flex min-h-0 flex-1 flex-col p-3">
-                    <MonthPlan bare passing={run} month={one.anchor} tasks={dayTasks} onOpen={onOpen} pictures={dayPictures} fresh={freshHere} onPut={isFreshNow} extraSaid={[eventsSaid, barsSaid, linesSaid, freshHere?.join(), study, goalsOn, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
+                    <MonthPlan bare passing={run} month={one.anchor} tasks={dayTasks} onOpen={onOpen} pictures={dayPictures} fresh={freshHere} onPut={isFreshNow} extraSaid={(week) => [...weekIs(week), freshHere?.join(), layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
                       // A double-click on a day: an event there, all day, written in the popover beside its draft. A task in the month opens in that popover by a click.
                       onSide={setPanel} onTask={openTask} onAddDay={(day) => openAdd({ day, minute: null, length: 0, kind: 'event' })}
                       onPickDay={setPickedDay} dayMenu={(day) => addLines(day, null)}
