@@ -107,7 +107,7 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
           <button type="button" role="tab" data-chip={one.value} {...(data ? { [`data-${data}`]: one.value } : {})} aria-selected={value === one.value}
             aria-label={!one.count ? one.label : `${one.label} ${num(one.count)}`} data-row-drop={drops?.[one.value]}
             onClick={() => void (quiet ? onChange(one.value) : value !== one.value && (chime('tap'), onChange(one.value)))}
-            className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', 'rounded-full', ' transition-[color,transform,scale] duration-[120ms] ease-in-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, one.icon && 'inline-flex items-center gap-1.5', value === one.value ? 'text-foreground' : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))} style={one.tint && value === one.value ? { color: `color-mix(in oklab, ${one.tint} 82%, var(--foreground))` } : undefined}>
+            className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', 'rounded-full', ' transition-[color,transform,scale] duration-[120ms] ease-in-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, one.icon && 'inline-flex items-center gap-1.5', value === one.value ? 'text-foreground' : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))}>
             {one.icon && <one.icon aria-hidden className="size-3.5 shrink-0" style={{ color: one.tint }} />}
             {one.label}
             {/* On the floating bar's dark chosen pill the count takes the pill's own ink (an alpha on it would fade the words): in the grey it had, "Goals 6"

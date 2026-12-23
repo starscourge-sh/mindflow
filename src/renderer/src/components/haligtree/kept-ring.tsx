@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { animate } from 'motion/react'
 import { arc } from 'd3-shape'
-import { ChevronRight } from 'lucide-react'
+import { BookOpen, Check, ChevronRight, CircleDashed, Clapperboard, FileText, Globe, UserRound } from 'lucide-react'
 
+import { kindOf as typeOf } from '@/components/capture-kinds/capture-kind-picker'
 import { Button } from '@/components/ui/button'
+import { Gem, Inbox, ListTodo, Orbit, Quill, Trash2 } from '@/components/ui/icons'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { cn } from '@/lib/cn'
 import { haligtree } from '@/lib/haligtree'
@@ -24,6 +26,13 @@ const MEANS: Partial<Record<FromKind | WentKind, string>> = {
   gem: 'Notes you marked, passages you kept', writing: 'Kept there, not marked to remember', question: 'Notes that ask something', word: 'Words you kept with their meaning', task: 'The whole note, or each line of a list',
   inbox: 'Caught, not sorted yet', done: 'Dealt with, and out of the Inbox', bin: 'Thrown away, and can come back'
 }
+/** Each kind's own icon, the one it has in the sidebar and on a link, in its part's colour (the owner, 22 Dec: "icons here too. e.g globe for website"). */
+const ICONS: Record<FromKind | WentKind, React.ElementType> = {
+  pdf: FileText, book: BookOpen, own: Quill, web: Globe, person: UserRound, film: Clapperboard, none: CircleDashed,
+  gem: Gem, writing: Quill, question: Orbit, word: typeOf('word').icon, task: ListTodo, inbox: Inbox, done: Check, bin: Trash2
+}
+/** An icon is thin lines where a part is a slab: one of the greys, fainter still as lines, is drawn nearer the ink. */
+const inked = (kind: FromKind | WentKind, hue: string): string => (GREYS.includes(kind) ? `color-mix(in oklab, ${hue}, var(--foreground) 45%)` : hue)
 const MORE: Partial<Record<FromKind, [string, string]>> = { pdf: ['PDF', 'PDFs'], book: ['book', 'books'], web: ['site', 'sites'], person: ['person', 'people'], own: ['note', 'notes'] }
 /** The colours go by kind, in this order, so a kind is one colour in every span and in both rings; the last four are greys. */
 const KINDS: (FromKind | WentKind)[] = ['pdf', 'book', 'own', 'web', 'person', 'film', 'gem', 'writing', 'question', 'word', 'task']
@@ -241,12 +250,14 @@ export function KeptRing({ top, parts, start }: { top: { name: string; many: str
               <ul onPointerLeave={() => setOver(null)}>
                 {drawn.filter((one) => one.n[s]).map((one) => {
                   const Row = opens(one) ? 'button' : 'div'
-                  const small = path.length === 1 || here.id === 'went/gem' ? MEANS[kindOf(one.part.id)] : one.part.by
+                  const kind = path.length === 1 || here.id === 'went/gem' ? kindOf(one.part.id) : null
+                  const Icon = kind && ICONS[kind]
+                  const small = kind ? MEANS[kind] : one.part.by
                   return (
                     <li key={one.part.id}>
                       <Row type={opens(one) ? 'button' : undefined} data-kept-row={one.part.id} data-lit={lit === one || undefined} data-dim={(lit && lit !== one) || undefined}
                         onPointerMove={() => over !== one.part.id && setOver(one.part.id)} onFocus={() => setOver(one.part.id)} onBlur={() => setOver(null)} onClick={() => go(one)} className="mf-kept-row mf-kept-part">
-                        <i aria-hidden style={{ background: one.hue }} />
+                        {kind && Icon ? <span aria-hidden className="mf-kept-icon"><Icon className="size-4" style={{ color: inked(kind, one.hue) }} /></span> : <i aria-hidden style={{ background: one.hue }} />}
                         <span className="min-w-0 text-foreground"><span className="block truncate">{one.part.name}</span>{small && <small className="block truncate">{small}</small>}</span>
                         <em><Fades>{num(one.n[s])}</Fades></em>
                         <b><Fades>{percent(one.n[s], whole)}</Fades></b>

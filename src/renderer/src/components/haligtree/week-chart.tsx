@@ -182,7 +182,7 @@ function Week({ span, choices }: { span: ChartSpan; choices: WeekChoice[] }): Re
       </div>
       <Grows inner="mf-week-facts text-meta">
         <div>
-          <h3><Fades>{said.tab}</Fades></h3>
+          <h3><Fades>{said.minutes ? said.tab : said.many[0].toUpperCase() + said.many.slice(1)}</Fades></h3>
           <b className="text-lead"><Fades>{count(all)}</Fades></b>
           <Fades by={`${what}:${change}:${old}:${since}`}>
             {old ? <><span data-way={way(all, old)} className="mf-week-moved">{all === old ? null : all > old ? <ArrowUpRight aria-hidden /> : <ArrowDownRight aria-hidden />}{change === 0 ? 'About the same' : change >= 200 ? `${num(Math.round(all / old))} times as ${said.minutes ? 'much' : 'many'}` : `${num(Math.abs(change))}% ${all > old ? 'more' : less}`}</span><span className="mt-1 block">{count(old)} {then.replace(/^[IB]/, (letter) => letter.toLowerCase())}</span></>
