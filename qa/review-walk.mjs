@@ -144,7 +144,18 @@ try {
     await h.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2); await h.mouse.down()
     await h.mouse.move(stage.x + stage.width / 2 + 260, stage.y + stage.height / 2, { steps: 8 }); await h.mouse.up(); await wait(700)
     const along = await h.evaluate(() => ({ back: !document.querySelector('[data-year-back]')?.inert, says: document.querySelector('[data-year-field]')?.innerText.includes('move along the year') }))
+    // Dragged on to January: the year's first week comes in at the left and stops there, never carried on across the box.
+    for (let n = 0; n < 7; n++) { await h.mouse.move(stage.x + stage.width * 0.1, stage.y + stage.height / 2); await h.mouse.down(); await h.mouse.move(stage.x + stage.width * 0.9, stage.y + stage.height / 2, { steps: 6 }); await h.mouse.up() }
+    await wait(900)
+    const january = await h.evaluate(() => {
+      const canvas = document.querySelector('[data-review-page] [data-year-stage] canvas')
+      const { width, height } = canvas
+      const dots = canvas.getContext('2d').getImageData(0, 0, width, height).data
+      for (let x = 0; x < width; x++) for (let y = 0; y < height; y += 2) if (dots[(y * width + x) * 4 + 3] > 200) return Math.round((x / width) * 100)
+      return 100
+    })
     await shot('review-year-along')
+    check(`Decks: “In 3D”, the year dragged to its first week stops with it at the left (${january}% across)`, january < 25, `${january}%`)
     await h.locator('[data-year-back]').click(); await wait(900)
     check('Decks: “In 3D”, a day pressed says its cards, and close by a drag moves along the year until “Reset view”', /(cards? reviewed|No cards reviewed).*That week/.test(dayCard) && along.back && along.says && await h.evaluate(() => !!document.querySelector('[data-year-back]')?.inert), JSON.stringify({ dayCard, along }))
     await go('home'); await wait(500); await go('review'); await wait(1200)
@@ -682,10 +693,10 @@ try {
     const standing = await h.evaluate(() => {
       const card = document.querySelector('[data-review-sheet] [data-card-face="front"]')
       const [ask, room, picture, all] = [card.querySelector('h2'), card.querySelector('[data-fit-room]'), card.querySelector('.mf-side-panel'), card].map((one) => one.getBoundingClientRect())
-      return { asks: Math.round(ask.height), room: Math.round(room.height), over: Math.round(picture.top - room.bottom), wide: Math.round(all.width), tall: Math.round(all.height), foot: Math.round(innerHeight - all.bottom) }
+      return { asks: Math.round(ask.height), room: Math.round(room.height), over: Math.round(picture.top - room.bottom), wide: Math.round(all.width), tall: Math.round(all.height), foot: Math.round(innerHeight - all.bottom), clear: Math.round(document.querySelector('[data-chips="review"]').getBoundingClientRect().top - document.querySelector('[data-show-answer]').getBoundingClientRect().bottom) }
     })
     await shot('review-standing')
-    check('In a narrow window the card asks its question whole, over its picture, and ends inside the window', standing.asks > 20 && standing.room >= standing.asks - 1 && standing.over >= 0 && standing.foot > 0, JSON.stringify(standing))
+    check('In a narrow window the card asks its question whole, over its picture, and leaves “Show the answer” clear of the switch under it', standing.asks > 20 && standing.room >= standing.asks - 1 && standing.over >= 0 && standing.clear >= 0, JSON.stringify(standing))
     await size(1300, 860); await wait(500)
     const read = {}
     for (let n = 0; n < 2; n++) {

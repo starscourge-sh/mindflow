@@ -157,7 +157,7 @@
 .mf-ground { position: absolute; inset: auto 1.5% 0; height: 60%; z-index: -2; box-shadow: 0 8px 18px -4px rgb(var(--mf-cast) / calc(0.55 * var(--mf-cast-k))), 0 26px 50px -18px rgb(var(--mf-cast) / calc(0.6 * var(--mf-cast-k))); }
 /* A narrow window: the card stands up, its words, its picture, its foot; no taller than leaves its answers in sight. */
 @container mf-card (max-width: 34rem) {
-  .mf-side:not([data-small]) { width: 100%; aspect-ratio: 20 / 27; max-height: 34rem; padding: 1.2rem; grid-template: fit-content(62%) minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.7rem; }
+  .mf-side:not([data-small]) { width: 100%; aspect-ratio: 20 / 27; max-height: clamp(20rem, 100vh - 26rem, 34rem); padding: 1.2rem; grid-template: fit-content(62%) minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.7rem; }
   /* The words take the height they are, and the picture what is left; more of them, and it gives way as it does beside them. */
   .mf-side:not([data-small]) > .mf-side-head > [data-fit-room] { flex-basis: auto; }
   .mf-side:not([data-small])[data-gives]:not([data-lay='wide']) { grid-template: fit-content(74%) minmax(0, 1fr) auto / minmax(0, 1fr); }
@@ -259,7 +259,7 @@
   /* A stamp standing up: as many holes to its height as to its width, an edge's one like the other's. */
   .mf-day-done > .mf-side:not([data-small]) { --nx: 21; --ny: 25; aspect-ratio: 20 / 24; max-height: none; }
   .mf-picture-card.mf-side[data-lay='cover']:not([data-small]) { grid-template: auto auto auto / minmax(0, 1fr); row-gap: 0.9rem; }
-  .mf-picture-card[data-lay='cover'] > .mf-side-panel { aspect-ratio: max(var(--pic), 1.2); }
+  .mf-picture-card[data-lay='cover'] > .mf-side-panel { aspect-ratio: max(var(--pic), 1.2); max-height: clamp(10rem, 100vh - 36rem, 24rem); }
 }
 
 /* --- “Choose picture…” (choose-picture.tsx): each choice printed as the card would wear it --- */

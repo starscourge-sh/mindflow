@@ -130,22 +130,32 @@ export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, {
     lay()
     return said
   }
+  // An end of its length: the columns within four squares of it, and where it stands in the box, from its own two corners,
+  // the name under it, and the tallest column there.
+  const nearEnd = (end: number): Cell[] => cells.filter((one) => Math.abs(one.h + 0.5 - end) < 4)
+  const stands = (end: number, by: Cell[]): { left: number; right: number; foot: number; top: number } => {
+    const names = 0.95 * Math.sqrt(WIDE)
+    const name = end ? end - 0.5 : 0.5
+    const [[a, b], [c, d]] = [at(end, 0, 0), at(end, 0, DAYS)]
+    return {
+      left: Math.min(a, c), right: Math.max(a, c),
+      foot: Math.max(at(name, 0, DAYS + names)[1], at(name, 0, -names)[1]),
+      top: Math.min(b, d, ...by.map((one) => at(one.h + 0.5, one.want * TALL * (1 - view.flat), one.d + 0.5)[1]))
+    }
+  }
   // How far along it may go: until its own end stands inside the box, with its name under it and the tallest column near it
-  // whole. Where the box is too small for all of that, as near to it as can be.
+  // whole. Where the box is too small for all of that, as near to it as can be. In 3D its height is seen to by looking at it
+  // higher or lower (`level`), so it is never carried past its end for that.
   const ends = (): Point => atRest(() => {
     const over = (by: number): number => Math.max(0, by)
-    const names = 0.95 * Math.sqrt(WIDE)
     const short = (x: number, end: number, by: Cell[]): number => {
       view.x = x
       lay()
-      const [[a, b], [c, d]] = [at(end, 0, 0), at(end, 0, DAYS)]
-      const name = end ? end - 0.5 : 0.5
-      const foot = Math.max(at(name, 0, DAYS + names)[1], at(name, 0, -names)[1])
-      const top = Math.min(b, d, ...by.map((one) => at(one.h + 0.5, one.want * TALL * (1 - view.flat), one.d + 0.5)[1]))
-      return over(46 - Math.min(a, c)) + over(Math.max(a, c) - W + 30) + over(foot - H + 14) + over(12 - top)
+      const { left, right, foot, top } = stands(end, by)
+      return over(46 - left) + over(right - W + 30) + (view.flat ? over(foot - H + 14) + over(12 - top) : 0)
     }
     return [0, HOURS].map((end) => {
-      const by = cells.filter((one) => Math.abs(one.h + 0.5 - end) < 4)
+      const by = nearEnd(end)
       let [best, least] = [CX, short(CX, end, by)]
       for (let i = 1; least > 0.5 && i <= 90; i++) {
         const x = lerp(CX, end ? HOURS + 5 : -5, i / 90)
@@ -155,6 +165,17 @@ export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, {
       return best
     }) as Point
   })
+  // In 3D, the end gone towards is looked at, once it is in the box, as high as shows the name under it, and its tallest column
+  // too where there is room for both.
+  const level = (end: number): void => {
+    const by = nearEnd(end)
+    const { left, right, foot, top } = atRest(() => stands(end, by))
+    if (right < 0 || left > W) return
+    const [low, high] = [foot - H + 14, top - 12]
+    const up = low > 0 ? low : high < 0 ? Math.max(low, high) : 0
+    // A square higher is not the same on the screen near and far: three looks, each from where the last one left it.
+    for (let n = 0; up && n < 3; n++) goal.y -= atRest(() => (stands(end, by).foot - foot + up) / (at(end, 0, DAYS)[1] - at(end, 1, DAYS)[1]))
+  }
   // `dx`, `dy` on the screen, as squares of the field: what lies under the hand stays under it. `along` keeps to its length.
   const slide = (dx: number, dy: number, along = false): boolean => {
     const [ax, ay, bx, by] = atRest(() => {
@@ -166,10 +187,12 @@ export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, {
     const to = (x: number): void => { const [lo, hi] = ends(); goal.x = clamp(x, lo, hi) }
     if (held >= 0 || on >= 0) { held = on = -1; onPick(-1, false) }
     if (!along) goal.z = clamp(goal.z - (ax * dy - ay * dx) / det, 1.5, DAYS - 1.5)
-    to(goal.x + (along ? (dx + dy) / Math.hypot(ax, ay) : -(dx * by - dy * bx) / det))
+    const far = along ? (dx + dy) / Math.hypot(ax, ay) : -(dx * by - dy * bx) / det
+    to(goal.x + far)
     // Looked at as high as the columns there are tall, which moves its ends a little.
     goal.y = 1.2 + 0.42 * TALL * Math.max(...cells.map((c) => (Math.abs(c.h - goal.x) < HOURS / 3.2 ? c.want : 0)))
     to(goal.x)
+    if (!goal.flat) level(far < 0 ? 0 : HOURS)
     go()
     return goal.x !== was
   }

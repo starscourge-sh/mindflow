@@ -271,7 +271,7 @@ now, and tickets, the digest and the daily gem take them from here.
 
 ### A study card (`components/haligtree/card-face.tsx` and `.css`; in a grid, `card-shelves.tsx`)
 
-Two sides of a printed card, 40 by 24 (20 by 27 under 34rem). The question's words large on the left, its deck under them,
+Two sides of a printed card, 40 by 24 (20 by 27 under 34rem, and never so tall that its answers leave the window: 26rem less than the window, 20 to 34rem). The question's words large on the left, its deck under them,
 its place in the sitting at the foot (“3/21”), one framed picture on the right.
 
 - **Which picture**, the first there is: its own, in full colour; on the answer's side, that of the note it came from; one of
