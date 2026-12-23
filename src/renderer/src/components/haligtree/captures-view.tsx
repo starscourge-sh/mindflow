@@ -715,6 +715,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const sent = !!focus && (coming ?? open?.id) === focus
   // Your own order too: drawn before it is read, a list in Your order showed newest first for a frame.
   const listUnread = unloaded(all) || ownUnread || (everything && (unloaded(tasks) || !sources.ready))
+  // Its place in the list said once the list has heard of it: a note made a moment ago, newer than all the list holds,
+  // said “Not in this list” until the list was read again (a folder's “+”, 23 Dec). One hidden until a later day is out
+  // of it for good, and says so.
+  const placeUnread = listUnread || (!!meta && !listedOpen && !meta.snoozedUntil && all.every((one) => one.capturedAt < meta.capturedAt))
   // What is around a note's words (who links to it, a thought on it) comes the frame after them.
   const later = useAfterFirstPaint()
 
@@ -1009,7 +1013,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                 setOpen(found)
                 setRev((n) => n + 1)
               })}
-              left={<ReadsIn apart reading={listUnread} className="contents" data-apart="stepper">{whole.some((one) => one.id === open.id) || listUnread
+              left={<ReadsIn apart reading={placeUnread} className="contents" data-apart="stepper">{whole.some((one) => one.id === open.id) || placeUnread
                 ? <Stepper turns at={whole.findIndex((one) => one.id === open.id)} total={whole.length} onStep={stepTo} />
                 // Not among the rows beside it (edited, so gone from the older ones; filtered out): said in place of "1 / 23".
                 : <button type="button" data-not-listed className="cursor-pointer text-meta text-(--mf-muted-strong) hover:text-foreground" onClick={() => (chime('tap'), showOpen.run())}>Not in this list · <span className="text-foreground underline decoration-foreground/30 underline-offset-2">Show it</span></button>}</ReadsIn>}

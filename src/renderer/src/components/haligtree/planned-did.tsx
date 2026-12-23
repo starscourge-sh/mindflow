@@ -26,20 +26,27 @@ export const overBy = (planned: number, did: number): boolean => did > planned +
 export const minutesOf = (one: SpanSession, now = Date.now()): number =>
   sessionMs({ ...one, endedAt: one.endedAt ?? one.pausedAt ?? new Date(now).toISOString() }) / 60_000
 
-/** Focus minutes per task, from the sessions that started between two days (YYYY-MM-DD, both counted). */
-export function useFocusOn(from: string, to: string): Map<string, number> {
-  const sessions = useLive(() => haligtree.sessionsSpan(dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()), [] as SpanSession[], [from, to])
-  const by = new Map<string, number>()
-  for (const one of sessions) by.set(one.taskId, (by.get(one.taskId) ?? 0) + minutesOf(one))
-  return by
-}
+/** The focus minutes a task had. */
+export type FocusOf = (task: Pick<Task, 'id' | 'recurrence' | 'dueAt'>) => number
+/**
+ * The focus each task had in these sessions, to set beside its length. A repeating task is one task that moves on to its
+ * next day, and its length is for one time of it: so only that day's focus counts, where a week of ten minutes a day
+ * read “planned 10m · did 1h” (23 Dec).
+ */
+export const focusOf = (sessions: SpanSession[]): FocusOf => (task) => sessions
+  .filter((one) => one.taskId === task.id && (!task.recurrence || (!!task.dueAt && dayKey(one.startedAt) === dayKey(task.dueAt))))
+  .reduce((sum, one) => sum + minutesOf(one), 0)
+
+/** The same, from the sessions that started between two days (YYYY-MM-DD, both counted). */
+export const useFocusOn = (from: string, to: string): FocusOf =>
+  focusOf(useLive(() => haligtree.sessionsSpan(dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()), [] as SpanSession[], [from, to]))
 
 type Gap = { task: Task; planned: number; did: number }
 /** Every task with a length planned between two days, with the focus it took, and the totals. */
-export function plannedVsDid(tasks: Task[], focus: Map<string, number>, from: string, to: string): { planned: number; did: number; rows: Gap[] } {
+export function plannedVsDid(tasks: Task[], focus: FocusOf, from: string, to: string): { planned: number; did: number; rows: Gap[] } {
   const rows = tasks
     .filter((task) => task.status !== 'dropped' && !!task.estimate && !!task.dueAt && dayKey(task.dueAt) >= from && dayKey(task.dueAt) <= to)
-    .map((task) => ({ task, planned: task.estimate!, did: Math.round(focus.get(task.id) ?? 0) }))
+    .map((task) => ({ task, planned: task.estimate!, did: Math.round(focus(task)) }))
   return { planned: rows.reduce((sum, row) => sum + row.planned, 0), did: rows.reduce((sum, row) => sum + row.did, 0), rows }
 }
 

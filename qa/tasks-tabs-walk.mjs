@@ -381,6 +381,16 @@ try {
     const shut = h.locator('[data-close-beside]').first()
     if (await shut.isVisible().catch(() => false)) (await shut.click(), await h.waitForTimeout(600))
   }
+  // A task done every day: its length is for one day of it, its focus here is all of them, so no bar sets one against the
+  // other (it said “10 min planned, 4 h 40 min over” for a month of keeping to it).
+  {
+    const wall = (await s.v('tasks')).find((t) => t.title.startsWith('Chip at the wall') && t.recurrence)
+    await s.send('task', wall?.id); await h.waitForTimeout(1500)
+    const daily = await h.evaluate(() => { const card = [...document.querySelectorAll('[data-task-focus]')].find((one) => one.checkVisibility()); return card ? { bar: !!card.querySelector('[data-plan-bar]'), text: card.innerText.replace(/\s+/g, ' ').slice(0, 120) } : null })
+    check('a task done every day says its focus so far, and never as time over the length of one day', !!wall?.estimate && !!daily && !daily.bar && /session/.test(daily.text) && !/over|planned/.test(daily.text), JSON.stringify({ length: wall?.estimate, daily }))
+    const shut = h.locator('[data-close-beside]').first()
+    if (await shut.isVisible().catch(() => false)) (await shut.click(), await h.waitForTimeout(600))
+  }
 
   // A first-timer writes straight into an empty place of the three (the owner, 12 Dec: "i should be able to add a task
   // into the top list directly"): two of the three chosen, a click on the third's empty slot, the words, ↵, and it is

@@ -3452,7 +3452,8 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
         {/* The focus timer turned off (Settings, Tasks): no sessions to start or count. */}
         {focusTools && <Sessions taskId={task.id} title={taskName(task.title).text} />}
         {/* What its sessions came to: time, the last one, how they ended. */}
-        {focusTools && <TaskFocusNumbers taskId={task.id} estimate={task.estimate} />}
+        {/* A repeating task's length is for one time of it, its focus here is all of them: no bar sets one against the other, as its row says “in all”. */}
+        {focusTools && <TaskFocusNumbers taskId={task.id} estimate={task.recurrence ? null : task.estimate} />}
         {/* What happened to it, session by session and thought by thought: never written over. */}
         <TaskLog taskId={task.id} />
         {/* Where it lives, Todoist's project: a press opens the one picker to move it. */}

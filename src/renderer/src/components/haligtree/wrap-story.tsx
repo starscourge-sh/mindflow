@@ -26,7 +26,7 @@ import { GoalMenu, useGoalsUnderWay } from './task-goal'
 import { GIVE_UP, settle } from './goals-view'
 import { HoldButton } from './hold-button'
 import { Copy, Download, X } from 'lucide-react'
-import { minutesOf, plannedVsDid } from './planned-did'
+import { focusOf, minutesOf, plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, siteSaid, timesSaid } from './site-block-field'
 import { dayjs, dayKey, hourWords, howLong, num, plural } from '../../../../main/dates'
 import { keptSaid as keptLines } from '../../../../main/counts'
@@ -355,7 +355,7 @@ async function factsOf({ period, from, to }: Span): Promise<SpanFacts> {
   }
   const named = new Map(tasks.map((task) => [task.id, taskName(task.title).text]))
   const most = [...minutes].filter(([id, n]) => named.has(id) && n >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => ({ name: named.get(id)!, minutes: Math.round(n) }))
-  const plan = plannedVsDid(tasks, minutes, from, to)
+  const plan = plannedVsDid(tasks, focusOf(sessions), from, to)
   // What went well, in your words: each week's summary, from its page or Close the week.
   const linesOf = (texts: (string | undefined)[]): string[] => texts.flatMap((text) => (text ?? '').split('\n')).map((line) => line.replace(/^[-*•]\s*/, '').trim()).filter(Boolean)
   const well = linesOf(pages.map((page) => page.fields.summary))

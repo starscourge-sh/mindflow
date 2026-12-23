@@ -653,9 +653,12 @@ try {
   const before2 = Object.values(await c.v('folders:of', 'captures')).filter((one) => one === thesis.id).length
   await fRow.hover()
   await wait(200)
+  // Every frame from the press: a note the list has not heard of yet said “Not in this list · Show it” at its head.
+  await h.evaluate(() => { window.__lost = 0; const until = performance.now() + 2500; const look = () => { if (document.querySelector('[data-not-listed]')?.checkVisibility()) window.__lost++; if (performance.now() < until) requestAnimationFrame(look) }; look() })
   await h.locator(`aside [data-folder-add="${thesis.id}"]`).click()
   check('"+" makes a page inside it and opens it', await until(async () => Object.values(await c.v('folders:of', 'captures')).filter((one) => one === thesis.id).length === before2 + 1))
-  await wait(600)
+  await wait(1200)
+  check('…and at no moment says the new page is not in the list', await h.evaluate(() => window.__lost) === 0, `${await h.evaluate(() => window.__lost)} frames`)
   // The same from its right-click menu, where a first-timer looks for it: "+" shows only under the pointer (the owner,
   // 14 Dec: "so i cant create a new page from here?").
   const hadNotes = Object.entries(await c.v('folders:of', 'captures')).filter(([, folder]) => folder === thesis.id).map(([id]) => id)
@@ -709,6 +712,9 @@ try {
   await h.keyboard.press('Meta+Alt+KeyB')
   check('turned back to a plain note, the row wears the note’s sign again', await until(async () => (await boardRow.locator('svg.lucide-square-kanban').count()) === 0 && (await boardRow.locator('[data-icon]').count()) === 1))
   await wait(400)
+  // What makes a note a board is the app's own mark, not one of the person's properties.
+  const own = await h.evaluate(() => [...document.querySelectorAll('[data-pane]')].filter((one) => one.checkVisibility()).map((one) => one.innerText).join(' '))
+  check('…and its page names no “Kanban-plugin” among its properties', !/kanban-plugin/i.test(own) && !!own.trim(), own.slice(0, 200))
   // Its menu, grouped as Notion's, with when it was last changed at its foot.
   await fRow.click({ button: 'right' })
   await wait(300)

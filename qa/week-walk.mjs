@@ -327,8 +327,11 @@ try {
     // Sunday lunch is 45 minutes: its second line stood on the block's bottom edge.
     const cut = await h.evaluate(() => [...document.querySelectorAll('[data-cal-event]')].filter((one) => one.checkVisibility()).flatMap((one) => {
       const foot = one.getBoundingClientRect().bottom
-      const words = document.createRange(); words.selectNodeContents(one)
-      const low = Math.max(...[...words.getClientRects()].filter((line) => line.height > 8 && line.height < 30).map((line) => line.bottom))
+      // The words themselves, never the handle at the block's foot.
+      const text = document.createTreeWalker(one, NodeFilter.SHOW_TEXT), words = document.createRange()
+      const lines = []
+      while (text.nextNode()) (words.selectNodeContents(text.currentNode), lines.push(...words.getClientRects()))
+      const low = Math.max(...lines.filter((line) => line.height > 0).map((line) => line.bottom))
       return low > foot - 2 ? [`${one.innerText.replace(/\s+/g, ' ').slice(0, 40)}: ${Math.round((low - foot) * 10) / 10}`] : []
     }))
     check('Calendar › Day: an event of three quarters of an hour keeps its name and its time inside its box', !cut.length, JSON.stringify(cut))
@@ -606,6 +609,9 @@ try {
     const held = await h.locator('[data-close-week] [data-plain-field="What went well"]').innerText().then((one) => one.trim()).catch(() => '')
     check('Close the week: "What went well" holds the summary kept from the digest', !!drafted && held === drafted, JSON.stringify({ held, drafted }))
     await h.getByLabel('What went well').click(); await h.keyboard.press('Meta+a'); await h.keyboard.type('Started the move')
+    // Ten minutes at the wall every day: its plan is one day's, so a week of it never reads as an hour spent on ten minutes.
+    const plan = await h.evaluate(() => { const one = document.querySelector('[data-close-week] [data-planned-vs-did]'); return { said: one?.innerText.replace(/\s+/g, ' ').slice(0, 300) ?? '', wall: [...(one?.querySelectorAll('[data-gap]') ?? [])].find((row) => row.innerText.includes('Chip at the wall'))?.innerText.replace(/\s+/g, ' ') ?? '' } })
+    check('Close the week: a task done every day is set beside the focus of its one day, not of the whole week', /planned/.test(plan.said) && !/did \d+h/.test(plan.wall), JSON.stringify(plan))
     const open = h.locator('[data-close-week] [data-close-task]')
     const n = await open.count()
     const head = await h.locator('[data-close-moves] h3').innerText().catch(() => '')

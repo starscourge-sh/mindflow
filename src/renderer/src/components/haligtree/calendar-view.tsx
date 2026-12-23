@@ -1808,7 +1808,7 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
                   <EventBlock key={span.id} one={span.one} day={key} at={span.start} length={span.end - span.start} lane={placed.get(span.id)!} calendars={calendars} onOpen={onEvent} onNote={onOpen} />
                 ) : (
                   <Block key={span.id} task={span.task!} day={key} at={span.start} length={span.end - span.start} lane={placed.get(span.id)!}
-                    lifted={moving?.task.id === span.id} did={did.get(span.id)} {...props} />
+                    lifted={moving?.task.id === span.id} did={did(span.task!)} {...props} />
                 ))}
                 {/* Where the task carried would land: an outline at the slot, the block lifted a little off it. */}
                 {moving && carry?.kind === 'move' && <div data-cal-ghost aria-hidden className="pointer-events-none absolute z-[25] rounded-[6px] outline-2 outline-dashed" style={{ top: (moving.start / 60) * HOUR + 1, height: Math.max(20, (moving.length / 60) * HOUR - 2), ...laneBox(placed.get(moving.task.id)!), outlineColor: ACCENT }} />}
