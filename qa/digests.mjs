@@ -348,7 +348,8 @@ const cardAsDrawn = async () => {
 // between two pages; and the run of whole pages a reader saw, one entry each time a different layer holds the page.
 // Stops when the digest closes, and after at most 20,000 frames.
 const watchTurns = () => h.evaluate(() => {
-  const log = { overlap: [], blank: [], states: [], light: 1, sized: [] }
+  const log = { overlap: [], blank: [], states: [], light: 1, lights: 0, sized: [] }
+  let lit = null
   const sizes = new WeakMap()
   window.__wrapTurns = log
   const seen = (el, area) => { let o = 1; for (let up = el; up && up !== area; up = up.parentElement) o *= Number(getComputedStyle(up).opacity); return o }
@@ -359,6 +360,10 @@ const watchTurns = () => h.evaluate(() => {
     const story = document.querySelector('[data-wrap-story]')
     const area = story?.querySelector('[data-wrap-page-area]')
     if (!story || n++ > 20000) return
+    // How many drawing surfaces the light behind the card has worn: one, given each page's colour. A new one for each
+    // colour held the window up to a second as every turned page came to rest (23 Dec).
+    const surface = [...story.querySelectorAll('[data-wrap-backdrop] canvas')].at(-1)
+    if (surface && surface !== lit) (log.lights++, (lit = surface))
     // How much of the room the light behind the card covers, all its layers together.
     const lights = [...story.querySelectorAll('[data-wrap-backdrop] > div')]
     if (shownOnce && lights.length) log.light = Math.min(log.light, 1 - lights.reduce((left, one) => left * (1 - Number(getComputedStyle(one).opacity)), 1))
@@ -1077,6 +1082,7 @@ try {
     }
     check(`${period}: a turn never shows two pages' words at once (the old page's words gone before the new ones show)`, !!turns && !turns.overlap.length, JSON.stringify(turns?.overlap.slice(0, 4)))
     check(`${period}: the light behind the card stays whole through every turn, the room never seen through it`, !!turns && turns.light > 0.99, `at its thinnest ${turns?.light.toFixed(2)}`)
+    check(`${period}: one light behind the card from the first page to the last, given each page's colour, never a new one made`, turns?.lights === 1, `${turns?.lights} made`)
     check(`${period}: no page's words change size once it shows`, !!turns && !turns.sized.length, JSON.stringify(turns?.sized))
     check(`${period}: no turn holds an empty page between two pages (over 150 ms with no words)`, !!turns && !turns.blank.length, `blank runs in ms: ${JSON.stringify(turns?.blank)}`)
     check(`${period}: no page of a section's name alone: the pages seen, cover to the last, are the digest's own pages, one each`, !!turns && turns.states.length === seen.length && !turns.states.some((one) => one.startsWith('lead-in')), `${turns?.states.length} seen for ${seen.length} pages: ${JSON.stringify(turns?.states.slice(0, 8))}`)
