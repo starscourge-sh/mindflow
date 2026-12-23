@@ -19,7 +19,11 @@ const NEAR_MISSES = [
   'the 1960s', 'read about the 1960s', 'in the 1960s', 'music of the 1980s', 'hold the plank 30s', 'stretch for 5 m',
   'may i go', 'may need more milk', 'march to town', 'march with the band', 'the march of time', 'sun', 'the sun is out',
   'put on sun cream', 'a sun hat', 'lemon tart', 'salmon and rice', 'monkey bars', 'call the monastery', 'mon ami', 'wed to the idea',
-  'ask about the mo', 'look into the y', 'find the d', 'the w is silent', 'an h and an m', 'sat nav needs an update', 'the august issue'
+  'ask about the mo', 'look into the y', 'find the d', 'the w is silent', 'an h and an m', 'sat nav needs an update', 'the august issue',
+  // A part of the day that is only a word: in a list (the owner's own, 23 Dec: it made a task for tomorrow at 0:00), and in a name.
+  'paper, gruvebox, everforest, midnight, github', 'rose pine, midnight, github', 'paper\nmidnight\ngithub', 'night owl, dracula, nord',
+  'earth, sun, moon', 'morning, noon and night', 'read The Midnight Library', 'Midnight in Paris', 'buy a midnight snack', 'night shift rota',
+  'evening walk', 'write the morning pages', 'say good night'
 ]
 
 test('near misses: no date and no time is read', () => {
@@ -49,6 +53,13 @@ test('real whens still read', () => {
   assert.ok(readTask('ring back in an hour', at).due)
   assert.ok(readTask('mon to fri standup', at).due)
   assert.ok(readTask('call mum sat', at).due)
+})
+
+test('a part of the day said as a when is still one', () => {
+  for (const line of ['call Sam noon', 'call Sam at noon', 'bins out at midnight', 'lunch, noon', 'midnight: bins out', 'midnight', 'dinner tomorrow, midnight',
+    'submit friday midnight', 'submit by midnight', 'read at night', 'tomorrow night cinema', 'paper, 5pm, github', 'call Sam, noon, about invoice'])
+    assert.equal(dated(line), true, `"${line}" was given no date`)
+  assert.equal(readTask('gym in the morning', at).title, 'gym')
 })
 
 test('100 ordinary task and note lines: none is given a date', () => {

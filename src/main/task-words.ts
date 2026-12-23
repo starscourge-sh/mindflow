@@ -74,15 +74,40 @@ export function saysWhen(said: string): boolean {
   if (core === words) return false
   return !SOON.test(core) && !/^the\b/i.test(core)
 }
+/**
+ * A part of the day with no day beside it ("midnight", "night", "evening") is a when only where it is said as one: led to
+ * ("by midnight", "in the evening", "every night"), before a colon, or ending the words ("call Sam noon"). It is a word
+ * in a name ("The Midnight Library", "night shift", "evening walk", "good night"), and in a list of words: the themes
+ * "paper, gruvbox, everforest, midnight, github" made a task for tomorrow at 0:00 (the owner, 23 Dec). "sun" is one of
+ * those words in such a list too ("earth, sun, moon"). A day or an hour beside it is read with it, before this is asked.
+ */
+const DAY_PART = /^(?:morning|afternoon|evening|night|noon|midday|midnight|sun)$/i
+const LEADS_TO_PART = /(?:\b(?:at|by|before|until|till|til|from|since|after|around|about|to|every|each|(?:in|during|over|through) the)\s+|\s{2,})$/i
+function partSaysWhen(word: string, before: string, after: string): boolean {
+  const parts = word.split(/\s*,\s*/)
+  if (!parts.every((one) => DAY_PART.test(one))) return true
+  // "morning, noon and night": all day long, never noon.
+  if (parts.length > 1) return false
+  // An item of its own in a list of one or two words each: three things or more, most of them one word.
+  const [left, right] = [before, after].map((words) => words.split(/[,;|\n&]|\band\b|\bor\b/i).map((one) => one.trim()))
+  if (!left.at(-1) && !right[0]) {
+    const others = [...left, ...right].filter(Boolean).map((one) => one.split(/\s+/).length)
+    if (others.length >= 2 && Math.max(...others) <= 2 && others.filter((n) => n === 1).length * 2 >= others.length) return false
+  }
+  if (/^sun$/i.test(word) || LEADS_TO_PART.test(before) || /^\s*:/.test(after)) return true
+  if (/^\s*(?:$|[.!?,;)\n])/.test(after)) return !/^night$/i.test(word) && !/\bgood\s+$/i.test(before)
+  return /^(?:noon|midday)$/i.test(word)
+}
 let reader: chrono.Chrono | undefined
 /**
  * The one date reader every part of Haligtree reads typed words with: chrono's
- * British one (1/11 is the 1st of November), less what `saysWhen` says is no when.
+ * British one (1/11 is the 1st of November), less what `saysWhen` and `partSaysWhen` say is no when.
  */
 export const dateReader = (): chrono.Chrono => {
   if (reader) return reader
   reader = chrono.en.GB.clone()
-  reader.refiners.push({ refine: (_context, results) => results.filter((one) => saysWhen(one.text) && !/^(?:right )?now$/i.test(one.text.trim())) })
+  reader.refiners.push({ refine: ({ text }, results) => results.filter((one) =>
+    saysWhen(one.text) && !/^(?:right )?now$/i.test(one.text.trim()) && partSaysWhen(one.text.trim(), text.slice(0, one.index), text.slice(one.index + one.text.length))) })
   return reader
 }
 /** The first when in the words, read by `dateReader`, or null. */
@@ -652,8 +677,8 @@ export function readTask(text: string, at = new Date(), plain: { from: number; t
       onDay.timed = true
       take(found.index, found.index + found.text.length, onDay.by ? 'deadline' : 'date', guess ? { guess } : {})
     } else {
-      // "on the 2nd of november": the "on the" goes with the day.
-      const the = /^(?:\d|weekend)/.test(said) ? /(?:\b(?:on|over|during|at)\s+)?\bthe\s+$/i.exec(before) : null
+      // "on the 2nd of november": the "on the" goes with the day, as "in the" does with the morning ("gym in the morning" was called "gym in the").
+      const the = /^(?:\d|weekend)/.test(said) ? /(?:\b(?:on|over|during|at)\s+)?\bthe\s+$/i.exec(before) : /^(?:morning|afternoon|evening|night)\b/.test(said) ? /\b(?:in|during)\s+the\s+$/i.exec(before) : null
       const saidFrom = stretch ? /\bfrom\s+$/i.exec(before) : null
       const from = the ? the.index : saidFrom ? saidFrom.index : found.index
       if (stretch && found.end && !spanEnd) {
