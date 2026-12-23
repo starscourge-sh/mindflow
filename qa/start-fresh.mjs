@@ -102,14 +102,15 @@ try {
   await h.mouse.click(hold.x + hold.width / 2, hold.y + hold.height / 2); await wait(800)
   await check('a plain click does nothing', n("select count(*) from note_groups where list = 'folders' and archived_at is not null") === 0)
   // Held as settings-books holds: 1,500 ms on the button's centre.
-  await h.mouse.move(hold.x + hold.width / 2, hold.y + hold.height / 2); await h.mouse.down(); await wait(600)
-  await shot('mid-hold')
-  // The red has burned about half across under the words, with sparks off its edge.
+  await h.mouse.move(hold.x + hold.width / 2, hold.y + hold.height / 2); await h.mouse.down(); await wait(500)
+  // The red has burned about half across under the words, with sparks off its edge. Read before the picture: taking one
+  // can last longer than the rest of the hold.
   const burning = await button.evaluate((el) => {
     const red = el.querySelector('[data-hold-red]')
     const sparks = [...document.querySelectorAll('canvas[data-embers]')].some((one) => one.getContext('2d').getImageData(0, 0, one.width, one.height).data.some((n, k) => k % 4 === 3 && n > 0))
     return { across: 100 - parseFloat(getComputedStyle(red).clipPath.split(' ')[1]), sparks, words: getComputedStyle(red).color }
   })
+  await shot('mid-hold')
   await wait(900); await h.mouse.up()
   await check('while held, the red comes across under the words with sparks at its edge', burning.across > 30 && burning.across < 90 && burning.sparks, JSON.stringify(burning))
   let ran = false
