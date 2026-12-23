@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { dayKey, dayjs, plural } from './dates.ts'
 import { LINK_ADDRESS } from './link-facts.ts'
 import { siteSaid } from './site-hosts.ts'
-import { OWN_NOTE } from './kept-things.ts'
+import { OWN_NOTE } from './own-note.ts'
 
 /**
  * The one place a span of the book is counted (work list 303, owner 1 Dec: "150 vs 19", "623 vs 45", the year page
