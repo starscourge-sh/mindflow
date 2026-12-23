@@ -16,7 +16,7 @@ export const propSaid = (name: string): string => name.charAt(0).toUpperCase() +
  * ("By Definition" meant nothing to anyone: the owner, 17 Nov), a link's title and address, and what an old decision or
  * experiment asked ("By Ask", "By Back", "By Call").
  */
-const NO_ORDER = new Set([...KEPT_KEYS, ...Object.keys(OLD_LABELS), 'kanban-plugin', 'rating', 'definition', 'example', 'location', 'title', 'url', 'takeaway'])
+const NO_ORDER = new Set([...KEPT_KEYS, ...Object.keys(OLD_LABELS), 'rating', 'definition', 'example', 'location', 'title', 'url', 'takeaway'])
 
 /** A value that stands in an order a person would look for: a number, a date, a name; never a sentence, an address or a list of things. */
 const inOrder = (value: unknown): boolean => typeof value === 'string' ? value.length <= 40 && !/[.!?…]$|^https?:/.test(value) : typeof value !== 'object'

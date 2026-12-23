@@ -63,6 +63,9 @@ export function findItems<T extends Findable>(items: T[], query: string): T[] {
     .map(({ item }) => item)
 }
 
+/** Whether every word typed starts one of this text's words: “memo” names a memo, “ze” does not name “customize”. */
+export const names = (query: string, text: string): boolean => startsWords(words(query), text)
+
 /** Whether every word typed stands in this text as it was typed. */
 export const spelt = (query: string, text: string): boolean => {
   const own = plain(text)

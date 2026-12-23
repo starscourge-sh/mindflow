@@ -201,7 +201,7 @@ function ArchTicket({ tall = false, art, crop, glyph, name, line: said, below, y
       <div className="absolute overflow-hidden" style={{ left: `${inset}%`, right: `${inset}%`, top: `${(inset * w) / h}%`, height: `${foot - (inset * w) / h}%`, borderRadius: '50cqw 50cqw 0 0', cornerShape: 'round' } as CSSProperties}>
         <Print one={art} at={crop} style={{ filter: 'saturate(0.82) contrast(1.04) sepia(0.14)' }} />
       </div>
-      <p className="absolute m-0 tabular-nums" style={{ left: `${inset - 1}%`, bottom: tall ? '10%' : '9.6%', fontFamily: TYPE.serif, fontWeight: 900, fontSize: glyph.length > 1 ? (tall ? '46cqw' : '40cqw') : '62cqw', lineHeight: 0.74, letterSpacing: '-0.07em', color: plum, fontVariantNumeric: 'lining-nums' }}>{glyph}</p>
+      <p className="absolute m-0 tabular-nums" style={{ left: `${inset - 1}%`, bottom: tall ? '10%' : '9.6%', fontFamily: TYPE.serif, fontWeight: 900, fontSize: glyph.length > 1 ? (tall ? '46cqw' : '36cqw') : '62cqw', lineHeight: 0.74, letterSpacing: '-0.07em', color: plum, fontVariantNumeric: 'lining-nums' }}>{glyph}</p>
       <div className="absolute" style={{ left: tall ? '60%' : '58%', right: '3%', top: `${foot + 2.2}%`, color: ink }}>
         <p className="m-0 font-bold whitespace-nowrap" style={{ ...small, fontSize: name.length > 7 ? 'max(5.9cqw, var(--wp-floor, 0px))' : small.fontSize }}>{name}</p>
         <p className="m-0" style={small}>{said}</p>
@@ -428,7 +428,7 @@ const LEAF = 0.24
  * clip and lays it at the bottom; ← brings the last one back; `top` (a name pressed in the list) brings that one up.
  * → at the last print, and ← at the first, are the page's own again (`data-wrap-own-keys`, wrap-story.tsx).
  */
-export function PrintPile({ pictures, order, onOrder, at }: { pictures: (Shown & { id: string })[]; /** Which print lies where, from the top down. */ order: number[]; onOrder: (next: number[]) => void; at?: number }): React.JSX.Element {
+export function PrintPile({ pictures, order, onOrder, at }: { /** Told apart by the picture itself: two of one note are two prints (told by the note, one was lost, 23 Dec). */ pictures: Shown[]; /** Which print lies where, from the top down. */ order: number[]; onOrder: (next: number[]) => void; at?: number }): React.JSX.Element {
   const ready = useShapes(pictures.map((one) => one.src))
   // The print in the hand: it has slid clear of the pile and has not been laid down yet, with the pile as it will be then.
   const [hand, setHand] = useState<number | null>(null)
@@ -453,7 +453,7 @@ export function PrintPile({ pictures, order, onOrder, at }: { pictures: (Shown &
   const top = pictures[order[0]]
   const calm = at === undefined || still()
   return (
-    <motion.button type="button" data-own-focus="" data-print-pile={pictures.length} data-print-top={top.id} data-wrap-own-keys={many ? `${last ? '' : 'ArrowRight '}${first ? '' : 'ArrowLeft'}` : undefined}
+    <motion.button type="button" data-own-focus="" data-print-pile={pictures.length} data-print-top={top.src} data-wrap-own-keys={many ? `${last ? '' : 'ArrowRight '}${first ? '' : 'ArrowLeft'}` : undefined}
       aria-label={`${top.title}, ${many ? `the top of ${pictures.length} photographs. Press to lift it off` : 'a photograph'}`}
       onClick={() => many && under()}
       onKeyDown={(event) => {
@@ -467,13 +467,13 @@ export function PrintPile({ pictures, order, onOrder, at }: { pictures: (Shown &
         const depth = shown.indexOf(place)
         // Under the ninth a print cannot be seen: forty are drawn as nine.
         if (depth > 8 && hand !== place) return null
-        const pose = lie(one.id, place, depth)
+        const pose = lie(one.src, place, depth)
         const held = hand === place
         const { w, h } = formatFor(one.src)
         return (
-          <motion.span key={one.id} aria-hidden={depth > 0 || held} className="absolute block" style={{ left: `${50 - w / 2}%`, top: `calc(50% - ${h / 2}cqw)`, zIndex: pictures.length - depth }}
+          <motion.span key={one.src} aria-hidden={depth > 0 || held} className="absolute block" style={{ left: `${50 - w / 2}%`, top: `calc(50% - ${h / 2}cqw)`, zIndex: pictures.length - depth }}
             initial={false} animate={held ? { x: '62cqw', y: '-6cqw', rotate: 9, scale: 1.03 } : { ...pose, scale: 1 }} transition={still() ? { duration: 0 } : { duration: LEAF, ease: held ? [0.4, 0, 0.4, 1] : [0.4, 0, 0.2, 1] }}>
-            <span className={`block transition-transform duration-200 ${depth === 0 && many ? 'group-hover:-translate-y-[0.6cqw] group-focus-visible:-translate-y-[1cqw]' : ''}`}><Photograph one={one} seed={one.id} lifted={held} /></span>
+            <span className={`block transition-transform duration-200 ${depth === 0 && many ? 'group-hover:-translate-y-[0.6cqw] group-focus-visible:-translate-y-[1cqw]' : ''}`}><Photograph one={one} seed={one.src} lifted={held} /></span>
           </motion.span>
         )
       })}

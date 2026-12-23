@@ -6202,11 +6202,11 @@ export function registerHaligtree(): void {
       retention: settings().retention,
       // Estimates set beside the time spent, only for tasks done this month that were both estimated and worked on in
       // a session: a task with no session took no measured time, and summing its estimate said "2 h 30 min took
-      // under a minute" (work list 303).
+      // under a minute" (work list 303). A repeating task's length is for one time of it, its sessions all of them: left out.
       estimates: one<{ estimated: number | null; spent: number | null; n: number }>(
         `select count(*) n, sum(estimate) estimated, sum(spent) spent from (select t.estimate, (select sum(${sessionMs('s.')}) / 60000.0
            from sessions s where s.task_id = t.id and s.ended_at is not null and s.abandoned_at is null) spent
-         from tasks t where t.estimate is not null and t.status = 'done' and t.completed_at >= ?) where spent >= 1`, month),
+         from tasks t where t.estimate is not null and t.recurrence is null and t.status = 'done' and t.completed_at >= ?) where spent >= 1`, month),
       // The doing, this week: what left the Inbox and the thoughts added to notes, since Monday.
       lead: {
         exits: one<{ n: number }>('select count(*) n from captures where exited_at >= ? and archived_at is null', sinceFresh(db, monday)).n,

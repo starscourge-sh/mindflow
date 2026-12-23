@@ -324,6 +324,17 @@ try {
     await h.keyboard.press('Escape'); await wait(400)
     const block = await h.evaluate(() => [...document.querySelectorAll('[data-cal-event]')].filter((one) => one.innerText.includes('Dentist with Ada')).length)
     check('Calendar › Day: N, a name, ↵: the event stands in the day', block >= 1, String(block))
+    // Sunday lunch is 45 minutes: its second line stood on the block's bottom edge.
+    const cut = await h.evaluate(() => [...document.querySelectorAll('[data-cal-event]')].filter((one) => one.checkVisibility()).flatMap((one) => {
+      const foot = one.getBoundingClientRect().bottom
+      // The words themselves, never the handle at the block's foot.
+      const text = document.createTreeWalker(one, NodeFilter.SHOW_TEXT), words = document.createRange()
+      const lines = []
+      while (text.nextNode()) (words.selectNodeContents(text.currentNode), lines.push(...words.getClientRects()))
+      const low = Math.max(...lines.filter((line) => line.height > 0).map((line) => line.bottom))
+      return low > foot - 2 ? [`${one.innerText.replace(/\s+/g, ' ').slice(0, 40)}: ${Math.round((low - foot) * 10) / 10}`] : []
+    }))
+    check('Calendar › Day: an event of three quarters of an hour keeps its name and its time inside its box', !cut.length, JSON.stringify(cut))
   })
 
   // ---- The doing: a task for today ticked off, and one sorted in the Eisenhower matrix.
@@ -598,6 +609,9 @@ try {
     const held = await h.locator('[data-close-week] [data-plain-field="What went well"]').innerText().then((one) => one.trim()).catch(() => '')
     check('Close the week: "What went well" holds the summary kept from the digest', !!drafted && held === drafted, JSON.stringify({ held, drafted }))
     await h.getByLabel('What went well').click(); await h.keyboard.press('Meta+a'); await h.keyboard.type('Started the move')
+    // Ten minutes at the wall every day: its plan is one day's, so a week of it never reads as an hour spent on ten minutes.
+    const plan = await h.evaluate(() => { const one = document.querySelector('[data-close-week] [data-planned-vs-did]'); return { said: one?.innerText.replace(/\s+/g, ' ').slice(0, 300) ?? '', wall: [...(one?.querySelectorAll('[data-gap]') ?? [])].find((row) => row.innerText.includes('Chip at the wall'))?.innerText.replace(/\s+/g, ' ') ?? '' } })
+    check('Close the week: a task done every day is set beside the focus of its one day, not of the whole week', /planned/.test(plan.said) && !/did \d+h/.test(plan.wall), JSON.stringify(plan))
     const open = h.locator('[data-close-week] [data-close-task]')
     const n = await open.count()
     const head = await h.locator('[data-close-moves] h3').innerText().catch(() => '')
@@ -1057,19 +1071,13 @@ try {
   await chapter('The year\'s strokes', async () => {
     await cmdk("year's page", "year's page")
     // Where captures go: its parts add up to the whole said under them. 39, 3, 4 and 122 of 177 left the 9 questions unsaid (22 Dec).
-    // Its figures roll up to their value as they come into sight: read once the whole has stopped.
-    const exits = () => h.evaluate(() => {
+    // The whole is a row of its own in the same section, and its figure rolls: its name for a screen reader is the number it stops on.
+    const split = await h.evaluate(() => {
       const chart = document.querySelector('[data-chart="exits"]')
-      const whole = chart?.parentElement?.innerText.match(/Everything caught in \d{4}[^\d]*([\d,]+)/)?.[1]
-      return { parts: [...(chart?.querySelectorAll('p strong') ?? [])].map((one) => Number(one.textContent.replace(/,/g, ''))), whole: Number((whole ?? '').replace(/,/g, '')) }
+      const whole = [...(chart?.closest('section')?.querySelectorAll('[data-fact]') ?? [])].find((one) => /Everything caught in/.test(one.textContent))?.querySelector('[data-roll]')
+      const number = (said) => Number((said ?? '').replace(/,/g, ''))
+      return { parts: [...(chart?.querySelectorAll('p strong') ?? [])].map((one) => number(one.textContent)), whole: number(whole?.getAttribute('aria-label')) }
     })
-    let split = await exits()
-    for (let i = 0; i < 12; i++) {
-      await wait(250)
-      const next = await exits()
-      if (next.whole && next.whole === split.whole) break
-      split = next
-    }
     check("Journal › Year: “Where captures go” adds up to every capture made in the year", split.parts.length > 2 && split.parts.reduce((sum, n) => sum + n, 0) === split.whole, JSON.stringify(split))
     check("Journal › Year strokes: the year's page is open", (await pageId()) === 'yearpage' && (await h.locator('[data-year-marks] svg[data-strokes] rect[data-stroke]').count()) > 300, await pageId())
     // The month's story now two lines: its name under the strokes is the first line only, never both run together over

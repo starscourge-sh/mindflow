@@ -381,6 +381,16 @@ try {
     const shut = h.locator('[data-close-beside]').first()
     if (await shut.isVisible().catch(() => false)) (await shut.click(), await h.waitForTimeout(600))
   }
+  // A task done every day: its length is for one day of it, its focus here is all of them, so no bar sets one against the
+  // other (it said “10 min planned, 4 h 40 min over” for a month of keeping to it).
+  {
+    const wall = (await s.v('tasks')).find((t) => t.title.startsWith('Chip at the wall') && t.recurrence)
+    await s.send('task', wall?.id); await h.waitForTimeout(1500)
+    const daily = await h.evaluate(() => { const card = [...document.querySelectorAll('[data-task-focus]')].find((one) => one.checkVisibility()); return card ? { bar: !!card.querySelector('[data-plan-bar]'), text: card.innerText.replace(/\s+/g, ' ').slice(0, 120) } : null })
+    check('a task done every day says its focus so far, and never as time over the length of one day', !!wall?.estimate && !!daily && !daily.bar && /session/.test(daily.text) && !/over|planned/.test(daily.text), JSON.stringify({ length: wall?.estimate, daily }))
+    const shut = h.locator('[data-close-beside]').first()
+    if (await shut.isVisible().catch(() => false)) (await shut.click(), await h.waitForTimeout(600))
+  }
 
   // A first-timer writes straight into an empty place of the three (the owner, 12 Dec: "i should be able to add a task
   // into the top list directly"): two of the three chosen, a click on the third's empty slot, the words, ↵, and it is
@@ -1195,6 +1205,17 @@ try {
     await s.v('task:done', (await named('Ring the dentist'))?.id)
     await homeTasks(); counts.Home = await says('[data-page] [data-index]')
     check('a task with one of its two subtasks in Maybe counts both on Home as in Tasks', counts.Tasks === '0/2' && counts.Home === counts.Tasks, JSON.stringify(counts))
+    // Later cleared out in one go: a tag's heading goes with its last row. The light subtasks of tasks on other tabs are
+    // never rows here, yet they kept “No tag yet 0” standing over nothing, and “Maybe” from saying it is all that is left.
+    await s.send('view', 'alltasks'); await h.waitForTimeout(900)
+    await h.getByRole('tab', { name: 'Later' }).first().click(); await h.waitForTimeout(1200)
+    const parts = () => h.evaluate(() => [...document.querySelectorAll('[data-row-part], [data-tag-fold]')].filter((one) => one.getClientRects().length).map((one) => one.innerText.replace(/\s+/g, ' ').trim()))
+    const before = await parts()
+    await h.locator('[data-task-row]').first().hover(); await h.keyboard.press('Meta+a'); await h.waitForTimeout(400)
+    await h.keyboard.press('Backspace'); await h.waitForTimeout(2500)
+    const after = await parts()
+    check('Later with every task of it in the Bin: no tag’s heading stands over nothing, and “Maybe” says nothing else is here',
+      before.some((one) => /No tag yet [1-9]/.test(one)) && after.length === 1 && /^Maybe .*Nothing else here/.test(after[0]), JSON.stringify({ before, after }))
   }
 } catch (error) { if (!error.skip) check('ran', false, error.stack) } finally { await close() }
 done()

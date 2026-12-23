@@ -1809,7 +1809,7 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
                   <EventBlock key={span.id} one={span.one} day={key} at={span.start} length={span.end - span.start} lane={placed.get(span.id)!} calendars={calendars} onOpen={onEvent} onNote={onOpen} />
                 ) : (
                   <Block key={span.id} task={span.task!} day={key} at={span.start} length={span.end - span.start} lane={placed.get(span.id)!}
-                    lifted={moving?.task.id === span.id} did={did.get(span.id)} {...props} />
+                    lifted={moving?.task.id === span.id} did={did(span.task!)} {...props} />
                 ))}
                 {/* Where the task carried would land: an outline at the slot, the block lifted a little off it. */}
                 {moving && carry?.kind === 'move' && <div data-cal-ghost aria-hidden className="pointer-events-none absolute z-[25] rounded-[6px] outline-2 outline-dashed" style={{ top: (moving.start / 60) * HOUR + 1, height: Math.max(20, (moving.length / 60) * HOUR - 2), ...laneBox(placed.get(moving.task.id)!), outlineColor: ACCENT }} />}
@@ -1980,7 +1980,7 @@ function Block({ task, day, at, length, lane, lifted, did, carry, start, onPick,
             <TouchedDot task={task} />
           </button>
         </Tip>
-        <span className={`flex min-w-0 flex-1 px-1.5 ${length < 30 ? 'items-center gap-1.5' : short ? 'items-start gap-1.5 pt-[0.1765rem]' : 'flex-col gap-px pt-[0.1765rem]'}`}>
+        <span className={`flex min-w-0 flex-1 px-1.5 ${length < 30 ? 'items-center gap-1.5' : short ? 'items-start gap-1.5 pt-[0.1765rem]' : length < 60 ? 'flex-col pt-0.5 leading-tight' : 'flex-col gap-px pt-[0.1765rem]'}`}>
           <span className={`flex min-w-0 items-center gap-1 ${short ? '' : 'shrink-0'}`}>
             <TaskSite task={task} tip={false} className="size-3" />
             <span dir="auto" data-cal-block-name className={`truncate font-semibold ${finished ? 'line-through' : ''}`}>{name}</span>

@@ -36,8 +36,11 @@ try {
   await h.locator('[data-page="inbox"] [data-row][data-type="capture"]').first().click(); await wait(800)
   await h.keyboard.press('Meta+k'); await wait(450); await h.keyboard.type('Move to folder in Writing', { delay: 10 }); await wait(500); await h.keyboard.press('Enter')
   await h.waitForSelector('[data-folder-picker] [data-folder-pick]', { timeout: 5000 }).catch(() => {})
-  await h.locator('[data-folder-picker] [data-folder-pick]').first().click().catch(() => {}); await wait(900)
+  // Every frame until the next note is drawn: the one on its way out offered “Not in this list · Show it” for 0.7 s.
+  await h.evaluate(() => { window.__lost = 0; const until = performance.now() + 2000; const look = () => { if (document.querySelector('[data-not-listed]')?.checkVisibility({ visibilityProperty: true })) window.__lost++; if (performance.now() < until) requestAnimationFrame(look) }; look() })
+  await h.locator('[data-folder-picker] [data-folder-pick]').first().click().catch(() => {}); await wait(2100)
   await check('an Inbox note kept in a folder from ⌘K with it open (“Move to folder in Writing…”, a folder picked)', n("select count(*) from captures where status != 'discarded' and folder_id is not null") === filedBefore + 1, await notice())
+  await check('…and on its way out it never says it is not in the list', await h.evaluate(() => window.__lost) === 0, `${await h.evaluate(() => window.__lost)} frames`)
   // A thought sent from quick capture minutes before the fresh start, as the owner sent "math app for ios and mac" at 02:26
   // and held Start fresh at 02:38 (18 Dec): the week's summary by Hal AI still read it afterwards.
   await h.evaluate(() => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'math app for ios and mac' }] }] } }))
@@ -528,9 +531,13 @@ try {
   {
     await c.go('settings'); await h.click('[data-section="Scenery"]'); await wait(600)
     const toggle = h.locator('[data-setting-title="Scenery"] [role="switch"]').first()
+    const folder = () => h.locator('[data-scenery-folder]').first().innerText().then((text) => text.replace(/\s+/g, ' ')).catch(() => 'no folder')
+    const full = await folder()
     await toggle.click(); await wait(600)
     const tops = {}
     const turned = await toggle.getAttribute('aria-checked')
+    const off = await folder()
+    await check('with Scenery off, its folder still says how many pictures it holds, never that it is empty', /· [1-9]\d* picture/.test(full) && off === full, JSON.stringify({ full, off }))
     for (const id of ['goals', 'queue', 'sources', 'discarded']) { await c.go(id); await wait(900); tops[id] = (await topGap(h))?.gap }
     await shot('no-scenery')
     // The first task typed in: the example goes out over it as it does over a painting, not simply gone from the page.
