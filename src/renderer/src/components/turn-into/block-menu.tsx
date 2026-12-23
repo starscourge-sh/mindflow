@@ -204,6 +204,8 @@ export function BlockMenu({
   /** "Move to…": the note picker is up for this many picked blocks (the pick is the editor's own while it waits). */
   const [moving, setMoving] = useState(0)
   const input = useRef<HTMLInputElement>(null)
+  /** A row has been taken: every row closes this menu, so from here on it is on its way out. */
+  const taken = useRef(false)
   const anchor = useRef<HTMLSpanElement | null>(null)
   // ⇧⌘P on picked blocks asks for the same picker as the line below (extensions/picked-blocks.ts tells the note).
   useEffect(() => {
@@ -250,6 +252,7 @@ export function BlockMenu({
   // (the owner, 17 Dec).
   useEffect(() => {
     if (!open) return
+    taken.current = false
     setQuery("")
     setBlock(targetRef.current)
     const { selection } = editor.state
@@ -308,6 +311,8 @@ export function BlockMenu({
 
   /** Commands read the selection, so move it into the handle's block first. */
   const at = (run: () => void) => {
+    // Said before the row runs: a callout draws itself at once, and with it this menu, for the line now inside it.
+    taken.current = true
     // Several picked: the pick is what every command reads.
     if (many) return void (editor.commands.focus(), run())
     const found = resolve()
@@ -794,7 +799,7 @@ export function BlockMenu({
           }}
         />
 
-        <Rows leaving={!open || gone}>
+        <Rows leaving={!open || gone || taken.current}>
         {/* A misspelt word: its fixes one step away under "Spelling ›", so the block's own lines stay where they always are. */}
         {spelling?.fix && !term ? (
           // An underlined slip has the one fix: its own line, first, as it is what the right-click landed on.
