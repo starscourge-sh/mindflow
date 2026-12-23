@@ -45,7 +45,7 @@ export function SaveTroubleLine(): React.JSX.Element {
           animate={{ opacity: 1, transform: shift('translateY(0px)') }}
           exit={{ opacity: 0, transform: shift('translateY(8px)'), transition: { duration: 0.16, ease: EASE } }}
           transition={{ ...spring.slow, layout: spring.moderate }}
-          className="pointer-events-auto mx-4 flex max-w-[min(34rem,calc(100%-2rem))] min-w-0 items-start gap-2.5 rounded-md border border-border bg-popover py-2 pr-4 pl-2.5 text-sm shadow-(--mf-panel-shadow)"
+          className="mf-notice pointer-events-auto mx-4 flex max-w-[min(34rem,calc(100%-2rem))] min-w-0 items-start gap-2.5 py-2!"
         >
           <motion.span layout="position" className="mt-px flex size-5 shrink-0 items-center justify-center">
             {trouble.state === 'failing' ? <Orb state="working" /> : <AliveIcon play icon={CheckedIcon} size={16} className="text-[var(--tt-color-text-green)]" />}

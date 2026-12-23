@@ -3,12 +3,10 @@
 .tiptap-tooltip {
   --tt-tooltip-bg: var(--popover, var(--tt-gray-light-900));
   --tt-tooltip-text: var(--popover-foreground, var(--white));
-  --tt-kbd: var(--muted-foreground, var(--tt-gray-dark-a-400));
 
   .dark & {
     --tt-tooltip-bg: var(--popover, var(--white));
     --tt-tooltip-text: var(--popover-foreground, var(--tt-gray-light-600));
-    --tt-kbd: var(--muted-foreground, var(--tt-gray-light-a-400));
   }
 }
 
@@ -21,24 +19,15 @@
   font-size: 0.75rem;
   font-weight: 500;
   color: var(--tt-tooltip-text);
-  box-shadow: var(--tt-shadow-elevated-md);
+  box-shadow: 0 0 0 1px var(--mf-float-ring), var(--mf-panel-shadow); // the app's own tips' (lib/float.ts TIP)
   // Set left, as the app's own tips and macOS help tags are: a second line centred under the first read as a poster (28 Nov).
   text-align: left;
-
-  kbd {
-    display: inline-block;
-    text-align: center;
-    vertical-align: baseline;
-    font-family: inherit;
-    text-transform: capitalize;
-    color: var(--tt-kbd);
-  }
 }
 
 .tiptap-tooltip-keys {
   display: inline-flex;
-  align-items: baseline;
-  gap: 0.125rem;
+  align-items: center;
+  vertical-align: middle;
   margin-left: 0.5rem;
   white-space: nowrap;
 }
