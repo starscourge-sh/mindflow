@@ -2619,7 +2619,7 @@ export function registerHaligtree(): void {
     state is not null as reviewed, created_at as createdAt, updated_at as updatedAt, capture_id as captureId, remind_at as remindAt,
     (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) as lapses, attribution, medium, context, mode, superseded_by as supersededBy, archived_at as archivedAt, revisions, why,
     closed_at as closedAt, closed_how as closedHow, case when closed_how = 'answered' then nullif(trim(answer), '') end as answer, passage, (select count(*) from glosses where item_id = nuggets.id) as clues,
-    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted,
+    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted, nullif(deck, '') as deck,
     coalesce((select remembered_at is not null from captures where captures.id = nuggets.capture_id), 0) as gem,
     coalesce(nullif(page_url, ''), (select page_url from captures where captures.id = nuggets.capture_id)) as pageUrl, case when nullif(page_url, '') is not null then page_name else (select window_title from captures where captures.id = nuggets.capture_id and page_url is not null) end as pageName`
   /** A kept note's card, where it is asked: its prompt, due day and the rest (a card made from the note, not a line in it). */

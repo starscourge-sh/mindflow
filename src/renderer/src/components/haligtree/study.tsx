@@ -14,9 +14,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Chips } from './display'
-import { Rolling, Typed, refuse, toast } from './ui'
+import { Rolling, refuse, toast } from './ui'
 import { APP_NAME, EXAMPLE_TAG, LEARN_TAG } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
+import { printsOf, useCardArt } from '@/lib/card-art'
+import { CardPanel, CardSide, DeckMark, sizeOf } from './card-face'
+import { lookOfCard } from './study-card'
+import { WithPictures } from './with-pictures'
 
 /**
  * Studying beyond the day's queue: the practice rounds above Review, the
@@ -176,39 +180,37 @@ export function Slipping({ card, splitting, onRewrite, onSplit, onAside, onKeep,
   onKeep: () => void
   onSplitDone: () => void
 }): React.JSX.Element {
+  const art = useCardArt()
   const ways = [
-    { key: '1', name: 'Rewrite it', line: 'Ask it a better way.', run: onRewrite },
-    { key: '2', name: 'Split it', line: 'Two smaller cards.', run: onSplit },
-    { key: '3', name: 'Pause it', line: 'Out of Review until you bring it back.', run: onAside }
+    { key: '1', name: 'Rewrite it', line: 'Ask it a better way', run: onRewrite },
+    { key: '2', name: 'Split it', line: 'Two smaller cards', run: onSplit },
+    { key: '3', name: 'Pause it', line: 'Until you bring it back', run: onAside }
   ]
+  const look = lookOfCard({ body: null, ...card })
   return (
     <motion.section aria-label="This one keeps slipping" data-slipping
       initial={{ opacity: 0, transform: shift('translateY(8px)') }} animate={{ opacity: 1, transform: shift('translateY(0px)') }} transition={{ duration: 0.24, ease: EASE }}
-      className="flex flex-col gap-4 px-5 pt-6 pb-8">
-      <div className="rounded-lg border border-[color-mix(in_srgb,var(--tt-color-text-orange)_35%,var(--border))] bg-[color-mix(in_srgb,var(--tt-color-text-orange)_7%,var(--background))] px-5 py-5">
-        <h2 className="font-heading text-title font-semibold tracking-[-0.018em] text-[var(--tt-color-text-orange)]">
-          <Typed text="This one keeps slipping" step={28} delay={60} />
-        </h2>
-        <p className="mt-2 text-base leading-relaxed">{quoted(asked(card), 80)}</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          <strong className="font-semibold text-foreground">Forgotten {num(card.lapses)} times.</strong> A card forgotten again and again is usually asking too much at once, or the wrong thing.
-        </p>
+      className="mx-auto flex w-full max-w-[50rem] flex-col gap-4 px-5 pt-6 pb-8">
+      {/* The card itself, still in front of you, and what can be done with it: the same boxes as the answers, in plain ink. */}
+      <div className="mf-card-room">
+        <CardSide stock={look.stock}>
+          <CardPanel own={look.asks} occlusion={look.occlusion} card={card.id} print={printsOf(look.worn, art).front} stock={look.stock} />
+          <div className="mf-side-head">
+            <p className="mf-ask" data-size={sizeOf(asked(card))}><WithPictures text={asked(card).replace(/!\[[^\]]*\]\([^)]*\)/g, '').trim()} /></p>
+            {look.deck && <p className="mf-of mf-over"><DeckMark /><span className="min-w-0 text-balance">{look.deck}</span></p>}
+          </div>
+        </CardSide>
       </div>
       {splitting ? <SplitForm card={card} onDone={onSplitDone} onCancel={onKeep} /> : (
         <>
-          {/* The wrapper is what @md measures: a container can't query its own width. */}
-          <div className="@container">
-          <div className="grid grid-cols-1 gap-2 @md:grid-cols-3">
-            {ways.map((way) => (
-              <button key={way.key} type="button" onClick={way.run}
-                className="relative flex min-h-16 flex-col items-start justify-start rounded-md border bg-background py-2.5 pr-9 pl-3 text-left transition-colors hover:bg-accent/50">
-                <span className="text-control font-semibold">{way.name}</span>
-                <span className="text-xs text-muted-foreground">{way.line}</span>
-              </button>
-            ))}
+          <div className="mf-grades grid grid-cols-3 gap-2 @max-[30rem]/page:grid-cols-1">
+            {ways.map((way) => <button key={way.key} type="button" onClick={way.run} aria-keyshortcuts={way.key} className="mf-grade"><b>{way.name}</b><span>{way.line}</span></button>)}
           </div>
+          <div className="flex flex-wrap items-baseline gap-x-3 text-body">
+            <h2 className="font-semibold">This one keeps slipping.</h2>
+            <p className="text-(--mf-muted-strong)">Forgotten {num(card.lapses)} times: it may be asking too much at once, or the wrong thing.</p>
+            <Button variant="ghost" size="sm" onClick={onKeep} className="-ml-1">Keep going</Button>
           </div>
-          <Button variant="ghost" size="sm" onClick={onKeep} className="self-start text-muted-foreground">Keep going</Button>
         </>
       )}
     </motion.section>

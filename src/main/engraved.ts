@@ -97,13 +97,13 @@ export function engraving(name: string, shape: string, ink: string): Promise<str
   })
 }
 
-/** A picture card's own picture as a small card shows it, 640 across: its covers in loose ink, less, once `shown`, the one it asks. */
-export async function coveredPicture(id: string, shown: boolean): Promise<string | null> {
+/** A picture card's own picture, 640 across for a small card and 1,280 (`large`) for the one being studied: its covers in loose ink, less, once `shown`, the one it asks. */
+export async function coveredPicture(id: string, shown: boolean, large: boolean): Promise<string | null> {
   const occlusion = occlusionOf((database().prepare('select fields from nuggets where id = ?').get(id) as { fields: string | null } | undefined)?.fields)
   const name = /^(?:haligtree|mindflow):\/\/assets\/([^/?#]+)$/.exec(occlusion?.src ?? '')?.[1]
   if (!occlusion || !name || !STORED.test(name)) return null
-  return kept(`covered-${named(JSON.stringify([occlusion, shown]))}-c${CUT}.jpg`, async () => {
-    const small = await smallCopy(name, 640)
+  return kept(`covered-${named(JSON.stringify([occlusion, shown, large]))}-c${CUT}.jpg`, async () => {
+    const small = await smallCopy(name, large ? 1280 : 640)
     const image = small ? nativeImage.createFromPath(small) : null
     if (!image || image.isEmpty()) return null
     const size = image.getSize()

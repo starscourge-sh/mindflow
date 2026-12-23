@@ -237,21 +237,52 @@ screen in the app, use its parts, and add the new part here in the same change.
   makes it a line of the quote again.
 - Don't: put a quote in a box or a tinted panel, or set it in the note's own face slanted.
 
-### A study card in a grid (`components/haligtree/card-shelves.tsx`, `.mf-poster` in `main.css`)
+### Printed things (`components/haligtree/print.css` and `print.tsx`; their colours, `lib/stock.ts`)
 
-A museum ticket: smooth white board (a shade dimmer in the dark), cut square, lying straight in even rows 12px apart. The
-question first; a picture, if it has one, in its own colours, run to the card's top, side and foot; and along the foot a
-plate in the deck's own ink with the deck's name, how well the card is known (a dot) and when it is due.
+What the app prints on cut paper: worn ink, real paper, the bordered card and the stamp (the owner, 23 Dec: "add to design
+language, especially textured text and paper and bordered cards like this"). One style each, shared: study cards wear them
+now, and tickets, the digest and the daily gem take them from here.
 
-- **One size of words** on every card: the question 0.9375rem, its answer the same, whatever their length. Beside a
-  picture, the picture gives way (40%, 28%, 18% of the card) until the words fit; then a long one scrolls, faded at its
-  foot. The words never shrink to fit.
-- **Told apart by the plate alone.** No card is tinted by its deck, none is turned, and nothing is ruled, stamped or drawn on it.
-  A card in no deck says “No deck”.
-- Pointed at it leans and is lit where the pointer is; under the keys it is raised and its plate is a step brighter;
-  picked, its board takes the accent and its plate a tick. Never a ring round it.
-- “Forgotten 2 times” is plain words in red over the plate.
-- 3 by 2; 4 by 3 where the page is under 40rem wide. Corner 6px.
+- **When.** Cut paper you look at: a card, a stamp, a ticket. Never a menu, a panel, a list, a button or a note.
+- **The bordered card** (`.mf-cut`, `data-stock` = one of the theme's nine colours, or `plain`). Corners 0. One ink a card:
+  the words, the engraving, the line round the picture and the border are all `--in`. The border stands 0.6% of the
+  card's width in from the edge (3px at least) and is 0.3% thick (1.5px at least). Everything drawn inside takes that ink
+  by itself (`--foreground`, `--border`, `--primary`, the note editor's words), so never colour a thing on a card.
+- **Its colours** are worked out from the theme, one style sheet a theme: the stock is the hue at OKLCH lightness 0.69 with
+  dark ink (0.2), or, for a cold or dark hue, at 0.43 to 0.53 with pale ink (0.97). Never a hex, never a colour of your own.
+- **Worn ink**: the stock shows through the ink in small flecks. One picture (`assets/print/flecks.webp`, 420px across) laid
+  over the whole card at 0.7, so words, figures, engraving and border wear alike. Small print (under about 1rem) and a
+  painting in its own colours lie over it (`.mf-over`), whole. Off a card, a large figure takes `.mf-worn`: weight 750,
+  letters -0.06em, from about 2.5rem up.
+- **Paper** (`data-paper`): the answer's side, and a stamp that ends the day. `--mf-print-paper` under `paper.webp` (480px,
+  bumps lit from the top left, pressed fibres), the deck's colour as its ink (lightness 0.37). Meaning: the plain side is
+  asked, the paper side is told.
+- **An engraved picture** (`<Engraved>`, `main/engrave.ts`): any picture as lines of one ink, or, for a deck with none, a
+  crest drawn from its name (`{ name }`). Cut on a worker once, kept as a file, coloured by the card: never drawn in the page.
+- **The stamp** (`.mf-stamp` round a `.mf-cut`): the same card with its holes bitten out, `--nx` by `--ny` of them (41 by
+  25 on a card, 15 by 9 on a small one; odd counts read as cut), no border. For a card that says something: “That is
+  today’s cards finished”, “Nothing due right now”. `<MiniStamp>` is 60 by 36: a deck in a table, a card of a sheet, with no
+  line round it.
+- **What is hidden is under loose ink**, never a black box or a blur: a missing word (`loose-word.tsx`) and a covered part of
+  a picture (`covered-picture.tsx`), everywhere they show.
+- **`data-close`** adds the paper's tooth and mixes the ink into it. For the one card in front of you, never in a grid.
+- The font is the plain interface font, upright, tight (-0.043em at large sizes). No serif, no italic.
+- Don't: put a page or a panel round it, tint a box to match it, round its corners, tilt it, add a chip.
+
+### A study card (`components/haligtree/card-face.tsx` and `.css`; in a grid, `card-shelves.tsx`)
+
+Two sides of a printed card, 40 by 24 (20 by 27 under 34rem). The question's words large on the left, its deck under them,
+its place in the sitting at the foot (“3/21”), one framed picture on the right.
+
+- **Which picture**, the first there is: its own, in full colour; on the answer's side, that of the note it came from; one of
+  its deck's, engraved; a pattern drawn from the deck's name. “Choose picture…” in a card's and a deck's menu overrules it.
+- **Where**: about 1.7 times as wide as tall, or wider, across the top (49%); else on the right (39%). Never stretched.
+- **Words by how many there are**: 7.4% of the card's width for a few, down to 2.4% for a paragraph. Then the picture gives
+  way twice (30%, 20%) and goes; then the words scroll, faded at the foot, and a small card says “Read it all”.
+- **In a grid**: 18rem at least, 1.25rem apart each way, words 0.875rem to 1.2rem. It costs one box, one shared fleck sheet,
+  one picture and a plain shadow: no canvas, no filter, no grain; its back is drawn only once it is turned.
+- **Under it**, up to three more cards of the sitting show as a pile. The four answers are plain boxes with a coloured word
+  and when each brings it back; the one Space gives is filled.
 
 ### A face in the Feed (`box-extras.css`, `components/haligtree/feed-view.tsx`)
 

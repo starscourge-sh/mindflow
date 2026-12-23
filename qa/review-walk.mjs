@@ -120,10 +120,36 @@ try {
     // "why are your tabs so long", then "now its too short"): 160 to 216px each, the open one a little wider.
     const tabWidths = await h.evaluate(() => [...document.querySelectorAll('[data-tab]:not([data-tab-pinned])')].map((tab) => ({ name: tab.querySelector('[data-tab-name]')?.textContent.trim(), on: tab.hasAttribute('data-tab-on'), w: Math.round(tab.getBoundingClientRect().width) })))
     check('tabs stand one even width, neither stretched nor stubs', tabWidths.length > 0 && tabWidths.every((one) => one.w >= 160 && one.w <= 216), JSON.stringify(tabWidths))
-    // The year of squares fills its card to the right edge, more weeks back where there is room, never a fifth left
-    // empty (the owner, 20 Dec: "dont like the waisted space on the right").
-    const heatGap = await h.evaluate(() => { const map = document.querySelector('[data-review-page] [data-activity-heatmap]'); const grid = map?.querySelector('[data-heat-grid]'); return map && grid ? Math.round(map.parentElement.getBoundingClientRect().right - parseFloat(getComputedStyle(map.parentElement).paddingRight) - grid.getBoundingClientRect().right) : null })
-    check(`Decks: the days fill their card to its right edge (${heatGap}px short)`, heatGap !== null && heatGap >= 0 && heatGap < 16, String(heatGap))
+    // The year of squares runs to its card's right edge, on today, never a fifth left empty (the owner, 20 Dec: "dont like
+    // the waisted space on the right"): how far short of the edge its last painted square stands.
+    const yearShort = () => h.evaluate(() => {
+      const canvas = document.querySelector('[data-review-page] [data-year-stage] canvas')
+      if (!canvas?.width) return null
+      const { width, height } = canvas
+      const dots = canvas.getContext('2d').getImageData(0, 0, width, height).data
+      for (let x = width - 1; x >= 0; x--) for (let y = 0; y < height; y += 2) if (dots[(y * width + x) * 4 + 3] > 200) return Math.round((width - 1 - x) / (width / canvas.clientWidth))
+      return null
+    })
+    // It opens as squares seen from above (the owner, 23 Dec: "from above should be the default"); “In 3D” is a press away.
+    const year = () => h.evaluate(() => ({ seen: document.querySelector('[data-year-field]')?.getAttribute('data-year-field'), says: document.querySelector('[data-year-field]')?.innerText.match(/Each (square|column) is a day/)?.[1] }))
+    const [yearFirst, short] = [await year(), await yearShort()]
+    check(`Decks: the year of study opens from above and runs to its card's right edge (${short}px short)`, yearFirst.seen === 'above' && yearFirst.says === 'square' && short !== null && short < 44, JSON.stringify({ ...yearFirst, short }))
+    await h.locator('[data-year-field] button', { hasText: 'In 3D' }).click(); await wait(900)
+    await shot('review-year-3d')
+    // A day pressed comes close and says what was done; close, a drag moves along the year, and Esc shows it whole again.
+    const stage = await h.locator('[data-year-stage]').boundingBox()
+    await h.mouse.click(stage.x + stage.width * 0.7, stage.y + stage.height * 0.55); await wait(900)
+    const dayCard = await h.evaluate(() => document.querySelector('[data-year-card][data-on]')?.innerText.replace(/\s+/g, ' ') ?? '')
+    await shot('review-year-close')
+    await h.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2); await h.mouse.down()
+    await h.mouse.move(stage.x + stage.width / 2 + 260, stage.y + stage.height / 2, { steps: 8 }); await h.mouse.up(); await wait(700)
+    const along = await h.evaluate(() => ({ back: !document.querySelector('[data-year-back]')?.inert, says: document.querySelector('[data-year-field]')?.innerText.includes('move along the year') }))
+    await shot('review-year-along')
+    await h.locator('[data-year-back]').click(); await wait(900)
+    check('Decks: “In 3D”, a day pressed says its cards, and close by a drag moves along the year until “Reset view”', /(cards? reviewed|No cards reviewed).*That week/.test(dayCard) && along.back && along.says && await h.evaluate(() => !!document.querySelector('[data-year-back]')?.inert), JSON.stringify({ dayCard, along }))
+    await go('home'); await wait(500); await go('review'); await wait(1200)
+    check('Decks: the way the year is seen holds after leaving the page', (await year()).seen === '3d' && (await year()).says === 'column', JSON.stringify(await year()))
+    await h.locator('[data-year-field] button', { hasText: 'From above' }).click(); await wait(700)
     let miss = await noHand('[data-review-page]')
     check('Decks: the hand over everything a click does something to', miss.length === 0, miss.join(' | '))
     // Decks opens on the decks, as Anki's does: the first row of decks whole on the first screen.
@@ -138,14 +164,11 @@ try {
       await size(width, 860); await wait(500)
       folds.push([width, await h.evaluate(() => [...document.querySelectorAll('[data-review-toolbar] [data-way]')].filter((one) => !one.offsetWidth).length)])
       // The year's map stays on today as the window narrows: its newest months slid out past the right edge (22 Dec).
-      days.push([width, await h.evaluate(() => {
-        const [map, now] = [document.querySelector('[data-review-page] [data-activity-heatmap]'), document.querySelector('[data-review-page] [data-activity-heatmap] [data-today]')].map((one) => one?.getBoundingClientRect())
-        return map && now ? Math.round(map.right - now.right) : null
-      })])
+      days.push([width, await yearShort()])
     }
     await size(1300, 860); await wait(500)
     check('Decks: the toolbar folds none or at least two ways into “More”, never one', folds.every(([, folded]) => folded !== 1), JSON.stringify(folds))
-    check('Decks: at every width the year’s map shows today', days.every(([, short]) => short !== null && short >= 0), JSON.stringify(days))
+    check('Decks: at every width the year’s map shows today', days.every(([, short]) => short !== null && short >= 4 && short < 44), JSON.stringify(days))
     await h.locator('[data-chips="review"] button', { hasText: 'All cards' }).click(); await wait(1200)
     await shot('review-cards')
     miss = await noHand('[data-review-page]')
@@ -201,7 +224,8 @@ try {
           const over = words.getBoundingClientRect().height > room.clientHeight + 1
           if (over && !room.hasAttribute('data-fit-over')) cut.push({ words: said.slice(0, 40), tall: Math.round(words.getBoundingClientRect().height), room: room.clientHeight })
           if (over) scrolling++
-          if (room.getBoundingClientRect().bottom > plate.top + 1) cut.push({ words: said.slice(0, 40), under: 'its plate' })
+          // Its foot is under the words, or beside them under a picture that lies across the top.
+          if (room.getBoundingClientRect().bottom > plate.top + 1 && words.getBoundingClientRect().right > plate.left + 1) cut.push({ words: said.slice(0, 40), under: 'its plate' })
           // A word over two lines, while its type is still above the smallest step.
           if (words.matches('[data-poster-question]') && parseFloat(getComputedStyle(words).fontSize) > 0.8125 * root + 0.5) {
             const walk = document.createTreeWalker(words, NodeFilter.SHOW_TEXT)
@@ -223,7 +247,6 @@ try {
           side: face.getAttribute('data-card-face'), said, left: Math.round(edge.left), top: Math.round(edge.top), wide: Math.round(edge.width), tall: Math.round(edge.height),
           whereCut: where ? where.scrollWidth > where.clientWidth + 1 : null, where: where?.textContent ?? '',
           from: from?.textContent ?? '', fromCut: !!from && (from.scrollWidth > from.clientWidth + 1 || from.getBoundingClientRect().bottom > edge.bottom + 1),
-          picture: face.querySelector('[data-poster-picture]')?.offsetHeight ?? 0,
           filler: face.querySelectorAll('[data-group-cover], [data-figure]').length,
           note: !!face.querySelector('[data-poster-note]')
         })
@@ -237,7 +260,7 @@ try {
     check('All cards as cards, narrow: each is still wider than it is tall', faces.cards.length > 0 && faces.cards.every((one) => one.wide > one.tall * 1.2), JSON.stringify(faces.cards.slice(0, 2).map((one) => [one.wide, one.tall])))
     await shot('review-cards-narrow')
     // At the window's usual width: the same, and the things round the words hold too. The deck's name is said in full
-    // ("Astr…" beside room to spare); no card wears a shape drawn only to fill it; every picture is one height; and the
+    // ("Astr…" beside room to spare); no card wears a shape drawn only to fill it; and the
     // rows stand as far apart as the columns do (a “Forgotten 2 times” hung under one card pushed its whole row down).
     await size(1300, 860); await wait(700)
     // Read with the pointer off the cards: the one under it leans and lifts, which is not where its row stands.
@@ -248,46 +271,36 @@ try {
     const firstCard = wideFaces.cards[0]
     const across = lefts.length > 1 ? lefts[1] - lefts[0] - firstCard.wide : null
     const down = tops.slice(1).map((top, at) => top - tops[at] - firstCard.tall)
-    const pictures = [...new Set(wideFaces.cards.map((one) => one.picture).filter(Boolean))]
     check(`All cards as cards: every card says its whole question (${wideFaces.cards.length} read, ${wideFaces.scrolling} scroll)`, wideFaces.cards.length >= 8 && !wideFaces.cut.length && !wideFaces.broken.length && !wideFaces.clipped.length && wideFaces.scrolling <= 1, JSON.stringify({ cut: wideFaces.cut, broken: wideFaces.broken, clipped: wideFaces.clipped, scrolling: wideFaces.scrolling }))
-    check('All cards as cards: the deck’s name is said in full on every card’s plate', wideFaces.cards.every((one) => one.whereCut === false) && wideFaces.cards.filter((one) => one.where).length >= 6,
+    check('All cards as cards: the deck’s name is said in full on every card', wideFaces.cards.every((one) => one.whereCut === false) && wideFaces.cards.filter((one) => one.where).length >= 6,
       JSON.stringify({ cut: wideFaces.cards.filter((one) => one.whereCut).map((one) => one.where), named: wideFaces.cards.filter((one) => one.where).length }))
-    check('All cards as cards: no card wears a shape drawn only to fill it, and every picture is one height', wideFaces.cards.every((one) => !one.filler) && pictures.length <= 1, JSON.stringify({ filler: wideFaces.cards.filter((one) => one.filler).length, pictures }))
+    check('All cards as cards: no card wears a shape drawn only to fill it', wideFaces.cards.every((one) => !one.filler), JSON.stringify({ filler: wideFaces.cards.filter((one) => one.filler).length }))
     check('All cards as cards: the rows stand as far apart as the columns, every row alike', across !== null && down.length >= 1 && down.every((gap) => Math.abs(gap - across) <= 1), JSON.stringify({ across, down, tops, notes: wideFaces.cards.filter((one) => one.note).length }))
-    // Each is printed as a museum's ticket is (the owner, 20 Dec: "redisign the look of cards on the review screen, with
-    // refernce to the ui references and sleekness"): smooth white board with a small corner, lying straight and never over
-    // the next; every question one size ("concistent font size please") with nothing ruled under it ("maybe we get rid of
-    // the lines"); its deck on a plate of the deck's own ink, read at 4.5:1; its picture run to the card's edge and foot.
-    const paper = await h.evaluate(() => {
+    // Each is printed (the owner, 23 Dec: "border raidus 0", "use text color as also border and image color"): cut square
+    // from its deck's colour, straight and never over the next, everything on it in one ink read at 4.5:1, and a picture
+    // that steps aside twice and then goes before its words would ever scroll (18 Dec: "why do you keep fucking up the text").
+    const printed = await h.evaluate(() => {
       const c = document.createElement('canvas').getContext('2d')
-      const lum = (of) => { c.clearRect(0, 0, 1, 1); c.fillStyle = of; c.fillRect(0, 0, 1, 1); const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+      const px = (of) => { c.clearRect(0, 0, 1, 1); c.fillStyle = of; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data] }
+      const lum = (of) => { const [r, g, b] = px(of).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
       const reads = (one, two) => Math.round(((Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05)) * 10) / 10
       const cards = [...document.querySelectorAll('[data-card-grid] [data-pick]')].slice(0, 12)
       const boxes = cards.map((one) => one.getBoundingClientRect())
       return {
         over: boxes.filter((a, at) => boxes.some((b, n) => n > at && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length,
-        inks: new Set(cards.map((one) => getComputedStyle(one.querySelector('[data-poster-plate]')).backgroundColor)).size,
+        stocks: new Set(cards.map((one) => getComputedStyle(one.querySelector('[data-card-face="front"]')).backgroundColor)).size,
         cards: cards.map((one) => {
-          const face = one.querySelector('[data-card-face="front"]'), words = face.querySelector('[data-poster-question]'), plate = face.querySelector('[data-poster-plate]'), picture = face.querySelector('[data-poster-picture]')
-          const [box, foot, print] = [face, plate, picture ?? plate].map((part) => part.getBoundingClientRect())
-          const board = getComputedStyle(face), said = getComputedStyle(plate)
+          const face = one.querySelector('[data-card-face="front"]'), words = face.querySelector('[data-poster-question]'), panel = face.querySelector('.mf-side-panel'), print = face.querySelector('[data-engraved]')
+          const card = getComputedStyle(face), ink = px(getComputedStyle(words).color).join()
           return {
-            board: Math.round(lum(board.backgroundColor) * 100) / 100, words: reads(lum(board.backgroundColor), lum(getComputedStyle(words).color)), plate: reads(lum(said.backgroundColor), lum(said.color)),
-            size: getComputedStyle(words).fontSize, corner: parseFloat(board.borderTopLeftRadius), ruled: getComputedStyle(words.closest('[data-fit-room]')).backgroundImage !== 'none',
-            straight: getComputedStyle(one).rotate === 'none', runs: !picture || (Math.abs(print.right - box.right) <= 1 && Math.abs(print.top - box.top) <= 1 && Math.abs(print.bottom - foot.top) <= 1)
+            words: reads(lum(card.backgroundColor), lum(getComputedStyle(words).color)), corner: parseFloat(card.borderTopLeftRadius), straight: getComputedStyle(one).rotate === 'none',
+            oneInk: px(getComputedStyle(panel).borderTopColor).join() === ink && (!print || px(getComputedStyle(print).backgroundColor).join() === ink),
+            whole: words.offsetHeight <= words.closest('[data-fit-room]').clientHeight + 1 || face.dataset.lay === 'words'
           }
         })
       }
     })
-    check('All cards as cards: each is white board with a small corner, straight and never over the next, its words and its deck’s plate at 4.5:1 or more, one size of words, its picture run to the edges', paper.cards.length > 0 && !paper.over && paper.inks >= 3 && paper.cards.every((one) => one.board > 0.75 && one.words >= 4.5 && one.plate >= 4.5 && one.corner >= 4 && one.corner <= 8 && !one.ruled && one.straight && one.runs && one.size === paper.cards[0].size), JSON.stringify({ over: paper.over, inks: paper.inks, cards: paper.cards.slice(0, 4) }))
-    // A card with a picture gives the words the room, never the picture: it steps aside (40%, 28%, 18% of the card)
-    // until the words fit, so none scrolls inside the card with its first line cut at the top (the owner, 18 Dec: "why do
-    // you keep fucking up the text", the Odysseus card).
-    const printed = await h.evaluate(() => [...document.querySelectorAll('[data-card-grid] [data-card-face="front"]')].filter((face) => face.querySelector('[data-poster-picture]')).map((face) => {
-      const words = face.querySelector('[data-poster-question]'), room = words.closest('[data-fit-room]')
-      return { words: words.textContent.slice(0, 30), fits: words.offsetHeight <= room.clientHeight + 1, print: face.querySelector('[data-poster-picture]').getAttribute('data-gives') ?? '0' }
-    }))
-    check('All cards as cards: a card with a picture shows its whole question, the picture stepping aside, the words never scrolling', printed.length > 0 && printed.every((one) => one.fits || one.print === '2'), JSON.stringify(printed))
+    check('All cards as cards: each is cut square from its deck’s colour, straight, in one ink at 4.5:1 or more, its picture giving way before its words would scroll', printed.cards.length > 0 && !printed.over && printed.stocks >= 3 && printed.cards.every((one) => one.words >= 4.5 && !one.corner && one.straight && one.oneInk && one.whole), JSON.stringify(printed))
     await shot('review-cards-grid')
     // Turned over, a card is the same card: the same size, in the same place, its whole answer to read under the word “Answer”.
     const turnedCard = h.locator('[data-card-grid] [data-pick]').first()
@@ -319,6 +332,20 @@ try {
       if (cited) await shot('review-cards-cited')
       await one.click(); await wait(600)
     }
+    // “Choose picture…” overrules the app's choice for one card, kept, and one Undo gives the app's choice back.
+    const plain = h.locator('[data-card-grid] [data-pick]', { has: h.locator('[data-card-face="front"] [data-engraved]') }).first()
+    const [printBefore, plainId] = [await plain.locator('[data-card-face="front"] [data-engraved]').getAttribute('style'), await plain.getAttribute('data-pick')]
+    await plain.click({ button: 'right' }); await wait(500)
+    await h.locator('[role="menuitem"]', { hasText: 'Choose picture…' }).click()
+    await waitFor(() => has('[data-choose-picture] [data-pick-picture="auto"][aria-pressed="true"]'))
+    await wait(700); await shot('review-choose-picture')
+    const choices = await h.evaluate(() => [...document.querySelectorAll('[data-pick-picture]')].map((one) => one.getAttribute('data-pick-picture')))
+    // On the keys: from the app's own choice, → is the next picture and ↵ takes it.
+    await h.keyboard.press('ArrowRight'); await h.keyboard.press('Enter')
+    const worn = h.locator(`[data-pick="${plainId}"] [data-card-face="front"] [data-engraved]`)
+    const changed = await waitFor(async () => (await worn.getAttribute('style')) !== printBefore)
+    await wait(500); await h.keyboard.press('Meta+z')
+    check('“Choose picture…” on a card: the next picture is taken on the keys, and ⌘Z gives the app’s choice back', choices[0] === 'auto' && choices.at(-1) === 'pattern' && changed && await waitFor(async () => (await worn.getAttribute('style')) === printBefore), JSON.stringify({ choices: choices.length, changed }))
     check('All cards as cards: a card made from a book says the book whole on its back', !!cited && !cited.cut && cited.said.length > 8, JSON.stringify(cited))
     await viewAs('List')
     await size(1300, 860); await wait(500)

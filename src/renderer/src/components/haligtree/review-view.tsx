@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { line, curveMonotoneX } from 'd3-shape'
 import { tagsIn } from '../../../../main/tag-words'
 import { byDefault, useToolKeys } from '@/lib/tool-keys'
@@ -15,19 +15,14 @@ import { HaligtreeEditor } from '../haligtree'
 import { textOf } from '../rot-cards'
 import { chime, fold } from '@/lib/sound'
 import { interval, unloaded, haligtree, when, whenInLine, type Due, type Exam, type Item, type Settings, useLive, LiveHeld, useHoldWindow } from '@/lib/haligtree'
-import { exampleCard } from '@/lib/examples'
-import { Example } from './example'
-import { Empty, Kbd, Page, Rolling, SectionHead, sayNow, toast, Typed, typing, refuse, quietly } from './ui'
+import { Empty, Kbd, Page, Rolling, sayNow, toast, Typed, typing, refuse, quietly } from './ui'
 import { ProgressBar } from './progress-bar'
 import { working } from './beam'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { Tip } from '@/components/haligtree/ui'
 import { Button } from '@/components/ui/button'
 import { Rest } from './scenery'
 import { GlossLine, keepGloss, openGloss } from './gloss-line'
-import { BorderBeam } from 'border-beam'
-import { useAlive, useSurface } from '@/lib/use-alive'
 import { dayKey, num, plural } from '../../../../main/dates'
 import { Avatar } from './avatar'
 import { Signed } from './signature'
@@ -51,8 +46,14 @@ import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { InkLine } from './ink-line'
 import { backIn } from '@/lib/back-in'
 import { hoverNote } from './note-preview'
-import { CoveredPicture } from './picture-cards'
-import { occlusionOf, type Occlusion } from '../../../../main/occlusion'
+import { withoutFirstPicture } from '@/lib/answer-picture'
+import { CardNumber, CardPanel, CardSide, DeckMark, layOf, longOf, sizeOf, type Lay } from './card-face'
+import { Acts, AnswerWords, Answers, LAYERS, PictureFace, Pile, ROUND, flights, lookOfCard, useGives, useStudyPrints, type Coming, type Leaving } from './study-card'
+import { LiveGap } from './loose-word'
+import { choosePictureItem } from './choose-picture'
+import { DayDone, FirstCard } from './day-done'
+import { lamp, lightOnce } from '@/lib/film'
+import { FitWords } from './fit-words'
 import { Orb } from './orb'
 import { VERDICT_SAID, hint as askHint, hintedTimes, meaningGrade, useMeaning, useStudyAi, wordsOf } from '@/lib/study-ai'
 import { useHas } from '@/lib/needs'
@@ -132,7 +133,7 @@ function keepLeftOff(left: LeftOff): void {
 }
 
 /** `tag`: open on a round of that tag's cards (and the tags under it), from its page or ⌘K's "Study #tag". */
-export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { compact?: boolean; tag?: string; /** A deck's study left: for today's cards, or (Esc) for the decks. Each a step, kept by Review. */ onLeave?: (to: 'today' | 'decks') => void; /** "Study now", on the right of the page's line. */ actions?: React.ReactNode; /** The Review area's tabs, on the left of the page's line. */ lead?: React.ReactNode }): React.JSX.Element {
+export function ReviewView({ compact = false, tag, actions, lead, onLeave, onForm }: { compact?: boolean; tag?: string; /** “Make a card” and “Add many at once”, with no card yet. */ onForm?: (one: boolean) => void; /** A deck's study left: for today's cards, or (Esc) for the decks. Each a step, kept by Review. */ onLeave?: (to: 'today' | 'decks') => void; /** "Study now", on the right of the page's line. */ actions?: React.ReactNode; /** The Review area's tabs, on the left of the page's line. */ lead?: React.ReactNode }): React.JSX.Element {
   const [queue, setQueue] = useState<Due[] | null>(null)
   const [reviewed, setReviewed] = useState<Set<string>>(new Set())
   const [at, setAt] = useState(0)
@@ -148,7 +149,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   // fall on Review's single-letter keys (B would put the new card off).
   // Someone who did not type keeps Space, 1 to 4 and the rest.
   const typer = useRef(false)
-  const box = useRef<HTMLTextAreaElement | null>(null)
+  const box = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null)
   useEffect(() => { if (typer.current) box.current?.focus() }, [at])
   // Cards already reviewed today, before this sitting: the line over the card counts the day ("13 of 20"), not the sitting.
   const [earlier, setEarlier] = useState(0)
@@ -208,7 +209,6 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     setSaid('')
     setMissed(null)
     setSlipping(null)
-    setCameBack(false)
     setLast(null)
     undos.current = []
     started.current = Date.now()
@@ -273,23 +273,34 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   // A cloze's answer, and the question with every other place it appears
   // blanked too: a title or a line that repeats it gives it away.
   const answer = card ? answerOf(card.prompt, card.body) : null
-  // Back from rereading a source, the card comes in from the left: the way
-  // you came. Every grade moves on, to the right.
-  const [cameBack, setCameBack] = useState(false)
   const leaveSource = (): void => {
     chime('unread')
-    setCameBack(true)
     setSource(null)
   }
-  const alive = useAlive()
-  const surface = useSurface()
   // A video time on a note's card ("[13:03] What does...") says where it is
   // from, not what is asked: it leaves the question for the "From" line.
   const timeOn = card?.lineOf ? (/\[((?:\d{1,2}:)?\d{1,2}:[0-5]\d)\]/.exec(card.prompt ?? '')?.[1] ?? null) : null
   const asked = card ? masked(askedOf(card.prompt), answer).replace(timeOn ? /\s*\[(?:\d{1,2}:)?\d{1,2}:[0-5]\d\]\s*/g : /$^/, ' ').trim() : ''
 
   // Made from a picture: its covers asked in place of a question, lifted off to answer.
-  const occlusion = card ? occlusionOf(card.fields) : null
+  // What it is printed with: its deck's stock, its own picture or an engraving of the deck's (lib/card-art.ts).
+  // Its words and pictures are changed in place (rewritten here, a picture dropped on its answer): read again by what they are.
+  const look = useMemo(() => (card ? lookOfCard(card) : null), [card, card?.prompt, card?.body]) // eslint-disable-line react-hooks/exhaustive-deps
+  const occlusion = look?.occlusion ?? null
+  const prints = useStudyPrints(look, queue?.[at + 1])
+  const side = `${card?.id}-${at}`
+  const [frontGives, giveFront] = useGives(`${side}-front-${rewrites}`)
+  // How the card in front goes, and how the next one comes: read by their moves as they start.
+  const going = useRef<Leaving>('away')
+  const coming = useRef<Coming>('first')
+  const keyed = useCallback(() => byKeys(), [])
+  const flight = useMemo(() => flights(going, coming, keyed), [keyed])
+  const layers = useMemo(() => LAYERS(going, keyed), [keyed])
+  // The faint light passes over its picture once, as it comes.
+  const stage = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (card && coming.current !== 'back') lightOnce(stage.current?.querySelector<HTMLElement>('[data-lit]'))
+  }, [side]) // eslint-disable-line react-hooks/exhaustive-deps
   // Its deck's names for the two sides ("English", "Spanish") and its timer, by the card's tags.
   const words = card ? `${card.title ?? ''} ${card.prompt ?? ''} ${textOf(card.body)}` : ''
   const sides = card ? byDeck(words, tagStudy.sides) : null
@@ -351,6 +362,8 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   const undoLast = (): void => {
     if (!last) return
     const was = last
+    going.current = 'back'
+    coming.current = 'back'
     setLast(null)
     void haligtree.ungrade(was.card.id).then((ok) => {
       if (!ok) return refuse('That card was graded somewhere else since, so it stays as it is')
@@ -371,6 +384,8 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   }
   const grade = (value: 1 | 2 | 3 | 4): void => {
     if (!card || !shown) return
+    going.current = value === 1 ? 'under' : 'away'
+    coming.current = 'pile'
     if (!round) undos.current.push({ grade: true })
     if (!round) setLast({ card, at, said, grade: value, reviewed: !!card.reviewed, lapses: card.lapses, counted: reviewed.has(card.id) })
     setMissed(null)
@@ -407,7 +422,6 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     setShown(false)
     setOver(false)
     setSaid('')
-    setCameBack(false)
     setAt((index) => index + 1)
     started.current = Date.now()
   }
@@ -420,6 +434,8 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   // Bury: not today. The schedule is untouched; it is back tomorrow.
   const bury = (): void => {
     if (!card) return
+    going.current = 'down'
+    coming.current = 'pile'
     setMissed(null)
     // In a practice round, Not today only skips: an extra round moves nothing you did not grade.
     if (round) chime('later')
@@ -431,7 +447,6 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     setShown(false)
     setOver(false)
     setSaid('')
-    setCameBack(false)
     setAt((index) => index + 1)
   }
   // The slipping card's three ways on. Its second showing is already at the
@@ -507,6 +522,8 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     copyLinkItem(`nugget:${card.id}`, card.prompt || card.title || 'Card'),
     { label: 'Ask another way', hint: 'A new card keeping its context, source and tags', keys: 'A', run: () => (chime('open'), setAsking(card.id)) },
     ...(canHint ? [{ label: hintsTaken ? 'A stronger hint' : 'Give me a hint', hint: 'A nudge from the answer, never the answer: it comes back a step sooner', keys: 'H', run: giveHint }] : []),
+    // A covered picture is the card: there is no other to wear.
+    ...(!compact && !look?.occlusion ? [choosePictureItem({ kind: 'card', card: look!.worn }, () => stage.current)] : []),
     { label: 'Pause', hint: 'Out of Review until you bring it back', keys: '@', run: () => setAside(card, true, () => drop(card.id)) },
     // A study card kept as a gem as well, or a gem tested here made study only: it stays in Review either way.
     ...(() => {
@@ -603,14 +620,14 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
         setSource(missed)
         return
       }
-      // Space and ↵ as Anki has them: the question turned over, then, on the answer, Good (Got it with two grades). A
-      // control the keys are on (a grade reached with Tab, a link) keeps its own ↵; a card turned back to its question
+      // Space and ↵ as Anki has them: the question turned over, then, on the answer, the box that is filled: Good (Got it
+      // with two grades), or what your typed answer suggests. A control the keys are on (a grade reached with Tab, a link) keeps its own ↵; a card turned back to its question
       // turns over again first.
       if ((event.key === ' ' || event.key === 'Enter') && card) {
         const onControl = event.key === 'Enter' && !!(event.target as Element | null)?.closest?.('button, a[href], input, textarea, select, [role="button"], [role="menuitem"], [role="option"], [role="tab"], [role="switch"], [role="checkbox"]')
         if (onControl) return
         event.preventDefault()
-        if (shown && over) return grade(3)
+        if (shown && over) return grade((suggested ?? 3) as 1 | 2 | 3 | 4)
         if (shown) turnTo(true)
         else reveal()
         return
@@ -706,16 +723,16 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     return (
       <Page title="Review" lead={lead} actions={actions}>
         <div className="page-sheet mx-auto w-full">
+        <div className="mx-auto w-full max-w-[50rem]">
         {queue.length || !noCards ? (
           // The end of the day's cards, or a day with none due: an ending, then the one way on.
-          <Finished count={reviewed.size} total={reviewed.size} later={round ? 0 : new Set(queue.map((one) => one.id)).size - reviewed.size} compact={compact} onPick={startRound} onLearn={() => setLearning(true)} />
+          <Finished cards={[...new Map(queue.filter((one) => reviewed.has(one.id)).map((one) => [one.id, one])).values()]} count={reviewed.size} total={reviewed.size} later={round ? 0 : new Set(queue.map((one) => one.id)).size - reviewed.size} compact={compact} onPick={startRound} onLearn={() => setLearning(true)} />
         ) : (
-          <Example compact={compact} tryIt="“Make a card” on the Decks tab, or start with the example deck there.">
-            <ExampleCard />
-          </Example>
+          <FirstCard onMake={onForm && (() => onForm(true))} onMany={onForm && (() => onForm(false))} />
         )}
         <StrugglingShelf />
         <InkLine />
+        </div>
         </div>
       </Page>
     )
@@ -758,132 +775,173 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     const [letGo, taken] = [holdHeading(field), whenTaken(keepQuestion)(field)]
     return () => (letGo(), taken?.())
   }
+  // The words of the question, its own picture out of them: that is in the card's panel.
+  const questionWords = look!.asks ? asked.replace(/!\[[^\]]*\]\([^)]*\)/, '').trim() : asked
+  // One gap whose answer is a word or two: typed where it stands, and there again, come together, on the answer's side.
+  const gaps = asked.split('_____').length - 1
+  const kept = textOf(card.body).trim()
+  const fills = gaps === 1 && !!answer && answer.length <= 40 && !answer.includes('\n') && (!kept || kept === answer.trim()) ? answer.trim() : null
+  const place = round ? at + 1 : earlier + at + 1
+  const of = round ? queue.length : earlier + queue.length
+  // A picture that is only its answer's is on that side alone.
+  const backPicture = look!.answers ?? look!.asks
+  const answerSaid = answer ?? textOf(card.body)
+  const long = longOf(answerSaid, !!backPicture)
+  const frontLay: Lay | undefined = frontGives > 2 ? 'words' : layOf({ own: look!.asks })
+  const backLay: Lay | undefined = long === 'very' ? 'words' : layOf({ own: backPicture })
+  const deckLine = look!.deck && <p className="mf-of mf-over"><DeckMark /><span className="min-w-0 text-balance [overflow-wrap:anywhere]">{look!.deck}</span></p>
+  const number = <CardNumber at={place} of={of} />
+  const typedInto = {
+    value: said,
+    onChange: (event: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => setSaid(event.target.value),
+    'data-typed-lines': ''
+  }
+  const typedKeys = (event: React.KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>, oneLine: boolean): void => {
+    if (event.key === 'Enter' && (event.metaKey || oneLine) && !event.nativeEvent.isComposing) {
+      event.preventDefault()
+      reveal()
+    } else if (event.key === 'Escape') event.currentTarget.blur()
+    // The gap stands in the question, which has keys of its own.
+    if (oneLine) event.stopPropagation()
+  }
+  const tools = (
+    <>
+      {/* S stars it, for a round of its own. */}
+      <Tip label={card.starredAt ? 'Starred: S takes it off' : 'Star it: S'}>
+        <button type="button" aria-label={card.starredAt ? 'Unstar' : 'Star'} aria-pressed={!!card.starredAt} data-star onClick={star}
+          className={`grid size-7 place-items-center rounded-md transition-colors hover:bg-foreground/[0.06] ${card.starredAt ? 'text-[var(--tt-color-text-yellow)]' : 'text-muted-foreground hover:text-foreground'}`}>
+          <Star className="size-4" fill={card.starredAt ? 'currentColor' : 'none'} />
+        </button>
+      </Tip>
+      <Tip label="More">
+        <button type="button" aria-label="More" data-review-more
+          onClick={(event) => {
+            const from = event.currentTarget.getBoundingClientRect()
+            stage.current?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: from.left, clientY: from.bottom }))
+          }}
+          className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
+          <AliveIcon icon={DotsHorizontalIcon} size={16} />
+        </button>
+      </Tip>
+    </>
+  )
+  const back = hintedTimes(card.intervals, Date.now(), hintsTaken)
   return (
     <LiveHeld.Provider value={held}>
     <Page title="Review" lead={lead} actions={actions}>
-      {/* One card at a time in the middle of the page, never a narrow card with an empty half beside it. */}
+      {/* One card at a time in the middle of the page, never a narrow card with an empty half beside it. What a card does
+          as it leaves is clipped at the page's own edges. */}
+      <div className="[overflow-x:clip]">
       <div className="page-sheet mx-auto w-full">
+      <div className="relative mx-auto w-full max-w-[50rem]">
       {/* One quiet line over the card: where you are, and practice, new cards and exams folded into it. */}
-      {round ? <><RoundLine round={round} onLeave={leaveRound} /><div className="mt-3 px-5"><Through at={at} total={queue.length} /></div></> : <TopLine at={earlier + at} total={earlier + queue.length} fresh={queue.filter((one) => one.first).length} exams={exams} onPick={startRound} onLearn={() => setLearning(true)} onTrim={(cards) => {
+      {round ? <><RoundLine round={round} onLeave={leaveRound} /><div className="mt-3 px-5"><Through at={at} total={queue.length} tools={tools} /></div></> : <TopLine tools={tools} at={earlier + at} total={earlier + queue.length} fresh={queue.filter((one) => one.first).length} exams={exams} onPick={startRound} onLearn={() => setLearning(true)} onTrim={(cards) => {
         // The queue is most at risk first: the first ones that fit the time are the ones to do now.
         chime('settled')
         setQueue((all) => all && all.slice(0, at + cards))
         toast(`${num(cards)} cards, about 25 minutes, most at risk first. The rest wait for later today or tomorrow.`)
       }} />}
-      {missed && (
-        // The line is the way back to the source, as R is: said with its key, never a sentence that ends on a colon.
-        // There with the next card, whole: typed in, its underline ran under the words still to come as stray dashes.
-        <p className="px-5 -mb-1 text-xs text-muted-foreground">
-          {/* R opens a card written in a note at its line first (the keys below): over such a card the press alone is said here, so one R is promised once. */}
-          <LineWay data-missed-reread onClick={() => (chime('read'), setSource(missed))} keys={lineCard ? undefined : 'R'}>Missed that one? Reread where it came from</LineWay>
-        </p>
-      )}
-      {/* The next card is there at once: grading fast never waits for the
-          last one to finish leaving. Graded with 1 to 4, fifty times a
-          sitting, the next card is simply there (lib/motion.ts rule 5);
-          graded with a click it is tucked under the pile (it drops a little,
-          shrinks and goes behind) while the next comes off the top. */}
-      <AnimatePresence mode="popLayout" custom={byKeys()}>
+      {/* Graded with 1 to 4, fifty times a sitting, the next card is simply there (lib/motion.ts rule 5). Graded with a
+          click it goes as a card goes (study-card.tsx `flights`), and the next is the top of the pile, already lying there. */}
+      <AnimatePresence mode="popLayout" initial={false}>
       <motion.div
-        key={`${card.id}-${at}`}
-        custom={byKeys()}
-        variants={{
-          from: (keyed: boolean) => keyed
-            ? { opacity: 0, transform: shift('translateX(0px) translateY(6px) scale(1)') }
-            : { opacity: 0, transform: shift(cameBack ? 'translateX(-8px) translateY(0px) scale(1)' : 'translateX(0px) translateY(-4px) scale(0.985)') },
-          here: (keyed: boolean) => keyed
-            ? { opacity: 1, transform: shift('translateX(0px) translateY(0px) scale(1)'), zIndex: 1, transition: { duration: 0.11, ease: EASE } }
-            : { opacity: 1, transform: shift('translateX(0px) translateY(0px) scale(1)'), zIndex: 1, transition: { duration: 0.22, ease: EASE } },
-          gone: (keyed: boolean) => keyed
-            ? { opacity: 0, pointerEvents: 'none', transition: { duration: 0 } }
-            : { opacity: 0, transform: shift('translateX(0px) translateY(14px) scale(0.96)'), zIndex: 0, pointerEvents: 'none', transition: { opacity: { duration: 0.18, ease: [0.42, 0, 0.58, 1] as const }, transform: { duration: 0.2, ease: EASE }, zIndex: { duration: 0 } } }
-        }}
-        // Reached or graded by a key, the card is simply there; by a click it arrives as a card.
+        key={side}
+        variants={{ from: {}, here: {}, gone: {} }}
         initial={byKeys() ? false : 'from'}
         animate="here"
         exit="gone"
         data-review-sheet
-        className="flex flex-col gap-6 px-5 pt-4 pb-8"
+        className="flex w-full flex-col gap-4 px-5 pt-3 pb-8"
       >
-        {lineCard && (
-          <p data-line-from className="-mb-4 flex items-center gap-1.5 text-sm text-muted-foreground">
-            <span className="min-w-0 truncate">From <span {...(lineFrom ? hoverNote(lineFrom.type, lineFrom.id, { kind: lineFrom.kind }) : {})} className="text-foreground">{lineFrom?.title ? <WithPictures text={titleWithFormulas(lineFrom.title, lineCard.prompt, textOf(lineCard.body))} small /> : 'a note'}</span>{timeOn && <>, at <span data-line-time className="text-foreground tabular-nums">{timeOn}</span> in its video</>}, a line written as a card.</span>
-            <LineWay data-line-open onClick={() => openLine(lineCard.lineOf!, lineCard.prompt)} keys="R">Open it at the line</LineWay>
-          </p>
+        {(lineCard || card.exam) && (
+          <motion.div variants={ROUND} className="flex flex-col gap-1">
+            {lineCard && (
+              <p data-line-from className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <span className="min-w-0 truncate">From <span {...(lineFrom ? hoverNote(lineFrom.type, lineFrom.id, { kind: lineFrom.kind }) : {})} className="text-foreground">{lineFrom?.title ? <WithPictures text={titleWithFormulas(lineFrom.title, lineCard.prompt, textOf(lineCard.body))} small /> : 'a note'}</span>{timeOn && <>, at <span data-line-time className="text-foreground tabular-nums">{timeOn}</span> in its video</>}, a line written as a card.</span>
+                <LineWay data-line-open onClick={() => openLine(lineCard.lineOf!, lineCard.prompt)} keys="R">Open it at the line</LineWay>
+              </p>
+            )}
+            {card.exam && (
+              <p className="text-xs text-muted-foreground">
+                From #{card.exam}{(() => {
+                  // The chip over the page already says how long is left: said once, not twice.
+                  const exam = exams.slice(2).find((one) => one.tag === card.exam)
+                  return exam ? `, which you want ready ${exam.days === 0 ? 'today' : exam.days === 1 ? 'tomorrow' : `in ${num(exam.days)} days`}` : ''
+                })()}
+              </p>
+            )}
+          </motion.div>
         )}
-        {card.exam && (
-          <p className="-mb-4 text-xs text-muted-foreground">
-            From #{card.exam}{(() => {
-              // The chip over the page already says how long is left: said once, not twice.
-              const exam = exams.slice(2).find((one) => one.tag === card.exam)
-              return exam ? `, which you want ready ${exam.days === 0 ? 'today' : exam.days === 1 ? 'tomorrow' : `in ${num(exam.days)} days`}` : ''
-            })()}
-          </p>
-        )}
-        {/* The question on the card's face, the answer on its back. */}
+        {/* The question on the card's face, the answer on its back, the next cards under it. */}
         <RowMenu items={cardMenu}>
-        <div data-review-card className="contents">
-        {occlusion ? <PictureFace occlusion={occlusion} shown={shown} answer={answer ?? textOf(card.body)} onReveal={reveal} /> : <Flip
-          over={over}
-          onTurn={turnTo}
-          onLater={bury}
-          front={
-            <div data-finish-face className="relative h-full rounded-[6px] border px-5 py-6">
-              <Tip label="More">
-                <button type="button" aria-label="More" data-review-more
-                  onClick={(event) => {
-                    const box = event.currentTarget.getBoundingClientRect()
-                    event.currentTarget.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left, clientY: box.bottom }))
-                  }}
-                  className="absolute top-2 right-9 grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
-                  <AliveIcon icon={DotsHorizontalIcon} size={16} />
-                </button>
-              </Tip>
-              {/* S stars it, for a round of its own. */}
-              <Tip label={card.starredAt ? 'Starred: S takes it off' : 'Star it: S'}>
-                <button type="button" aria-label={card.starredAt ? 'Unstar' : 'Star'} aria-pressed={!!card.starredAt} data-star onClick={star}
-                  className={`absolute top-2 right-2 rounded-md p-1 transition-colors hover:bg-foreground/[0.06] ${card.starredAt ? 'text-[var(--tt-color-text-yellow)]' : 'text-muted-foreground'}`}>
-                  <Star className="size-4" fill={card.starredAt ? 'currentColor' : 'none'} />
-                </button>
-              </Tip>
-              {/* The question is editable in place: a card forgotten again and again
-                  is usually asking the wrong thing, and this is where you notice. */}
-              {sides && <p data-side-front className="mb-1 text-sm text-muted-foreground">{sides[0]}</p>}
-              <h2
-                key={`${card.id}-${rewrites}`}
-                ref={holdQuestion}
-                contentEditable
-                suppressContentEditableWarning
-                // One line: Enter keeps it rather than starting a second. Esc leaves it as it was, as Esc does in
-                // every field: nothing typed is kept, and the question is drawn again from the card.
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    dropEdit.current = true
-                    return event.currentTarget.blur()
-                  }
-                  if (event.key !== 'Enter') return
-                  event.preventDefault()
-                  event.currentTarget.blur()
-                }}
-                onFocus={() => setEditing(true)}
-                onBlur={(event) => keepQuestion(event.currentTarget)}
-                className={`rounded-md font-heading ${compact ? 'text-xl' : 'text-title'} font-semibold tracking-[-0.018em] text-balance outline-none`}
-              >
-                {editing ? card.prompt : <WithPictures text={asked} />}
-              </h2>
-            </div>
-          }
-          back={shown && (
-            // Waiting on your grade: a faint beam goes round the answer. Named (data-beam-id), its styles go into the page
-            // once for the whole session (patches/border-beam+1.4.1.patch): a stylesheet of its own put in at every answer and
-            // taken out at every grade made the browser work out the style of the whole window twice a card.
-            // On a light page the library draws it at a few percent, and it was
-            // lost: there its stroke is drawn stronger, to a soft graphite arc.
-            <BorderBeam data-beam-id="review-answer" size="md" colorVariant="mono" strength={0.5} style={surface === 'light' ? ({ '--beam-stroke-opacity': 12 } as React.CSSProperties) : undefined} duration={5} theme={surface} active={alive && over} borderRadius={8} className="h-full">
-              {/* The answer sits at the box's edge, not in a page's wide margins. */}
-              <div data-finish-face data-answer-side className="h-full rounded-[6px] border [--mf-padding:0.625rem_1rem_0.625rem_1.25rem] [&_.tiptap-word-count]:hidden"
+        <motion.div ref={stage} variants={layers} data-review-card className="mf-card-room mf-stage" {...lamp}>
+          <motion.div variants={ROUND} className="contents"><Pile cards={queue.slice(at + 1, at + 4)} at={at + 1} /></motion.div>
+          <motion.div variants={flight} className="relative">
+          {occlusion ? <PictureFace look={look!} shown={shown} answer={answer ?? textOf(card.body)} at={place} of={of} onReveal={reveal} /> : <Flip
+            over={over}
+            onTurn={turnTo}
+            onLater={bury}
+            front={
+              <CardSide stock={look!.stock} lay={frontLay} data-card-face="front" data-gives={frontGives && frontGives < 3 ? frontGives : undefined}>
+                <CardPanel own={look!.asks} print={prints.front} lay={frontLay} stock={look!.stock} />
+                <div className="mf-side-head">
+                  {sides && <p data-side-front className="mf-side-name mf-over">{sides[0]}</p>}
+                  {/* The question is editable in place: a card forgotten again and again
+                      is usually asking the wrong thing, and this is where you notice. */}
+                  <FitWords of={`${questionWords}${editing}`} onOver={giveFront}>
+                  <h2
+                    key={`${card.id}-${rewrites}`}
+                    ref={holdQuestion}
+                    contentEditable
+                    suppressContentEditableWarning
+                    // One line: Enter keeps it rather than starting a second. Esc leaves it as it was, as Esc does in
+                    // every field: nothing typed is kept, and the question is drawn again from the card.
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        dropEdit.current = true
+                        return event.currentTarget.blur()
+                      }
+                      if (event.key !== 'Enter') return
+                      event.preventDefault()
+                      event.currentTarget.blur()
+                    }}
+                    // The gap typed into stands in the question: taking the keys there is not editing the question.
+                    onFocus={(event) => event.target === event.currentTarget && setEditing(true)}
+                    onBlur={(event) => event.target === event.currentTarget && keepQuestion(event.currentTarget)}
+                    data-size={sizeOf(questionWords)}
+                    className="mf-ask"
+                  >
+                    {editing ? card.prompt : (
+                      <LiveGap.Provider value={{
+                        typed: !!said,
+                        gap: answerBox && fills ? (
+                          <input ref={box as React.RefObject<HTMLInputElement>} aria-label="The missing word" autoComplete="off" spellCheck={false} {...typedInto} onKeyDown={(event) => typedKeys(event, true)} />
+                        ) : undefined
+                      }}><WithPictures text={questionWords} /></LiveGap.Provider>
+                    )}
+                  </h2>
+                  </FitWords>
+                  {frontLay !== 'wide' && deckLine}
+                </div>
+                <div className="mf-side-foot">
+                  {frontLay === 'wide' && deckLine}
+                  {frontLay !== 'wide' && number}
+                  {/* Typing the answer first is Apple Intelligence's to check: on a Mac without it, Anki's way, the answer is
+                      shown and the grade is yours, with no line to type on (the user, 20 Nov). */}
+                  {answerBox && !fills && (
+                    <label className="mf-rule mf-over">
+                      <textarea ref={box as React.RefObject<HTMLTextAreaElement>} rows={1} placeholder="Type your answer" {...typedInto} onKeyDown={(event) => typedKeys(event, false)} />
+                      {said.trim() && <Tip label="Check it: ⌘↵"><button type="button" onClick={reveal}>Check</button></Tip>}
+                    </label>
+                  )}
+                  {frontLay === 'wide' && number}
+                </div>
+              </CardSide>
+            }
+            back={shown && (
+              <CardSide stock={look!.stock} paper lay={backLay} data-card-face="back" data-answer-side
                 onDragOver={(event) => pictureIn(event.dataTransfer) !== null || [...event.dataTransfer.items].some((one) => one.type.startsWith('image/')) ? event.preventDefault() : undefined}
                 onDrop={(event) => {
                   const file = pictureIn(event.dataTransfer)
@@ -891,43 +949,93 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
                   event.preventDefault()
                   pictureOnAnswer(file)
                 }}>
-                {/* What it answers, small at the top: the question is on the other side now. */}
-                <p className="px-5 pt-3 text-xs text-muted-foreground">{sides && <span data-side-back className="font-medium text-(--mf-muted-strong)">{sides[1]}, for </span>}<WithPictures text={asked} small /></p>
-                <HaligtreeEditor
-                  key={pictured}
-                  defaultContent={(card.body as JSONContent | string | null) ?? ''}
-                  kind="preview"
-                />
-              </div>
-            </BorderBeam>
-          )}
-        />}
-        </div>
+                <CardPanel own={backPicture} print={prints.back} lay={backLay} stock={look!.stock} paper />
+                <div className="mf-side-head">
+                  {fills ? (
+                    // The sentence whole, its missing word come together where it stands.
+                    <p className="mf-ask" data-size={sizeOf(questionWords)}><LiveGap.Provider value={{ word: fills }}><WithPictures text={questionWords} /></LiveGap.Provider></p>
+                  ) : <>
+                    {/* What it answers, small at the top: the question is on the other side now. */}
+                    <p className="mf-asked mf-over">{sides && <span data-side-back>{sides[1]}, for </span>}<WithPictures text={questionWords || asked} small /></p>
+                    <AnswerWords key={pictured} long={long}>
+                      <HaligtreeEditor defaultContent={((backPicture && backPicture === look!.answers ? withoutFirstPicture(card.body, backPicture) : card.body) as JSONContent | string | null) ?? ''} kind="preview" />
+                    </AnswerWords>
+                  </>}
+                </div>
+                <div className="mf-side-foot">{backLay === 'wide' && deckLine}{number}</div>
+              </CardSide>
+            )}
+          />}
+          </motion.div>
+        </motion.div>
         </RowMenu>
-        {asking === card.id && <AnotherWay card={card} onClose={() => (chime('fold'), setAsking(null))} />}
-        {isLeech(card.lapses) && (
-          <p className="-mt-3 text-sm text-[var(--tt-color-text-orange)]">
-            <Typed text={`Forgotten ${card.lapses} times. Rewrite the question above rather than drilling it: click it to edit.`} step={28} delay={300} />
+        <motion.div variants={ROUND} className="flex flex-col gap-5">
+        {shown ? (
+          <Answers grades={grades} two={two} suggested={suggested} onGrade={grade} back={{ 1: backIn(back[1]), 2: backIn(back[2]), 3: backIn(back[3]), 4: backIn(back[4]) }} />
+        ) : (
+          <Acts>
+            <>
+              <Button variant="ghost" size="sm" onClick={bury} className="text-muted-foreground">{round ? 'Skip' : 'Not today'} <Kbd>B</Kbd></Button>
+              {last && (
+                <Button variant="ghost" size="sm" data-undo-grade onClick={undoLast} className="text-muted-foreground">
+                  {last.grade ? `Undo ${quoted(gradeName(last.grade), 80)}` : 'Undo “Not today”'} <Kbd>⌘Z</Kbd>
+                </Button>
+              )}
+            </>
+            <>
+              <Button size="lg" onClick={reveal} className="cursor-pointer" data-show-answer>{sides ? `Show the ${sides[1]}` : 'Show the answer'} <Kbd>Space</Kbd></Button>
+              {limit && <CardTimer key={side} seconds={limit} paused={editing} onEnd={reveal} />}
+            </>
+            {/* A nudge from the answer, never the answer, on this Mac: a second press, a stronger one, and that is all. */}
+            {ai && answerWords && (hintsTaken < 2 || hints?.busy) && (hints?.busy ? <Orb label={hintsTaken ? 'Thinking of a stronger hint…' : 'Thinking of a hint…'} stop={stopHint} /> : (
+              <Button variant="ghost" size="sm" data-hint-ask onClick={giveHint} className="cursor-pointer text-muted-foreground">{hintsTaken ? 'A stronger hint' : 'Give me a hint'} <Kbd>H</Kbd></Button>
+            ))}
+          </Acts>
+        )}
+        {!shown && missed && (
+          // The line is the way back to the source, as R is: said with its key.
+          <p className="-mt-3 text-center text-sm text-muted-foreground">
+            {/* R opens a card written in a note at its line first (the keys above): over such a card the press alone is said here, so one R is promised once. */}
+            <LineWay data-missed-reread onClick={() => (chime('read'), setSource(missed))} keys={lineCard ? undefined : 'R'}>Missed that one? Reread where it came from</LineWay>
           </p>
         )}
-
-        {shown ? (
+        {!shown && (hintsTaken > 0 || hints?.error) && (
+          <div data-hints className="-mt-2 flex flex-col gap-1 text-center">
+            {hints!.said.map((text, n) => (
+              <p key={n} data-hint={n + 1} className="text-heading leading-snug text-balance text-foreground"><span className="font-semibold">{n ? 'Stronger hint' : 'Hint'}:</span> {text}</p>
+            ))}
+            {hints?.error && <p data-hint-error className="text-body text-[var(--tt-color-text-orange)]">{hints.error}</p>}
+          </div>
+        )}
+        {asking === card.id && <AnotherWay card={card} onClose={() => (chime('fold'), setAsking(null))} />}
+        {isLeech(card.lapses) && (
+          <p className="text-sm text-[var(--tt-color-text-orange)]">
+            <Typed text={`Forgotten ${card.lapses} times. Rewrite the question rather than drilling it: click it to edit.`} step={28} delay={300} />
+          </p>
+        )}
+        {shown && (
           <>
             {answerBox && said.trim() && (
-              <div data-typed={exactly ? 'exact' : judgeKey ? 'meaning' : 'self'} className="-mb-2 flex flex-col gap-1 text-sm">
+              <div data-typed={exactly ? 'exact' : judgeKey ? 'meaning' : 'self'} className="-mt-2 flex flex-col gap-1 text-sm">
                 {!verdict && !judging && <p className="whitespace-pre-line text-muted-foreground">You wrote: {said}</p>}
                 {judging || verdict ? (
-                  // One line, the same height waiting and answered, so the grades under it never move; the why is under the grades.
+                  // One line, the same height waiting and answered, so nothing under it moves; the why is at the end.
                   <p data-meaning-slot={verdict ? verdict.verdict : 'wait'} className="flex h-6 items-center whitespace-nowrap">
-                    {verdict && suggested ? <strong className="font-semibold" style={{ color: GRADES[suggested - 1].tone }}>{VERDICT_SAID[verdict.verdict]}: that suggests {gradeName(suggested)}.</strong> : <Orb label="Checking what it means, on this Mac…" stop={stopJudge} />}
+                    {verdict && suggested ? <strong className="font-semibold">{VERDICT_SAID[verdict.verdict]}: that suggests {gradeName(suggested)}.</strong> : <Orb label="Checking what it means, on this Mac…" stop={stopJudge} />}
                   </p>
                 ) : exactly && suggested ? (
-                  <p><strong className="font-semibold" style={{ color: GRADES[suggested - 1].tone }}>Word for word: that suggests {gradeName(suggested)}.</strong> <span className="text-muted-foreground">Kept as a thought on the card when you grade it.</span></p>
+                  <p><strong className="font-semibold">Word for word: that suggests {gradeName(suggested)}.</strong> <span className="text-muted-foreground">Kept as a thought on the card when you grade it.</span></p>
                 ) : (
                   <p className="text-foreground">Set it beside the answer and grade it yourself. <span className="text-muted-foreground">Kept as a thought on the card when you grade it.</span></p>
                 )}
               </div>
             )}
+            {hintsTaken > 0 && (
+              <p data-hints-taken={hintsTaken} className="-mt-2 text-body font-medium text-foreground">
+                {hintsTaken === 1 ? 'A hint taken: it comes back sooner.' : 'Two hints taken: it comes back sooner still.'}
+              </p>
+            )}
+            <HowItDecides id={card.id} back={{ again: backIn(back[1]), hard: backIn(back[2]), good: backIn(back[3]), easy: backIn(back[4]) }} />
             {/* Behind the answer: what makes it learnable (the picture, the bigger
                 story, why it is so), shown only after it, or it would give the prompt away. */}
             <Behind card={card} />
@@ -949,7 +1057,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
             )}
             {/* The answer, its source or context wrong: the card's own page, beside the review so the place is kept. */}
             {canSplit() && (
-              <Button variant="ghost" size="sm" data-edit-card className="-mt-2 self-start text-muted-foreground" onClick={() => (chime('open'), openAside('card', card.id))}>
+              <Button variant="ghost" size="sm" data-edit-card className="-mt-2 -ml-2 self-start text-muted-foreground" onClick={() => (chime('open'), openAside('card', card.id))}>
                 Edit this card beside
               </Button>
             )}
@@ -957,45 +1065,6 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
             {/* A thought on it now: out of sight until ; opens it or there is one,
                 so the Behind the answer field above is the only field under the answer. */}
             <GlossLine id={card.id} latest={!!behindOf(card)} quiet className="-mt-3" />
-            {hintsTaken > 0 && (
-              <p data-hints-taken={hintsTaken} className="-mb-1 text-body font-medium text-foreground">
-                {hintsTaken === 1 ? 'A hint taken: it comes back sooner.' : 'Two hints taken: it comes back sooner still.'}
-              </p>
-            )}
-            {/* The key shows where there is room for it; in a narrow panel the time comes first. Under a long answer
-                the grades stay in sight at the foot of the page, as Anki's answer bar does, the answer passing under
-                them on the page's own paint: never scrolled to before a card can be graded by a press. */}
-            <div data-grades={grades.length} className={`@container sticky bottom-0 z-[2] -my-2 grid gap-2 bg-background py-2 ${two ? 'grid-cols-2' : 'grid-cols-4'}`}>
-              {grades.map(({ grade: value, label, hint, tone }) => (
-                <Tip key={value} label={`${hint}: back ${backIn(hintedTimes(card.intervals, Date.now(), hintsTaken)[value])}`}>
-                <button
-                  type="button"
-                  onClick={() => grade(value)}
-                  // Under the pointer the grade takes on its own colour, edge and wash,
-                  // so the four read as four answers rather than four grey boxes.
-                  style={{ '--tone': tone } as React.CSSProperties}
-                  data-suggested={suggested === value || undefined}
-                  // The grade on its own line and when it comes back under it, so
-                  // "in 10 min" never runs out of its button into the next one.
-                  className="relative flex min-h-12 w-full min-w-0 flex-col items-center justify-center rounded-md border px-2 py-1.5 text-control transition-colors hover:border-[color-mix(in_srgb,var(--tone)_45%,var(--border))] hover:bg-[color-mix(in_srgb,var(--tone)_10%,transparent)] data-[suggested]:border-[color-mix(in_srgb,var(--tone)_60%,var(--border))] data-[suggested]:bg-[color-mix(in_srgb,var(--tone)_10%,transparent)]"
-                >
-                  {two ? (
-                    // With two, when it comes back is the big line: that is what the choice decides.
-                    <>
-                      <span className="max-w-full truncate text-body font-semibold tabular-nums text-foreground">{backIn(hintedTimes(card.intervals, Date.now(), hintsTaken)[value])}</span>
-                      <span className="text-xs font-medium" style={{ color: tone }}>{label} <Kbd>{value}</Kbd></span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="font-semibold" style={{ color: tone }}>{label}</span>
-                      <span className="max-w-full truncate text-xs text-muted-foreground tabular-nums">{backIn(hintedTimes(card.intervals, Date.now(), hintsTaken)[value])}</span>
-                    </>
-                  )}
-                </button>
-                </Tip>
-              ))}
-            </div>
-            {(() => { const back = hintedTimes(card.intervals, Date.now(), hintsTaken); return <HowItDecides id={card.id} back={{ again: backIn(back[1]), hard: backIn(back[2]), good: backIn(back[3]), easy: backIn(back[4]) }} /> })()}
             {verdict && (
               // Why, under everything, so its length moves nothing above it.
               <p data-meaning={verdict.verdict} className="-mt-2 text-body text-foreground">
@@ -1004,70 +1073,14 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
               </p>
             )}
           </>
-        ) : (
-          <>
-          {/* Typing the answer first is Apple Intelligence's to check: on a Mac without it, Anki's way, the answer is
-              shown and the grade is yours, with no box to type in (the user, 20 Nov). */}
-          {answerBox && <Textarea
-            ref={box}
-            value={said}
-            onChange={(event) => setSaid(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && event.metaKey) {
-                event.preventDefault()
-                reveal()
-              } else if (event.key === 'Escape') event.currentTarget.blur()
-            }}
-            rows={3}
-            placeholder="Type the answer first, if you like: ⌘↵ checks it"
-            data-typed-lines=""
-            // Ruled lines under the card, written on in the card's serif: a page to answer on, not a grey box.
-            className="min-h-0 resize-none rounded-none border-0 bg-transparent px-5 py-0 font-serif text-heading leading-[2.25rem] shadow-none placeholder:italic placeholder:text-muted-foreground focus-visible:ring-0 dark:bg-transparent md:text-heading"
-            style={{ backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0 calc(2.25rem - 1px), color-mix(in oklab, var(--foreground) 12%, transparent) calc(2.25rem - 1px) 2.25rem)', backgroundAttachment: 'local' }}
-          />}
-          <span className="flex flex-wrap items-center gap-3 self-start">
-            <Button size="lg" onClick={reveal} className="cursor-pointer" data-show-answer>
-              {sides ? `Show the ${sides[1]}` : 'Show the answer'}
-            </Button>
-            {limit && <CardTimer key={`${card.id}-${at}`} seconds={limit} paused={editing} onEnd={reveal} />}
-            {/* A nudge from the answer, never the answer, on this Mac: a second press, a stronger one, and that is all. */}
-            {ai && answerWords && (hintsTaken < 2 || hints?.busy) && (
-              // One fixed height for the button and the orb that takes its place, so the row never moves.
-              <span className="flex h-10 items-center">
-                {hints?.busy ? <Orb label={hintsTaken ? 'Thinking of a stronger hint…' : 'Thinking of a hint…'} stop={stopHint} /> : (
-                  <Button variant="ghost" size="lg" data-hint-ask onClick={giveHint} className="cursor-pointer text-muted-foreground">
-                    {hintsTaken ? 'A stronger hint' : 'Give me a hint'} <Kbd>H</Kbd>
-                  </Button>
-                )}
-              </span>
-            )}
-          </span>
-          {(hintsTaken > 0 || hints?.error) && (
-            <div data-hints className="flex flex-col gap-1">
-              {hints!.said.map((text, n) => (
-                <p key={n} data-hint={n + 1} className="text-heading leading-snug text-foreground"><span className="font-semibold">{n ? 'Stronger hint' : 'Hint'}:</span> {text}</p>
-              ))}
-              {hints?.error && <p data-hint-error className="text-body text-[var(--tt-color-text-orange)]">{hints.error}</p>}
-            </div>
-          )}
-          </>
         )}
-        {!shown && (
-          <div className="-mt-3 flex flex-wrap items-center gap-1 self-start">
-            <Button variant="ghost" size="sm" onClick={bury} className="text-muted-foreground">
-              {round ? 'Skip' : 'Not today'} <Kbd>B</Kbd>
-            </Button>
-            {last && (
-              <Button variant="ghost" size="sm" data-undo-grade onClick={undoLast} className="text-muted-foreground">
-                {last.grade ? `Undo ${quoted(gradeName(last.grade), 80)}` : 'Undo “Not today”'} <Kbd>⌘Z</Kbd>
-              </Button>
-            )}
-          </div>
-        )}
+        </motion.div>
       </motion.div>
       </AnimatePresence>
       {/* Struggling is shown where the cards end (Finished, above), never under a card being studied: it stood under the
           first card of every session, a second thing to do while the first was in hand. */}
+      </div>
+      </div>
       </div>
     </Page>
     </LiveHeld.Provider>
@@ -1080,7 +1093,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
  * hover), the new cards to learn and Extra rounds, which unfolds the rounds.
  * The card under it is the hero.
  */
-function TopLine({ at, total, fresh: today, exams, onPick, onLearn, onTrim }: { at: number; total: number; /** Of today's cards, the new ones: counted from the queue itself. */ fresh: number; exams: Exam[]; onPick: (bucket: Round) => void; onLearn: () => void; /** Keep only as many cards as fit 25 minutes. */ onTrim: (cards: number) => void }): React.JSX.Element {
+function TopLine({ at, total, fresh: today, exams, tools, onPick, onLearn, onTrim }: { /** What can be done with the card in front, at the line's right end. */ tools: React.ReactNode; at: number; total: number; /** Of today's cards, the new ones: counted from the queue itself. */ fresh: number; exams: Exam[]; onPick: (bucket: Round) => void; onLearn: () => void; /** Keep only as many cards as fit 25 minutes. */ onTrim: (cards: number) => void }): React.JSX.Element {
   const pace = useLive(haligtree.reviewPace, null as number | null, [], ['item'])
   const left = total - at
   const minutes = minutesFor(left, pace)
@@ -1127,7 +1140,7 @@ function TopLine({ at, total, fresh: today, exams, onPick, onLearn, onTrim }: { 
       </div>
       {/* The session's bar on a row of its own, the card's width on the card's left edge (3 Dec: a short grey stub with
           the time left centred under it, while everything below was set left). */}
-      <div className="mt-3"><Through at={at} total={total} minutes={minutes} fresh={today} /></div>
+      <div className="mt-3"><Through at={at} total={total} minutes={minutes} fresh={today} tools={tools} /></div>
       <Unfold open={practising}>
         <div className="-mx-5"><FocusChips round={null} onPick={onPick} /></div>
       </Unfold>
@@ -1136,20 +1149,23 @@ function TopLine({ at, total, fresh: today, exams, onPick, onLearn, onTrim }: { 
 }
 
 /**
- * Where you are in today's cards, as one finished piece on the card's left edge: a bar the card's width filling in the
- * theme's ink, and under it, set left, "4 of 12", the new ones today and about how long is left. A dot per card read
- * as a grey stub beside words centred under it (3 Dec); the bar is the one shape at every length of session.
+ * Where you are in today's cards, as one finished piece on the card's edges: a bar the card's width filling in the theme's
+ * ink, and under it the new ones today and about how long is left, with what can be done to the card at the right. How many
+ * are done is on the card itself, large ("4/12"), so it is not said twice. A dot per card read as a grey stub beside words
+ * centred under it (3 Dec); the bar is the one shape at every length of session.
  */
-function Through({ at, total, minutes, fresh }: { at: number; total: number; /** About how long the cards left take, at your own pace. */ minutes?: number; /** How many of today's cards are new ones. */ fresh?: number }): React.JSX.Element {
+function Through({ at, total, minutes, fresh, tools }: { at: number; total: number; /** About how long the cards left take, at your own pace. */ minutes?: number; /** How many of today's cards are new ones. */ fresh?: number; tools: React.ReactNode }): React.JSX.Element {
   return (
     <div data-through className="flex w-full flex-col gap-1.5 text-xs text-muted-foreground tabular-nums">
       <ProgressBar value={total ? at / total : 0} label={`${num(at)} of ${num(total)} reviewed`} thick={4} duration={300} silent fill="var(--primary)" className="w-full" />
-      <span className="mf-facts gap-y-0.5">
-        <span className="font-semibold text-foreground"><Rolling text={`${num(at + 1)} of ${num(total)}`} by="word" /></span>
-        {/* What today brings that you have not met: its new cards, out of the daily limit (Settings and each deck's own). */}
-        {/* None new says nothing: "no new cards today" stood beside "Learn 1 not studied yet" (the reader of 13 Dec's sheets). */}
-        {!!fresh && <span data-new-today={fresh} className="text-(--mf-muted-strong)">{num(fresh)} new today</span>}
-        {minutes !== undefined && <span data-minutes-left className="text-(--mf-muted-strong)">about {num(minutes)} {minutes === 1 ? 'minute' : 'minutes'} left</span>}
+      <span className="flex h-7 items-center justify-between gap-3">
+        <span className="mf-facts gap-y-0.5">
+          {/* What today brings that you have not met: its new cards, out of the daily limit (Settings and each deck's own). */}
+          {/* None new says nothing: "no new cards today" stood beside "Learn 1 not studied yet" (the reader of 13 Dec's sheets). */}
+          {!!fresh && <span data-new-today={fresh} className="text-(--mf-muted-strong)">{num(fresh)} new today</span>}
+          {minutes !== undefined && <span data-minutes-left className="text-(--mf-muted-strong)">about {num(minutes)} {minutes === 1 ? 'minute' : 'minutes'} left</span>}
+        </span>
+        <span className="-mr-1.5 flex shrink-0 items-center gap-0.5">{tools}</span>
       </span>
     </div>
   )
@@ -1241,12 +1257,12 @@ function Grown({ reveal }: { reveal: boolean }): React.JSX.Element | null {
 }
 
 /**
- * The end of the day's cards, or a day with none due: the star rises, the
- * line on what that means, and one way on. Your Inbox when something waits
+ * The end of the day's cards, or a day with none due: a stamp that says so
+ * (day-done.tsx), and one way on. Your Inbox when something waits
  * there, else the new cards to learn, else Home. Practice stays a quiet link
  * away, unfolded only when asked for. Enter takes the way on.
  */
-function Finished({ count, total, later = 0, compact, onPick, onLearn }: { count: number; total: number; /** Cards put off with Not today in this sitting. */ later?: number; compact: boolean; onPick: (bucket: Round) => void; onLearn: () => void }): React.JSX.Element {
+function Finished({ cards, count, total, later = 0, compact, onPick, onLearn }: { /** The cards done in this sitting. */ cards: Due[]; count: number; total: number; /** Cards put off with Not today in this sitting. */ later?: number; compact: boolean; onPick: (bucket: Round) => void; onLearn: () => void }): React.JSX.Element {
   const counts = useLive(haligtree.buckets, null as Record<Round, number> | null, [], ['item'])
   const days = useLive(haligtree.daysInARow, null as { run: number; banked: number } | null, [], ['item'])
   const inbox = useLive(inboxOpen, null as number | null, [], undefined, 'review-inbox')
@@ -1281,81 +1297,48 @@ function Finished({ count, total, later = 0, compact, onPick, onLearn }: { count
     return () => window.removeEventListener('keydown', onKey)
   }, [next, here])
   const milestone = done && days ? MILESTONES[days.run] : undefined
-  const link = 'font-medium text-foreground underline decoration-foreground/25 underline-offset-4 transition-colors hover:decoration-foreground/60'
   const flat = still()
+  const title = done ? 'That is today’s cards finished' : later ? 'All put off until tomorrow' : today > 0 ? 'Done for today' : 'Nothing due right now'
+  const run = days && days.run >= 2 ? <span data-days-in-a-row>{num(days.run)} days in a row{days.banked ? `, ${num(days.banked)} rest ${days.banked === 1 ? 'day' : 'days'} in hand` : ''}</span> : null
+  const [figure, said, by] = done || today > 0
+    ? [done ? count : today, (done ? count : today) === 1 ? 'card' : 'cards', <>
+        {!done && <span data-done-today>{partOfDay(sitting?.last ?? null)}</span>}
+        {!!sitting?.seconds && <span data-seconds-each>about {num(sitting.seconds)} {sitting.seconds === 1 ? 'second' : 'seconds'} each</span>}
+        {run}
+      </>]
+    : later ? [later, later === 1 ? 'card comes back tomorrow' : 'cards come back tomorrow', run]
+    : days && days.run >= 2 ? [days.run, <span key="run" data-days-in-a-row>days in a row</span>, days.banked ? <span key="rest">{num(days.banked)} rest {days.banked === 1 ? 'day' : 'days'} in hand</span> : null] : [undefined, undefined, undefined]
   return (
     <>
       {done && <Closing total={total} />}
-      <Rest seed={done ? 'review-done' : 'review-none'} compact={compact}>
-        <div data-review-finished={done ? 'done' : 'none'} className={`flex max-w-md flex-col items-start gap-3 ${compact ? 'px-2 py-10' : 'px-5 py-[12vh]'}`}>
-          {/* The one section head (ui.tsx SectionHead): the chip says where you are, the italic serif what came of it. */}
-          <SectionHead chip="Today’s review" numbered={false} size={compact ? 'md' : 'lg'}
-            title={done ? <>Done: <Rolling text={count} /> reviewed</> : later ? 'All put off until tomorrow' : today > 0 ? 'Done for today' : 'Nothing due right now'} />
-          {/* Nothing due and nothing done today: the heading says it all. The page's own tip says when a card comes back
-              (page-tips.ts); a line here said it again, the same words twice on one page (13 Dec). */}
-          {(done || later || today > 0) && <p className="leading-relaxed text-muted-foreground">
-            {done
-              ? <><strong className="font-semibold text-foreground">That is today’s cards finished.</strong> What you could not recall comes back first.</>
-              : later ? <><strong className="font-semibold text-foreground">{later === 1 ? 'The card you put off comes back tomorrow.' : `The ${num(later)} cards you put off come back tomorrow.`}</strong> Nothing else is due today.</>
-              // Back later the same day: the day's work is still said, not "nothing due".
-              : <><strong data-done-today className="font-semibold text-foreground">{num(today)} {today === 1 ? 'card' : 'cards'} {partOfDay(sitting?.last ?? null)}.</strong> What you could not recall comes back first.</>}
-          </p>}
-          {/* What it has added up to, against your own past: shown one line at a time once the book has risen. */}
-          {(done || today > 0) && <Grown key={done ? 'done' : 'today'} reveal={done && !flat} />}
-          {/* Two honest numbers from the sitting: the card that held longest, and the time a card took. */}
-          {(done || today > 0) && sitting?.kept && <p data-still-knew className="text-body text-foreground">You still knew <strong className="font-semibold">{quoted(sitting.kept.prompt, 80)}</strong> after {num(sitting.kept.days)} days.</p>}
-          {(done || today > 0) && !!sitting?.seconds && <p data-seconds-each className="text-control text-foreground tabular-nums">About {num(sitting.seconds)} {sitting.seconds === 1 ? 'second' : 'seconds'} a card today.</p>}
-          {milestone ? <p data-milestone className="text-body font-semibold text-foreground">{milestone}</p>
-            : null}
-          {/* The week first, which one day off cannot break; the run after it. */}
-          {!milestone && !!sitting?.week && (done || today > 0) && <p data-week-days className="text-control text-foreground tabular-nums"><strong className="font-semibold">{num(sitting.week)} of the last 7 days</strong> reviewed{days && days.run >= 2 ? <span className="text-muted-foreground">, {num(days.run)} in a row</span> : ''}.</p>}
-          {!milestone && !(sitting?.week && (done || today > 0)) && days && days.run >= 2 && <p data-days-in-a-row className="text-control text-foreground tabular-nums"><strong className="font-semibold">{num(days.run)} days</strong> in a row{days.banked ? <span className="text-muted-foreground">, {num(days.banked)} rest {days.banked === 1 ? 'day' : 'days'} in hand</span> : ''}.</p>}
-          <div className="mt-2 flex flex-col items-start gap-2.5">
-            {next ? (
-              <Button data-onward size="lg" onClick={next.run} className="gap-2">
-                {next.label}
-              </Button>
-            ) : (
-              <Button data-onward variant="outline" size="lg" onClick={() => (chime('open'), window.api.openInHome('view', 'day'))}>Back to Today</Button>
-            )}
-            <p className="text-control text-muted-foreground">
-              {other && <>Or <button type="button" onClick={other.run} className={link}>{other.short}</button>, or </>}
-              {!other && 'Or '}
-              <button type="button" data-practise aria-expanded={practising} onClick={() => (chime(practising ? 'fold' : 'open'), setPractising(!practising))} className={link}>take an extra round</button>.
-            </p>
-          </div>
-          <Unfold open={practising}>
-            <div className="-mx-5 -mt-3"><FocusChips round={null} onPick={onPick} /></div>
-          </Unfold>
+      <div data-review-finished={done ? 'done' : 'none'} className={`flex flex-col gap-5 px-5 ${compact ? 'py-6' : 'pt-6 pb-10'}`}>
+        <DayDone title={title} figure={figure} said={said} by={by} cards={done ? cards : undefined}
+          told={(done || today > 0) && sitting?.kept ? <span data-still-knew>You still knew <strong>{quoted(sitting.kept.prompt, 80)}</strong> after {num(sitting.kept.days)} days.</span> : undefined} />
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {next ? (
+            <Button data-onward size="lg" onClick={next.run} className="gap-2">{next.label} <Kbd>↵</Kbd></Button>
+          ) : (
+            <Button data-onward variant="outline" size="lg" onClick={() => (chime('open'), window.api.openInHome('view', 'day'))}>Back to Today</Button>
+          )}
+          {other && <Button variant="outline" size="lg" onClick={other.run}>{other.short.charAt(0).toUpperCase() + other.short.slice(1)}</Button>}
+          <Button variant="outline" size="lg" data-practise aria-expanded={practising} onClick={() => (chime(practising ? 'fold' : 'open'), setPractising(!practising))}>Take an extra round</Button>
         </div>
-      </Rest>
+        <Unfold open={practising}>
+          <div className="-mx-5 -mt-3"><FocusChips round={null} onPick={onPick} /></div>
+        </Unfold>
+        {(done || today > 0) && (
+          <div className="flex flex-col gap-1.5">
+            {/* What it has added up to, against your own past: shown one line at a time once the stamp is down. */}
+            <Grown key={done ? 'done' : 'today'} reveal={done && !flat} />
+            {milestone && <p data-milestone className="text-body font-semibold text-foreground">{milestone}</p>}
+            {/* The week, which one day off cannot break; the run is on the stamp. */}
+            {!milestone && !!sitting?.week && <p data-week-days className="text-body text-foreground tabular-nums"><strong className="font-semibold">{num(sitting.week)} of the last 7 days</strong> reviewed.</p>}
+            <p className="text-body text-muted-foreground">What you could not recall comes back first.</p>
+          </div>
+        )}
+      </div>
       {!done && exams.length > 0 && <div className="flex flex-col gap-4 px-5 pb-6">{exams.map((exam) => <Readiness key={exam.tag} exam={exam} />)}</div>}
     </>
-  )
-}
-
-/** A card as Review shows it once turned over: the question, the answer, and the four grades with when each brings it back. */
-function ExampleCard(): React.JSX.Element {
-  const back = ['in 10 min', 'in 2 days', 'in 4 days', 'in 9 days']
-  const { grades, two } = useGrades()
-  return (
-    <div className="flex flex-col gap-4 px-5 py-6">
-      <div data-finish-face className="rounded-[6px] border px-5 py-6">
-        <h2 className="font-heading text-title font-semibold tracking-[-0.018em] text-balance">{exampleCard.prompt}</h2>
-      </div>
-      <div data-finish-face className="rounded-[6px] border px-5 py-4">
-        <p className="text-xs text-muted-foreground">From {exampleCard.from}</p>
-        <p className="mt-1.5 leading-relaxed">{exampleCard.answer}</p>
-      </div>
-      <div className={`@container grid gap-2 ${two ? 'grid-cols-2' : 'grid-cols-4'}`}>
-        {grades.map(({ grade, label, tone }) => (
-          <span key={grade} className="flex min-h-12 min-w-0 flex-col items-center justify-center rounded-md border px-2 py-1.5 text-control">
-            {two ? <span className="text-body font-semibold tabular-nums">{back[grade - 1]}</span> : <span className="font-semibold" style={{ color: tone }}>{label}</span>}
-            <span className="max-w-full truncate text-xs tabular-nums" style={two ? { color: tone } : undefined}>{two ? label : back[grade - 1]}</span>
-          </span>
-        ))}
-      </div>
-    </div>
   )
 }
 
@@ -1472,9 +1455,9 @@ function Behind({ card }: { card: Due }): React.JSX.Element {
     ) : (
       <label data-why className="-mt-2 flex flex-col gap-1 text-sm">
         <span><strong className="font-semibold">Why is it so?</strong> One line, shown behind the answer next time.</span>
-        {/* A ruled line written on in the serif, as the typed answer above it: not a grey box. The app's one ruled line (mf-ruled). */}
+        {/* A ruled line written on in the app's own upright letters: not a grey box. The app's one ruled line (mf-ruled). */}
         <Input placeholder="Because…" {...leaves}
-          className="mf-ruled h-9 rounded-none border-0 bg-transparent px-0.5 font-serif text-body shadow-none placeholder:font-sans placeholder:text-sm placeholder:italic placeholder:text-muted-foreground focus-visible:ring-0 dark:bg-transparent" />
+          className="mf-ruled h-9 rounded-none border-0 bg-transparent px-0.5 text-body shadow-none placeholder:text-muted-foreground focus-visible:ring-0 dark:bg-transparent" />
       </label>
     )
   // One line of words is changed where it is read; a longer one, or one with pictures, on the card's page.
@@ -1841,12 +1824,6 @@ export function Flip({ over, onTurn, onLater, front, back }: { over: boolean; on
   )
 }
 
-/**
- * A card made from a picture: no turning over. The covers asked glow softly
- * and lift off to answer, the label they hid said under the picture, its room
- * kept from the start so nothing moves. Once shown, "Show the whole picture"
- * lifts every other cover too, to look it all over.
- */
 /** A deck's setting for a card, by the card's tags: its own deck's, or the nearest deck above it. */
 function byDeck<T>(text: string, byTag: Record<string, T>): T | null {
   const tags = tagsIn(text)
@@ -1879,26 +1856,5 @@ function CardTimer({ seconds, paused, onEnd }: { seconds: number; paused: boolea
       </span>
       <span className={`w-10 ${low ? 'text-[var(--tt-color-text-orange)]' : 'text-muted-foreground'}`}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
     </span>
-  )
-}
-
-function PictureFace({ occlusion, shown, answer, onReveal }: { occlusion: Occlusion; shown: boolean; answer: string; onReveal: () => void }): React.JSX.Element {
-  const [all, setAll] = useState(false)
-  // The label first: the deck's tag and the book's link under it are for the card's page, not for here.
-  const said = answer.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#') && !line.startsWith('[')).join(', ')
-  return (
-    <div data-finish-face data-picture-face={shown ? 'shown' : 'asked'} onClick={() => !shown && onReveal()} className={`grid gap-3 rounded-[6px] border px-5 py-5 ${shown ? '' : 'cursor-pointer'}`}>
-      {/* The picture's own question when it was given one (Anki's Header), on both sides; else the plain one. */}
-      <p data-picture-question-shown className={occlusion.question ? 'text-body font-medium text-foreground' : 'text-sm text-muted-foreground'}>{occlusion.question || (occlusion.hide === 'all' ? 'What is under the glowing cover?' : 'What is hidden?')}</p>
-      <CoveredPicture occlusion={occlusion} shown={shown} all={all} />
-      <div className="flex min-h-8 flex-wrap items-center gap-3">
-        <p data-picture-answer className={`min-w-0 flex-1 text-heading font-semibold text-foreground ${shown ? '' : 'invisible'}`}>{said || 'Shown on the picture, under the cover'}</p>
-        {occlusion.covers.some((one) => one.group !== occlusion.ask) && (
-          <Button variant="ghost" size="sm" data-picture-all className={`h-8 cursor-pointer px-3 text-muted-foreground ${shown ? '' : 'invisible'}`} onClick={(event) => (event.stopPropagation(), chime(all ? 'fold' : 'open'), setAll(!all))}>
-            {all ? 'Cover the rest again' : 'Show the whole picture'}
-          </Button>
-        )}
-      </div>
-    </div>
   )
 }

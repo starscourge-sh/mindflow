@@ -3,6 +3,7 @@ import { small as smallCopy } from '@/lib/small-picture'
 import katex from '@/lib/shims/katex'
 import { typedAsGaps } from '@/lib/blanks'
 import 'katex/dist/katex.min.css'
+import { LooseWord } from './loose-word'
 import { SoundPlayer, soundTitle } from './sound-player'
 import { AUDIO_ENDS, anyOf } from '../../../../main/media-words'
 
@@ -26,8 +27,8 @@ function WithFormulas({ text }: { text: string }): React.JSX.Element {
 }
 
 /**
- * A fill-in-the-blank's gaps drawn as gaps, a hint ("_____ (how many mL)")
- * written small and grey inside its gap, so it reads as part of the blank.
+ * A fill-in-the-blank's gaps: the missing word there in loose ink (loose-word.tsx), its hint ("_____ (how many mL)")
+ * small beside it, to be read.
  */
 function WithBlanks({ text }: { text: string }): React.JSX.Element {
   // Anki's blanks typed by hand ({{c1::word::hint}}) are gaps too, never their answers.
@@ -37,7 +38,7 @@ function WithBlanks({ text }: { text: string }): React.JSX.Element {
     <>
       {parts.map((part, at) =>
         at % 2 ? (
-          <span key={at} data-blank className="mx-0.5 inline-block min-w-[3.5em] border-b-2 border-current/35 px-1 text-center align-baseline text-[0.6em] leading-none font-normal text-muted-foreground">{part ?? '\u00a0'}</span>
+          <LooseWord key={at} hint={part} />
         ) : part
       )}
     </>

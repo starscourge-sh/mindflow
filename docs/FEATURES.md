@@ -55,7 +55,7 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-122 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 122 pass every code check; 0 are flagged in the last column.
+124 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 124 pass every code check; 0 are flagged in the last column.
 
 ### Writing (21)
 
@@ -123,14 +123,14 @@ Books and the questions you are holding open.
 | #book: stars and a takeaway `book` | Tag a note #book to give it a reading status, a rating out of five and what you will keep from it. | Tag a note #book, then give it stars under “Details” at the top right. |  |  | wired |
 | A map of what links to what `map` | Every note you have linked, drawn as dots and lines. | Open the map and click a dot. | G X |  | wired |
 
-### Remembering (27)
+### Remembering (29)
 
 What you keep comes back, so it stays with you.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
 | Gems come back to you `review` | Give a gem a question and it returns as you start to forget it, and waits longer each time you remember it. | Answer from memory, then say how well it came back. |  |  | wired |
-| Where your gems came from `camefrom` | Over your gems, a ring shows what they were kept from: PDFs, books, web pages, people. Press a part and it opens, down to one book and the lines you kept from it. | Open Gems and press a part of the ring at the top, then a book in it. |  |  | wired |
+| Where your gems came from `camefrom` | Over your gems, a ring shows what you made them from: PDFs, books, web pages, people. Press a part and it opens, down to one book and the gems you made from it. | Open Gems and press a part of the ring at the top, then a book in it. |  |  | wired |
 | Lines that could be gems `gempicks` | A folder offers the lines in it worth keeping, and ↵ keeps one as a gem while ⌫ lets it go. | Open a folder in Writing: when lines in it could be gems, its head offers to show them. | ↵ ⌫ |  | wired |
 | Cards written in a note `linecards` | Write a line as question :: answer in any note and it becomes a review card, kept in step as you edit it. | Type a line like Capital of Peru :: Lima in any note. |  |  | wired |
 | Paste a list, get cards `listcards` | Paste lines of “term - meaning” into any note and a notice offers to make each one a card. | Paste a few lines like Ephemeral - lasting a very short time. |  |  | wired |
@@ -141,6 +141,8 @@ What you keep comes back, so it stays with you.
 | Type the answer `typed` | Type your answer before you look, and Hal AI checks it by what it means and suggests a grade; the grade is yours. | In Review, type your answer in your own words before turning the card, then press ⌘↵. | ⌘↵ | Apple Intelligence (Apple silicon, macOS 26) | wired |
 | A hint, not the answer `hint` | Stuck on a card, H gives a nudge built from the answer, never the answer itself; press it again for a stronger one. | Stuck on a card in Review, press H. | H | Apple Intelligence (Apple silicon, macOS 26) | wired |
 | Ask another way `anotherway` | A on a card opens a new one under it with the same context, source and tags, so you write only the new question. | Press A on a card in Review. | A |  | wired |
+| Choose a card’s picture `cardpicture` | Every card is printed with a picture: its own, one of its deck’s, or a pattern from the deck’s name. Choose another for one card or for a whole deck. | In Review, right-click a card or a deck and choose “Choose picture…”. |  |  | wired |
+| Your year of study in 3D `studyyear` | A column for every day you reviewed cards. Press a day to bring it close, drag or scroll to move along the year, and hold ⇧ as you drag to turn it. | In Review, open “Decks” and choose “In 3D” over the year. Press a day, then drag or scroll. | ⇧ ← → ↵ Esc |  | wired |
 | Star a card `star` | Press S to star a card, and “Starred” under “Extra rounds” gives your starred cards a round of their own. | Press S on a card in Review. | S |  | wired |
 | Extra rounds by focus `practice` | “Extra rounds” at the top of Review opens short extra rounds: weak spots, ones still being learnt, old ones or new ones. | Choose “Extra rounds”, then a round of up to ten. Only a grade moves a card’s next date. |  |  | wired |
 | Cards that keep slipping `slipping` | Miss a card a fourth time and Review offers to rewrite it, split it in two or pause it. | Every card missed four times or more, with a way to pause it or bring it back. | 1 2 3 |  | wired |

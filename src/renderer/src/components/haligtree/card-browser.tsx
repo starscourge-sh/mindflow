@@ -26,7 +26,8 @@ import { PasteCards } from './paste-cards'
 import { NewCard } from './new-card'
 import { SplitForm } from './study'
 import { AnotherWay } from './another-way'
-import { FlipThrough, Poster, STAGES, Windowed, groupTint } from './card-shelves'
+import { FlipThrough, Poster, STAGES, Windowed, groupTint, wornOf } from './card-shelves'
+import { choosePictureItem } from './choose-picture'
 import { deckTitle, madeDeck, sayDeck, useMadeDecks } from './decks'
 import { NameInMenu } from './name-in-place'
 import { Empty, Tip, guarded, pickStep, toast, typing } from './ui'
@@ -664,7 +665,8 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
         one && { label: 'Edit', keys: 'E', run: () => setEditing(card.id) },
         one && { label: 'Open', keys: '↵', run: () => onOpen('card', card.id) },
         one && canSplit() && { label: 'Open to the side', run: () => openAside('card', card.id) },
-        one && density === 'grid' && { label: isOver(card.id) ? 'Turn face up' : 'Turn over', keys: 'Space', run: () => turn(card.id) }
+        one && density === 'grid' && { label: isOver(card.id) ? 'Turn face up' : 'Turn over', keys: 'Space', run: () => turn(card.id) },
+        one && !card.occlusion && choosePictureItem({ kind: 'card', card: wornOf(card) })
       ] },
       { island: 'Fix it', rows: [
         one && { label: 'Ask another way', run: () => fix(card, 'another') },
@@ -693,7 +695,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   const short = (card: BrowsedCard): string => [card.lapses >= 2 && `Forgotten ${num(card.lapses)} times`, card.things > 4 && `${num(card.things)} answers to recall at once`, (card.seconds ?? 0) >= 40 && `Slow: ${num(card.seconds!)}s`].filter(Boolean)[0] as string
   const mark = (card: BrowsedCard, printed = false): React.JSX.Element | null => !needs(card).length || working ? null : (
     <span data-card-needs={needs(card).join(' ')} data-card-big={needs(card).some((one) => one === 'big' || one === 'slow') || undefined} aria-label={said(card)}
-      className={printed ? 'text-xs leading-4 font-semibold text-[#9c2a1c]' : 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-foreground/[0.06] px-1.5 text-xs leading-4 font-medium text-foreground'}>
+      className={printed ? 'text-xs leading-4 font-semibold' : 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-foreground/[0.06] px-1.5 text-xs leading-4 font-medium text-foreground'}>
       {!printed && <TriangleAlert aria-hidden className="size-3 text-muted-foreground" />}{short(card)}
     </span>
   )
@@ -763,7 +765,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   // the list, up to what "Show more" has let in: drawn whole, each press drew every row again, 200 more each time
   // (30,000 cards: 175 ms at 200 rows, 353 ms at 1,200, and on).
   const body = (list: BrowsedCard[]): React.JSX.Element => density === 'grid'
-    ? <div data-card-grid className="isolate flex flex-col gap-3 py-2"><Windowed items={list} render={cell} className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,calc(50%-0.375rem)),1fr))] items-start gap-3" /></div>
+    ? <div data-card-grid className="isolate flex flex-col gap-5 py-2"><Windowed items={list} render={cell} className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] items-start gap-5" /></div>
     : <><div className="flex flex-col"><Windowed items={list.slice(0, limit)} render={cell} className="flex flex-col" /></div>{more(list)}</>
   // Table names its columns, in the rows' own boxes.
   const head = density === 'compact' && (

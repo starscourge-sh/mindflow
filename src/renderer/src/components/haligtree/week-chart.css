@@ -1,4 +1,4 @@
-/* The week, hour by hour (week-chart.tsx). `--hi` is the colour of what is counted. */
+/* The week, hour by hour (week-chart.tsx), and the year of study, day by day (year-field.tsx), on the one stage (field-stage.tsx). `--hi` is the colour of what is counted. */
 .mf-week { container-type: inline-size; font-variant-numeric: tabular-nums; }
 .mf-week-stage { position: relative; height: 21.875rem; margin: 0 0.125rem; border-radius: 0.75rem; outline: none; user-select: none; }
 .mf-week-stage > canvas {
@@ -24,6 +24,15 @@
 .mf-week-day i[data-me] { background: var(--hi); }
 .mf-week-key { width: 1rem; height: 0.5rem; border-radius: 2px; transition: background-color 380ms var(--mf-ease); }
 
+/* The year is long and low: its stage stands lower, taller only as its line is longer, so from above its squares always run
+   from edge to edge; and what is brought close fades at all four of its edges. */
+.mf-year-stage { height: max(16.375rem, 18.75cqw + 3.25rem); }
+.mf-year-stage > canvas {
+  mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(transparent, #000 9%, #000 94%, transparent); mask-composite: intersect;
+}
+.mf-week-day.mf-year-week { grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.mf-week-key.mf-year-key { width: 0.7rem; height: 0.7rem; }
+
 /* More than the span before, or less: the theme's own green and red. */
 .mf-week { --up: color-mix(in oklab, var(--tt-color-text-green) 88%, var(--foreground)); --down: color-mix(in oklab, var(--tt-color-text-red) 88%, var(--foreground)); }
 .mf-week [data-way='up'] { color: var(--up); }
@@ -45,6 +54,7 @@
 .mf-week-peak[aria-pressed='true'] { background: color-mix(in oklab, var(--hi) 17%, transparent); }
 @container (max-width: 30rem) {
   .mf-week-stage { height: 18.25rem; }
+  .mf-week-stage.mf-year-stage { height: 15.625rem; }
   .mf-week-card { width: 12rem; }
   .mf-week-facts { grid-template-columns: minmax(0, 1fr); }
 }

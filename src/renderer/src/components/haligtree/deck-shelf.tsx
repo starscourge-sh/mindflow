@@ -22,6 +22,9 @@ import { moveToBin } from '@/lib/to-bin'
 import { cardsSaid, deckTagOf, deckTitle, madeDeck, sayDeck, useNewDeckAsked, useOwnDecks, type OwnDeck } from './decks'
 import { NameInPlace } from './name-in-place'
 import { Coverage, coverageOf, type BrowsedCard } from './card-browser'
+import { choosePictureItem } from './choose-picture'
+import { MiniStamp, stockOf } from './print'
+import { printsOf, useCardArt } from '@/lib/card-art'
 import { TabControls, useToolbarCompact } from './review-toolbar'
 import { Tip } from './ui'
 import { useReading } from '@/lib/reads-in'
@@ -139,6 +142,7 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
         // Without a mouse: the same move as dragging it, one place at a time, in place: a submenu of two hid them.
         deck.depth === 0 && place > 0 && { label: 'Move earlier', icon: glyph(ArrowUp), run: () => move(deck.tag, -1) },
         deck.depth === 0 && place >= 0 && place < tops.length - 1 && { label: 'Move later', icon: glyph(ArrowDown), run: () => move(deck.tag, 1) },
+        deck.cards > 0 && choosePictureItem({ kind: 'deck', tag: deck.tag, name: deckName(deck) }, at, glyph(Image)),
         { label: 'Deck settings…', icon: glyph(SlidersHorizontal), run: () => settings(deck.tag, deckName(deck), at()) }
       ] },
       { island: ISLANDS.share, rows: [
@@ -156,6 +160,7 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
       { label: shelf.held > 0 ? 'Start the held cards' : 'Hold new cards', icon: glyph(Hourglass), run: () => startDeck(shelf.name, shelf.name, shelf.held > 0) }
     ] },
     { island: 'Arrange', rows: [
+      choosePictureItem({ kind: 'deck', tag: deckTag(shelf.name), name: shelf.name, shared: shelf.name }, at, glyph(Image)),
       { label: 'Deck settings…', icon: glyph(SlidersHorizontal), run: () => settings(deckTag(shelf.name), shelf.name, at()) },
       { label: 'Links…', icon: glyph(Link), run: () => (chime('open'), setLinking(shelf.name)) }
     ] },
@@ -432,15 +437,23 @@ function DeckList({ own, shelves, onStudy, place = {}, menu, fresh = null, renam
   /** A new deck being named, on its own row at the top; a deck being renamed, in its row. */ fresh?: { inside?: string } | null; renaming?: string | null; onNamed?: (words: string | null) => void
   /** A deck's one menu, the same as its pocket's: on the row's ⋯ and on a right click. */ menu: (target: Target, at: () => HTMLElement | null) => RowItem[] }): React.JSX.Element {
   const [isOpen, flip] = useOpen()
+  const art = useCardArt()
+  // A small stamp of the deck's series, as its cards are printed: a shared deck's topic goes by its tag too.
+  const stamp = (key: string): React.JSX.Element => {
+    const shared = shelves.some((shelf) => key === shelf.name || key.startsWith(`${shelf.name}::`)) ? key : null
+    const tag = shared ? deckTag(key) : key
+    return <MiniStamp stock={stockOf(tag)} of={printsOf({ id: '', tags: [tag], shared }, art).front} className="my-2 mr-1.5 ml-0.5" />
+  }
   const cols = 'grid grid-cols-[minmax(0,1fr)_3.5rem_5.5rem_4rem_2rem] items-center gap-x-2'
   const row = (key: string, depth: number, name: string, due: number, fresh: number, all: number, kids: number, study: (() => void) | null, target: Target | null = null): React.JSX.Element => {
     const at = (): HTMLElement | null => document.querySelector<HTMLElement>(`[data-deck-row="${CSS.escape(key)}"]`)
     const line = (
     // The whole row lights under the pointer and studies on a click, as the rows of Sources' islands do: never a pill behind the name alone.
     <div key={key} data-deck-row={key} onClick={study ? (event) => void ((event.target as HTMLElement).closest('button, input') || (chime('riffle'), heroOpen(event, study))) : undefined}
-      className={`${cols} min-h-8 rounded-[3px] px-1.5 text-control hover:bg-accent/60 focus-within:bg-accent/60 ${study ? 'cursor-pointer' : ''}`}>
+      className={`${cols} min-h-13 rounded-[3px] px-1.5 text-control hover:bg-accent/60 focus-within:bg-accent/60 ${study ? 'cursor-pointer' : ''}`}>
       <span className="flex min-w-0 items-center gap-1">
         <Fold id={key} kids={kids} open={isOpen(key, depth)} name={name} flip={() => flip(key, depth)} />
+        {stamp(key)}
         {renaming === key && onNamed ? <NameInPlace initial={name} placeholder="Name the deck" label="Deck name" onDone={onNamed} className={`${ROW_NAME} flex-1`} />
           : study ? <button type="button" data-deck-row-study={key} onClick={(event) => (chime('riffle'), heroOpen(heroAround(event, '[data-deck-row]'), study))} className="line-clamp-2 min-w-0 cursor-pointer rounded-[4px] px-1 text-left text-foreground outline-none hyphens-auto [overflow-wrap:break-word]">{name}</button>
           : <span className="line-clamp-2 min-w-0 px-1 text-muted-foreground hyphens-auto [overflow-wrap:break-word]">{name}</span>}

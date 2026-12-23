@@ -82,6 +82,7 @@ import { writingHolds } from '@/lib/writing-count'
 import { Check, FolderOpen, X } from 'lucide-react'
 import { FoldersView, tabOfKind } from './components/haligtree/folder-view'
 import { FolderPicker } from './components/haligtree/folder-picker'
+import { ChoosePicture } from '@/components/haligtree/choose-picture'
 import { TagAsker } from './components/haligtree/tag-picker'
 import { PutBookPicker } from './components/pdf/put-book'
 import { hoverNote } from './components/haligtree/note-preview'
@@ -2769,6 +2770,7 @@ export function Home(): React.JSX.Element {
       <PutBookPicker />
       <TagAsker />
       <FolderPicker open={noteNow} onFolders={() => setView({ id: 'articles' })} onProjects={() => setView({ id: 'projects' })} />
+      <ChoosePicture />
       <SubtaskPicker />
       <TaskDateAt />
       <PracticeAsked onHome={split.panes.some((one) => onShow(one).id === 'home')} />

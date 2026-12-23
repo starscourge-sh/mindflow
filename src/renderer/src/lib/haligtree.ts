@@ -123,6 +123,8 @@ export type Item = ItemBase & {
   lineOf?: string | null
   /** A card made from a note marked to remember (a gem tested here): 1; else 0. */
   gem?: number
+  /** A card that came in a shared deck: that deck's own name ("Biology::Cells"). */
+  deck?: string | null
 }
 /**
  * A gem or a question as Gems and Questions list it: a note (kept things, 19 Dec), opened and sent as one (type
@@ -608,7 +610,7 @@ export const haligtree = {
   reviewLoad: (days: number) => call<number[]>('review:load', days),
   tags: () => call<{ tag: string; /** Live: Maybe's and the done ones are counted apart. */ count: number; /** Its tasks waiting in Maybe. */ maybe: number; /** Its done ones. */ later: number; /** When it was last written into anything. */ last: string | null; /** How many carrying it are from the last 30 days. */ recent: number; color: string | null; action: boolean; examAt: string | null; priority?: 'maintaining' | 'paused' | null; lands?: string | null }[]>('tags'),
   tagMeta: () => call<{ tag: string; color: string | null; action: number; homeHidden: number }[]>('tag:meta'),
-  setTag: (tag: string, patch: { deck?: boolean; homeHidden?: boolean; color?: string | null; action?: boolean; aliasOf?: string | null; examAt?: string | null; priority?: 'maintaining' | 'paused' | null; lands?: string | null; speak?: string | null; typed?: 'exact' | 'meaning' | null; newPerDay?: number | null; retention?: number | null; sides?: [string, string] | null; timer?: number | null }) => call('tag:set', tag, patch),
+  setTag: (tag: string, patch: { deck?: boolean; homeHidden?: boolean; color?: string | null; action?: boolean; aliasOf?: string | null; examAt?: string | null; priority?: 'maintaining' | 'paused' | null; lands?: string | null; speak?: string | null; typed?: 'exact' | 'meaning' | null; newPerDay?: number | null; retention?: number | null; sides?: [string, string] | null; timer?: number | null; /** The picture chosen for the deck's cards. */ art?: string | null }) => call('tag:set', tag, patch),
   /** Each tag whose answers are read aloud, and its language. */
   tagSpeak: () => call<Record<string, string>>('tag:speak'),
   /** What a review setting costs over the next 30 days of your own cards: reviews and minutes a day, and the reviews a day at 90%. */

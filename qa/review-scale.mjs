@@ -796,10 +796,10 @@ try {
     await until(async () => {}, () => !!document.querySelector('[data-deck-list]'), 8000)
     // The year of study: a year of reviews drawn as days.
     await tab('All cards'); await wait(800)
-    const year = await until(() => tab('Decks'), () => document.querySelectorAll('[data-study-year-map] [data-day]').length > 300, 15000)
+    const year = await until(() => tab('Decks'), () => Number(document.querySelector('[data-year-field]')?.getAttribute('data-drawn')) > 0, 15000)
     TIMES('Decks: the year of study drawn', year, 1000)
-    const map = await inPage(() => ({ days: document.querySelectorAll('[data-study-year-map] [data-day]').length, studied: [...document.querySelectorAll('[data-study-year-map] [data-day]')].filter((one) => Number(one.getAttribute('data-n')) > 0).length, numbers: [...document.querySelectorAll('[data-study-year-map] [data-year-number]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()) }))
-    await verify(`the year of study draws within a second with a year of reviews on it (${year} ms, ${map.studied} of ${map.days} days studied)`, year >= 0 && year < 1000 && map.studied > 150, JSON.stringify(map))
+    const map = await inPage(() => ({ studied: Number(document.querySelector('[data-year-field]')?.getAttribute('data-drawn')), numbers: [...document.querySelectorAll('[data-study-year-map] [data-year-number]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()) }))
+    await verify(`the year of study draws within a second with a year of reviews on it (${year} ms, ${map.studied} days studied)`, year >= 0 && year < 1000 && map.studied > 150, JSON.stringify(map))
     const struggling = await inPage(() => document.querySelector('[data-struggling]')?.textContent.replace(/\s+/g, ' ').slice(0, 200) ?? null)
     await verify(`the ${deck.leeches} leeches show among the cards that keep slipping`, !!struggling, struggling ?? 'no [data-struggling]')
     await inPage(() => document.querySelector('[data-study-year-map]')?.scrollIntoView({ block: 'center' }))
@@ -945,8 +945,8 @@ try {
     await verify(`every key of the session reaches the window within 100 ms (slowest ${Math.max(...late, -1)} ms; main held its thread 200 ms or more ${stalls.length} times${stalls.length ? `: ${[...new Set(stalls.map((one) => one.name))].join(', ')}` : ''})`,
       late.every((one) => one >= 0 && one < 100), JSON.stringify(late))
     await shot('study-mid')
-    // The day's count over the card ("67 of 716"): its total, the cards missed today still to come round once more included.
-    const dayTotal = () => inPage(() => Number((document.querySelector('[data-through]')?.textContent.match(/of\s*([\d,]+)/)?.[1] ?? '').replace(/,/g, '')) || -1)
+    // The day's count on the card (“67/716”): its total, the cards missed today still to come round once more included.
+    const dayTotal = () => inPage(() => Number(document.querySelector('[data-review-sheet] .mf-no')?.getAttribute('aria-label')?.match(/of (\d+)/)?.[1]) || -1)
     const totalBefore = await dayTotal()
     // Left mid-session for Home, then back: Study now goes on with a card not yet answered.
     await toHome('mid-session')

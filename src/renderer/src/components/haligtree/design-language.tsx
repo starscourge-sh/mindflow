@@ -16,6 +16,10 @@ import { Orb } from './orb'
 import { SortableList, SortableRow } from './sortable'
 import { PageContents } from './page-contents'
 import { num } from '../../../../main/dates'
+import { CardNumber, CardPanel, CardSide, DeckMark } from './card-face'
+import { DayDone } from './day-done'
+import { LooseWord } from './loose-word'
+import { MiniStamp } from './print'
 
 /**
  * The design language, drawn from the live parts (work list 98): every shared part the app is built from, imported and
@@ -324,6 +328,29 @@ export function DesignLanguage(): React.JSX.Element {
 
         <Part name="Hint words" file="components/haligtree/ui.tsx (Typed)">
           <div className="px-4 py-3 text-body text-muted-foreground"><Typed text="A hint sentence types in, a beat after the page appears, paced like someone writing it." /></div>
+        </Part>
+
+        <Part name="Printed things" file="components/haligtree/print.css, print.tsx, card-face.tsx, day-done.tsx, lib/stock.ts">
+          <div className="grid gap-5 px-4 py-4 @[44rem]/page:grid-cols-2">
+            {[false, true].map((paper) => (
+              <div key={`${paper}`} className="mf-card-room">
+                <CardSide stock="green" paper={paper}>
+                  <CardPanel print={{ name: 'Haligtree' }} stock="green" paper={paper} />
+                  <div className="mf-side-head">
+                    {paper ? <><p className="mf-asked mf-over">What is it printed in?</p><p className="mf-answer" data-long="big">One ink</p></> : <p className="mf-ask" data-size={1}>A card is printed in <LooseWord />.</p>}
+                    <p className="mf-of mf-over"><DeckMark />{paper ? 'Paper, and the deck’s own colour as its ink' : 'The deck’s colour as card'}</p>
+                  </div>
+                  <div className="mf-side-foot"><CardNumber at={paper ? 4 : 3} of={12} /></div>
+                </CardSide>
+              </div>
+            ))}
+            <DayDone title="A stamp says something" said="cards" by="a large worn figure says how many" figure={21} cards={[]} />
+            <div className="flex flex-wrap content-center items-center gap-3">
+              {(['blue', 'orange', 'green', 'purple', 'red', 'yellow'] as const).map((stock, n) => <MiniStamp key={stock} stock={stock} of={{ name: stock }} mark={num(n + 1)} />)}
+              <span className="mf-worn text-[4rem] leading-none text-foreground">39</span>
+            </div>
+          </div>
+          <Row label="When" note="Cut paper you look at: study cards, stamps, tickets. Never a menu, a panel, a list or a note" />
         </Part>
 
         <Part name="VirtualList" file="components/haligtree/ui.tsx">

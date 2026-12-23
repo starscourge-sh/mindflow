@@ -10,6 +10,7 @@ import { APP_NAME } from '../../../main/name'
  */
 type Release = { id: string; day: string; title: string; /** The beta it shipped in (0.4.0-beta.N), as package.json said that day; left out when not known, and no chip shows. */ version?: string }
 export const RELEASES: Release[] = [
+  { id: 'printed-cards', day: '2026-12-23', title: 'Study cards, printed' },
   { id: 'timer', day: '2026-12-23', title: 'A timer that sits where you want it' },
   { id: 'remembered', day: '2026-12-02', title: 'Search that remembers, and a calmer Feed' },
   { id: 'citations', day: '2026-11-27', title: 'Citations, columns and the writing desk' },
@@ -34,6 +35,14 @@ export type News = {
 const ROW = '[data-row]'
 
 export const NEWS: News[] = [
+  { id: 'cards-printed', release: 'printed-cards', day: '2026-12-23', lead: 'Study cards you can almost touch.', text: 'Each card is printed in its deck’s colour, with one worn ink for its words, its border and an engraving of one of the deck’s pictures. The answer is on paper, and the cards still to come lie under it.',
+    show: { view: 'review', at: '[data-review-card]', text: 'Press Space to turn the card over.' } },
+  { id: 'cards-loose-ink', release: 'printed-cards', day: '2026-12-23', lead: 'What you must recall is loose ink.', text: 'A missing word, and a covered part of a picture, stir as loose ink and come together as the answer. They stay covered in All cards too, until you turn the card.',
+    show: { view: 'review', at: '[data-review-card]', text: 'A card with a missing word shows it as loose ink until you turn it over.' } },
+  { id: 'cards-picture', release: 'printed-cards', day: '2026-12-23', lead: 'Choose a card’s picture.', text: 'Right-click a card or a deck and pick “Choose picture…”: one of the deck’s, one from Files or your Mac, or a pattern drawn from the deck’s name.',
+    show: { view: 'review', at: '[data-review-card]', text: 'Right-click the card and choose “Choose picture…”.' } },
+  { id: 'cards-year', release: 'printed-cards', day: '2026-12-23', lead: 'Your year of study in 3D.', text: 'Under Decks, choose “In 3D” over the year. Press a day to see it close up, then drag or scroll to move along the year.',
+    show: { view: 'review', at: '[data-study-year-map]', text: 'Choose “In 3D”, then press a day.' } },
   { id: 'timer-places', release: 'timer', day: '2026-12-23', lead: 'The timer where you want it.', text: 'Drag the session timer onto the strip at the screen’s edge, up into the Mac’s notch, or leave it floating. It stays small, its ring closing as the time goes, and opens when you press it.',
     show: { view: 'today', at: ROW, text: 'Open a task, choose “Start a focus session”, then “Start”, and drag the timer.' } },
   { id: 'timer-bar', release: 'timer', day: '2026-12-23', lead: 'Your own bar on it.', text: 'The timer is drawn as your progress bar: a lightsaber, a line or a dinosaur, bent into a circle while it is small. Settings can make it a ring of ticks instead.',

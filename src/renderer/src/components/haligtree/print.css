@@ -93,7 +93,7 @@
   mask: radial-gradient(circle closest-side, transparent 58%, #000 64%) var(--mx) var(--my) / calc(100% / var(--nx)) calc(100% / var(--ny)), linear-gradient(#000 0 0) center / calc(100% - 100% / var(--nx)) calc(100% - 100% / var(--ny)) no-repeat;
 }
 /* A deck's stamp, 60 by 36: its engraving on the right, a number at its foot when it stands for one card of a sheet. */
-.mf-mini { --nx: 15; --ny: 9; position: relative; display: block; width: 60px; aspect-ratio: 5 / 3; flex: none; container-type: inline-size; filter: drop-shadow(0 1px 1px rgb(var(--mf-cast) / calc(0.4 * var(--mf-cast-k)))); }
+.mf-mini { --nx: 15; --ny: 9; position: relative; display: block; width: 60px; aspect-ratio: 5 / 3; flex: none; container-type: inline-size; }
 .mf-mini > .mf-cut { position: absolute; inset: 0; display: block; }
 .mf-mini > .mf-cut::before { content: none; }
 .mf-mini [data-mini-picture] { position: absolute; inset: 12% 8% 12% 42%; border: 1px solid var(--in); overflow: hidden; }

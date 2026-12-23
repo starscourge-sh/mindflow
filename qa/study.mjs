@@ -303,7 +303,7 @@ try {
   check('a round says it is extra', (await h.evaluate(() => document.body.textContent?.includes('An extra round. Nothing moves unless you grade it.'))))
   // Its count and bar stand on the card's own edges, as today's cards have them (they hung 20px out to the left, 22 Dec).
   const roundEdges = await h.evaluate(() => {
-    const [bar, face] = ['[data-through]', '[data-review-sheet] [data-finish-face]'].map((one) => document.querySelector(one)?.getBoundingClientRect())
+    const [bar, face] = ['[data-through]', '[data-review-sheet] [data-card-face]'].map((one) => document.querySelector(one)?.getBoundingClientRect())
     return bar && face ? [Math.round(bar.left - face.left), Math.round(bar.right - face.right)] : `count ${!!bar}, card ${!!face}`
   })
   check('and its count stands on the card\'s edges', Array.isArray(roundEdges) && roundEdges.every((one) => Math.abs(one) <= 1), JSON.stringify(roundEdges))

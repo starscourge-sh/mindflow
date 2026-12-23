@@ -1,6 +1,6 @@
 import { small } from '@/lib/small-picture'
 import { keySaid, zoomOf } from '@/lib/keys'
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import { chime } from '@/lib/sound'
@@ -9,10 +9,11 @@ import { call, useLive } from '@/lib/haligtree'
 import { glideWay, still } from '@/lib/motion'
 import { pictureIn } from '@/lib/answer-picture'
 import { num, plural } from '../../../../main/dates'
-import { boxOf, coverOf, extent, groupsOf, inside, moved, overlap, resized, seen, snapped, stacked, type Cover, type CoverKind, type Hide, type Label, type Occlusion } from '../../../../main/occlusion'
+import { boxOf, coverOf, extent, groupsOf, inside, moved, overlap, resized, seen, snapped, stacked, type Cover, type CoverKind, type Hide, type Label } from '../../../../main/occlusion'
 import { Decoded, FIRST_PICTURES, Kbd, refuse, Tip, toast } from './ui'
 import { ReadsIn } from '@/lib/reads-in'
 import { Orb } from './orb'
+import { CoveredPicture } from './covered-picture'
 import { deckTagOf, deckTitle } from './decks'
 import { CARD_FIELD, CardForm, CardFormFoot } from './card-form'
 import { ChevronLeft, ChevronRight, Circle, Group, ImagePlus, Lasso, Brush, Minus, MousePointer2, Plus, Redo2, ScanText, Square, Undo2, Ungroup } from 'lucide-react'
@@ -22,10 +23,9 @@ import { ShowMore, useShowMore } from './show-more'
 const SOURCES_FEW = 60
 const NO_SOURCES: never[] = []
 
-/** Every cover in the theme's ink, solid: letters never show through. Pointed at, a shade lighter. The asked one, in study and in the preview, glows in the accent. */
+/** While you place them, every cover is the theme's ink, solid: where one ends is plain to see. Pointed at, a shade lighter. */
 const INK = 'color-mix(in oklab, var(--foreground) 88%, var(--background))'
 const INK_HOVER = 'color-mix(in oklab, var(--foreground) 74%, var(--background))'
-const ASKED = 'var(--primary)'
 /** A cover's corners, in points on screen, whatever the picture's own size. */
 const ROUND = 6
 
@@ -48,47 +48,6 @@ function useSize(src: string): { w: number; h: number } | null {
     image.src = src
   }, [src])
   return size && size.src === src ? size : null
-}
-
-/**
- * A card made from a picture, in Review and in the maker's preview: the
- * picture with its covers. Asked, the covers of this card glow (and with
- * "hide all" every other cover stays on too); shown, they lift off. `all`
- * lifts every cover, to look the whole picture over.
- */
-export function CoveredPicture({ occlusion, shown, all = false, fit = 'max-h-[min(60vh,36rem)]' }: { occlusion: Occlusion; shown: boolean; all?: boolean; /** The picture's height: the maker's preview is a small one. */ fit?: string }): React.JSX.Element {
-  const size = useSize(occlusion.src)
-  const flat = still()
-  const glow = `cover-glow-${useId().replace(/:/g, '')}`
-  return (
-    <div data-covered-picture className="relative mx-auto w-fit max-w-full">
-      <img src={occlusion.src} alt="" draggable={false} className={`block w-auto max-w-full rounded-[4px] ${fit}`} />
-      {size && (
-        <svg viewBox={`0 0 ${size.w} ${size.h}`} className="pointer-events-none absolute inset-0 size-full overflow-hidden rounded-[4px]" aria-hidden>
-          <defs>
-            <filter id={glow} x="-20%" y="-40%" width="140%" height="180%">
-              <feDropShadow dx="0" dy="0" stdDeviation={Math.max(size.w, size.h) * 0.006} floodColor="var(--primary)" floodOpacity="0.55" />
-            </filter>
-          </defs>
-          {occlusion.covers.map((cover, index) => {
-            const asked = cover.group === occlusion.ask
-            // "One": only the asked covers are on; "all": every cover is, the asked ones in their own colour.
-            if (!asked && occlusion.hide !== 'all') return null
-            const off = all || (asked && shown)
-            return (
-              <motion.g key={index} data-cover={asked ? 'asked' : 'other'} data-cover-off={off || undefined}
-                initial={false}
-                animate={off ? { opacity: 0, y: flat ? 0 : -size.h * 0.012, scale: flat ? 1 : 1.03 } : { opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: flat ? 0.12 : 0.24, ease: [0.42, 0, 0.58, 1] as const }}
-                style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
-                <Shape cover={cover} w={size.w} h={size.h} fill={asked ? ASKED : INK} filter={asked ? `url(#${glow})` : undefined} />
-              </motion.g>
-            )
-          })}
-        </svg>
-      )}
-    </div>
-  )
 }
 
 type Tool = 'select' | CoverKind
@@ -854,7 +813,7 @@ export function PictureCards({ deck: aimed, onClose, onShow }: { deck?: string |
           <div data-picture-preview className="flex items-center gap-4 rounded-[6px] bg-foreground/[0.035] p-2.5 @max-[40rem]/page:flex-col @max-[40rem]/page:items-stretch">
             <div className="grid h-24 w-36 shrink-0 place-items-center overflow-hidden rounded-[4px] @max-[40rem]/page:mx-auto">
               {asked !== undefined
-                ? <CoveredPicture occlusion={{ src: picture.src, covers, ask: asked, hide, question }} shown={false} fit="max-h-24" />
+                ? <span className="relative block h-24 w-full"><CoveredPicture occlusion={{ src: picture.src, covers, ask: asked, hide, question }} shown={false} moving={false} /></span>
                 : <img src={picture.src} alt="" className="max-h-24 w-auto rounded-[4px] opacity-60" />}
             </div>
             <div className="grid min-w-0 flex-1 gap-1.5">

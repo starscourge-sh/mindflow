@@ -167,6 +167,6 @@ export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen:
     )
   // A deck's study is left for today's cards ("Back to today’s cards", at its end too) or, with Esc, for the decks it was
   // picked from: each a step, so Back returns to the deck.
-  return <ReviewView key={studying ?? ''} tag={studying ?? undefined} lead={tabs} actions={studyNow}
+  return <ReviewView key={studying ?? ''} tag={studying ?? undefined} lead={tabs} actions={studyNow} onForm={(one) => (chime('open'), openForm(one))}
     onLeave={studying !== null ? (to) => (setStudying(null), setTab(to)) : undefined} />
 }

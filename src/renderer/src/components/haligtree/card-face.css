@@ -95,9 +95,14 @@
 .mf-loose-live > input { position: relative; min-width: 3.6em; max-width: 100%; height: 1.4em; margin: -0.2em 0; padding: 0; border: 0; background: none; color: inherit; caret-color: currentColor; font: inherit; letter-spacing: inherit; line-height: 1.4; outline: none; field-sizing: content; }
 
 /* --- a small card, in All cards --- */
-.mf-small { cursor: pointer; filter: drop-shadow(0 1px 1.5px rgb(var(--mf-cast) / calc(0.45 * var(--mf-cast-k)))); transition: scale 120ms var(--mf-ease), translate 160ms var(--mf-ease); }
+/* Its shadow is a plain box's: a filter each would be a layer each. */
+.mf-small { cursor: pointer; transition: scale 120ms var(--mf-ease), translate 160ms var(--mf-ease); }
+.mf-small .mf-side { box-shadow: 0 1px 2px rgb(var(--mf-cast) / calc(0.5 * var(--mf-cast-k))); transition: box-shadow 160ms var(--mf-ease); }
+/* The border and the frame in points, a share of the card's width being nothing here to measure by. */
+.mf-side[data-small] { --at: 3px; --rl: 1.5px; }
 .mf-small:active { scale: 0.985; }
-.mf-small:focus-visible { translate: 0 -4px; filter: drop-shadow(0 7px 9px rgb(var(--mf-cast) / calc(0.55 * var(--mf-cast-k)))); }
+.mf-small:focus-visible { translate: 0 -4px; }
+.mf-small:is(:focus-visible, [aria-selected='true']) .mf-side { box-shadow: 0 7px 14px -2px rgb(var(--mf-cast) / calc(0.6 * var(--mf-cast-k))); }
 .mf-side[data-small] { padding: 0.9rem; gap: 0 0.7rem; }
 .mf-side[data-small]::before { opacity: 0.6; }
 .mf-side[data-small] .mf-side-panel { border-width: 1.5px; }
@@ -107,9 +112,11 @@
 .mf-side[data-small] .mf-ask[data-size='2'] { font-size: 0.9375rem; line-height: 1.12; letter-spacing: -0.03em; }
 .mf-side[data-small] .mf-ask:is([data-size='3'], [data-size='4'], [data-size='5']) { font-size: 0.875rem; line-height: 1.18; letter-spacing: -0.022em; font-weight: 700; text-wrap: pretty; }
 .mf-side[data-small] .mf-side-foot { display: block; padding-top: 0.45rem; }
+.mf-small .mf-side:not([data-small]) .mf-side-foot { display: block; }
 .mf-side[data-small] .mf-of { margin: 0 0 0.15rem; font-size: 0.75rem; line-height: 1.3; }
 .mf-side[data-small] .mf-of > svg { width: 0.8rem; height: 0.8rem; }
-.mf-side[data-small] .mf-when { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 1rem; font-weight: 700; letter-spacing: -0.045em; line-height: 1.1; white-space: nowrap; }
+.mf-from { font-size: 0.75rem; line-height: 1.3; font-weight: 500; letter-spacing: 0; }
+.mf-when { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 1rem; font-weight: 700; letter-spacing: -0.045em; line-height: 1.1; white-space: nowrap; }
 .mf-side[data-small] .mf-answer { --said: 0.875rem; margin: 0; line-height: 1.26; letter-spacing: -0.012em; overflow: visible; }
 .mf-side[data-small] .mf-answer[data-long='big'] { --said: 1.2rem; font-weight: 700; letter-spacing: -0.043em; line-height: 1.06; }
 .mf-side[data-small] .mf-answer:is([data-long='long'], [data-long='very']) { --said: 0.8125rem; line-height: 1.36; letter-spacing: -0.004em; font-weight: 450; }
@@ -121,13 +128,11 @@
 .mf-side[data-small]:is([data-lay='wide'], [data-lay='cover']) > .mf-side-head { padding-right: 0.55rem; }
 .mf-side[data-small]:is([data-lay='wide'], [data-lay='cover']) > .mf-side-foot { display: flex; padding: 0 0 0 0.55rem; }
 .mf-side[data-small]:is([data-lay='wide'], [data-lay='cover']) .mf-ask { font-size: 0.875rem; line-height: 1.14; letter-spacing: -0.026em; text-wrap: pretty; }
-/* The large one in the middle of “Flip through”: the same card, a size up. */
-.mf-small[data-large] { font-size: 1.15em; }
 /* How well it is known, in the card's ink: an empty ring filling as it is learnt. */
 .mf-known { width: 0.6em; height: 0.6em; flex: none; border-radius: 999px; border: 1.5px solid currentColor; background: conic-gradient(currentColor calc(var(--known) * 1turn), transparent 0); }
 /* Picked: a corner of the card printed over in its ink, with a tick. */
 .mf-picked { position: absolute; z-index: 4; top: 0; right: 0; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; background: var(--in); color: var(--st); }
-.mf-small[aria-selected='true'] { translate: 0 -3px; filter: drop-shadow(0 6px 8px rgb(var(--mf-cast) / calc(0.55 * var(--mf-cast-k)))); }
+.mf-small[aria-selected='true'] { translate: 0 -3px; }
 /* A long answer on a small card: all the card for its words, and a way to read the rest. */
 .mf-read { position: absolute; z-index: 5; right: 0.9rem; bottom: 0.85rem; height: 1.65rem; padding: 0 0.55rem; border-radius: 0; background: color-mix(in oklab, var(--in) 12%, var(--st)); color: var(--in); font-size: 0.75rem; font-weight: 600; transition: background-color 120ms var(--mf-ease), scale 120ms var(--mf-ease); }
 .mf-read:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--in) 21%, var(--st)); }
@@ -140,7 +145,7 @@
 .mf-stage { position: relative; z-index: 1; }
 /* The next cards lie under it, each in its own deck's stock. */
 .mf-pile { position: absolute; inset: 0; z-index: -1; }
-.mf-pile > i { position: absolute; inset: 0; transition: transform 300ms var(--mf-ease); filter: drop-shadow(0 1px 2px rgb(var(--mf-cast) / calc(0.5 * var(--mf-cast-k)))); }
+.mf-pile > i { position: absolute; inset: 0; transition: transform 300ms var(--mf-ease); box-shadow: 0 1px 2px rgb(var(--mf-cast) / calc(0.5 * var(--mf-cast-k))); }
 .mf-pile > i > b { position: absolute; inset: 0; }
 .mf-pile > i > b::before { content: none; }
 .mf-ground { position: absolute; inset: auto 1.5% 0; height: 60%; z-index: -2; box-shadow: 0 8px 18px -4px rgb(var(--mf-cast) / calc(0.55 * var(--mf-cast-k))), 0 26px 50px -18px rgb(var(--mf-cast) / calc(0.6 * var(--mf-cast-k))); }
@@ -189,3 +194,65 @@
 .mf-grade:active { scale: 0.975; }
 @media (prefers-reduced-motion: reduce) { .mf-small, .mf-pile > i { transition: none; } }
 :root[data-motion='off'] :is(.mf-small, .mf-pile > i) { transition: none; }
+
+/* --- a picture with parts covered (covered-picture.tsx): whole in its place, or cut to fill it with the asked part in view --- */
+.mf-hold { position: absolute; inset: 0; z-index: 3; overflow: hidden; container-type: size; }
+.mf-held { --w: min(100cqw, 100cqh * var(--r)); position: absolute; width: var(--w); aspect-ratio: var(--r); left: calc(50cqw - var(--w) / 2); top: calc(50cqh - var(--w) / var(--r) / 2); }
+.mf-hold[data-cut] > .mf-held { --w: max(100cqw, 100cqh * var(--r)); left: clamp(100cqw - var(--w), 50cqw - var(--x) * var(--w), 0px); top: clamp(100cqh - var(--w) / var(--r), 50cqh - var(--y) * var(--w) / var(--r), 0px); }
+.mf-held-picture, .mf-loose-covers { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: fill; }
+.mf-loose-covers > canvas { position: absolute; transition: opacity 120ms var(--mf-ease); }
+.mf-held-all { animation: mf-fade 240ms var(--mf-ease); }
+.mf-cover { position: absolute; display: grid; place-items: center; }
+.mf-cover > b { font-family: var(--mf-print-font); font-size: min(9cqw, 62cqh * var(--tall), 90cqw * var(--broad)); font-weight: 700; line-height: 1; color: #1b1712; opacity: 1; transition: opacity 200ms var(--mf-ease); }
+.mf-cover[data-cover-off] > b { opacity: 0; }
+/* A card made from a picture stands taller, so its picture is whole; its question and its answer in a line each under it. */
+.mf-picture-card[data-lay='cover'] { aspect-ratio: 40 / 31; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto; }
+.mf-picture-card[data-lay='cover'] > .mf-side-panel { border: 0; }
+.mf-side-panel[data-covers] { border: 0; }
+.mf-side-panel[data-covers] .mf-held::after { content: ''; position: absolute; inset: 0; z-index: 1; border: max(1px, 0.24cqw) solid var(--in); }
+.mf-side[data-small] > .mf-side-panel[data-covers] { border: 1.5px solid var(--in); }
+.mf-side[data-small] > .mf-side-panel[data-covers] .mf-held::after { content: none; }
+.mf-picture-card .mf-side-head { gap: 0.6cqw; }
+.mf-picture-card .mf-ask { margin: 0; font-size: max(0.875rem, 2.2cqw); font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+.mf-picture-card .mf-picture-said { font-size: max(1.125rem, 3.5cqw); font-weight: 700; letter-spacing: -0.035em; line-height: 1.08; }
+.mf-picture-card[data-lay='cover'] > .mf-side-foot { flex-direction: row; align-items: flex-end; border: 0; }
+.mf-picture-card .mf-no { font-size: 7cqw; }
+/* Something to press set in a line of a card's small print. */
+.mf-line { font-size: max(0.75rem, 1.7cqw); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; cursor: pointer; }
+.mf-line:hover { text-decoration-color: currentColor; }
+/* The name of the side that is up, where its deck gives them (“English”, “Spanish”). */
+.mf-side-name { margin: 0 0 0.35em; font-size: max(0.75rem, 1.8cqw); font-weight: 600; }
+
+/* --- what Review says in place of a card (day-done.tsx) --- */
+.mf-told { margin: 1.6cqw 0 0; font-size: max(0.8125rem, 2cqw); line-height: 1.38; letter-spacing: -0.008em; text-wrap: pretty; }
+.mf-told b, .mf-told strong { font-weight: 700; }
+.mf-huge { font-size: 31cqw; font-weight: 750; letter-spacing: -0.075em; line-height: 0.72; margin-left: -0.05em; font-variant-numeric: tabular-nums; }
+.mf-huge[data-long] { font-size: 21cqw; }
+.mf-huge[data-long='5'], .mf-huge[data-long='6'] { font-size: 13cqw; }
+.mf-by { margin: 0; padding-bottom: 0.1em; font-size: max(0.75rem, 1.75cqw); line-height: 1.4; font-weight: 500; }
+.mf-by > b { display: block; font-size: max(1rem, 2.9cqw); font-weight: 700; letter-spacing: -0.035em; line-height: 1.15; }
+.mf-by > span { display: block; }
+.mf-sheet { border: 0; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 1cqw; align-content: center; }
+.mf-sheet[data-many] { grid-template-rows: repeat(4, minmax(0, 1fr)); }
+.mf-sheet > .mf-mini { width: 100%; align-self: center; filter: drop-shadow(0 1px 1px rgb(var(--mf-cast) / calc(0.4 * var(--mf-cast-k)))); }
+.mf-example { align-self: flex-start; padding: 0.2em 0.5em; background: var(--in); color: var(--st); font-size: max(0.75rem, 1.7cqw); font-weight: 600; }
+.mf-turn { align-self: flex-start; height: 1.9rem; padding: 0 0.7rem; border: max(1px, 0.14cqw) solid currentColor; border-radius: 0; font-size: max(0.75rem, 1.7cqw); font-weight: 600; cursor: pointer; transition: background-color 120ms var(--mf-ease), scale 120ms var(--mf-ease); }
+.mf-turn:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--in) 12%, transparent); }
+.mf-turn:active { scale: 0.97; }
+@container mf-card (max-width: 34rem) {
+  .mf-huge { font-size: 6.1rem; }
+  .mf-huge[data-long] { font-size: 4rem; }
+  .mf-sheet { grid-template: repeat(1, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .mf-sheet[data-many] { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .mf-picture-card.mf-side:not([data-small]) { aspect-ratio: 20 / 25; }
+}
+
+/* --- “Choose picture…” (choose-picture.tsx): each choice printed as the card would wear it --- */
+.mf-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.375rem; max-height: min(17rem, 50vh); padding: 0.25rem; overflow-y: auto; }
+.mf-choice { position: relative; aspect-ratio: 1; cursor: pointer; outline: none; transition: scale 120ms var(--mf-ease); }
+.mf-choice > .mf-cut { position: absolute; inset: 0; display: block; --at: 2px; --rl: 1px; }
+.mf-choice > .mf-cut > .mf-side-panel { position: absolute; inset: 9%; border-width: 1px; }
+.mf-choice:is(:hover, :focus-visible) { scale: 1.05; z-index: 1; }
+.mf-choice:active { scale: 0.97; }
+/* The one in use: a tick in its own ink, as a picked card carries (`.mf-picked`). */
+.mf-choice[aria-pressed='true'] > .mf-cut::after { content: '✓'; position: absolute; right: 0; bottom: 0; z-index: 5; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; background: var(--in); color: var(--st); font: 700 0.8rem/1 var(--mf-print-font); }

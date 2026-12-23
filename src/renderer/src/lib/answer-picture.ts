@@ -47,3 +47,22 @@ export const withPictures = (words: string, pictures: string[]): string => [word
  */
 export const behindOf = (item: { context?: string | null; why?: string | null }): string =>
   [item.context?.trim(), item.why?.trim()].filter(Boolean).join('\n\n')
+
+/**
+ * An answer's words without its first picture, for where that picture is shown on its own (a study card's panel): never
+ * the same picture twice on one card. What is kept is not touched.
+ */
+export function withoutFirstPicture(body: unknown, src: string): unknown {
+  if (typeof body === 'string') return body.replace(new RegExp(`!\\[[^\\]]*\\]\\(${src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^)]*\\)`), '').trim()
+  let taken = false
+  type Part = { type?: string; attrs?: { src?: string; painted?: string }; content?: Part[] }
+  const without = (part: Part): Part => !part.content ? part : {
+    ...part,
+    content: part.content.filter((one) => {
+      if (taken || one.type !== 'image' || (one.attrs?.src !== src && one.attrs?.painted !== src)) return true
+      taken = true
+      return false
+    }).map(without)
+  }
+  return body && typeof body === 'object' ? without(body as Part) : body
+}

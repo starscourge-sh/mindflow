@@ -1,20 +1,18 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDownRight, ArrowUpRight, Clock, History, RotateCcw, type LucideIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowDownRight, ArrowUpRight, Clock, History, type LucideIcon } from 'lucide-react'
 
 import { Quill, Sun } from '@/components/ui/icons'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { ISLAND } from '@/lib/float'
 import { glideWay } from '@/lib/motion'
 import type { ChartSpan } from '@/lib/haligtree'
 import { spanBefore } from '@/lib/span-before'
-import type { View, WeekField } from '@/lib/week-field'
 import { css, inks, ramp, useWorn } from '@/lib/worn'
 import { dated, dayjs, dayKey, hourMark, hourSpan, hourWords, howLong, num, weekdayName } from '../../../../main/dates'
 import type { HoursOf, WeekHours } from '../../../../main/book-charts'
+import { ColumnsStage, ResetView, useColumns } from './field-stage'
 import { TabChips } from './tab-chips'
 import { Fades, Grows } from './ui'
-import './week-chart.css'
 
 /**
  * One thing the chart can show: what it is called, how its hours are said, and those hours. `extra` is the rule it is
@@ -41,7 +39,7 @@ const any = ({ hours }: WeekChoice): boolean => sum(hours.now) >= 0.5
  * A week as a field of columns, one for each hour of each day, a span's days added up: how many notes were added, how
  * long the focus was, or whatever else it is handed. Turned by dragging or seen from above; a column pressed comes
  * close. It draws the choices there is anything in (one of them needs no tabs; none, and there is no chart) and knows
- * nothing of the page round it. The painter (lib/week-field.ts) is loaded as it is first shown, and let go with it.
+ * nothing of the page round it. Its stage and the painter are the year of study's too (field-stage.tsx).
  */
 export function WeekChart({ span, choices }: { span: ChartSpan; choices: WeekChoice[] }): React.JSX.Element | null {
   return choices.some(any) ? <Week span={span} choices={choices} /> : null
@@ -55,63 +53,8 @@ function Week({ span, choices }: { span: ChartSpan; choices: WeekChoice[] }): Re
   const said = shown.find((one) => one.id === asked) ?? shown[0]
   const { id: what, hue } = said
   const [above, setAbove] = useState(false)
-  // The column under the pointer or the keys, or held close; `n` counts the card's openings.
-  const [pick, setPick] = useState({ at: -1, held: false, last: 0, n: 0 })
-  const [{ moved, small }, setView] = useState({ moved: false, small: false })
-  const [field, setField] = useState<WeekField | null>(null)
-  const stage = useRef<HTMLDivElement>(null)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const card = useRef<HTMLDivElement>(null)
-  const seen = useRef<View | null>(null)
-  const picked = useRef(-1)
-
-  // The card stands beside its column's top, wherever that will be at rest; it comes up in its place and glides from column to column.
-  const place = useRef(() => {
-    const [box, view] = [card.current, seen.current]
-    if (!box) return
-    if (picked.current < 0) return void box.removeAttribute('data-on')
-    if (!view?.top || view.at !== picked.current) return
-    const shut = !box.hasAttribute('data-on')
-    const fresh = shut && Number(getComputedStyle(box).opacity) < 0.05
-    if (fresh) box.style.transition = 'none'
-    if (view.W < 480) box.style.translate = '6px 6px'
-    else {
-      const [w, h] = [box.offsetWidth, box.offsetHeight]
-      const right = view.top[0] + 22 + w < view.W - 6
-      box.style.translate = `${Math.round(Math.max(6, Math.min(view.W - w - 6, right ? view.top[0] + 22 : view.top[0] - w - 22)))}px ${Math.round(Math.max(view.moved && right ? 48 : 6, Math.min(view.H - h - 6, view.top[1] - h * 0.35)))}px`
-    }
-    if (fresh) {
-      void box.offsetWidth
-      box.style.transition = ''
-    }
-    if (shut) box.setAttribute('data-on', '')
-  })
-  useLayoutEffect(() => {
-    picked.current = pick.at
-    place.current()
-  }, [pick])
-
-  useEffect(() => {
-    let gone = false
-    let made: WeekField | null = null
-    void import('@/lib/week-field').then(({ weekField }) => {
-      if (gone || !stage.current || !canvas.current) return
-      made = weekField(stage.current, canvas.current, {
-        dayName: (d) => day(d * 24), hourName: (h, tight) => (tight ? hourMark(h).replace(' ', '') : hourMark(h)),
-        onPick: (at, held) => setPick((was) => ({ at, held, last: at < 0 ? was.last : at, n: was.at < 0 && at >= 0 ? was.n + 1 : was.n })),
-        onView: (view) => {
-          seen.current = view
-          setView((was) => (was.moved === view.moved && was.small === view.W < 480 ? was : { moved: view.moved, small: view.W < 480 }))
-          place.current()
-        }
-      })
-      setField(made)
-    })
-    return () => {
-      gone = true
-      made?.stop()
-    }
-  }, [])
+  const columns = useColumns({ dayName: (d) => day(d * 24), hourName: (h, tight) => (tight ? hourMark(h).replace(' ', '') : hourMark(h)) })
+  const { field, pick, small, close: near, stage } = columns
   const { now, before, since } = said.hours
   useEffect(() => field?.wear(hue, worn), [field, worn, what]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => field?.set(now, said.least), [field, now, said.least])
@@ -154,32 +97,23 @@ function Week({ span, choices }: { span: ChartSpan; choices: WeekChoice[] }): Re
           <TabChips name="week-seen" data="week-seen" value={above ? 'above' : 'round'} onChange={(next) => (setAbove(next === 'above'), field?.above(next === 'above'))}
             tabs={[{ value: 'round', label: 'In 3D', tint: css(hue) }, { value: 'above', label: 'From above', tint: css(hue) }]} />
         </div>
-        <div ref={stage} data-week-stage tabIndex={0} role="group" aria-roledescription="chart" className="mf-week-stage"
-          aria-label={`${said.tab} by hour and day: ${count(all)} in all${peaks.length ? `, most on ${day(peaks[0].at)} from ${hourSpan(peaks[0].at % 24)}` : ''}. Arrow keys go from column to column, Return brings one close, Shift with the arrows turns it.`}>
-          <canvas ref={canvas} aria-hidden className={above ? 'cursor-default' : 'cursor-grab'} />
-          <Button variant="secondary" size="sm" data-week-back inert={!moved} onClick={() => field?.home()} className={cn('absolute top-2.5 right-3 transition-opacity duration-200 ease-(--mf-ease)', !moved && 'opacity-0')}>
-            <RotateCcw className="size-3.5" /> Reset view
-          </Button>
-          <div ref={card} data-week-card aria-live="polite" aria-hidden={pick.at < 0} className="mf-week-card">
-            {/* Shut, it is made ready unseen; open, only its words change, and they fade. */}
-            <div key={pick.n}>
-              <p className="flex justify-between gap-3"><strong><Fades>{day(at)}</Fades></strong><Fades>{hourSpan(at % 24)}</Fades></p>
-              <p className="mf-week-lead"><Fades by={`${what}:${at}:${here}`}>{here ? <><b>{count(here)}</b> {here === 1 ? said.one : said.many}</> : <span className="text-body font-semibold text-foreground">{said.none}</span>}</Fades></p>
-              {had !== null && (
-                <>
-                  <p className="flex justify-between gap-3">{then}<b><Fades>{had ? count(had) : 'None'}</Fades></b></p>
-                  <p className="flex justify-between gap-3">Change<b><Fades by={`${here - had}`}><span data-way={way(here, had)}>{here === had ? 'The same' : `${count(Math.abs(here - had))} ${here > had ? 'more' : less}`}</span></Fades></b></p>
-                </>
-              )}
-              <p className="flex justify-between gap-3"><Fades>{`Share of ${day(at)}`}</Fades><b><Fades>{dayAll >= 0.5 ? `${Math.round((now[at] / dayAll) * 100)}%` : 'Nothing that day'}</Fades></b></p>
-              <div aria-hidden className="mf-week-day">{hours.map((n, h) => <i key={h} data-me={h === at % 24 || undefined} style={{ height: `${n ? Math.max(6, (n / dayMost) * 100) : h === at % 24 ? 4 : 0}%` }} />)}</div>
-            </div>
-          </div>
-        </div>
+        <ColumnsStage of={columns} data="week" above={above} corner={<ResetView of={columns} data="week" className="absolute top-2.5 right-3" />}
+          label={`${said.tab} by hour and day: ${count(all)} in all${peaks.length ? `, most on ${day(peaks[0].at)} from ${hourSpan(peaks[0].at % 24)}` : ''}. Arrow keys go from column to column, Return brings one close, Shift with the arrows turns it.`}>
+          <p className="flex justify-between gap-3"><strong><Fades>{day(at)}</Fades></strong><Fades>{hourSpan(at % 24)}</Fades></p>
+          <p className="mf-week-lead"><Fades by={`${what}:${at}:${here}`}>{here ? <><b>{count(here)}</b> {here === 1 ? said.one : said.many}</> : <span className="text-body font-semibold text-foreground">{said.none}</span>}</Fades></p>
+          {had !== null && (
+            <>
+              <p className="flex justify-between gap-3">{then}<b><Fades>{had ? count(had) : 'None'}</Fades></b></p>
+              <p className="flex justify-between gap-3">Change<b><Fades by={`${here - had}`}><span data-way={way(here, had)}>{here === had ? 'The same' : `${count(Math.abs(here - had))} ${here > had ? 'more' : less}`}</span></Fades></b></p>
+            </>
+          )}
+          <p className="flex justify-between gap-3"><Fades>{`Share of ${day(at)}`}</Fades><b><Fades>{dayAll >= 0.5 ? `${Math.round((now[at] / dayAll) * 100)}%` : 'Nothing that day'}</Fades></b></p>
+          <div aria-hidden className="mf-week-day">{hours.map((n, h) => <i key={h} data-me={h === at % 24 || undefined} style={{ height: `${n ? Math.max(6, (n / dayMost) * 100) : h === at % 24 ? 4 : 0}%` }} />)}</div>
+        </ColumnsStage>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pb-3 text-meta">
           <span className="flex items-center gap-[0.1875rem]"><Fades className="mr-1.5">{said.minutes ? 'Less' : 'Fewer'}</Fades>
             {[0, 1, 2, 3, 4, 5].map((i) => <i key={i} aria-hidden className="mf-week-key" style={{ background: css(shade(i / 5)) }} />)}<span className="ml-1.5">More</span></span>
-          <Fades>{above ? 'Press a square to see it close up.' : 'Drag to turn it. Press a column to see it close up.'}</Fades>
+          <Fades>{near ? 'Drag or scroll to move along it.' : above ? 'Press a square to see it close up.' : 'Drag to turn it. Press a column to see it close up.'}</Fades>
         </div>
       </div>
       <Grows inner="mf-week-facts text-meta">

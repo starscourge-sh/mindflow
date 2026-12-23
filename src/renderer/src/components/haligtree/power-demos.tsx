@@ -10,6 +10,8 @@ import { clock } from './focus-pill'
 import { BentMark } from './timer-mark'
 import './timer.css'
 import { Flip } from './review-view'
+import { CardPanel, CardSide } from './card-face'
+import { LooseWord } from './loose-word'
 import { ProgressBar } from './progress-bar'
 import { Struck } from './marks'
 import { Tape } from './tape'
@@ -571,12 +573,46 @@ const ReviewDemo: Demo = ({ live }) => {
 
 const ClozeDemo: Demo = ({ live }) => {
   const at = useSteps([1800, 2200], live, 1)
-  const face = 'flex h-20 flex-col justify-center rounded-xl border bg-background px-3.5 text-control text-foreground shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_6%,transparent)]'
+  const side = (paper: boolean, words: React.ReactNode): React.JSX.Element => (
+    <CardSide stock="yellow" paper={paper} lay="words" tiny><p className="mf-ask" data-size="2">{words}</p></CardSide>
+  )
   return (
     <Col>
-      <Flip over={at === 1} onTurn={() => {}}
-        front={<div className={face}><span>The Rosetta Stone was found in <span className="whitespace-nowrap"><span className="mx-0.5 inline-block w-10 border-b-2 border-foreground/40 align-baseline">&nbsp;</span>.</span></span><span className="mt-1 text-meta text-muted-foreground">Fill in the blank</span></div>}
-        back={<div className={face}><span>The Rosetta Stone was found in <span className="rounded bg-[var(--tt-color-highlight-green)] px-1">1799</span>.</span><span className="mt-1 text-meta text-muted-foreground">By French soldiers in Egypt</span></div>} />
+      <div className="mf-card-room mx-auto w-52">
+        <Flip over={at === 1} onTurn={() => {}} front={side(false, <>The Rosetta Stone was found in <LooseWord /></>)} back={side(true, 'The Rosetta Stone was found in 1799')} />
+      </div>
+    </Col>
+  )
+}
+
+const PRINTS = ['Florence', 'Astronomy', 'Greek myth']
+const CardPictureDemo: Demo = ({ live }) => {
+  const at = useSteps([1100, 1100, 1800], live, 2)
+  return (
+    <Col>
+      <div className="mf-card-room relative mx-auto w-52">
+        {PRINTS.map((name, n) => (
+          <div key={name} className={`transition-opacity duration-300 ease-(--mf-ease) ${n ? 'absolute inset-0' : ''} ${n === at ? '' : 'opacity-0'}`}>
+            <CardSide stock="blue" tiny><CardPanel print={{ name }} stock="blue" tiny /><p className="mf-ask" data-size="2">Who painted The Birth of Venus?</p></CardSide>
+          </div>
+        ))}
+      </div>
+    </Col>
+  )
+}
+
+const STUDIED = [2, 5, 0, 7, 4, 9, 3, 0, 6, 11, 8, 5, 12, 10, 7, 13]
+const StudyYearDemo: Demo = ({ live }) => {
+  const at = useSteps([700, 2400], live, 1)
+  return (
+    <Col>
+      <div className="flex h-16 items-end justify-center gap-1">
+        {STUDIED.map((n, day) => (
+          <motion.i key={day} className="w-2 origin-bottom rounded-t-[1px]" initial={false} animate={{ height: at ? 6 + n * 4 : 6 }} transition={{ duration: 0.4, ease: EASE, delay: at ? day * 0.02 : 0 }}
+            style={{ background: `color-mix(in oklab, var(--primary) ${20 + n * 6}%, var(--card))` }} />
+        ))}
+      </div>
+      <div className="text-center text-meta text-muted-foreground">{at ? 'In 3D: the taller, the more cards' : 'From above: a square a day'}</div>
     </Col>
   )
 }
@@ -2800,7 +2836,7 @@ export const DEMOS: Record<string, Demo> = {
   stickies: StickiesDemo, recordings: RecordingsDemo, window: WindowDemo, safe: SafeDemo, lock: LockDemo,
   vault: VaultDemo, files: FilesDemo, embeds: EmbedsDemo,
   linecards: LineCardsDemo, slipping: SlippingDemo, practice: PracticeDemo, blurt: BlurtDemo, reviewreminder: ReminderDemo, learnhaligtree: LearnDemo,
-  learnmode: LearnModeDemo, typed: MeaningDemo, practisetag: PractiseDemo, star: StarDemo, howitdecides: HowDemo, tagpriority: PriorityDemo, listcards: ListDemo, strength: StrengthDemo, fit: FitDemo, daysinarow: DaysDemo,
+  learnmode: LearnModeDemo, typed: MeaningDemo, practisetag: PractiseDemo, star: StarDemo, cardpicture: CardPictureDemo, studyyear: StudyYearDemo, howitdecides: HowDemo, tagpriority: PriorityDemo, listcards: ListDemo, strength: StrengthDemo, fit: FitDemo, daysinarow: DaysDemo,
   rounds: RoundsDemo, lengths: LengthsDemo, writeday: WriteDayDemo, linetasks: LineTasksDemo, closeday: CloseDayDemo, frog: FrogDemo, '135': OneThreeFiveDemo, pickup: PickupDemo, countin: CountInDemo,
   drawings: DrawingsDemo, collect: CollectDemo, videotext: VideoTextDemo, pinch: PinchDemo, gempicks: GemPicksDemo, letgo: LetGoDemo, projectpicker: ProjectPickerDemo, prioritytick: PriorityTickDemo, projectboard: ProjectBoardDemo,
   books: CoversDemo,

@@ -5,7 +5,8 @@ import { Ends, Funnel, MonoCard, PillBars, Spline, Switch, ToneBar, Chip, useHov
 import { inkShade } from '@/lib/heat-days'
 import { Later, N, Section } from './stats-view'
 import { ActivityHeatmap } from './activity-heatmap'
-import { DotRule, SQUARE } from './time-dots'
+import { SQUARE } from './time-dots'
+import { YearField } from './year-field'
 import { dayMonth, dayjs, num, plural, startOfDay } from '../../../../main/dates'
 
 /** What `study:stats` hands back (haligtree.ts). */
@@ -190,13 +191,9 @@ export function KeptCard(): React.JSX.Element | null {
 }
 
 /**
- * The year under the decks, as every Anki heatmap in the videos sits: a
- * square a day, close together, the darker the more cards, the months named
- * along the top and Monday, Wednesday and Friday down the side, today ringed.
- * Above it the four numbers people quote (Ray's frame), set as a row: the
- * days in a row now (with the rest days in hand, so a day off is never a
- * loss), your longest run, cards on an average day, and the share of days
- * studied. The squares are the app's one heatmap (activity-heatmap.tsx).
+ * The year under the decks. The four numbers people quote (Ray's frame), set as a row: the days in a row now (with the
+ * rest days in hand, so a day off is never a loss), your longest run, cards on an average day, and the share of days
+ * studied. Under them a square a day (year-field.tsx), seen from above or in 3D.
  */
 export function StudyYear({ compact = false }: { /** Above the decks: the same year, its squares a little smaller. */ compact?: boolean }): React.JSX.Element {
   const studied = useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], ['item'])
@@ -220,7 +217,6 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
     // square filled read as a wrong number (3 Dec, a book whose first review was yesterday).
     [`${share}%`, 'of days since you began']
   ]
-  const total = plural(Object.values(studied?.year ?? {}).reduce((sum, n) => sum + n, 0), 'review', 'reviews')
   return (
     <section data-study-year-map {...(compact ? { 'data-compact': '' } : {})} aria-label="A year of study" className="grid gap-3 rounded-[6px] mf-metal px-4 py-3">
       {/* Four across when they fit, else two and two: never three and one left alone. */}
@@ -234,14 +230,7 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
       </div></div>
       {young ? (
         <p data-year-said className="text-sm text-muted-foreground">Your year of review squares starts after two weeks.</p>
-      ) : <>
-      {/* What a square is, in one line; the key under the squares says which ink is more. */}
-      <DotRule>Each square is a day, the bolder the more cards you reviewed</DotRule>
-      <div data-year-grid-line><ActivityHeatmap amount={studied?.year ?? {}} unit={['review', 'reviews']} label="Cards reviewed each day" /></div>
-      <p data-year-said className="flex h-5 items-center gap-3 text-sm text-muted-foreground tabular-nums">
-        <span className="min-w-0 truncate">{`${total} this year`}</span>
-      </p>
-      </>}
+      ) : <YearField year={studied?.year ?? {}} />}
     </section>
   )
 }
