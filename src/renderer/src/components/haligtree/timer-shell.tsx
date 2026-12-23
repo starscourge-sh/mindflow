@@ -277,11 +277,12 @@ function OnStrip(props: ShellProps): React.JSX.Element | null {
   if (!strip) return null
   const { edge, first, top, bottom } = strip
   const at = first - TIMER_ROOM
-  const sheet = open ? { height: bottom - top, width: NOTCH.wide + NOTCH.card } : { height: TIMER_ROOM + NOTCH.pad + 12, width: NOTCH.wide }
+  const sheet = open ? { height: bottom - top, width: NOTCH.wide + NOTCH.card } : { height: first - 8 - top, width: NOTCH.wide }
   return (
     <TipPlace.Provider value={{ side: 'bottom', inset: 14 }}>
       <div data-clear data-timer="strip" {...shared} className={`pointer-events-none absolute inset-0 text-[14px] transition-opacity duration-200 ${leaving ? 'opacity-0' : ''}`}>
-        {/* The paper is only where the timer is: its own end of the strip, or its whole card, cut to the glass by notch.tsx. */}
+        {/* The paper is only where the timer is: its own end of the strip, down to the line above the goals (it ran on over the
+            first goal's ring), or its whole card, cut to the glass by notch.tsx. */}
         <span className="absolute inset-0" style={{ clipPath: `inset(${top - NOTCH.flare}px ${edge === 'right' ? 0 : `calc(100% - ${sheet.width}px)`} calc(100% - ${top + sheet.height}px) ${edge === 'left' ? 0 : `calc(100% - ${sheet.width}px)`})` }}><span data-timer-sheet data-cut /></span>
         {ring && (
           <span data-timer-small data-gone={open ? '' : undefined} inert={open} className="absolute inset-0">
