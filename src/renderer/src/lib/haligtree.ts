@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { tagColors } from '@/extensions/tokens'
 import type { BlockColor } from '@/extensions/block-color'
 import { MotionGlobalConfig } from 'motion/react'
@@ -15,6 +15,7 @@ import { dayKey } from '../../../main/dates'
 import { nameWithoutTags, tagsIn as tagWords } from '../../../main/tag-words'
 // The main process's own shapes, read from where they are made: type only, no code of main's comes along.
 // Settings is every setting as main keeps them (DEFAULTS), GiphyPin a GIF from Giphy kept downloaded.
+import type { Kinds } from '../../../preload/told'
 import type { Media, Moment, MomentKind } from '../../../main/celebrate'
 import type { GiphyMedia, GiphyWhy } from '../../../main/giphy'
 import type { Mood, Scene } from '../../../main/scenery'
@@ -163,6 +164,8 @@ export type KeptWhole = ItemFull | KeptFull
 export const rowOnly = (one: KeptWhole | null): ItemFull | null => (one && !isNote(one) ? one : null)
 /** The name the lists of kept notes (Gems' and Questions') are held by, for a move to land in them at once. */
 export const KEPT_NOTES = 'kept-notes'
+/** What a list of gems, questions or cards hears (`useLive`): its own changes, and never a task's, which changes none of them. */
+export const NO_TASKS: Kinds = ['item', 'no-tasks']
 export type Due = Item & { body: unknown; intervals: Record<number, string>; gloss: string | null; exam: string | null; /** Never studied: one of today's new cards (in today's queue only). */ first?: boolean }
 /** How ready a tag with an exam date is. */
 export type Exam = { tag: string; at: string; days: number; total: number; solid: number; learning: number; struggling: number; unseen: number; behind: number; perDay: number }
@@ -337,7 +340,6 @@ export type Stats = {
   gemsHeld: number
   recall: number
   days: string[]
-  opens: { day: string; n: number }[]
   hints: number
   stopped: number
   firstUse: number | null
@@ -657,6 +659,8 @@ export const haligtree = {
   /** Where gems were kept from and where notes went, by part; and one part's newest gems in their own words. */
   kept: () => call<KeptFlow>('charts:kept'),
   keptWords: (id: string, span: KeptSpan, many: number) => call<KeptWords>('charts:words', id, span, many),
+  /** A year of opens, a count a day: the marks on the month's days. */
+  opens: () => call<{ day: string; n: number }[]>('opens'),
   /** The one count of a span (main/counts.ts): 'today', 'week', 'month', 'year', or between two times. */
   counts: (span: SpanName | { from: string; to: string }) => call<Counts>('counts', span),
   /** The folder written to; with `pictures: false` when the notes went but their pictures and files could not be copied. */
@@ -873,9 +877,15 @@ const SLOW_READ = 120
 const flush = (one: Wave): void => {
   if (one.done) return
   one.done = true
-  // One task: React draws every change it is given here as one.
-  for (const apply of one.apply.splice(0)) apply()
+  show(one.apply.splice(0))
 }
+/**
+ * React draws every change it is given here as one, and in pieces: it gives way to the next frame, a key or the pointer
+ * between them, and puts the whole on the page once all of it is ready. Drawn in one go, every list the write touched was
+ * worked out in a single frame (80 to 164 ms), in the middle of the row's own leaving or of whatever you did next (the
+ * owner, 23 Dec: “hunt down all other areas of the app that stutter when you interact with them”).
+ */
+const show = (all: (() => void)[]): void => startTransition(() => { for (const apply of all) apply() })
 export function together<T>(read: Promise<T>, apply: (value: T) => void): void {
   if (!wave) {
     const fresh: Wave = { pending: 0, apply: [], sealed: false, done: false }
@@ -894,7 +904,7 @@ export function together<T>(read: Promise<T>, apply: (value: T) => void): void {
     mine.pending--
     if (mine.done) {
       // Answered after the wave was put on screen: on its own, at once.
-      for (const late of mine.apply.splice(0)) late()
+      show(mine.apply.splice(0))
     } else if (mine.sealed && !mine.pending) flush(mine)
   }
   void read.then((value) => (mine.apply.push(() => apply(value)), settle()), settle)
@@ -1000,7 +1010,7 @@ export function useHoldWindow(on: boolean): void {
  * The one way every view stays current without each one wiring it up.
  * `hold`: as LiveHeld, for a view's own reads (it cannot sit inside the hold it gives).
  */
-export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] = [], kinds?: ('capture' | 'item')[], keep?: string, hold = false): T {
+export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] = [], kinds?: Kinds, keep?: string, hold = false): T {
   const windowWaits = useSyncExternalStore(hearWindowHold, windowHeld)
   const held = useContext(LiveHeld) || hold || windowWaits
   const heldNow = useRef(held)
@@ -1082,7 +1092,7 @@ export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] =
     // reads of everything a page holds (Today's every task, every tag) went ahead of what the page
     // is waiting for, and the main process answers one at a time.
     const later = last !== undefined ? afterPaint(() => load()) : (load(), undefined)
-    // `kinds`: what it shows, so a save of something else leaves it be.
+    // `kinds`: what it shows, so a save of something else leaves it be ('no-tasks' beside them: a task's, too).
     const off = window.api.captures.onChange(() => (heldNow.current ? void (owed.current = () => load(true)) : load(true)), kinds)
     return () => {
       gone = true

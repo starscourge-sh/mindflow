@@ -1001,8 +1001,12 @@ try {
     const lit = await h.evaluate(() => {
       const row = document.querySelector('[data-chips="journal-scale"]')
       const chosen = row?.querySelector('[role="tab"][aria-selected="true"]')
-      const ink = row?.querySelector('[data-chip-ink]')?.getBoundingClientRect()
-      const under = ink && [...(row?.querySelectorAll('[role="tab"]') ?? [])].find((one) => { const r = one.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - (ink.left + ink.width / 2)) < 6 })
+      // The pill is what is seen of its layer (tab-chips.tsx: a layer as wide as the row, cut to the chosen tab by its clip-path).
+      const ink = row?.querySelector('[data-chip-ink]')
+      const [, to] = /100% - ([\d.]+)px/.exec(ink ? getComputedStyle(ink).clipPath : '') ?? []
+      const [, from] = /([\d.]+)px round/.exec(ink ? getComputedStyle(ink).clipPath : '') ?? []
+      const middle = ink && ink.getBoundingClientRect().left + (Number(from) + Number(to)) / 2
+      const under = ink && [...(row?.querySelectorAll('[role="tab"]') ?? [])].find((one) => { const r = one.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - middle) < 6 })
       return { chosen: chosen?.getAttribute('data-chip') ?? null, pill: under?.getAttribute('data-chip') ?? null }
     })
     check('Journal › Year: the Day/Week/Month/Year switch lights “Year”, its pill on it', lit.chosen === 'year' && lit.pill === 'year', JSON.stringify(lit))

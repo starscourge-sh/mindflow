@@ -86,6 +86,8 @@ export const POWERS: Power[] = [
     show: { view: 'inbox', at: ROW, text: 'Open a note of headings with lists under them, or of bullets with bullets under them, then press ⌥⌘B.' }, used: (s) => s.board },
   { id: 'versions', group: 'Writing', name: 'Every version, a slider away', line: 'Drag back through what a note has been: a version is kept every ten minutes you write, and before any big cut. A note with more than a hundred keeps its first draft, all of today’s, and fewer of those between.',
     show: { view: 'inbox', at: ROW, text: 'Open a note, then “Version history” in its ··· menu.' } },
+  { id: 'tilt', group: 'Writing', name: 'Tilt and mirror a picture', tryIt: 'Click a picture in a note, then pull from just outside one of its corners.', line: 'Pull just outside a corner to tilt a picture, pull a side through to the other side to mirror it, or tape it to the page as a print. The words make room.', keys: ['⌥[', '⌥H'],
+    show: { view: 'articles', at: ROW, text: 'Open a note with a picture, click the picture and pull from just outside a corner.' } },
   { id: 'readaloud', group: 'Writing', name: 'Read it to me', needs: 'every', tryIt: 'Open a note, press ⌘K and choose “Read it to me”.', line: 'Your Mac reads a note, a Journal day or the words in a picture aloud, lighting each word as it says it.', keys: ['⌘K'],
     show: { view: 'inbox', at: ROW, text: 'Open a note, then “Read it to me” in its ··· menu or in ⌘K. Esc stops it.' } },
   { id: 'find', group: 'Writing', name: 'Find and replace', line: 'Find a word in a long note and change every one of them at once.', keys: ['⌥⌘F'],
@@ -306,7 +308,7 @@ export const POWERS: Power[] = [
     show: { view: 'settings', settings: 'What comes back to you', find: 'Your digest, on Home', at: '[data-setting]', text: 'On by default; turn it off here.' } },
 
   // Windows and your Mac
-  { id: 'stickies', group: 'Windows and your Mac', name: 'Sticky notes on your desktop', line: 'Put a note or today’s tasks on your desktop like paper, and ⌃⌥⌘N hides or shows them all.', keys: ['⌃⌥⌘N'],
+  { id: 'stickies', group: 'Windows and your Mac', name: 'Sticky notes on your desktop', line: 'Put a note or today’s tasks on your desktop like paper. Folded, each is a ring at the edge of the screen: press Today’s and tick your tasks right there. ⌃⌥⌘N hides or shows them all.', keys: ['⌃⌥⌘N'],
     show: { view: 'articles', at: ROW, text: 'Right-click a note in Writing and choose “Stick on the desktop”; today’s page has “Stick on the desktop” for its tasks.' }, used: (s) => s.steps.stick },
   { id: 'split', group: 'Windows and your Mac', name: 'Splits and tabs', line: 'Press ⌘\\ to split the page, or ⌥⌘\\ to pick what opens beside it, each side with its own tabs.', keys: ['⌘\\', '⌥⌘\\', '⌃Tab'],
     show: { view: 'inbox', at: ROW, text: 'Press ⌥⌘\\, type the name of a page, then ↵.' } },

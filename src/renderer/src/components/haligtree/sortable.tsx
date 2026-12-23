@@ -6,6 +6,7 @@ import { RowSensor } from '@/lib/own-press'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, rectSortingStrategy, useSortable, verticalListSortingStrategy, type SortingStrategy } from '@dnd-kit/sortable'
 import { AnimatePresence, motion, motionValue, useMotionValue } from 'motion/react'
 import { EASING, spring, still } from '@/lib/motion'
+import { useAsRead } from '@/lib/as-read'
 import { CARD, CarriedCard, GRIP_IN, SEE, byHand, useSaid, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Aim, type Parts, type Places, type Spot } from './carry'
 import { chime } from '@/lib/sound'
 import { slotTicker } from '@/lib/proximity'
@@ -574,7 +575,7 @@ function useHeld<T>(items: T[], keyOf: (item: T) => string): { shown: T[]; keys:
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined)
   const incoming = items.map(keyOf).join('\n')
   // The saved order (or anything else) has arrived: it is the truth again.
-  useEffect(() => setHeld(null), [incoming])
+  useAsRead(incoming, held, () => setHeld(null))
   useLetGoOnUndo(() => setHeld(null))
   // The same list from one draw to the next unless the rows or their held order change: what is drawn from it is kept (Rows).
   const shown = useMemo(() => {
@@ -1197,7 +1198,7 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, places, row, aroun
   const [spot, setSpot] = useState<Aim | null>(null)
   const away = useRef<Aim | null>(null)
   const incoming = blocks.map((one) => `${one.key}:${one.items.map(keyOf).join(',')}`).join('\n')
-  useEffect(() => setHeld(null), [incoming])
+  useAsRead(incoming, held, () => setHeld(null))
   useLetGoOnUndo(() => setHeld(null))
   const byId = new Map(blocks.flatMap((one) => one.items.map((item): [string, T] => [keyOf(item), item])))
   const shown = held ? held.map((one) => ({ key: one.key, items: one.ids.map((id) => byId.get(id)).filter((item): item is T => !!item) })) : blocks

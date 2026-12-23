@@ -15,7 +15,7 @@ test('days, written dates and clock times are lit, with the day they mean', () =
   assert.deepEqual(lit('died in May 2020'), [['May 2020', 'May 2020']])
 })
 test('prose that only looks like time is left alone', () => {
-  for (const text of ['I may go', 'a second time', 'The 1960s were wild', 'March of the penguins', 'sun was out', 'I sat for a minute', 'at 10', 'version 2.0', 'The Sunday Times said', 'Page 12 of 300', 'in an hour'])
+  for (const text of ['I may go', 'a second time', 'The 1960s were wild', 'March of the penguins', 'sun was out', 'I sat for a minute', 'at 10', 'version 2.0', 'a file system on top of it, eg ext2/4', 'The Sunday Times said', 'Page 12 of 300', 'in an hour'])
     assert.deepEqual(lit(text), [], text)
 })
 test('an old note reads "tomorrow" as the day after it was written', () => {

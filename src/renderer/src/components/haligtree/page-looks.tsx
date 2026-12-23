@@ -228,12 +228,17 @@ export function Gutters(): React.JSX.Element {
     // less 1rem a side. Pixels, so no other rule's margin or percentage (a centred picture's auto margins, a frame's
     // padding) can widen it past the page (3 Dec: the variables never reached it and it ran 190px past the edge).
     const measure = (): void => {
-      const style = getComputedStyle(words)
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-      box.style.setProperty('--mf-bleed-width', `${Math.max(0, words.clientWidth - 2 * rem)}px`)
-      box.style.setProperty('--mf-bleed-left', `${Math.min(0, rem - parseFloat(style.paddingLeft))}px`)
-      // Where the margin rule starts: at the first line of the words, past the Properties strip (page-looks.css).
-      box.style.setProperty('--mf-rule-top', `${wordsTop(words)}px`)
+      // Every place read before anything is written, and only what changed: each of these is worn by the whole note, so
+      // one written between two reads had the browser style every line of it again, twice a size change (23 Dec).
+      const now = {
+        '--mf-bleed-width': `${Math.max(0, words.clientWidth - 2 * rem)}px`,
+        '--mf-bleed-left': `${Math.min(0, rem - parseFloat(getComputedStyle(words).paddingLeft))}px`,
+        // Where the margin rule starts: at the first line of the words, past the Properties strip, the first line
+        // included: no line is pulled out over the column as "the title" (the owner, 16 Dec: "what is the title?").
+        '--mf-rule-top': `${wordsTop(words)}px`
+      }
+      for (const [name, value] of Object.entries(now)) if (box.style.getPropertyValue(name) !== value) box.style.setProperty(name, value)
     }
     const watch = new ResizeObserver(measure)
     watch.observe(words)
@@ -258,26 +263,6 @@ const NOT_WORDS = '.ProseMirror-widget, [contenteditable="false"], .mf-property-
 /** Where the words begin: their first line, past the Properties strip. The margin and its rule start there. */
 function wordsTop(words: HTMLElement): number {
   return ([...words.children] as HTMLElement[]).find((one) => !one.matches(NOT_WORDS))?.offsetTop ?? 0
-}
-
-/**
- * The margin's rule runs beside every line of the words, from the first: no line is pulled out over the column as "the
- * title" any more (the owner, 16 Dec: "what is the title?"). The source no longer stands in the margin (cut list #4): it
- * showed twice, beside the words and as "said by" under them; the margin is for the person's own notes.
- */
-export function MarginRule({ on }: { on: boolean }): React.JSX.Element {
-  const mark = useRef<HTMLSpanElement>(null)
-  const held = useWords(on, mark)
-  useEffect(() => {
-    const words = held?.words, box = held?.box
-    if (!words || !box) return
-    // The margin rule runs beside every line of the words, the first included.
-    const measure = (): void => void box.style.setProperty('--mf-rule-top', `${wordsTop(words)}px`)
-    const watch = new ResizeObserver(measure)
-    watch.observe(words)
-    return () => watch.disconnect()
-  }, [held])
-  return <span ref={mark} hidden />
 }
 
 /**

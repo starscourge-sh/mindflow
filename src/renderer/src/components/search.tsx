@@ -17,10 +17,14 @@ import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/li
 import { Swatch } from './theme/theme-picker'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { FindAndReplacePluginKey } from '@tiptap/extension-find-and-replace'
+import { NodeSelection } from '@tiptap/pm/state'
+import { flushSync } from 'react-dom'
+import { showIn } from '@/lib/same-words'
 
 import { CAPTURE_TYPES, KINDS, kindOf, signOf } from './capture-kinds/capture-kind-picker'
 import { whereFrom } from '@/lib/note-facts'
 import { HaligtreeEditor } from './haligtree'
+import { openingCaret } from './haligtree/haligtree-editor'
 import { AskWho, Kbd, Rolling, Tags, Typed, Pressed } from './haligtree/ui'
 import { Marked } from './haligtree/shortcut-sheet'
 import { useWorking } from './haligtree/beam'
@@ -353,7 +357,15 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const meant = settledWords.filter((word) => !SMALL_WORDS.has(word))
   // A place is ranked by its own name too, not only by "Go to …": "goals" ↵ went to “Goals on Home…”, whose name starts
   // with the word, instead of the Goals page (week-walk, 13 Dec).
-  const named = (one: Action): number => Math.min(...[one.label, one.label.replace(/^Go to /, '')].map((title) => rank({ title, group: '', hint: one.hint, keywords: one.words?.split(' ') }, settledWords.join(' ')) ?? 8))
+  // Worked out once each, not at every comparison of the sort below: that took 26 ms of each letter typed (23 Dec).
+  const ranks = new Map<Action, number>()
+  const named = (one: Action): number => {
+    const known = ranks.get(one)
+    if (known !== undefined) return known
+    const at = Math.min(...[one.label, one.label.replace(/^Go to /, '')].map((title) => rank({ title, group: '', hint: one.hint, keywords: one.words?.split(' ') }, settledWords.join(' ')) ?? 8))
+    ranks.set(one, at)
+    return at
+  }
   const saysOf = (one: Action): string => `${one.label} ${one.hint ?? ''} ${one.words ?? ''}`
   // How much each action is picked, and picked after these words (main/picks.ts).
   const learnedNow = weighed?.learned(settled) ?? {}
@@ -607,6 +619,8 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // "Change theme…" turns the palette into the themes, each worn as the
   // highlight passes it; Enter keeps one, Escape puts the old one back.
   const [picking, setPicking] = useState<Action | null>(null)
+  /** The lit row, where what it shows is its words (NotePreview): a note, a gem, a page, a goal, a day. */
+  const noted = current && !picking && !OWN_PEEK.has(current.type) ? current : null
   const ownChoice = choosing && choiceQuery.trim() ? choosing.action.typedChoice?.(choiceQuery) ?? null : null
   const choices = choosing ? [...(ownChoice ? [ownChoice] : []), ...choosing.list.filter((one) => choiceQuery.trim().toLowerCase().split(/\s+/).every((word) => `${one.label} ${one.note ?? ''}`.toLowerCase().includes(word)))] : []
   const unchoose = (): void => (chime('fold'), setChoosing(null))
@@ -1065,6 +1079,8 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
           {shown && (
             <div data-cmdk-panel className="mf-island m-3 ml-1 flex w-1/2 min-w-0 flex-col overflow-hidden rounded-[14px] border">
               <div data-cmdk-scroll className="mf-more min-h-0 flex-1 overflow-y-auto [--mf-padding:1rem_1.25rem]">
+                {/* One preview for every note, always here: out of sight while the light is on anything else, never taken down. */}
+                <NotePreview capture={noted} words={noted ? [...(noted.near ?? []), ...words] : []} />
                 {picking
                   ? theme && (
                     // A small page in the theme: the whole window wears it behind, this says which.
@@ -1075,8 +1091,10 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                       <p className="text-body"><span className="text-(--mf-accent-words) underline underline-offset-2">A link</span> <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-xs">a chip</span></p>
                     </div>
                   )
+                  : noted
+                  ? null
                   : current
-                  ? current.type === 'task' ? <TaskPreview id={current.id} /> : current.type === 'pdf' ? <PdfPeek label={current.label} id={current.id} /> : current.type === 'highlight' ? <HighlightPeek label={current.label} where={current.source} /> : current.type === 'web' || current.type === 'work' ? <WebPeek label={current.label} site={current.source} what={current.type === 'work' ? current.kind : 'Article'} /> : current.type === 'media' ? <MediaPeek label={current.label} id={current.id} kind={current.kind} /> : current.type === 'event' ? <EventPeek id={current.id} /> : <NotePreview capture={current} words={[...(current.near ?? []), ...words]} />
+                  ? current.type === 'task' ? <TaskPreview id={current.id} /> : current.type === 'pdf' ? <PdfPeek label={current.label} id={current.id} /> : current.type === 'highlight' ? <HighlightPeek label={current.label} where={current.source} /> : current.type === 'web' || current.type === 'work' ? <WebPeek label={current.label} site={current.source} what={current.type === 'work' ? current.kind : 'Article'} /> : current.type === 'media' ? <MediaPeek label={current.label} id={current.id} kind={current.kind} /> : <EventPeek id={current.id} />
                   : look
                   ? <LookPeek key={`${look.site.id}:${look.hit?.href ?? look.count ?? ''}`} one={look} words={lookWords} offline={!!outside?.offline} open={openSites.includes(look.site.id)} />
                   : action?.keep
@@ -1315,8 +1333,14 @@ function PreviewHead({ capture, named }: { capture: Capture; named: boolean }): 
   )
 }
 
-function NotePreview({ capture, words: typed }: { capture: Capture; /** The words searched for: lit where they stand, the first brought into view (for a close spelling, the words that stood in). */ words: string[] }): React.JSX.Element | null {
-  const { type, id } = capture
+/** What is shown another way than as its words. */
+const OWN_PEEK = new Set<string>(['task', 'pdf', 'highlight', 'web', 'work', 'media', 'event'])
+/**
+ * `capture`: the lit row, or null while the light is on something that shows no words. It waits out of sight then, its
+ * editor kept: a word being typed puts the light on an action and back on a note at every other letter, and an editor
+ * made anew for each held the window 70 to 90 ms in the middle of the word (23 Dec).
+ */
+function NotePreview({ capture, words: typed }: { capture: Capture | null; /** The words searched for: lit where they stand, the first brought into view (for a close spelling, the words that stood in). */ words: string[] }): React.JSX.Element | null {
   // The small words beside longer ones say nothing: “Leonardo kept a commonplace book” lit the “a” of every “and”, and
   // brought the first “a” of a long note into view (22 Dec, read in a test's frames). Alone, a small word is what is meant.
   const words = typed.some((word) => word.length > 2) ? typed.filter((word) => word.length > 2) : typed
@@ -1339,26 +1363,43 @@ function NotePreview({ capture, words: typed }: { capture: Capture; /** The word
     }
     if (!centre()) requestAnimationFrame(centre)
   }
-  useEffect(() => void (editor.current && lit(editor.current)), [words.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
   // The last one stays until the next arrives: no blank flash between rows.
   const [shown, setShown] = useState<{ id: string; body: unknown; capture: Capture } | null>(null)
+  const arrived = !!capture && shown?.id === capture.id
+  useEffect(() => void (arrived && editor.current && lit(editor.current)), [words.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (!capture) return
+    const { type, id } = capture
     let old = false
-    void window.api.captures.peek(type, id, words).then((body) => !old && setShown({ id, body, capture }))
+    void window.api.captures.peek(type, id, words).then((body) => {
+      if (old) return
+      const one = editor.current
+      if (!one || one.isDestroyed) return setShown({ id, body, capture })
+      // One editor for every row, given each row's words as it is lit. Made anew for each, every arrow and every letter
+      // typed held the window 35 to 60 ms while the light was still gliding to its row (the owner, 23 Dec: “hunt down all
+      // other areas of the app that stutter”). Its head and its words change in the one frame.
+      flushSync(() => setShown({ id, body, capture }))
+      const was = one.state.doc
+      showIn(one, body ?? '')
+      // A preview that starts with a picture is never shown with it picked, as when it is made (haligtree-editor.tsx onMount).
+      if (one.state.selection instanceof NodeSelection) one.view.dispatch(one.state.tr.setSelection(openingCaret(one.state.doc)).setMeta('addToHistory', false))
+      if (one.state.doc !== was || !arrived) lit(one)
+    })
     return () => void (old = true)
-  }, [type, id, words.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [capture?.type, capture?.id, words.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!shown) return null
   // The lit row's own head at once: a slow book left the last row's whole preview up under a newly lit row, another
   // item's name and words beside it. Its words follow as they arrive.
-  if (shown.id !== id) return <div key={id}><PreviewHead capture={capture} named /></div>
   const name = taskName(shown.capture.label ?? '').text.trim()
   const opens = firstWords(shown.body)
   return (
-    <div key={shown.id}>
-      <PreviewHead capture={shown.capture} named={!!name && !(opens && (opens.startsWith(name) || name.startsWith(opens)))} />
+    <div hidden={!capture}>
+      {capture && (arrived ? <PreviewHead capture={shown.capture} named={!!name && !(opens && (opens.startsWith(name) || name.startsWith(opens)))} /> : <PreviewHead capture={capture} named />)}
       {/* A goal says where it stands before its words: its day, the days left and the time gone, as a task's says its dates. */}
-      {type === 'goal' && <GoalFacts id={id} className="px-5 pt-2 text-body" />}
-      <HaligtreeEditor defaultContent={(shown.body as JSONContent | string | null) ?? ''} kind="preview" onReady={(one) => ((editor.current = one), lit(one))} onGone={(gone) => void (editor.current === gone && (editor.current = null))} />
+      {capture?.type === 'goal' && arrived && <GoalFacts id={capture.id} className="px-5 pt-2 text-body" />}
+      <div hidden={!arrived} data-preview-words>
+        <HaligtreeEditor defaultContent={(shown.body as JSONContent | string | null) ?? ''} kind="preview" onReady={(one) => ((editor.current = one), lit(one))} onGone={(gone) => void (editor.current === gone && (editor.current = null))} />
+      </div>
     </div>
   )
 }

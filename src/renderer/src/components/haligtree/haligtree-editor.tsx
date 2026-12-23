@@ -54,7 +54,7 @@ import { lowlight, whenGrammars } from "@/lib/lowlight"
 import { setHost, type HaligtreeHost } from "@/lib/host"
 import { currentVim, onVimChange } from "@/lib/vim"
 import { cue } from "@/lib/cues"
-import { byKeys } from "@/lib/motion"
+import { byKeys, EASING, still } from "@/lib/motion"
 import "katex/dist/katex.min.css"
 
 // --- Extensions ---
@@ -372,6 +372,7 @@ import "@/components/tiptap-node/paragraph-node/paragraph-node.scss"
 
 // --- Tiptap UI ---
 import { clip } from '../../../../main/clip'
+import { readable } from '../../../../main/page-address'
 import { LinkToBookmarkButton } from "@/components/bookmark/link-to-bookmark-button"
 import { SelectionMenu } from "@/components/selection/selection-menu"
 import { MarkMenu } from "./sub-menu"
@@ -406,6 +407,7 @@ import { SyncedLines } from "@/extensions/synced-lines"
 import { embedRenderer, noteLinkRenderer, tagRenderer, wikiRenderer } from "@/components/note-link/note-link-menu"
 import { ImageMenu } from "@/components/image/image-menu"
 import { ImageLook } from "@/components/image/image-look"
+import { handAttributes, PictureHands, redraw } from "@/components/image/picture-turned"
 import { drawMissing, drawnBefore, heldMissing, holdPlace, keepMissing, webWhy } from "@/lib/pictures"
 import { codeBlockNodeView } from "@/components/code/code-block-node-view"
 import { slashRenderer } from "@/components/slash/slash-menu"
@@ -875,7 +877,7 @@ const bareDoc = (doc: ProseMirrorNode): boolean => doc.childCount === 1 && !!doc
  * never remounts, so nobody who never had an id is caught by this.
  */
 /** Where the caret starts in a note: the first place words can be typed, never a picture picked whole. */
-const openingCaret = (doc: ProseMirrorNode): PMSelection => PMSelection.findFrom(doc.resolve(0), 1, true) ?? PMSelection.atStart(doc)
+export const openingCaret = (doc: ProseMirrorNode): PMSelection => PMSelection.findFrom(doc.resolve(0), 1, true) ?? PMSelection.atStart(doc)
 
 export function HaligtreeEditor({
   documentId,
@@ -1244,7 +1246,19 @@ function Surface({
       view.dispatch(view.state.tr.setMeta("hideDragHandle", true))
     }
     handle.addEventListener("pointerleave", leave)
-    const observer = new MutationObserver(sync)
+    // On show, it glides from block to block with the pointer, never snapping a line or a picture away in one frame (the
+    // owner: every move glides or fades). The plugin writes its new place at once and it is seen going there by a
+    // transform, each glide added to the one still under way: gliding by `top` and `left`, it had the browser lay the
+    // whole note out in every frame of a pointer moving down it (the owner, 23 Dec: “stutter when you interact”).
+    let place = { x: 0, y: 0 }
+    const follow = (): void => {
+      const now = { x: parseFloat(handle.style.left) || 0, y: parseFloat(handle.style.top) || 0 }
+      const by = { x: place.x - now.x, y: place.y - now.y }
+      place = now
+      if ((!by.x && !by.y) || still() || !handle.classList.contains("is-shown") || handle.hasAttribute("data-arriving") || handle.dataset.dragging === "true") return
+      handle.animate([{ translate: `${by.x}px ${by.y}px` }, { translate: "0px 0px" }], { duration: 180, easing: EASING, composite: "add" })
+    }
+    const observer = new MutationObserver(() => (sync(), follow()))
     observer.observe(handle, { attributes: true, attributeFilter: ["style"] })
     sync()
     detach.current = () => {
@@ -1719,7 +1733,8 @@ function Surface({
             width: {
               default: null,
               parseHTML: (element) => element.style.width || null,
-              renderHTML: ({ width }) => (width ? { style: `width: ${width}; --mf-picture-width: ${width}` } : {}),
+              // Said once more as a length its styles can glide (image/picture-turned.css).
+              renderHTML: ({ width }) => (width ? { style: `width: ${width}; --mf-picture-width: ${width}; --mf-turn-size: ${width}` } : {}),
             },
             align: {
               default: null,
@@ -1777,6 +1792,8 @@ function Surface({
               parseHTML: (element) => element.hasAttribute("data-mono"),
               renderHTML: ({ mono }) => (mono ? { "data-mono": "" } : {}),
             },
+            // Turned, mirrored, and “Taped print” (image/picture-turned.ts).
+            ...handAttributes,
           }
         },
         // A stored picture taken out of the note by any edit of the person's (“Remove from note”, its toolbar's bin, ⌫ on
@@ -1849,8 +1866,15 @@ function Surface({
           const shownOf = (one: typeof first): string => (one.attrs.cutoutOn && one.attrs.cutout ? String(one.attrs.cutout) : one.attrs.paintedOn && one.attrs.painted ? String(one.attrs.painted) : String(one.attrs.src ?? ""))
           // A cut-out set to one side lets the words flow round its own shape, as the list steps round the statue's wing.
           const shape = (one: typeof first): void => void (img.style.shapeOutside = one.attrs.cutoutOn && one.attrs.cutout && (one.attrs.align === "left" || one.attrs.align === "right") ? `url("${String(one.attrs.cutout)}")` : "")
-          lean(first)
-          shape(first)
+          // On a print's card, black and white is laid over the picture alone, so its card needs to know the file (image/picture-turned.css).
+          const card = (one: typeof first): void => (one.attrs.print ? img.style.setProperty("--mf-print-face", `url(${JSON.stringify(shownOf(one))})`) : void img.style.removeProperty("--mf-print-face"))
+          const all = (one: typeof first): void => (lean(one), shape(one), card(one))
+          all(first)
+          redraw(img, null, first.attrs, () => undefined)
+          // Its shape, for the room it takes turned: a stored picture's is known before it is read (lib/pictures.ts).
+          img.addEventListener("load", () => {
+            if (img.dataset.held === undefined && img.naturalWidth) img.style.setProperty("--mf-turn-shape", String(img.naturalHeight / img.naturalWidth))
+          })
           // One found gone before is its small box from the first frame, never first the size its file once had.
           const shown = shownOf(first)
           if (shown && heldMissing(img, shown)) return { dom: img, update: (next) => next.sameMarkup(first) }
@@ -1867,15 +1891,14 @@ function Surface({
             if (next.type !== node.type) return false
             const was = shownOf(node)
             const to = shownOf(next)
+            const before = node.attrs
             node = next
-            dress(getRenderedAttributes(next, attributes))
-            lean(next)
-            shape(next)
+            redraw(img, before, next.attrs, () => (dress(getRenderedAttributes(next, attributes)), all(next)))
             if (to === was) return true
             // Another file in the same place: its box held at the size it is now until the new one is read, then the
             // new one's own shape.
-            const box = img.getBoundingClientRect()
-            if (box.width && box.height) img.style.setProperty("aspect-ratio", `auto ${box.width} / ${box.height}`)
+            const [wide, tall] = [img.offsetWidth, img.offsetHeight]
+            if (wide && tall) img.style.setProperty("aspect-ratio", `auto ${wide} / ${tall}`)
             delete img.dataset.held
             img.addEventListener("load", () => {
               if (img.getAttribute("src") === to && img.naturalWidth && img.dataset.held === undefined) img.style.setProperty("aspect-ratio", `auto ${img.naturalWidth} / ${img.naturalHeight}`)
@@ -1953,6 +1976,8 @@ function Surface({
       ...(shape === "line" ? [] : [SyncedLines.configure({ note: () => /^(?:capture|item)-(.+)$/.exec(String(documentId ?? ""))?.[1] ?? null })]),
       // Pictures stuck over the note, each kept on the line it was dropped on (“/sticker”).
       ...(shape === "line" ? [] : [Stickers]),
+      // Its pictures turned, mirrored and sized by hand, by the same handles.
+      ...(shape === "line" ? [] : [PictureHands]),
       // A #tag typed into a note's name goes to its line of tags as the name is left (a capture: a page has a name of its own).
       TagsOffName.configure({ on: () => /^capture-/.test(String(documentId ?? "")) }),
       // A last line that is only #tags is not drawn again under Properties, which shows the same tags (old notes kept them there).
@@ -3067,7 +3092,7 @@ function LinkPreview({ editor }: { editor: Editor | null }): React.JSX.Element |
       setLink({
         // The scheme is the one part nobody is checking, and it costs a line
         // of a wrapped URL.
-        href: href.replace(/^https?:\/\//, ""),
+        href: readable(href),
         how: howToOpen(href),
         // A title of its own, taken off the link by the app's tips (title-tips.tsx) so the system's never shows.
         title: (anchor.getAttribute("title") ?? anchor.getAttribute("data-title-tip") ?? "").trim(),

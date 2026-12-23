@@ -5,6 +5,9 @@ import { existsSync } from 'fs'
 import { basename, join } from 'path'
 import { database, LABEL } from './captures'
 import { mentionsIn } from './notes'
+import { known } from './pictures'
+import { paperSheet } from './picture-paper'
+import turnedSheet from '../renderer/src/components/image/picture-turned.css?raw'
 
 /**
  * A note and the notes it links to, published as a small website: a folder of
@@ -29,6 +32,17 @@ const escape = (text: unknown): string => String(text ?? '').replace(/[&<>"']/g,
 export const slug = (title: string): string =>
   title.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'note'
 
+/** How a picture is shown in its note, as the site shows it too: in black and white, turned, mirrored, as a taped print (picture-paper.ts). */
+function lookSaid(attrs: Record<string, unknown>, src: string): string {
+  const turn = Number(attrs.turn ?? 0)
+  const mirror = /^(x|y|xy)$/.test(String(attrs.mirror ?? '')) ? String(attrs.mirror) : ''
+  const said = [attrs.mono ? 'data-mono' : '', turn ? `data-turn="${turn}"` : '', mirror ? `data-mirror="${mirror}"` : '', attrs.print ? 'data-print' : ''].filter(Boolean)
+  if (!said.length) return ''
+  const look = known(basename(String(attrs.src ?? '').split(/[?#]/)[0]))
+  const style = [turn ? `--mf-turn:${turn}deg` : '', look ? `--mf-turn-shape:${look[1] / look[0]};--mf-pic-w:${look[0]}px` : '', attrs.print ? `--mf-print-face:url("${src}")` : ''].filter(Boolean).join(';')
+  return ` ${said.join(' ')}${style ? ` style="${escape(style)}"` : ''}`
+}
+
 /**
  * A stored body as HTML: the editor's document walked (headings, lists, quotes,
  * code, tables, pictures, links and emphasis kept), or Markdown's lines as
@@ -52,7 +66,7 @@ export function pageHtml(raw: string | null, hrefOf: (id: string) => string | un
       const words = escape(node.attrs?.text || node.attrs?.label || '')
       return href ? `<a href="${href}">${words}</a>` : words
     }
-    if (node.type === 'image') { const src = pictureOf(String(node.attrs?.src ?? '')); return src ? `<img src="${escape(src)}" alt="${escape(node.attrs?.alt ?? '')}">` : '' }
+    if (node.type === 'image') { const src = pictureOf(String(node.attrs?.src ?? '')); return src ? `<img src="${escape(src)}" alt="${escape(node.attrs?.alt ?? '')}"${lookSaid(node.attrs ?? {}, src)}>` : '' }
     if (node.type === 'inlineMath') return `<code>${escape(node.attrs?.latex)}</code>`
     if (node.type === 'emoji') return escape(node.attrs?.emoji ?? node.attrs?.name ?? '')
     if (node.type === 'footnoteReference') return `<sup>${escape(node.attrs?.n || 1)}</sup>`
@@ -115,7 +129,7 @@ const STYLE = `:root{color-scheme:light dark;--ink:#1d1c1a;--soft:#6b6862;--page
 @media (prefers-color-scheme:dark){:root{--ink:#ecebe6;--soft:#a3a09a;--page:#1b1b1a;--rule:#34332f;--link:#8db4ef}}
 *{box-sizing:border-box}body{overflow-wrap:anywhere;margin:0;background:var(--page);color:var(--ink);font:18px/1.65 Georgia,'Iowan Old Style',serif}
 main{max-width:40rem;margin:0 auto;padding:3rem 1.25rem 4rem}nav{font:14px/1.4 -apple-system,system-ui,sans-serif;color:var(--soft);margin-bottom:2rem}
-h1{font-size:2rem;line-height:1.2;margin:0 0 1.5rem}h2,h3,h4{line-height:1.3;margin:2rem 0 .5rem}a{color:var(--link)}img{max-width:100%;height:auto;border-radius:4px}
+h1{font-size:2rem;line-height:1.2;margin:0 0 1.5rem}h2,h3,h4{line-height:1.3;margin:2rem 0 .5rem}a{color:var(--link)}img{max-width:100%;height:auto;border-radius:4px}img[data-mono]{filter:grayscale(1)}
 figure{margin:1.5rem 0}figcaption{font-size:.85em;color:var(--soft)}blockquote,aside.callout{margin:1.25rem 0;padding:.25rem 1rem;border-left:3px solid var(--rule)}
 pre{overflow-x:auto;padding:.75rem 1rem;border:1px solid var(--rule);border-radius:4px;font-size:.85em}code{font-family:ui-monospace,Menlo,monospace;font-size:.9em}
 table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}td,th{border:1px solid var(--rule);padding:.35rem .6rem;text-align:left;vertical-align:top}
@@ -181,8 +195,10 @@ export async function publishSite(start: string, parent: string): Promise<{ inde
   }
   const hidden = (id: string): boolean => !!database().prepare('select 1 from captures where id = ? and private = 1 union all select 1 from nuggets where id = ? and private = 1').get(id, id)
   const list = (ids: Iterable<string>): string => [...ids].map((id) => byId.get(id)!).map((page) => `<li><a href="${page.file}">${escape(page.title)}</a></li>`).join('')
+  let turned = false
   for (const page of pages) {
     const words = pageHtml(page.body, (id) => byId.get(id)?.file, pictureOf, page.title, hidden)
+    turned ||= /<img [^>]*data-(turn|mirror|print)\b/.test(words)
     const out = [...mentionsIn(page.body).keys()].map((link) => link.replace(/^[a-z]+:/, '')).filter((id) => id !== page.id && byId.has(id))
     const back = [...(into.get(page.id) ?? [])]
     const html = `<!DOCTYPE html>
@@ -197,7 +213,7 @@ ${out.length || back.length ? `<footer>${out.length ? `<h2>Links from here</h2><
 `
     await writeFile(join(folder, page.file), html)
   }
-  await writeFile(join(folder, 'style.css'), STYLE)
+  await writeFile(join(folder, 'style.css'), STYLE + (turned ? paperSheet(turnedSheet) : ''))
   for (const [name, from] of pictures) await copyFile(from, join(folder, 'pictures', name)).catch(() => undefined)
   return { index: join(folder, 'index.html'), pages: pages.length }
 }

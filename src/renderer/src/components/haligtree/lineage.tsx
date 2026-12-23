@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useBeforePaint } from '@/lib/before-paint'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { hierarchy, tree } from 'd3-hierarchy'
 
@@ -145,15 +146,7 @@ const countOf = (list: Kin[]): number => list.reduce((sum, kin) => sum + 1 + cou
 function FamilyTree({ family, onOpen }: { family: Family; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
-  useLayoutEffect(() => {
-    const el = box.current
-    if (!el) return
-    const measure = (): void => setWidth(el.clientWidth)
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [])
+  useBeforePaint(() => [box.current], () => box.current && setWidth(box.current.clientWidth), [])
   // "This note" as wide as its words are in this look: in the terminal look's wide letters the old 68px cut it to "This no..." (13 Dec sheets).
   const meLabel = useRef<HTMLSpanElement>(null)
   const [meWide, setMeWide] = useState(68)

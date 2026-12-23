@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, FocusEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import {
   animate,
@@ -48,6 +48,10 @@ const STEP = CELL + GAP
 const WAVE = 420
 /** The weekdays' column and its gap, taken off the line's width before weeks are fitted. */
 const SIDE = 28
+/** How far the tip stands off the month it is beside, how wide its words may run on one line, and the least a side is worth taking. */
+const TIP_OFF = 8
+const TIP_WIDE = 280
+const TIP_LEAST = 150
 /** A band's month names over it, and the room between two bands. */
 const MONTHS_ROW = 14
 const BAND_GAP = 12
@@ -58,6 +62,44 @@ export const heatHeight = (rows: number, bands = 1): number =>
 /** How many columns a line of `room` pixels has room for, beside the weekday names when the rows are days. */
 export const heatFits = (room: number, weekdays: boolean): number =>
   Math.max(1, Math.floor((room - (weekdays ? SIDE : 0) + GAP) / STEP))
+
+/**
+ * One square, drawn again only when something of its own changes. Written out in the grid, all 371 of a year were drawn
+ * again, their dates worked out anew, for every square the pointer crossed: 33 ms each time (23 Dec).
+ */
+const Square = memo(function Square({ index, day, n, ahead, level, now, ringed, picked, on, inMonth, tab, says, picks, wave, col, row }: {
+  index: number; day: string; n: number; ahead: boolean; level: number; now: boolean; ringed: string | undefined; picked: boolean
+  on: boolean; inMonth: boolean; tab: boolean; says: string; picks: boolean; wave: number; col: number; row: number
+}): React.JSX.Element {
+  return (
+    <span
+      role="gridcell"
+      data-index={index}
+      data-day={day}
+      data-n={n}
+      data-level={level}
+      {...(now ? { 'data-today': '' } : {})}
+      {...(ahead ? { 'data-ahead': '' } : {})}
+      {...(ringed ? { 'data-ring': '' } : {})}
+      {...(picked ? { 'data-picked': '' } : {})}
+      {...(on ? { 'data-on': '' } : {})}
+      {...(inMonth ? { 'data-in-month': '' } : {})}
+      tabIndex={tab ? 0 : -1}
+      aria-label={says}
+      aria-selected={picks ? picked : undefined}
+      className={styles.cell}
+      style={{
+        '--wave': `${wave}ms`,
+        ...(ringed ? { '--ring': ringed } : {}),
+        gridColumn: col + 1,
+        gridRow: row + 1,
+        width: CELL,
+        height: CELL,
+        background: ahead ? 'transparent' : inkShade(level)
+      } as CSSProperties}
+    />
+  )
+})
 
 export function ActivityHeatmap({
   amount,
@@ -138,6 +180,7 @@ export function ActivityHeatmap({
     [given, amount, today, weeks]
   )
   const weekdays = model.rows === 7
+  const single = model.rows === 1
   // One band, its columns the whole range.
   const bands = 1
   const per = model.cols
@@ -204,7 +247,11 @@ export function ActivityHeatmap({
   // One tip for the whole grid: it opens where it is, then glides on a spring from square to square.
   const [tip, setTip] = useState<Tip | null>(null)
   const [open, setOpen] = useState(false)
-  const [on, setOn] = useState<number | null>(null)
+  // The square pointed at, by its day and never its place: the window narrowed, or another range, lays the squares out
+  // again, and a place past the new last one stopped the whole window (23 Dec).
+  const [onDay, setOnDay] = useState<string | null>(null)
+  const found = onDay === null ? -1 : model.spots.findIndex((one) => one.day === onDay)
+  const on = found < 0 ? null : found
   // The tip's words are there at once when it opens, and fade from day to day while it is already open.
   const [opening, setOpening] = useState(0)
   const wasOpen = useRef(false)
@@ -212,8 +259,12 @@ export function ActivityHeatmap({
   const hide = useRef(0)
   const tipX = useMotionValue(0)
   const tipY = useMotionValue(0)
-  const [side, setSide] = useState<'left' | 'right'>('right')
   const tipWidth = useMotionValue<number | 'auto'>('auto')
+  const tipHeight = useMotionValue<number | 'auto'>('auto')
+  const [side, setSide] = useState<'left' | 'right' | 'under'>('right')
+  /** The width its words are set in: theirs from the first frame, so they never wrap again as the tip glides to it. */
+  const [wrap, setWrap] = useState<number>()
+  const face = useRef<HTMLDivElement>(null)
   useEffect(() => () => window.clearTimeout(hide.current), [])
 
   const sayOf = (one: Spot): Said =>
@@ -223,6 +274,8 @@ export function ActivityHeatmap({
           primary: said ? said(one.n) : one.n ? `${num(one.n)} ${noun(one.n)}` : `No ${unit[1]}`,
           secondary: `${dayjs(one.day).format('ddd D MMM YYYY')}${one.day === today ? ', today' : ''}`
         }
+  // What each square says, worked out once for the days drawn, not again for every square the pointer crosses.
+  const says = useMemo(() => model.spots.map((one) => `${sayOf(one).primary}, ${sayOf(one).secondary}`), [model, tipSaid, said, unit[0], unit[1], today]) // eslint-disable-line react-hooks/exhaustive-deps
   const show = (index: number, anchor: HTMLElement): void => {
     window.clearTimeout(hide.current)
     const one = model.spots[index]
@@ -230,44 +283,58 @@ export function ActivityHeatmap({
     if (!open) setOpening((n) => n + 1)
     setTip(next)
     setOpen(true)
-    setOn(index)
+    setOnDay(one.day)
     onHover?.(`${next.primary}, ${next.secondary}`)
   }
   const hideSoon = (delay = 110): void => {
     window.clearTimeout(hide.current)
-    hide.current = window.setTimeout(() => (setOpen(false), setOn(null), onHover?.(null)), delay)
+    hide.current = window.setTimeout(() => (setOpen(false), setOnDay(null), onHover?.(null)), delay)
   }
 
+  // Where the tip stands: level with its square, beside the square's whole month, so none of that month's days are under
+  // it (the owner, 20 Dec: "maybe left or right, that way the other blocks of current month arent covered"), and always
+  // inside the line the grid stands on (a card's face, a page's column). On the right where its words fit there, else on
+  // the left where they do, else on the side with more room, its words wrapped to it. Days in a single row (a short
+  // goal's) have it under them, where it covers none, and so has a month with room for words on neither side. It took the left whenever the right
+  // was too narrow, never asking what the left had: a goal's log on the desk ran off its window (the owner, 23 Dec).
   useLayoutEffect(() => {
     const box = root.current
-    const width = measure.current?.getBoundingClientRect().width
-    if (!tip || !box || !width) return
+    const words = measure.current
+    const grid = gridRef.current
+    if (!tip || !box || !words || !grid || !face.current) return
+    words.style.width = ''
+    words.style.whiteSpace = ''
+    const whole = Math.min(Math.ceil(words.getBoundingClientRect().width), TIP_WIDE)
+    if (!whole) return
+    const pad = getComputedStyle(face.current)
+    const across = parseFloat(pad.paddingLeft) + parseFloat(pad.paddingRight)
+    const down = parseFloat(pad.paddingTop) + parseFloat(pad.paddingBottom)
     const frame = box.getBoundingClientRect()
-    const cell = tip.anchor.getBoundingClientRect()
-    // Kept inside the line the grid stands on (a card's face, a page's column), not only the grid, which can be
-    // narrower than the tip: on a small card the tip hung out past the card's edge. Wider than the line, it starts at
-    // the line's left edge.
     const line = box.parentElement?.getBoundingClientRect() ?? frame
-    // Never wider than that line, its padding counted: a long log is cut short with an ellipsis instead.
-    const fit = Math.min(Math.ceil(width), Math.floor(line.width) - 28)
-    // Beside the square, never over or under it: over, it hid the month names; under, the rest of the month's squares
-    // (the owner, 20 Dec: "maybe left or right, that way the other blocks of current month arent covered"). On its right
-    // where the line has room, else on its left.
-    const right = cell.right + 8 + fit <= line.right
-    setSide(right ? 'right' : 'left')
-    const x = right ? cell.right - frame.left : cell.left - frame.left
-    const y = cell.top - frame.top + cell.height / 2
-    if (open && wasOpen.current && !reduced && !keyed.current) {
-      animate(tipX, x, SNAPPY)
-      animate(tipY, y, SNAPPY)
-      animate(tipWidth, fit, SNAPPY)
-    } else {
-      tipX.jump(x)
-      tipY.jump(y)
-      tipWidth.jump(fit)
-    }
+    const cell = tip.anchor.getBoundingClientRect()
+    const month = [...grid.querySelectorAll(`[data-day^="${tip.key.slice(0, 7)}"]`)].map((one) => one.getBoundingClientRect())
+    const left = Math.max(line.left, Math.min(...month.map((one) => one.left)))
+    const right = Math.min(line.right, Math.max(...month.map((one) => one.right)))
+    const room = { left: left - line.left - TIP_OFF, right: line.right - right - TIP_OFF, under: line.width }
+    const wide = whole + across
+    const more = room.right >= room.left ? 'right' : 'left'
+    const at = single ? 'under' : room.right >= wide ? 'right' : room.left >= wide ? 'left' : room[more] >= TIP_LEAST ? more : 'under'
+    const fit = Math.floor(Math.min(whole, room[at] - across))
+    words.style.width = `${fit}px`
+    words.style.whiteSpace = 'normal'
+    const high = Math.ceil(words.getBoundingClientRect().height)
+    const middle = cell.left + cell.width / 2 - (fit + across) / 2
+    const x = at === 'right' ? right + TIP_OFF : at === 'left' ? left - TIP_OFF - fit - across : Math.max(line.left, Math.min(middle, line.right - fit - across))
+    // Beside, it stays off the lines over the grid, where it has the height to: no higher than the months' names.
+    const y = at === 'under' ? Math.max(...month.map((one) => one.bottom)) + TIP_OFF : Math.max(grid.getBoundingClientRect().top, cell.top + cell.height / 2 - (high + down) / 2)
+    setSide(at)
+    setWrap(fit)
+    const glides = open && wasOpen.current && !reduced && !keyed.current
+    for (const [value, to] of [[tipX, x - frame.left], [tipY, y - frame.top], [tipWidth, fit], [tipHeight, high]] as const)
+      if (glides) animate(value as typeof tipX, to, SNAPPY)
+      else value.jump(to)
     wasOpen.current = open
-  }, [tip, open, reduced, tipX, tipY, tipWidth])
+  }, [tip, open, reduced, single, tipX, tipY, tipWidth, tipHeight])
 
   const hit = (element: EventTarget | null): { cell: HTMLElement; index: number } | null => {
     const cell = (element as Element | null)?.closest?.<HTMLElement>('[data-index]')
@@ -446,35 +513,10 @@ export function ActivityHeatmap({
                         const col = one.col % per
                         const now = isToday(one)
                         const ringed = ring?.(one) ?? under.find((named) => named.ringed === one.day)?.ink ?? (now ? 'var(--primary)' : undefined)
-                        const say = sayOf(one)
                         return (
-                          <span
-                            key={one.day}
-                            role="gridcell"
-                            data-index={index}
-                            data-day={one.day}
-                            data-n={one.n}
-                            data-level={model.levels[index]}
-                            {...(now ? { 'data-today': '' } : {})}
-                            {...(one.ahead ? { 'data-ahead': '' } : {})}
-                            {...(ringed ? { 'data-ring': '' } : {})}
-                            {...(picked === one.day ? { 'data-picked': '' } : {})}
-                            {...(on === index ? { 'data-on': '' } : {})}
-                            {...(onMonthOf && one.day.slice(0, 7) === onMonthOf ? { 'data-in-month': '' } : {})}
-                            tabIndex={index === tabAt ? 0 : -1}
-                            aria-label={`${say.primary}, ${say.secondary}`}
-                            aria-selected={onPick ? picked === one.day : undefined}
-                            className={styles.cell}
-                            style={{
-                              '--wave': `${Math.round((col + row + band * 3) * step)}ms`,
-                              ...(ringed ? { '--ring': ringed } : {}),
-                              gridColumn: col + 1,
-                              gridRow: row + 1,
-                              width: CELL,
-                              height: CELL,
-                              background: one.ahead ? 'transparent' : inkShade(model.levels[index])
-                            } as CSSProperties}
-                          />
+                          <Square key={one.day} index={index} day={one.day} n={one.n} ahead={!!one.ahead} level={model.levels[index]} now={now} ringed={ringed}
+                            picked={picked === one.day} on={on === index} inMonth={!!onMonthOf && one.day.slice(0, 7) === onMonthOf} tab={index === tabAt} says={says[index]}
+                            picks={!!onPick} wave={Math.round((col + row + band * 3) * step)} col={col} row={row} />
                         )
                       })}
                     </div>
@@ -533,20 +575,20 @@ export function ActivityHeatmap({
         </div>
       )}
 
-      {/* The tip's words laid out unseen, at their full width, so the tip can glide to the size of the next ones. */}
-      <span ref={measure} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 grid w-max gap-0.5 text-xs whitespace-nowrap">
-        <span className="font-medium">{tip?.primary}</span>
-        <span>{tip?.secondary}</span>
+      {/* The tip's words laid out unseen, so the tip can glide to the size of the next ones. */}
+      <span ref={measure} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 grid w-max gap-0.5 text-xs whitespace-nowrap [overflow-wrap:anywhere]">
+        {tip && <TipWords said={tip} />}
       </span>
-      {/* The one tip, beside the square it is about. */}
+      {/* The one tip, beside the month of the square it is about. */}
       <motion.div
         aria-hidden
         className="pointer-events-none absolute top-0 left-0 z-[60]"
         style={{ x: tipX, y: tipY }}
       >
         <motion.div
-          className={`${FLOAT} absolute top-0 overflow-hidden rounded-tip px-2.5 py-1.5 text-xs ${side === 'right' ? 'left-2' : 'right-2'}`}
-          style={{ y: '-50%' }}
+          ref={face}
+          data-heat-tip={side}
+          className={`${FLOAT} absolute top-0 left-0 overflow-hidden rounded-tip px-2.5 py-1.5 text-xs`}
           initial={false}
           animate={
             open && tip ? { opacity: 1, scale: 1 } : { opacity: 0, scale: reduced ? 1 : 0.96 }
@@ -556,14 +598,13 @@ export function ActivityHeatmap({
           }
         >
           <motion.span
-            className="relative grid grid-cols-[minmax(0,1fr)] overflow-hidden whitespace-nowrap"
-            style={{ width: tipWidth }}
+            className="relative block overflow-hidden"
+            style={{ width: tipWidth, height: tipHeight }}
           >
             {tip && (
-              <Fades key={opening} by={tip.key} className="w-full">
-                <span className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5">
-                  <span className="truncate font-medium text-foreground">{tip.primary}</span>
-                  <span className="truncate text-muted-foreground">{tip.secondary}</span>
+              <Fades key={opening} by={tip.key}>
+                <span className="grid gap-0.5 [overflow-wrap:anywhere]" style={{ width: wrap }}>
+                  <TipWords said={tip} />
                 </span>
               </Fades>
             )}
@@ -573,3 +614,11 @@ export function ActivityHeatmap({
     </div>
   )
 }
+
+/** A tip's two lines, each going on to a second or a third where the room beside the month is narrow. */
+const TipWords = ({ said }: { said: Said }): React.JSX.Element => (
+  <>
+    <span className="line-clamp-3 font-medium text-foreground">{said.primary}</span>
+    <span className="line-clamp-3 text-muted-foreground">{said.secondary}</span>
+  </>
+)

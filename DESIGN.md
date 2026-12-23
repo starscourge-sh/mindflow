@@ -233,7 +233,7 @@ A warm, low-contrast palette of old paper and brown ink, every surface mixed fro
 
 ### Secondary
 - **Ochre Heading** (ochre-heading): headings inside notes (the prose heading role) and the middle dot of the Paper theme's swatch.
-- **Moss Green** (moss-green): quotes in prose, and the only colour that means success (the toast's check).
+- **Moss Green** (moss-green): quotes in prose, and the only colour that means success (a tick, the edge light after something done).
 - **Brick Red** (brick-red): inline code in prose and every destructive action, always as text or a tint (10 to 20%), never a solid red fill.
 
 ### Tertiary

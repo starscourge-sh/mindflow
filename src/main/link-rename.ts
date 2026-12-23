@@ -164,3 +164,29 @@ export function unresolveLinks(body: unknown, link: string): { body: unknown; co
   const out = body ? walk(body as Doc) : body
   return { body: count ? out : body, count }
 }
+
+/**
+ * What every note's words are looked through for (renames.ts): links waiting for one of these names, links to a note
+ * called something else now, links to a note that is gone.
+ */
+export type LinkLook = { waiting: [name: string, link: string][] } | { renamed: Renamed } | { gone: string }
+
+/** The texts one of which a note's words, as they are stored, must hold to have such a link: a name as Markdown or JSON writes it; for many names, as an import brings, any link. */
+export function linkTexts(look: LinkLook): string[] {
+  if ('gone' in look) return [look.gone]
+  const written = (name: string): string[] => [name, JSON.stringify(name).slice(1, -1)]
+  if ('renamed' in look) return [...new Set([...look.renamed.ids, ...written(look.renamed.from)])]
+  const names = [...new Set(look.waiting.flatMap(([name]) => written(name)))]
+  return names.length <= 20 ? names : ['[[', '"noteLink"', '"noteEmbed"']
+}
+
+/** A note's words as they are stored, read, with such links changed, and how many there were. */
+export function changeLinks(stored: string, look: LinkLook, as?: (link: string) => Record<string, string>): { body: unknown; count: number } {
+  let body: unknown
+  try {
+    body = JSON.parse(stored)
+  } catch {
+    body = stored
+  }
+  return 'gone' in look ? unresolveLinks(body, look.gone) : 'renamed' in look ? renameLinks(body, look.renamed) : resolveLinks(body, new Map(look.waiting), as)
+}

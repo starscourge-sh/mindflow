@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { BROWSERS, browsersSaid, blockedSite, hostOf, letThrough, siteAt, siteSaid, sitesIn, throughOf, withSite, withThrough } from '../src/main/site-hosts.ts'
 import { linkName } from '../src/main/task-links.ts'
+import { linkOut } from '../src/main/link-facts.ts'
 
 test('a typed site becomes its host', () => {
   assert.equal(hostOf('https://www.YouTube.com/watch?v=1'), 'youtube.com')
@@ -62,6 +63,9 @@ test('x.com is said as twitter.com wherever a site is named, and a lookalike is 
   // By its address too: a link's name, a page's site, a feed post's source.
   for (const [href, said] of [['https://x.com/i/bookmarks', 'twitter.com'], ['https://www.nature.com/articles/1', 'nature.com'], ['not an address', '']]) assert.equal(siteAt(href), said, href)
   assert.equal(linkName('https://x.com/visakanv/status/1'), 'twitter.com · visakanv/status/1')
+  // A link's card kept before the rule, as its site goes into the note's own "where" and so into Sources.
+  const old = { type: 'doc', content: [{ type: 'bookmark', attrs: { href: 'https://x.com/visakanv/status/1', site: 'X (formerly Twitter)' } }] }
+  assert.equal(linkOut(old).link?.site, 'Twitter')
 })
 
 // The owner, 7 Dec: a task that needs Twitter (studying their bookmarks) while Twitter is blocked. Its session lets its

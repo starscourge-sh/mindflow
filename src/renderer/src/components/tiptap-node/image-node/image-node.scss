@@ -9,9 +9,12 @@
     display: inline-block;
   }
 
+  // A turned picture's room for its corners, over and under it, and how far its foot is from where it will rest while
+  // it is in the hand (components/image/picture-turned.css). None for a straight one.
   > img:not([data-type="emoji"] img) {
-    margin: 1rem 0;
-    outline: 0.125rem solid transparent;
+    margin: calc(1rem + var(--mf-turn-room, 0px)) 0 calc(1rem + var(--mf-turn-room, 0px) + var(--mf-turn-under, 0px));
+    // Picked: the thin edge its handles stand on.
+    outline: 1.5px solid transparent;
     border-radius: var(--tt-radius-xs, 0.25rem);
   }
 

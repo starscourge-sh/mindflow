@@ -95,6 +95,7 @@ import { detent } from '@/lib/haptics'
 import { Hourglass as HourglassMark } from 'lucide-react'
 import { EASE, EASING, glideWay, shift, still } from '@/lib/motion'
 import { expectBack, opens } from '@/lib/room'
+import { useAsRead } from '@/lib/as-read'
 import { notes, privateMany, useOpenOver, type Day } from '@/lib/notes'
 import { ISLANDS, privateLine } from '@/lib/one-or-many'
 import { ProgressBar } from './progress-bar'
@@ -551,8 +552,8 @@ export function taskKeys(event: KeyboardEvent, task: Task, press: (task: Task) =
 // Only a row that will be gone once done leaves: today's three keep a done task in its slot, ticked, so a row there that
 // faded out came back a moment later as if it were brought back (the owner, 1 Dec). It fills and strikes, and stays.
 export const TICK_LEAVE_MS = 640
-/** `tickOff` finishes a task (its menu's “Mark it done”); `press` is its circle and E (`pressTask`). */
-export type TickOff = { ticking: (id: string) => boolean; tickOff: (task: Task) => void; press: (task: Task) => void }
+/** `tickOff` finishes a task (its menu's “Mark it done”); `press` is its circle and E (`pressTask`); `tickLot` is several at once, saved by `write` once all of them have left. */
+export type TickOff = { ticking: (id: string) => boolean; tickOff: (task: Task) => void; press: (task: Task) => void; tickLot: (tasks: Task[], write: () => Promise<unknown>) => void }
 export function useTickOff(ms: number, listed: Task[]): TickOff {
   const tasks = useEvery(listed)
   const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set())
@@ -564,26 +565,31 @@ export function useTickOff(ms: number, listed: Task[]): TickOff {
   }
   const latest = useRef(tasks)
   latest.current = tasks
-  const settle = (): void => {
-    for (const [id, due] of saved.current) if (!latest.current.some((task) => task.id === id && task.status === 'open' && task.dueAt === due)) drop(id)
-  }
+  /** The ones saved that the list says are done with: gone from it, done, or moved on to their next day. */
+  const through = (): string[] => [...saved.current].filter(([id, due]) => !latest.current.some((task) => task.id === id && task.status === 'open' && task.dueAt === due)).map(([id]) => id)
+  // Let go of in the very draw that has the list without them: let go of after it, every tick had the whole list drawn
+  // a second time straight after the first, as the rows under the one that left were still closing up (23 Dec).
+  const over = ids.size ? through().filter((id) => ids.has(id)) : []
+  if (over.length) setIds(new Set([...ids].filter((id) => !over.includes(id))))
+  const settle = (): void => drop(...through())
   useEffect(settle, [tasks]) // eslint-disable-line react-hooks/exhaustive-deps
-  const tickOff = (task: Task): void => {
-    if (ids.has(task.id)) return
+  const tickLot = (lot: Task[], write: () => Promise<unknown>): void => {
+    if (lot.every((task) => ids.has(task.id))) return
     chime('done')
     // Its open subtasks here are ticked with it in the same stroke (main's `finish` does them with it); a routine's wait for its next time.
-    const going = [task, ...(task.recurrence ? [] : latest.current.filter((one) => one.stepOf === task.id && one.status === 'open'))]
+    const going = lot.flatMap((task) => [task, ...(task.recurrence ? [] : latest.current.filter((one) => one.stepOf === task.id && one.status === 'open'))])
     setIds((now) => new Set([...now, ...going.map((one) => one.id)]))
     // Saved once the row's leaving motion (main.css .mf-tick-leave) has played out: read back sooner, the row was cut
     // off mid-motion, still ticked, then gone (the owner, 30 Nov). With Motion off it goes at once.
     // The read may have come back before the save's answer: settled at once then.
-    soon(() => void completeTask(task, true).then(() => (going.forEach((one) => saved.current.set(one.id, one.dueAt)), settle()), (error) => {
+    soon(() => void write().then(() => (going.forEach((one) => saved.current.set(one.id, one.dueAt)), settle()), (error) => {
       // Not saved: the line comes off again, and the app says why, as it does of anything that fails.
       drop(...going.map((one) => one.id))
       throw error
     }), still() ? 0 : Math.max(ms, TICK_LEAVE_MS))
   }
-  return { ticking: (id) => ids.has(id), tickOff, press: (task) => pressTask(task, tickOff) }
+  const tickOff = (task: Task): void => tickLot([task], () => completeTask(task, true))
+  return { ticking: (id) => ids.has(id), tickOff, press: (task) => pressTask(task, tickOff), tickLot }
 }
 
 /**
@@ -1329,18 +1335,20 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // own order on that drop re-sorted it by the old places first, so the task stood back where it was picked up until
   // the save came back, then jumped (17 Nov 18; 58). Let go of once the tasks read back hold them, or once any read
   // after the save has come; a save that fails puts the rows back, and says why.
-  const [placing, setPlacing] = useState<{ at: Map<string, Partial<Task>>; saved: boolean } | null>(null)
-  useEffect(() => {
-    if (placing && (placing.saved || [...placing.at].every(([id, patch]) => { const task = real.find((one) => one.id === id); return !!task && Object.entries(patch).every(([key, value]) => task[key as keyof Task] === value) }))) setPlacing(null)
-  }, [real]) // eslint-disable-line react-hooks/exhaustive-deps
-  const placed = useMemo(() => (placing ? real.map((task) => (placing.at.has(task.id) ? { ...task, ...placing.at.get(task.id) } : task)) : real), [real, placing])
+  const [placing, setPlacing] = useState<Map<string, Partial<Task>> | null>(null)
+  /** The ones whose save has answered. Not a state: told as one, the whole list was drawn once more only to know it. */
+  const placesSaved = useRef<Map<string, Partial<Task>> | null>(null)
+  useAsRead(real, placing, (at) => {
+    if (placesSaved.current === at || [...at].every(([id, patch]) => { const task = real.find((one) => one.id === id); return !!task && Object.entries(patch).every(([key, value]) => task[key as keyof Task] === value) })) setPlacing(null)
+  })
+  const placed = useMemo(() => (placing ? real.map((task) => (placing.has(task.id) ? { ...task, ...placing.get(task.id) } : task)) : real), [real, placing])
   const tasks = example ? examples : placed
   // Opened from elsewhere with its words already read: on them from the first frame.
   const [open, setOpen] = useState<TaskFull | null>(() => (focus ? readNow<TaskFull>('task', focus) ?? null : null))
   const [draft, setDraft] = useState('')
   const kept = useKept()
   const [typed, setTyped] = useState('')
-  const { ticking: leaving, tickOff } = useTickOff(280, real)
+  const { ticking: leaving, tickOff, tickLot } = useTickOff(280, real)
   // The row a thought is being written under, without opening the task.
   const [glossing, setGlossing] = useState<string | null>(null)
   // Folds turned by hand, the same on every list (lib/tasks.ts useKidFolds). A task left alone starts folded, its subtasks
@@ -1787,7 +1795,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Split, only the pane in front answers keys.
   const here = useHere()
   // x, ⇧-click and ⌘A pick several, to do, move or close together.
-  const several = useTaskPick(example || matrixed ? [] : shown, cursor, { here, off: example || matrixed, project })
+  const several = useTaskPick(example || matrixed ? [] : shown, cursor, { here, off: example || matrixed, project, tickLot })
   // Picked tasks one under another are one run (lib/picked-run.ts): a heading between them ends it.
   const pickedIds = new Set(several.chosen)
   const runOfTask = (task: Task): ReturnType<typeof runAt> => runAt(rows, rows.indexOf(task), (row) => !!row && 'id' in row && pickedIds.has(row.id))
@@ -2060,10 +2068,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const numbers = orderNumbers(order, new Map(placed.map((one) => [one.id, one.sortOrder])))
     const at = new Map<string, Partial<Task>>([...numbers].map(([one, sortOrder]) => [one, { sortOrder }]))
     if (also) at.set(also.id, { ...at.get(also.id), ...also.patch })
-    setPlacing({ at, saved: false })
+    setPlacing(at)
     const ordered = numbers.size ? haligtree.saveTasks([...numbers].map(([one, sortOrder]) => ({ id: one, patch: { sortOrder } }))) : Promise.resolve()
     const saving = also ? Promise.all([ordered, also.save]) : ordered
-    void saving.then(() => setPlacing((now) => (now?.at === at ? { at, saved: true } : now)), (error: unknown) => (setPlacing((now) => (now?.at === at ? null : now)), refuse(`Not moved: ${whyFailed(error)}.`, 'error')))
+    void saving.then(() => void (placesSaved.current = at), (error: unknown) => (setPlacing((now) => (now === at ? null : now)), refuse(`Not moved: ${whyFailed(error)}.`, 'error')))
     return saving
   }
   /** Put in today's three, a task is today's: one with no day, or another day, moves to today, and one in Maybe comes back. Gives what puts it back, for the one Undo. */

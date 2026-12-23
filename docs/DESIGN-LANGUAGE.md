@@ -179,6 +179,21 @@ screen in the app, use its parts, and add the new part here in the same change.
 - `toast(text, undo?, tone?)`, the one notice, with Undo. A tone is `success`, `info`, `warning` or `error`; the colour means that
   kind of event and no other (a plain fact is never a green success). Undo for a notice stays available on ⌘Z after it
   goes. `news` is the quiet form. A failed save says "Not saved: …" with the real cause (`whyFailed`, `refuse`).
+- Its look is `.mf-notice` (`main.css`), which the lines beside it wear too (a recording left, words not saved yet): 42px
+  tall on one line, 13px corners, the popover's colour with the page's grain, a 1px edge at 11% ink, words at 0.8125rem
+  and 500. Its buttons are `.mf-notice-act`: 32px tall, 9px corners, 9% ink (15% under the pointer), 5px in from the
+  end, the key in quiet ink after the word. Plain news has no mark; a warning and an error have theirs.
+
+### Bar over a page (`Toolbar variant="floating"`, `components/tiptap-ui-primitive/toolbar/toolbar.scss`)
+- Every bar that floats over a page: a picture's, picked words', a table's, a film's, a file's, a reader's. The notice's
+  own material, 42px tall, 15px corners. Buttons 34px with 11px corners, 2px apart, words and 17px icons in one quiet ink
+  (`--mf-muted-strong`); under the pointer full ink on 8% ink; lit, the accent's words on 17% of the accent.
+  A divider is 1px by 18px. The tip names the button, its key in the one keycap (`Kbd`).
+
+### Handles on a picture or a sticker (`components/image/picture-hands.ts`, `picture-hands.css`)
+- One part for both. A 9px square at each corner sizes, a 4 by 18px bar on each side pulls through to mirror, and the
+  34px just outside a corner turns. A thin 1.5px edge of the accent on the picture's own shape; a sticker, which has a
+  shape of its own, has none. All of it hides while the thing is in the hand.
 
 ### Questions and confirmations (`ask`, `askSure`, `renameHere`, `ui.tsx:1399`, `1620`, `1568`)
 - Never a browser `confirm` or `prompt`. `askSure(question, detail, yes, { danger, at })` for a delete or a replace (a

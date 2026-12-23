@@ -2,7 +2,8 @@ import { Children, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { MENU_LINE } from '@/lib/float'
 import { Cabinet } from '@/components/ui/icons'
-import { CABINET, menuRule } from './menu-icon-rules'
+import { TapedPrint } from '@/components/ui/taped-print'
+import { CABINET, menuRule, TAPED } from './menu-icon-rules'
 
 /**
  * A line with no drawing of its own keeps the icons' column clear, its words in line with its neighbours': a bare dot
@@ -14,7 +15,7 @@ const Blank = ((props: { className?: string }) => <span aria-hidden data-menu-ic
 /** The drawing for a menu line's words (menu-icon-rules.ts), or a blank of an icon's size for words no rule knows yet. */
 export function menuIcon(label: string): LucideIcon {
   const rule = menuRule(label)
-  return rule === CABINET ? Cabinet : (rule ?? Blank)
+  return rule === CABINET ? Cabinet : rule === TAPED ? TapedPrint : (rule ?? Blank)
 }
 
 /**

@@ -294,7 +294,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
               </div>
             </Example>
           ) : tab === 'read' ? <TagStream key={chosen} tag={chosen} color={current?.color} onOpen={onOpen} onTag={setChosen} onStudy={(how) => how === 'review' ? onOpen('study', chosen) : how === 'blurt' ? (setPractising(null), setBlurting(chosen)) : (setBlurting(null), setPractising(chosen))} /> : (<>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-5 py-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-5 pb-3">
             {/* A colour, and whether writing this tag makes a task, the way
                 #bug does. Labels, not kinds: a colour and one behaviour. */}
             <span className="flex items-center gap-0.5">

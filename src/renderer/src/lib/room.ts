@@ -23,6 +23,7 @@
  * Animations only: no style or node of the list's is written, so React, the
  * virtual list and the drag helper never see it.
  */
+import { faceOf } from './face-of'
 import { EASE, still } from './motion'
 import { scrollerOf } from './note-place'
 import { ROWS_MOVING } from './row-folds'
@@ -491,6 +492,11 @@ function rowsNamed(ids: Set<string>): HTMLElement[] {
 }
 /** Whether the list a row is in keeps what becomes `becomes` (its `data-keeps`: the states it still shows, as Everything keeps what is dealt with). */
 const keeps = (row: HTMLElement, becomes?: string): boolean => !!becomes && !!row.closest<HTMLElement>('[data-keeps]')?.dataset.keeps?.split(' ').includes(becomes)
+/** The gap a list sets after a row's place, closed and opened with it: left out, the rows under it stepped by it as the row went. */
+const gapOf = (unit: HTMLElement): number => {
+  const box = unit.parentElement && getComputedStyle(unit.parentElement)
+  return box && /flex|grid/.test(box.display) && unit.parentElement!.childElementCount > 1 ? parseFloat(box.rowGap) || 0 : 0
+}
 /** The long list's own box round a row's place, told its whole height while it moves. */
 const markOf = (unit: HTMLElement): HTMLElement | null => unit.closest<HTMLElement>('[data-index]') ?? unit.querySelector<HTMLElement>('[data-index]')
 const rowOfUnit = (unit: HTMLElement): string | undefined => (unit.dataset.id ? unit.dataset.id : unit.querySelector<HTMLElement>('[data-id]')?.dataset.id)
@@ -516,7 +522,7 @@ export function leaveRows(ids: string[], becomes?: string): Leaving {
   const found = new Set(rows.map((row) => row.dataset.subtaskOf && !ids.includes(row.dataset.id ?? '') ? row.dataset.subtaskOf : row.dataset.id))
   const going = rows.filter((row) => !keeps(row, becomes))
   // Read first, every place, then written: the page is laid out once.
-  type Fold = { id: string; unit: HTMLElement; mark: HTMLElement | null; tall: number; own: number; pad: string; run?: Animation }
+  type Fold = { id: string; unit: HTMLElement; mark: HTMLElement | null; tall: number; own: number; pad: string; gap: number; run?: Animation }
   type Fade = { id: string; unit: HTMLElement; run?: Animation }
   type Slide = { id: string; unit: HTMLElement; to: DOMRect; dx: number; dy: number; run?: Animation }
   type Group = { tiles: HTMLElement[]; fades: Fade[]; slides: Slide[] }
@@ -536,7 +542,7 @@ export function leaveRows(ids: string[], becomes?: string): Leaving {
       continue
     }
     const mark = markOf(unit)
-    folds.push({ id: row.dataset.id!, unit, mark, tall: (mark ?? unit).offsetHeight, own: unit.offsetHeight, pad: getComputedStyle(unit).paddingBottom })
+    folds.push({ id: row.dataset.id!, unit, mark, tall: (mark ?? unit).offsetHeight, own: unit.offsetHeight, pad: getComputedStyle(unit).paddingBottom, gap: gapOf(unit) })
   }
   // One inside another that folds (a subtask's place in its task's) folds with it.
   const outer = folds.filter((one) => !folds.some((other) => other !== one && other.unit.contains(one.unit)))
@@ -556,7 +562,7 @@ export function leaveRows(ids: string[], becomes?: string): Leaving {
     if (one.mark) one.mark.dataset[FOLDING] = String(one.tall)
     one.unit.style.overflow = 'clip'
     // Faded by the time it is half shut, so no squeezed words show through its last sliver.
-    one.run = one.unit.animate([{ height: `${one.own}px`, paddingBottom: one.pad, opacity: 1 }, { opacity: 0, offset: 0.5 }, { height: '0px', paddingBottom: '0px', opacity: 0 }], timing)
+    one.run = one.unit.animate([{ height: `${one.own}px`, paddingBottom: one.pad, opacity: 1 }, { opacity: 0, offset: 0.5 }, { height: '0px', paddingBottom: '0px', opacity: 0, ...(one.gap && { marginBottom: `${-one.gap}px` }) }], timing)
   }
   for (const group of groups.values()) {
     for (const one of group.fades) one.run = one.unit.animate([{ opacity: 1, scale: '1' }, { opacity: 0, scale: '0.94' }], timing)
@@ -657,7 +663,7 @@ export function expectBack(ids: string[]): void {
     }
     if (!back.length) return
     // Read first, every place, then written: the page is laid out once.
-    const opening: { unit: HTMLElement; mark: HTMLElement | null; tall: number; own: number; pad: string }[] = []
+    const opening: { unit: HTMLElement; mark: HTMLElement | null; tall: number; own: number; pad: string; gap: number }[] = []
     const fading: HTMLElement[] = []
     const making: { unit: HTMLElement; dx: number; dy: number }[] = []
     for (const row of back) {
@@ -666,7 +672,7 @@ export function expectBack(ids: string[]): void {
       const tiles = tilesOf(unit)
       if (!tiles) {
         const mark = markOf(unit)
-        opening.push({ unit, mark, tall: (mark ?? unit).offsetHeight, own: unit.offsetHeight, pad: getComputedStyle(unit).paddingBottom })
+        opening.push({ unit, mark, tall: (mark ?? unit).offsetHeight, own: unit.offsetHeight, pad: getComputedStyle(unit).paddingBottom, gap: gapOf(unit) })
         continue
       }
       fading.push(unit)
@@ -678,10 +684,10 @@ export function expectBack(ids: string[]): void {
         if (Math.abs(was.left - now.left) > 0.5 || Math.abs(was.top - now.top) > 0.5) making.push({ unit: tile, dx: was.left - now.left, dy: was.top - now.top })
       }
     }
-    for (const { unit, mark, tall, own, pad } of opening) {
+    for (const { unit, mark, tall, own, pad, gap } of opening) {
       if (mark) mark.dataset[FOLDING] = String(tall)
       unit.style.overflow = 'clip'
-      const run = unit.animate([{ height: '0px', paddingBottom: '0px', opacity: 0 }, { opacity: 0, offset: 0.3 }, { height: `${own}px`, paddingBottom: pad, opacity: 1 }], { duration: ROOM_MS, easing: ROOM_EASE })
+      const run = unit.animate([{ height: '0px', paddingBottom: '0px', opacity: 0, ...(gap && { marginBottom: `${-gap}px` }) }, { opacity: 0, offset: 0.3 }, { height: `${own}px`, paddingBottom: pad, opacity: 1 }], { duration: ROOM_MS, easing: ROOM_EASE })
       const free = (): void => void (unit.style.removeProperty('overflow'), mark && delete mark.dataset[FOLDING])
       void run.finished.then(free, free)
       ending(run)
@@ -745,7 +751,7 @@ function copyOf(row: HTMLElement): HTMLElement {
   for (const one of [copy, ...copy.querySelectorAll<HTMLElement>('*')])
     for (const name of [...one.getAttributeNames()]) if (name === 'id' || name.startsWith('data-') || name.startsWith('aria-')) one.removeAttribute(name)
   const style = getComputedStyle(row)
-  Object.assign(copy.style, { color: style.color, font: style.font, letterSpacing: style.letterSpacing, margin: '0', transform: 'none', translate: 'none', transition: 'none' })
+  Object.assign(copy.style, { color: style.color, font: faceOf(row), letterSpacing: style.letterSpacing, margin: '0', transform: 'none', translate: 'none', transition: 'none' })
   copy.setAttribute('data-crumple', '')
   copy.setAttribute('aria-hidden', 'true')
   copy.inert = true

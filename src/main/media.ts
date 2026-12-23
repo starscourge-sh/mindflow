@@ -232,10 +232,23 @@ const TIMED = /^\[(?:\d{1,2}:)?\d{1,2}:[0-5]\d\]/
 
 /**
  * Files' search index: each file's words in lower case (its name, its note, the words around it, the words the
- * Mac read in a picture, a recording's transcript), built as the list is, so a search is one pass over it in
- * memory, never a reading of any picture.
+ * Mac read in a picture, a recording's transcript), so a search is one pass over it in memory, never a reading of any
+ * picture. Made when a search first asks for it, from the list as it was last read: made with the list, it was put
+ * together again after every save for a search nobody had typed (25 ms of main on a book of 4,300 pictures).
  */
-let findIndex = new Map<string, string>()
+let findIndex: { of: Media[]; words: Map<string, string> } | null = null
+const indexed = (): Map<string, string> => {
+  if (!media) allMedia()
+  const { all, transcripts } = media!
+  if (findIndex?.of !== all) findIndex = { of: all, words: new Map(all.map((one) => {
+    const key = keyOf(one)
+    const seen = isPicture(one) ? wordsOfPicture(one.src).split(IN_PICTURE).join('') : ''
+    return [key, `${one.title} ${one.name} ${one.near} ${one.uses.map((use) => use.title).join(' ')} ${seen} ${transcripts.get(key) ?? ''}`.toLowerCase()]
+  })) }
+  return findIndex.words
+}
+const keyOf = (one: Media): string => `${one.deck ? 'deck:' : ''}${one.src}`
+const isPicture = (one: Media): boolean => !one.deck && (one.kind === 'picture' || one.kind === 'gif')
 /** Each recording's length, read once from its `.peaks` (the store names files by their bytes, so it never goes stale). */
 const lengths = new Map<string, number | null>()
 const lengthOf = (src: string): number | null => {
@@ -262,8 +275,10 @@ const OPENED = 'create table if not exists media_opened (src text primary key, a
 /** Each video's length once read, and where it was left and when ('' until it is first played). */
 const PLACES = "create table if not exists media_place (src text primary key, seconds real not null, at real not null default 0, played_at text not null default '')"
 
-/** Each note's media, worked out again only when its body changes: a big book is read once, then only what moved. */
-const read = new Map<string, { body: string; found: Found[] }>()
+/** What holds a file: a note, a goal, a shared deck's question or a Journal day, and the files in its words. */
+type Holder = { type: string; id: string; title: string; private: number; at: string; deck?: number; archived?: number; found: Found[] }
+/** Every one of them, kept from read to read, and the book they are of: a big book is read once, then only what was written to. */
+let holders: { db: DatabaseSync; rows: Map<string, Holder> } | null = null
 
 export function registerMedia(): void {
   // A note saved: once the saving settles, what it took in or let go of is written down, so a picture pasted and
@@ -340,9 +355,8 @@ export function registerMedia(): void {
   ipcMain.handle('haligtree:media:find', (_event, query: unknown) => {
     const words = String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 16)
     if (!words.length) return []
-    if (!findIndex.size) allMedia()
     const out: string[] = []
-    for (const [key, text] of findIndex) if (words.every((word) => text.includes(word))) out.push(key)
+    for (const [key, text] of indexed()) if (words.every((word) => text.includes(word))) out.push(key)
     return out
   })
   // A file opened as itself (a picture looked at, a book read, a recording played), for Files' "Last opened".
@@ -494,7 +508,6 @@ export function mediaPeek(src: string): { type: string; id: string; title: strin
   return { type: 'media', id: src, title: named(db, src, one.name), kind: kind ?? 'file', body: { type: 'doc', content: [block] }, private: false, madeAt: one.at, binnedAt: one.binned, attribution: null, tags: [] }
 }
 
-/** Every file in the book, one tile each: what notes hold, then what was added with no note, newest first. */
 /**
  * What allMedia reads, counted as it is written to: notes' words, names and places, the days' pages, pictures' words and
  * Files' own records. A grade, a reminder or a setting moves the book's stamp but none of these: keyed on the book's
@@ -502,10 +515,12 @@ export function mediaPeek(src: string): { type: string; id: string; title: strin
  * book of notes), 500 times in a day's reviews, for an answer that could not have changed. Kept by temp triggers of the
  * book's own connection; a table not made yet is looked for again on the next ask.
  */
-const MEDIA_WRITES: [string, string][] = [
-  ['captures', ''], ['day_pages', ''], ['picture_words', ''],
-  ['nuggets', ' of tier, title, body, prompt, private, created_at, archived_at, binned_at, superseded_by'],
-  ['media_added', ''], ['media_how', ''], ['media_how_since', ''], ['media_opened', ''], ['media_place', ''], ['media_smaller', '']
+const IN_STORE = "like '%://assets/%'"
+const MEDIA_WRITES: { table: string; columns?: string; /** A table whose own rows hold files: what each is called by, and the words that can. A write to one that holds none, before or after, is no news here. */ holds?: { id: string; words: string[] } }[] = [
+  { table: 'captures', holds: { id: 'id', words: ['body'] } },
+  { table: 'day_pages', holds: { id: 'day', words: ['body'] } },
+  { table: 'nuggets', columns: ' of tier, title, body, prompt, fields, private, created_at, archived_at, binned_at, superseded_by', holds: { id: 'id', words: ['body', 'prompt', 'fields'] } },
+  ...['picture_words', 'media_added', 'media_how', 'media_how_since', 'media_opened', 'media_place', 'media_smaller'].map((table) => ({ table }))
 ]
 type MediaStamp = { db: DatabaseSync; n: number }
 const watched = new WeakMap<DatabaseSync, Set<string>>()
@@ -513,15 +528,19 @@ function mediaStamp(): MediaStamp {
   const db = database()
   let done = watched.get(db)
   if (!done) {
-    db.exec('create temp table if not exists media_stamp (n integer not null); insert into media_stamp select 0 where not exists (select 1 from media_stamp)')
+    // `media_written`: which of them were written to since the last read, so only those are read again.
+    db.exec('create temp table if not exists media_stamp (n integer not null); insert into media_stamp select 0 where not exists (select 1 from media_stamp); create temp table if not exists media_written (of text not null, id text not null)')
     watched.set(db, (done = new Set()))
   }
   if (done.size < MEDIA_WRITES.length) {
     const tables = new Set((db.prepare("select name from sqlite_master where type = 'table'").all() as { name: string }[]).map((row) => row.name))
-    for (const [table, columns] of MEDIA_WRITES) {
+    for (const { table, columns = '', holds } of MEDIA_WRITES) {
       if (done.has(table) || !tables.has(table)) continue
-      for (const op of ['insert', 'delete', `update${columns}`])
-        db.exec(`create temp trigger if not exists media_stamp_${table}_${op.split(' ')[0]} after ${op} on main.${table} begin update media_stamp set n = n + 1; end`)
+      for (const [op, sides] of [['insert', ['new']], ['delete', ['old']], ['update', ['old', 'new']]] as const) {
+        const held = holds && sides.flatMap((side) => holds.words.map((words) => `${side}.${words} ${IN_STORE}`)).join(' or ')
+        db.exec(`create temp trigger if not exists media_stamp_${table}_${op} after ${op}${op === 'update' ? columns : ''} on main.${table}${held ? ` when ${held}` : ''} begin
+          ${holds ? `insert into media_written values ('${table}', ${sides.at(-1)}.${holds.id});` : ''} update media_stamp set n = n + 1; end`)
+      }
       done.add(table)
       // Made since the last ask: what it holds may be new.
       db.exec('update media_stamp set n = n + 1')
@@ -535,25 +554,50 @@ const sameStamp = (kept: MediaStamp | null | undefined): boolean => {
   return kept.db === now.db && kept.n === now.n
 }
 
+/**
+ * What holds files, each read as one kind of thing. Only words that point into the store are read at all.
+ * Notes in the Bin are read too, as put away: after "Start fresh" the owner's Files still said 355 files and Unlinked
+ * 293, 286 of them pictures from notes in the Bin (the owner, 18 Dec: "ive just started afresh...?"). A note in the Bin
+ * still holds its pictures, and brings them back with it; until it is deleted for good they are not "unlinked".
+ */
+const HOLDERS: { type: string; table: string; id: string; read: string }[] = [
+  // Gems and questions are notes (kept-things.ts); of the rest of nuggets only goals and shared decks hold pictures of their own.
+  { type: 'capture', table: 'captures', id: 'id', read: `select 'capture' as type, id, ${LABEL} as title, body, private, captured_at as at, (archived_at is not null or status = 'discarded') as archived from captures where body ${IN_STORE}` },
+  { type: 'goal', table: 'nuggets', id: 'id', read: `select tier as type, id, gem_name(title, body) as title, body, private, created_at as at, (archived_at is not null or binned_at is not null) as archived from nuggets where tier = 'goal' and body ${IN_STORE}` },
+  // A shared deck's pictures sit on its questions: read from the question and the answer together, and marked as the deck's.
+  // A picture chosen for a card's face ("Choose picture…") is held by that card. One reading for both, as a card is one row here.
+  { type: 'card', table: 'nuggets', id: 'id', read: `select 'card' as type, id, gem_name(title, body) as title, json_quote(iif(tier = 'deck', coalesce(prompt, '') || char(10) || coalesce(json_extract(body, '$'), ''), '') || coalesce(char(10) || '![](' || json_extract(fields, '$.art') || ')', '')) as body, private, created_at as at, tier = 'deck' as deck from nuggets where binned_at is null and (tier = 'deck' and (prompt ${IN_STORE} or body ${IN_STORE}) or fields like '%"art":"haligtree:%')` },
+  { type: 'day', table: 'day_pages', id: 'day', read: `select 'day' as type, day as id, day as title, body, 0 as private, day as at from day_pages where body ${IN_STORE}` }
+]
+/**
+ * Everything that holds a file, as it is now. The first ask of a book reads them all; after it, only the ones written to
+ * since (`media_written`). Every body was read again after each save, a note binned or a thought sent, whether or not it
+ * held a file: 60 ms of main on a book of 1,091 notes and 230 to 450 on one with 4,300 pictures, which every window
+ * waits for, 1.2 s after the words were typed (23 Dec).
+ */
+function holding(db: DatabaseSync): Holder[] {
+  const whole = holders?.db !== db
+  const rows = whole ? new Map<string, Holder>() : holders!.rows
+  for (const { type, table, id, read } of HOLDERS) {
+    const written = whole ? [] : (db.prepare('select distinct id from media_written where of = ?').all(table) as { id: string }[]).map((one) => one.id)
+    if (!whole && !written.length) continue
+    const now = db.prepare(whole ? read : `${read} and ${id} in (select value from json_each(?))`).all(...(whole ? [] : [JSON.stringify(written)])) as (Omit<Holder, 'found'> & { body: string })[]
+    const still = new Set(now.map((row) => row.id))
+    for (const one of written) if (!still.has(one)) rows.delete(`${type}:${one}`)
+    for (const { body, ...row } of now) rows.set(`${type}:${row.id}`, { ...row, found: mediaIn(body) })
+  }
+  db.exec('delete from media_written')
+  holders = { db, rows }
+  return [...rows.values()]
+}
+
+/** Every file in the book, one tile each: what notes hold, then what was added with no note, newest first. */
 export function allMedia(): Media[] {
-  // Nothing it reads written since the last read: the same answer (Files, the Calendar and Home each ask as they open; a big book's read is 400 ms of main).
-  if (media && sameStamp(media.at)) return [...media.all]
-  const db = database()
-  // Only bodies that point into the store are read at all.
-  const HOLDS = "body like '%://assets/%'"
-  // Notes in the Bin are read too, as put away: after "Start fresh" the owner's Files still said 355 files and Unlinked
-  // 293, 286 of them pictures from notes in the Bin (the owner, 18 Dec: "ive just started afresh...?"). A note in the Bin
-  // still holds its pictures, and brings them back with it; until it is deleted for good they are not "unlinked".
-  const rows = [
-    // Gems and questions are notes (kept-things.ts); of the rest of nuggets only goals and shared decks hold pictures of their own.
-    ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, body, private, captured_at as at, (archived_at is not null or status = 'discarded') as archived from captures where ${HOLDS}`).all(),
-    ...db.prepare(`select tier as type, id, gem_name(title, body) as title, body, private, created_at as at, (archived_at is not null or binned_at is not null) as archived from nuggets where tier = 'goal' and ${HOLDS}`).all(),
-    // A shared deck's pictures sit on its questions: read from the question and the answer together, and marked as the deck's.
-    ...db.prepare(`select 'card' as type, id, gem_name(title, body) as title, json_quote(coalesce(prompt, '') || char(10) || coalesce(json_extract(body, '$'), '')) as body, private, created_at as at, 1 as deck from nuggets where binned_at is null and tier = 'deck' and (prompt like '%://assets/%' or ${HOLDS})`).all(),
-    // A picture chosen for a card's face ("Choose picture…") is held by that card.
-    ...db.prepare(`select 'card' as type, id, gem_name(title, body) as title, json_quote('![](' || json_extract(fields, '$.art') || ')') as body, private, created_at as at from nuggets where binned_at is null and tier != 'deck' and fields like '%"art":"haligtree:%'`).all(),
-    ...db.prepare(`select 'day' as type, day as id, day as title, body, 0 as private, day as at from day_pages where ${HOLDS}`).all()
-  ] as { type: string; id: string; title: string; body: string; private: number; at: string; deck?: number; archived?: number }[]
+  // Nothing it reads written since the last read: the same answer (Files, the Calendar and Home each ask as they open).
+  const now = mediaStamp()
+  if (media && media.at.db === now.db && media.at.n === now.n) return [...media.all]
+  const db = now.db
+  const rows = holding(db)
   // Notes put away in the Archive or the Bin: their files still count as used (never let go, never cleared as unused), but
   // Files lists them no more, and a click on one never opens an empty page (the owner, 29 Nov, item 235).
   const archived = new Set(rows.filter((row) => row.archived).map((row) => `${row.type}:${row.id}`))
@@ -561,16 +605,11 @@ export function allMedia(): Media[] {
   const dated = new Map(rows.map((row) => [`${row.type}:${row.id}`, row.at]))
   const addedAt = new Map<string, string>()
   const tiles = new Map<string, Media>()
-  const live = new Set<string>()
   const transcripts = new Map<string, string>()
   // Newest note first, so a file's tile speaks for the newest note holding it.
   for (const row of rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))) {
-    const key = `${row.type}:${row.id}`
-    live.add(key)
-    let kept = read.get(key)
-    if (kept?.body !== row.body) read.set(key, (kept = { body: row.body, found: mediaIn(row.body) }))
     const title = row.type === 'day' ? dayName(row.id) : row.title
-    for (const { said, ...one } of kept.found) {
+    for (const { said, ...one } of row.found) {
       const tile = `${row.deck ? 'deck:' : ''}${one.src}`
       if (said) transcripts.set(tile, transcripts.has(tile) ? `${transcripts.get(tile)}\n${said}` : said)
       const use = { type: row.type, id: row.id, title, private: !!row.private }
@@ -584,7 +623,6 @@ export function allMedia(): Media[] {
       } else tiles.set(tile, { ...one, type: row.type, id: row.id, title, private: !!row.private, at: row.at, ...(row.deck ? { deck: true } : {}), uses: [use], added: false, gone: false, how: 'attachment' })
     }
   }
-  for (const key of read.keys()) if (!live.has(key)) read.delete(key)
   const hows = settle(db, tiles)
   for (const row of addedRows(db)) {
     addedAt.set(row.src, row.at)
@@ -628,7 +666,6 @@ export function allMedia(): Media[] {
   const opened = new Map((db.prepare('select src, at from media_opened').all() as { src: string; at: string }[]).map((one) => [one.src, one.at]))
   db.exec(PLACES)
   const places = new Map((db.prepare('select src, seconds, at, played_at from media_place').all() as { src: string; seconds: number; at: number; played_at: string }[]).map((one) => [one.src, one]))
-  const index = new Map<string, string>()
   for (const one of all) {
     one.gone = !existsSync(join(store, one.src.slice(one.src.lastIndexOf('/') + 1)))
     const at = opened.get(one.src)
@@ -644,19 +681,16 @@ export function allMedia(): Media[] {
       const seconds = lengthOf(one.src)
       if (seconds) one.seconds = seconds
     }
-    const key = `${one.deck ? 'deck:' : ''}${one.src}`
-    // A picture's words as the Mac read them (none read yet: asked for in the background, as search asks).
-    const seen = !one.deck && (one.kind === 'picture' || one.kind === 'gif') ? wordsOfPicture(one.src).split(IN_PICTURE).join('') : ''
-    index.set(key, `${one.title} ${one.name} ${one.near} ${one.uses.map((use) => use.title).join(' ')} ${seen} ${transcripts.get(key) ?? ''}`.toLowerCase())
+    // A picture the Mac has not read yet is asked for now, in the background, as search asks: its words are there to be found.
+    if (isPicture(one)) wordsOfPicture(one.src)
   }
-  findIndex = index
   // Said with the stamp after this read's own writes: until something it reads is written again, the answer stands.
   library = { at: mediaStamp(), srcs: all.filter((one) => one.how === 'library').map((one) => one.src) }
-  media = { at: library.at, all: all.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)) }
+  media = { at: library.at, all: all.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)), transcripts }
   return [...media.all]
 }
-/** The last answer of allMedia, with the stamp (mediaStamp) it holds for. */
-let media: { at: MediaStamp; all: Media[] } | null = null
+/** The last answer of allMedia, with the stamp (mediaStamp) it holds for, and the recordings' words for Files' search (`indexed`). */
+let media: { at: MediaStamp; all: Media[]; transcripts: Map<string, string> } | null = null
 
 /**
  * The library's files (added on purpose or kept in Files), as every window asks for them: on each right-click, and

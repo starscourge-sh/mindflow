@@ -1,5 +1,7 @@
-import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Children, cloneElement, createContext, Fragment, isValidElement, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { faceOf } from '@/lib/face-of'
 import { afterLayout } from '@/lib/after-layout'
+import { useAfterFirstPaint } from '@/lib/early-read'
 import { scrollerOf } from '@/lib/note-place'
 import { useToolKeys } from '@/lib/tool-keys'
 import { caretTakesEscape, layerOpen, menuShowing } from '@/lib/menu-keys'
@@ -15,7 +17,7 @@ import { BlurLayers, clearOfFoot, useClearOfFootHole } from './blur-edge'
 import { byKeys, EASE, glides, glideWay, hush, shift, speak, speakAfter, still } from '@/lib/motion'
 import { ROWS_MOVING } from '@/lib/row-folds'
 import { FOLDING, SHUTTING } from '@/lib/room'
-import { edgeProps } from '@/lib/edge'
+import { edgeProps, holdWidths } from '@/lib/edge'
 import { Arrow } from './marks'
 import { InHand } from './carry'
 import Lenis from 'lenis'
@@ -63,8 +65,6 @@ import { chooseBackupFolder } from '@/lib/backups'
 import { useSaveTrouble } from '@/lib/save-trouble'
 import { Beam, beam, startWorking } from './beam'
 import type { AnimatedIconHandle, AnimatedIconProps } from '@/components/ui/types'
-import CheckedIcon from '@/components/ui/checked-icon'
-import InfoCircleIcon from '@/components/ui/info-circle-icon'
 import TriangleAlertIcon from '@/components/ui/triangle-alert-icon'
 import { GHOST } from './ghost'
 import { Avatar, PersonMenu } from './avatar'
@@ -165,7 +165,11 @@ function useListWidth(): [string, React.JSX.Element] {
           return [LIST_LEAST, (page?.getBoundingClientRect().width ?? 0) * LIST_MOST]
         },
         home: () => 400,
-        onMove: keep
+        // The list alone widens under the hand, and the page beside it is laid out once, as it is let go: kept and drawn
+        // again on every move, the list, its rows and the note were all laid out each time (23 Dec).
+        onStart: (grip) => holdWidths(grip.closest('[data-pane-card]')?.querySelectorAll<HTMLElement>('.note-pane > *') ?? []),
+        onMove: (next, grip) => void (grip.parentElement!.style.width = `${next}px`),
+        onKeep: keep
       })}
       data-home={width === 400 || undefined}
       className="group/grip absolute inset-y-0 -right-1.5 z-20 w-3 cursor-col-resize outline-none"
@@ -1769,7 +1773,7 @@ function RenameHere(): React.JSX.Element | null {
         ? { left: box.left - 4, top: box.top + box.height / 2 - 14, width: Math.min(window.innerWidth - box.left - 8, Math.max(180, room.right - box.left)) }
         : { left: window.innerWidth / 2 - 170, top: Math.round(window.innerHeight * 0.18), width: 340 }
       chime('open')
-      setNow({ title, label, answer, place, font: words ? getComputedStyle(words).font : '' })
+      setNow({ title, label, answer, place, font: words ? faceOf(words) : '' })
     }
     window.addEventListener('haligtree:rename-here', on)
     return () => window.removeEventListener('haligtree:rename-here', on)
@@ -2480,23 +2484,18 @@ export function Toaster({ page }: {
       variants={{ gone: (next: boolean) => ({ opacity: 0, transform: shift(next ? 'translateY(0px)' : 'translateY(8px)'), transition: { duration: next ? 0.06 : 0.15, ease: [0.42, 0, 0.58, 1] as const } }) }}
       onPointerEnter={() => hold('pointer')}
       onPointerLeave={() => release('pointer')}
-      // An edge and a mark, with the buttons' corners: it has to be seen
-      // from the corner of the eye, on any theme.
-      className="pointer-events-auto mx-4 flex max-w-[min(36rem,calc(100%-2rem))] min-w-0 flex-wrap items-start gap-x-2 gap-y-1 rounded-md border border-border bg-popover py-1.5 pr-3.5 pl-2.5 text-sm font-medium shadow-(--mf-panel-shadow)"
+      // The bars' own material (main.css .mf-notice): it has to be seen from the corner of the eye, on any theme.
+      className="mf-notice pointer-events-auto mx-4 flex max-w-[min(36rem,calc(100%-2rem))] min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 font-medium"
     >
-      {/* The mark says what kind of news it is: a tick only for something done. It
-          moves once as it lands; an error's cross keeps still. */}
-      {/* On the words' first line, which may be one of three: everything in the row is one line tall, so a short notice
-          stands as it did and a long one keeps its mark at its start (design language, Lists and rows). */}
-      <span className="flex h-[1lh] shrink-0 items-center">
-        {shown.tone === 'error'
-          ? <CircleX className="size-4 shrink-0 text-[var(--tt-color-text-red)]" />
-          : shown.tone === 'warning'
-            ? <AliveIcon play icon={TriangleAlertIcon} size={16} className="text-[var(--tt-color-text-orange)]" />
-            : shown.tone === 'info'
-              ? <AliveIcon play icon={InfoCircleIcon} size={16} className="text-[var(--tt-color-text-blue)]" />
-              : <AliveIcon play icon={CheckedIcon} size={16} className="text-[var(--tt-color-text-green)]" />}
-      </span>
+      {/* Plain news is its words alone. Only what needs a second look has a mark, on the words' first line, which may be
+          one of three; a warning's moves once as it lands, an error's cross keeps still. */}
+      {(shown.tone === 'error' || shown.tone === 'warning') && (
+        <span className="-mr-1 flex h-[1lh] shrink-0 items-center self-start mt-[calc((1.875rem-1lh)/2)]">
+          {shown.tone === 'error'
+            ? <CircleX className="size-4 shrink-0 text-[var(--tt-color-text-red)]" />
+            : <AliveIcon play icon={TriangleAlertIcon} size={16} className="text-[var(--tt-color-text-orange)]" />}
+        </span>
+      )}
       {/* With a button beside it, the words keep room to be read: in a narrow place (the box's foot) the
           buttons go under them rather than squeezing them to a word a line, and a long one ends in an
           ellipsis on its third line, so what it says (where things went) is never cut to "Made ...". */}
@@ -2517,34 +2516,35 @@ export function Toaster({ page }: {
           </RowMenu>
         )
       })() : <span className={`${shown.text.length > 40 ? 'min-w-[min(13rem,100%)] flex-1' : 'min-w-0'} ${shown.undo || (shown.action && shown.tone !== 'error') ? 'line-clamp-3 text-pretty wrap-break-word' : 'text-pretty wrap-break-word'}`} title={shown.undo || shown.action ? shown.text : undefined}>{shown.text}</span>}
-      {shown.action && (
-        <button
-          type="button"
-          className="group/act shrink-0 font-medium whitespace-nowrap text-foreground"
-          onClick={() => {
-            putAway()
-            shown.action?.run()
-          }}
-        >
-          {/* The words underlined, not the key beside them. */}
-          <span className="underline decoration-muted-foreground/50 underline-offset-2 group-hover/act:decoration-foreground">{shown.action.label}</span> <kbd className="ml-0.5 font-sans text-key text-muted-foreground">{shown.action.key}</kbd>
-        </button>
-      )}
-      {shown.undo && (
-        <button
-          type="button"
-          className="shrink-0 font-medium whitespace-nowrap text-(--mf-accent-words) hover:underline"
-          onClick={() => {
-            chime('undo')
-            quietFor(UNDO_HUSH)
-            shown.undo?.()
-            undone()
-            void setShown(null)
-          }}
-        >
-          Undo <kbd className="ml-0.5 font-sans text-key text-muted-foreground">⌘Z</kbd>
-        </button>
-      )}
+      {(shown.action || shown.undo) && <span className="mf-notice-acts">
+        {shown.action && (
+          <button
+            type="button"
+            className="mf-notice-act"
+            onClick={() => {
+              putAway()
+              shown.action?.run()
+            }}
+          >
+            {shown.action.label} <kbd>{shown.action.key}</kbd>
+          </button>
+        )}
+        {shown.undo && (
+          <button
+            type="button"
+            className="mf-notice-act"
+            onClick={() => {
+              chime('undo')
+              quietFor(UNDO_HUSH)
+              shown.undo?.()
+              undone()
+              void setShown(null)
+            }}
+          >
+            Undo <kbd>⌘Z</kbd>
+          </button>
+        )}
+      </span>}
     </motion.div>}
     </AnimatePresence>
     {/* Last, at the lane's foot: a toast comes above it, so “Keep” and “Discard” never move under the hand. */}
@@ -3028,7 +3028,9 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
       // page") put the ↓ under the list of sections (the owner, 16 Dec: "not centered in the content").
       const own = box.getBoundingClientRect()
       const words = columnOf(box)
-      setPlace({ left: box.offsetLeft + (words.left - own.left), width: words.width, bottom: under + lift })
+      const next = { left: box.offsetLeft + (words.left - own.left), width: words.width, bottom: under + lift }
+      // The same place: nothing is drawn again (a list whose rows open or fold tells it on every frame).
+      setPlace((was) => (was.left === next.left && was.width === next.width && was.bottom === next.bottom ? was : next))
       // The box's own empty strip (main.css [data-more-room]) reaches up to the ↓ where it now stands.
       box.style.setProperty('--mf-pill-foot', `${lift}px`)
     }
@@ -3444,6 +3446,15 @@ const watchRect = (instance: Virtualizer<HTMLElement, Element>, cb: (rect: { wid
   return () => watch.disconnect()
 }
 
+/**
+ * One row of a long list, drawn again only as the list's owner is (its words, or `draw`, change): a scroll that brings a
+ * row in, or a row measured, draws that row and no other. Every row on show was worked out again for each, 17 to 26 ms
+ * of a frame through a fling of All tasks (23 Dec).
+ */
+const Drawn = memo(function Drawn({ draw, item, index }: { draw: (item: unknown, index: number) => ReactNode; item: unknown; index: number }): React.JSX.Element {
+  return <>{draw(item, index)}</>
+})
+
 /** How far apart a VirtualList's rows stand, by its `rowClass`: what a run of picked rows fills between them. */
 const ROW_GAPS: Record<string, string> = { 'pb-px': '1px', 'pb-0.5': '2px', 'pb-1': '4px' }
 export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShown, estimate = 48, sizeOf, className = '', rowClass = 'pb-0.5', children }: {
@@ -3533,6 +3544,9 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
     if (list.parentElement) watch.observe(list.parentElement)
     return () => watch.disconnect()
   }, [scroller, items.length])
+  // The first frame draws the rows on show; the ones kept ready past the fold come right after it, a few at a time. Drawn
+  // with them, a third of a page's opening frame went on rows nobody could see yet (Tasks: 130 to 200 ms, 23 Dec).
+  const firstDrawn = useAfterFirstPaint()
   const rows = useVirtualizer({
     count: items.length,
     getScrollElement: () => scroller,
@@ -3545,7 +3559,7 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
     // Its size told by the size watch alone, after each layout; never read at once as the list takes its scroller up.
     observeElementRect: watchRect,
     estimateSize: (index) => (sizeOf ? sizeOf(items[index]) : estimate),
-    overscan: items.length > LAZY ? 4 : 10,
+    overscan: !firstDrawn ? 1 : items.length > LAZY ? 4 : 10,
     scrollMargin: margin,
     // Keeping what is on screen still as rows above it change height is done at once, never eased: in a scroller
     // that eases its own scrolls (a note's), the correction glided, and the page drifted under the reader.
@@ -3754,7 +3768,7 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
           // through it was kept as a gap above the list while the heading was drawn and dropped once it scrolled out of
           // the rows drawn, so a list thrown down jumped 25px under the reader, and back on the way up (6 Dec).
           <div key={key} data-index={index} ref={rows.measureElement} className={`flow-root w-full ${rowClass}`}>
-            {children(items[index], index)}
+            <Drawn draw={children as (item: unknown, index: number) => ReactNode} item={items[index]} index={index} />
           </div>
         ))}
       </div>
@@ -4237,7 +4251,8 @@ export function Grows({ className, inner, children, ...rest }: { className?: str
       box.style.height = `${body.offsetHeight + edge}px`
       wide = body.offsetWidth
     }
-    fit()
+    // The watch reports as it starts, after the browser's own layout and before the frame is painted: measured here too,
+    // the whole page was laid out in the middle of being drawn, once for each such box on it (23 Dec).
     const sized = new ResizeObserver(fit)
     sized.observe(body)
     return () => sized.disconnect()

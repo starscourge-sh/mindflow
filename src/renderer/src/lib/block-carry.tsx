@@ -1193,6 +1193,16 @@ function land(view: EditorView, first: Standing, nodes: Block[] | null, range: [
 let landing = 0
 /** Told on the document once a carry's landing is over (word-count.tsx and the editor's grip look again then). */
 export const LANDED = 'haligtree:carry-landed'
+/**
+ * Runs `run` now, or, with a block in the hand, once it has landed: what comes to a note by itself (an offer under its
+ * title or its words) waits until then. Its room moved the page under the held block, which was let go three lines from
+ * where it was aimed (editor-stress, 23 Dec: a name offered above gave way to a tag offered below).
+ */
+export const onceLanded = (run: () => void): void => {
+  const { blockCarry, blockLanding } = document.documentElement.dataset
+  if (blockCarry === undefined && blockLanding === undefined) run()
+  else document.addEventListener(LANDED, run, { once: true })
+}
 function settled(moves: Animation[] = []): void {
   const mine = ++landing
   document.documentElement.dataset.blockLanding = ''
@@ -1353,7 +1363,9 @@ function selfOf(one: Held, x: number, y: number): Self | null {
     look: {
       borderRadius: look.borderRadius, objectFit: look.objectFit as React.CSSProperties['objectFit'], objectPosition: look.objectPosition,
       padding: look.padding, backgroundColor: look.backgroundColor, boxSizing: 'border-box',
-      filter: look.filter === 'none' ? undefined : look.filter, rotate: look.rotate === 'none' ? undefined : look.rotate
+      filter: look.filter === 'none' ? undefined : look.filter, rotate: look.rotate === 'none' ? undefined : look.rotate, scale: look.scale === 'none' ? undefined : look.scale,
+      // A taped print's card and tape (image/picture-turned.css).
+      ...(img.dataset.print === undefined ? {} : { background: look.background, border: look.border, borderImage: look.borderImage })
     }
   }
 }

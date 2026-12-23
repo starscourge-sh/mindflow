@@ -16,7 +16,8 @@
 //   ⌘\ splits the main window; the right side's only tab dragged onto the left side's tabs: the split closes at once and
 //   the side left glides out to the whole page, no room left standing empty (the owner, 13 Dec).
 //   A sticker carried from the note on one side to the note on the other lands there and leaves the first; ⌘Z takes
-//   the whole move back; with ⌥ held it is copied, the first staying (the owner, 16 Dec).
+//   the whole move back; with ⌥ held it is copied, the first staying (the owner, 16 Dec). The copy, picked, turned twice
+//   and mirrored by its keys, one after another, and put back by ⌘Z (23 Dec).
 //   A goal opened "in a new window" and in a small one from its card's right-click, and a task in a new window from its
 //   row's: each window shows its own page (the owner, 17 Dec), its "…" the goal's own; open there, "Open over the
 //   page" says it is open in its own window. ⌘K previews a goal with its day and days left.
@@ -191,7 +192,17 @@ try {
   // A picture copied in another app, pasted as ⌘V pastes it (qa/pasteboard.mjs: never the Mac's clipboard).
   await paste(box, { paths: [fileURLToPath(new URL('../resources/icon-bronze.png', import.meta.url))] })
   await box.waitForTimeout(1500)
+  // How often main itself goes through every note's words for links to a name, while it is sent (checked below).
+  await electron.evaluate(() => {
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
+    const looked = (globalThis.__looked = { through: 0, prepare: DatabaseSync.prototype.prepare })
+    DatabaseSync.prototype.prepare = function (sql) {
+      if (/^select '(captures|nuggets)' as tab, .* where \(?body like/.test(String(sql))) looked.through++
+      return looked.prepare.call(this, sql)
+    }
+  })
   await box.keyboard.press('Meta+Enter'); await box.waitForTimeout(1500)
+  const through = await electron.evaluate(() => { const { prepare, through } = globalThis.__looked; process.getBuiltinModule('node:sqlite').DatabaseSync.prototype.prepare = prepare; return through })
   const caught = await until(async () => (await h.evaluate(() => window.api.captures.list())).some((one) => (one.label ?? '').startsWith('Bronze leaves')), 6000)
   // Caught once: one note, in the Inbox. A second one hidden somewhere (a draft kept beside it, a copy marked or
   // filed) is what a person finds later as a stray; each is named here by its state if there is more than one.
@@ -199,6 +210,9 @@ try {
   const made = bronze.find((one) => one.status === 'open') ?? bronze[0]
   check('a picture pasted into quick capture under a line, ⌘↵: caught once, in the Inbox', caught && bronze.length === 1 && made?.status === 'open',
     JSON.stringify(bronze.map((one) => ({ id: one.id, status: one.status, kind: one.kind, remembered: !!one.rememberedAt, archived: !!one.archivedAt, at: one.capturedAt }))))
+  // A note made answers the links waiting for its name. Main went through every note's words for them at each thought
+  // sent, every window waiting: 20 to 390 ms on two real books, and nearly always nothing waited (23 Dec).
+  check('…sent, with main going through no note for links waiting for its name (the reading thread does)', caught && through === 0, `${through} times`)
   // Recent in quick capture's panel is what was made lately, newest first: the capture just made at its top.
   await boxUp(); await box.waitForTimeout(900)
   const recentTab = await tab('Control+5', 'recent')
@@ -651,6 +665,13 @@ try {
     check('…carried with ⌥ held: a copy lands on the right, and the one on the left stays',
       !!copied.to && afterCopy.left.length === before.left.length && afterCopy.right.length === before.right.length + 1 && near(afterCopy.right, copied.to, copied.src),
       JSON.stringify({ afterCopy, copied }))
+    // The copy is still picked, so its keys are its own, one after another: a change let them go to the page before (23 Dec).
+    const look = () => h.evaluate(() => { const one = document.querySelector('.hg-sticker[data-picked]'); return one && { r: Math.round(parseFloat(one.querySelector('.hg-sticker-body').style.getPropertyValue('--r'))), mirror: one.querySelector('.hg-sticker-face').dataset.mirror ?? '' } })
+    const looks = [await look()]
+    for (const key of ['Alt+]', 'Alt+]', 'Alt+h', 'Meta+z', 'Meta+z', 'Meta+z']) (await h.keyboard.press(key), await wait(700), looks.push(await look()))
+    const [first, one, two, flipped, , , last] = looks
+    check('…and picked, ⌥] twice turns it twice, ⌥H mirrors it, and ⌘Z three times puts it back as it was',
+      !!first && one?.r > first.r && two?.r === one.r + 5 && flipped?.mirror !== two.mirror && last?.r === first.r && last.mirror === first.mirror, JSON.stringify(looks))
   }
 
   // ── A person in a note carried to the right, as a page link is ──

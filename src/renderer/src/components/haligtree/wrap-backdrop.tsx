@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { motion } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+import { animate } from 'motion/react'
 import Ferrofluid from '@/components/ui/ferrofluid-rb'
 import Grainient from '@/components/ui/grainient-rb'
 import Iridescence from '@/components/ui/iridescence-rb'
@@ -74,6 +74,23 @@ export const CHAPTER: Record<string, Chapter> = {
 const CHAPTER_TINT: Record<Chapter, string> = { Kept: WASH.madder, Read: WASH.indigo, Days: WASH.sap, Time: WASH.ochre }
 
 /**
+ * A colour on its way to the next one, in the one light that is always there. Each page's colour was a light of its own,
+ * laid over the last to fade in: a new drawing surface and its programs made afresh at every turned page, which held the
+ * whole window for up to a second just as the page came to rest (23 Dec, a week's third and seventh pages).
+ */
+function useFaded(to: string): string {
+  const [shown, setShown] = useState(to)
+  const now = useRef(to)
+  useEffect(() => {
+    if (now.current === to) return
+    const from = rgbOf(now.current), next = rgbOf(to)
+    const going = animate(0, 1, { duration: 0.6, ease: 'easeInOut', onUpdate: (k) => setShown((now.current = hexOf(mix(from, next, k)))) })
+    return () => going.stop()
+  }, [to])
+  return shown
+}
+
+/**
  * Each digest wears one moving background on every page, and the next issue the next one, as each issue opens on the
  * next piece of music (lib/digest-track.ts): two digests in a row never look alike (the owner, 16 Dec: "does the
  * digest music and digest animated background alternate like i originally asked?", then "yes" to each issue its own).
@@ -91,19 +108,10 @@ export function WrapBackdrop({ first, kind, last, span, colour }: { /** The page
   // read as grey and black steel round a cream page.
   const tint: string = colour ?? (chapter ? CHAPTER_TINT[chapter] : PAGES[surface].red)
   const look = lookOf(span)
-  // A new colour is laid over the last and fades in; the last stays whole under it until it is covered. With both
-  // fading at once the dark room showed through the card at every turn.
-  const [laid, setLaid] = useState([{ n: 0, tint }])
-  const top = laid[laid.length - 1]
-  if (top.tint !== tint) setLaid([...laid, { n: top.n + 1, tint }])
+  const shown = useFaded(tint)
   return (
     <div aria-hidden data-wrap-backdrop={look} data-wrap-backdrop-tint={chapter ?? 'span'} data-wrap-backdrop-cloth={hexOf(clothOf(tint, surface))} data-wrap-backdrop-colour={colour ?? undefined} className="pointer-events-none absolute inset-0">
-      {laid.map((one) => (
-        <motion.div key={one.n} data-wrap-light className="absolute inset-0" initial={one.n ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.6, ease: 'easeInOut' }}
-          onAnimationComplete={() => setLaid((was) => was.filter((under) => under.n >= one.n))}>
-          <Light tint={one.tint} look={look} calm={calm} />
-        </motion.div>
-      ))}
+      <div data-wrap-light className="absolute inset-0"><Light tint={shown} look={look} calm={calm} /></div>
       {/* Its name, so the owner can tell which it is (13 Dec: "show a label from now on, so i can tell you"). It sits in the
           band above the page, never on the page's corner. */}
       <span data-wrap-backdrop-name className="absolute top-[7px] left-4 rounded-full bg-neutral-900 px-2 font-mono text-[11px] leading-[14px] text-neutral-200">Background: {look}</span>

@@ -14,7 +14,7 @@ import { Unfold } from './glide'
 import { HaligtreeEditor } from '../haligtree'
 import { textOf } from '../rot-cards'
 import { chime, fold } from '@/lib/sound'
-import { interval, unloaded, haligtree, when, whenInLine, type Due, type Exam, type Item, type Settings, useLive, LiveHeld, useHoldWindow } from '@/lib/haligtree'
+import { NO_TASKS, interval, unloaded, haligtree, when, whenInLine, type Due, type Exam, type Item, type Settings, useLive, LiveHeld, useHoldWindow } from '@/lib/haligtree'
 import { Empty, Kbd, Page, Rolling, sayNow, toast, Typed, typing, refuse, quietly } from './ui'
 import { ProgressBar } from './progress-bar'
 import { working } from './beam'
@@ -231,7 +231,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
   useHoldWindow(held)
   // One count of what is due, the one the sidebar and Home show: a card that came due after the sitting was taken
   // (missed a few minutes ago and back now, or brought sooner) is taken up again, never "Done for today" over it.
-  const dueNow = useLive(haligtree.dueCount, null as number | null, [], ['item'], undefined, held)
+  const dueNow = useLive(haligtree.dueCount, null as number | null, [], NO_TASKS, undefined, held)
   const ended = !!queue && !card && !round && !learning && !slipping && !tag
   useEffect(() => {
     if (ended && dueNow) void takeQueue().then((cards) => void (cards.length && fresh(cards, null)))

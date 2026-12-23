@@ -218,6 +218,8 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Editing', keys: '⇥', does: 'With blocks picked: move them in a level (⇧⇥ out)', where: 'In a note' },
   { group: 'Editing', keys: 'Space', does: 'On a picked picture: look at it large (Space again puts it back)', where: 'In a note' },
   { group: 'Editing', keys: 'Space', does: 'On a sound or a video: play or pause (← → five seconds back or on)', where: 'Both windows' },
+  { group: 'Editing', keys: '⌥H', does: 'On a picked picture or sticker: mirror it left to right (⌥V top to bottom)', where: 'In a note' },
+  { group: 'Editing', keys: '⌥[', does: 'On a picked picture or sticker: turn it to the left, five degrees at a time (⌥] to the right)', where: 'In a note' },
   { group: 'Editing', keys: '[', does: 'On a picked sticker: turn it (] the other way); + − size it, the arrows move it (⇧ by ten), ⌘D makes another, ⌫ peels it off', where: 'In a note' },
   { group: 'Editing', keys: '⌘C', does: 'In a JSON tree: copy the value (⇧⌘C where it sits, / finds)', where: 'In a note' },
   { group: 'Editing', keys: '⌘Z', does: 'Undo: what you wrote, or the last thing you did, from its notice', where: 'Both windows' },

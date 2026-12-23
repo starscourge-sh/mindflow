@@ -70,7 +70,7 @@ import { keepTyped } from './lib/keep-typed'
 import { notePromoted } from './lib/promote'
 import { lockRow, lockedNotice, noteActions, setNoteLock, useOpenNote } from './lib/notes'
 import { useNoteLocked } from './components/haligtree/page-looks'
-import { askTaskLinks, haligtree, isNote, type AnyKept, type Item, type PinnedQuestion, type Settings } from './lib/haligtree'
+import { NO_TASKS, askTaskLinks, haligtree, isNote, type AnyKept, type Item, type PinnedQuestion, type Settings } from './lib/haligtree'
 import { markFromBox } from './lib/milestones'
 import { makeListTasks, makeTask, makeTasks, onTodayIn, oneTask, picked, taskName } from './lib/tasks'
 import { boxKind, boxList } from './lib/line-tasks'
@@ -3402,11 +3402,11 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, tab, setTab 
   }
   // The same easing as the main window's lists.
   useSmooth(scroller)
-  const dueRead = useLive(panelReads.due, null as number | null, [], ['item'])
+  const dueRead = useLive(panelReads.due, null as number | null, [], NO_TASKS)
   const due = dueRead ?? 0
   const openRead = useLive(panelReads.open, null as number | null)
   const openTasks = openRead ?? 0
-  const keptRead = useLive(panelReads.kept, null as number | null, [], ['item'])
+  const keptRead = useLive(panelReads.kept, null as number | null, [], NO_TASKS)
   const kept = keptRead ?? 0
   // The panel is drawn once, with its tabs' counts and what the tab shows (lib/reads-in.tsx): never the counts one by one,
   // or the pins arriving over the Inbox a beat after it.

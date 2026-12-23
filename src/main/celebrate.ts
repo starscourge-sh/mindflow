@@ -1,4 +1,4 @@
-import { dialog, ipcMain, webContents, type WebContents } from 'electron'
+import { BrowserWindow, dialog, ipcMain, webContents, type WebContents } from 'electron'
 import { createHash } from 'crypto'
 import { readdir, realpath, stat } from 'fs/promises'
 import { basename, extname, isAbsolute, join } from 'path'
@@ -493,7 +493,9 @@ export function registerCelebrations(): void {
   ipcMain.handle('haligtree:celebrations:giphy:pick', (_event, id: unknown) => giphyPick(id).catch(() => null))
   ipcMain.handle('haligtree:celebrations:giphy:pinned', (_event, kind: unknown) => giphyPinned(kind).catch(() => null))
   keepPins()
-  ipcMain.handle('haligtree:celebrations:sticky', (_event, id: unknown) => stickyDone(id))
+  // Only for a card on the screen: one folded into its ring still follows its list, for the ring's count, and would take
+  // the celebration, and its sound, from the card you ticked it on (Today open in the strip).
+  ipcMain.handle('haligtree:celebrations:sticky', (event, id: unknown) => (BrowserWindow.fromWebContents(event.sender)?.isVisible() ? stickyDone(id) : null))
   ipcMain.handle('haligtree:celebrations:choose', async () => {
     const { filePaths } = await dialog.showOpenDialog({
       title: 'Choose what plays',

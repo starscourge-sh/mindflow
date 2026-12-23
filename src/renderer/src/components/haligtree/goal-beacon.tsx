@@ -25,9 +25,10 @@ import { InkDot } from './dot'
 /**
  * A goal's card on the desktop (main.css .mf-glance: the float colour, whole, a hairline of light inside its top edge,
  * one soft shadow); open in the notch, the notch's glass is its paper. A small widget: continuous corners, 16 points of
- * padding, one left edge. No tape, no lean, no paper grain: those are a note's.
+ * padding, one left edge. No tape, no lean, no paper grain: those are a note's. Today's own card in the strip wears it too
+ * (today-card.tsx), so what opens out of the strip is one look.
  */
-const CARD = 'mf-glance relative isolate flex h-full flex-col gap-3 rounded-[22px] p-4 text-control text-foreground'
+export const CARD = 'mf-glance relative isolate flex h-full flex-col gap-3 rounded-[22px] p-4 text-control text-foreground'
 
 type Goal = ItemFull
 
@@ -91,8 +92,8 @@ export function GoalSticky({ id }: { id: string }): React.JSX.Element {
  * The card's two controls (sticky-note.tsx CardControls), at the name's right, in room that is theirs from the first
  * frame: nothing appears, takes room or rewraps the name when the card is pointed at.
  */
-const Controls = ({ onOpen }: { onOpen: () => void }): React.JSX.Element => (
-  <span data-card-controls style={STILL} className="-mt-0.5 -mr-1.5 flex shrink-0 items-center"><CardControls openLabel="Open it" onOpen={onOpen} /></span>
+export const Controls = ({ onOpen, openLabel = 'Open it' }: { onOpen: (event: React.MouseEvent) => void; openLabel?: string }): React.JSX.Element => (
+  <span data-card-controls style={STILL} className="-mt-0.5 -mr-1.5 flex shrink-0 items-center"><CardControls openLabel={openLabel} onOpen={onOpen} /></span>
 )
 
 /**
@@ -111,14 +112,18 @@ export function GoalCard({ id, today, preview }: { id: string; today: string; /*
   const full = left <= 0 && !preview && !!goal
   useEffect(() => {
     if (!full) return
-    try {
-      if (localStorage.getItem(`beacon-full:${id}`)) return
-      localStorage.setItem(`beacon-full:${id}`, today)
-    } catch {
-      return
-    }
-    chime('goal')
-    if (!still()) glow.current?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0.85, offset: 0.6 }, { opacity: 0 }], { duration: 2200, easing: 'ease-in-out' })
+    // Folded, it is not seen yet: the card it is opened as lights up.
+    void window.api.cardSeen().then((seen) => {
+      if (!seen) return
+      try {
+        if (localStorage.getItem(`beacon-full:${id}`)) return
+        localStorage.setItem(`beacon-full:${id}`, today)
+      } catch {
+        return
+      }
+      chime('goal')
+      if (!still()) glow.current?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0.85, offset: 0.6 }, { opacity: 0 }], { duration: 2200, easing: 'ease-in-out' })
+    })
   }, [full, id]) // eslint-disable-line react-hooks/exhaustive-deps
   // Its ring in the notch says what the card does, from the one rule (goal-glance.ts): the number in it is the card's
   // large number, the ring the card's bar, warm in its last week, a dot when a week has no log.

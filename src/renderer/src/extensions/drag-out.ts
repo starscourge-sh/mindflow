@@ -10,7 +10,7 @@ type Api = { dragOut?: (src: string, name: string, face?: string) => void }
 const api = (): Api | undefined => (window as { api?: Api }).api
 
 /** The block at a node's own DOM, when it is the kind looked for (any block taken whole by its body, for none named). */
-function blockAt(view: EditorView, dom: Element, type?: string): number | null {
+export function blockAt(view: EditorView, dom: Element, type?: string): number | null {
   const at = view.posAtDOM(dom, 0)
   for (const pos of [at, at - 1]) {
     if (pos < 0) continue

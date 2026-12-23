@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import { Typed } from './ui'
+import { faceOf } from '@/lib/face-of'
 
 /**
  * What the empty quick capture box says. By default a tip, a new one each time the box opens, typed in: the box reads
@@ -66,7 +67,7 @@ export function BoxTip({ editor }: { editor: Editor | null }): React.JSX.Element
     const turn = window.setInterval(() => setAt(next()), TURN_MS)
     return () => window.clearInterval(turn)
   }, [empty, shown])
-  const [place, setPlace] = useState<{ top: number; left: number; width: number; font: string; lineHeight: string } | null>(null)
+  const [place, setPlace] = useState<{ top: number; left: number; width: number; font: string } | null>(null)
   useLayoutEffect(() => {
     if (!editor || editor.isDestroyed) return
     const read = (): void => {
@@ -75,8 +76,7 @@ export function BoxTip({ editor }: { editor: Editor | null }): React.JSX.Element
       const room = editor.view.dom.closest('[data-box-words]') as HTMLElement | null
       if (!line || !room) return setPlace(null)
       const [a, b] = [line.getBoundingClientRect(), room.getBoundingClientRect()]
-      const style = getComputedStyle(line)
-      setPlace({ top: a.top - b.top, left: a.left - b.left, width: a.width, font: style.font, lineHeight: style.lineHeight })
+      setPlace({ top: a.top - b.top, left: a.left - b.left, width: a.width, font: faceOf(line) })
     }
     read()
     editor.on('update', read)
@@ -87,7 +87,7 @@ export function BoxTip({ editor }: { editor: Editor | null }): React.JSX.Element
   if (!empty || !place) return null
   const tip = BOX_TIPS[at % BOX_TIPS.length]
   return (
-    <span data-box-tip className="pointer-events-none absolute" style={{ top: place.top, left: place.left, width: place.width, font: place.font, lineHeight: place.lineHeight, color: TIP_INK }}>
+    <span data-box-tip className="pointer-events-none absolute" style={{ top: place.top, left: place.left, width: place.width, font: place.font, color: TIP_INK }}>
       <Typed text={tip} />
     </span>
   )

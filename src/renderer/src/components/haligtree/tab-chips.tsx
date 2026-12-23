@@ -1,10 +1,9 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { motion } from 'motion/react'
 import type { LucideIcon } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
-import { still } from '@/lib/motion'
+import { EASING, still } from '@/lib/motion'
 import { num } from '../../../../main/dates'
 import { DROP_LIT } from './sortable'
 import { Highlight, useChosen, Weighted } from './glide'
@@ -116,43 +115,38 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
           </button>
         </Tip>
       ))}
-      {/* Floating, the chosen pill is the theme's ink with its words in the paper's colour. It slides (its left and its
-          width) carrying a copy of the whole row of words, moved back by as much as the pill moves, so every word stays
-          where it is and turns light exactly under the pill. With the pill gliding under and the words turning at once,
-          the switch showed its old tab dark with grey words and its new tab's words paper on paper until the pill
-          arrived (13 Dec, Questions: "Answered" to "Looked up"). */}
-      {/* Plain, the chosen tab's soft pill slides along the row by its own measure (left and width in the row), as the
-          floating one does. A shared-layout glide measured it on the page, so a page that scrolled or moved as the part
-          changed sent it in from below the row (the owner, 16 Dec, the year's questions: "is my laptop just slow"). */}
-      {!float && ink.at && (
-        <motion.span aria-hidden data-chip-ink className="pointer-events-none absolute top-0.5 bottom-0.5 -z-10 rounded-full bg-accent transition-colors duration-[380ms] ease-(--mf-ease)"
-          style={lit ? { background: `color-mix(in oklab, ${lit} 19%, var(--card))` } : undefined} initial={false} animate={{ left: ink.at.left, width: ink.at.width }} transition={INK_GLIDE} />
-      )}
+      {/* The chosen tab's pill is a layer as wide as the whole row, seen only where the chosen tab is (`clip-path`), and what
+          glides is that window. Floating, the layer is the theme's ink and holds a copy of the row of words in the paper's
+          colour, so every word stays where it is and turns light exactly under the pill: with the pill gliding under and
+          the words turning at once, the switch showed its old tab dark with grey words and its new tab's words paper on
+          paper until the pill arrived (13 Dec, Questions: "Answered" to "Looked up"). It stands in the row, never measured
+          on the page: a page that scrolled as the part changed sent it in from below the row (the owner, 16 Dec, the year's
+          questions: "is my laptop just slow"). And no size or place is moved: gliding by its left and its width, it had the
+          browser lay the page out in every frame of the glide, on every page with tabs (the owner, 23 Dec: “hunt down all
+          other areas of the app that stutter”). */}
+      {!float && ink.at && <span aria-hidden data-chip-ink className="pointer-events-none absolute inset-x-0 top-0.5 bottom-0.5 -z-10 bg-accent"
+        style={{ ...inkSeen(ink.at), ...(lit ? { background: `color-mix(in oklab, ${lit} 19%, var(--card))` } : {}) }} />}
       {float && ink.at && (
-        <motion.span aria-hidden data-chip-ink className="pointer-events-none absolute top-0 bottom-0 overflow-hidden rounded-full bg-foreground shadow-sm"
-          initial={false} animate={{ left: ink.at.left, width: ink.at.width }} transition={INK_GLIDE}>
-          <motion.span className="absolute top-0 bottom-0 left-0 flex items-center gap-0.5 text-background" style={{ width: ink.at.row }}
-            initial={false} animate={{ x: -ink.at.left }} transition={INK_GLIDE}>
-            {tabs.map((one) => (
-              <span key={one.value} className="flex h-7 shrink-0 items-center px-3 whitespace-nowrap">
-                {one.label}{!!one.count && <span className="ml-1.5 tabular-nums"><Rolling text={num(one.count)} /></span>}
-              </span>
-            ))}
-          </motion.span>
-        </motion.span>
+        <span aria-hidden data-chip-ink className="pointer-events-none absolute inset-0 flex items-center gap-0.5 bg-foreground text-background" style={inkSeen(ink.at)}>
+          {tabs.map((one) => (
+            <span key={one.value} className="flex h-7 shrink-0 items-center px-3 whitespace-nowrap">
+              {one.label}{!!one.count && <span className="ml-1.5 tabular-nums"><Rolling text={num(one.count)} /></span>}
+            </span>
+          ))}
+        </span>
       )}
     </span>
   )
 }
 
-/** The floating pill's glide, and the words it carries, in step. */
-const INK_GLIDE = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }
+/** The pill's layer, seen only over the chosen tab; the window it is seen through glides to the next (never as it is first drawn). */
+const inkSeen = (at: InkAt): React.CSSProperties => ({ clipPath: `inset(0 calc(100% - ${at.left + at.width}px) 0 ${at.left}px round 999px)`, transition: `clip-path 350ms ${EASING}, background-color 350ms ${EASING}` })
 /**
  * Where the floating switch's pill stands: the chosen tab's own box in the row, measured as drawn and again whenever the
  * row changes size (a count rolling up). The last place is kept by the switch's name for one drawn anew (Questions'
  * Looked up is another page with its own switch), so the pill glides from the tab it left there too, never jumps.
  */
-type InkAt = { left: number; width: number; row: number }
+type InkAt = { left: number; width: number }
 const lastInk = new Map<string, InkAt>()
 function useInkPlace(name: string, float: boolean, value: string | null, tabs: readonly TabChip<string>[]): { ref: React.RefObject<HTMLSpanElement | null>; at: InkAt | null } {
   const ref = useRef<HTMLSpanElement>(null)
@@ -164,9 +158,9 @@ function useInkPlace(name: string, float: boolean, value: string | null, tabs: r
     if (!row) return
     const on = row.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
     if (!on || !row.clientWidth) return setAt(null)
-    const next = { left: on.offsetLeft, width: on.offsetWidth, row: row.clientWidth }
+    const next = { left: on.offsetLeft, width: on.offsetWidth }
     lastInk.set(name, next)
-    setAt((was) => (was && was.left === next.left && was.width === next.width && was.row === next.row ? was : next))
+    setAt((was) => (was && was.left === next.left && was.width === next.width ? was : next))
   }, [name, float, value, words])
   return { ref, at }
 }
@@ -245,7 +239,9 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       // Its list put away while the open item takes the whole page (a narrow window): the switch goes with the list it
       // switches. Centred on the item's page instead, it stood over the task's Log and Focus bars at 900 wide (13 Dec).
       const gone = !!column && !column.width
-      setAt({ left, foot, lift, inline: wide + 16 > r.width || inNew, seen: !!wide, gone })
+      const next = { left, foot, lift, inline: wide + 16 > r.width || inNew, seen: !!wide, gone }
+      // The same place: nothing is drawn again.
+      setAt((was) => (was && (Object.keys(next) as (keyof typeof next)[]).every((key) => was[key] === next[key]) ? was : next))
       // Its width is known only once it is drawn: placed again then, so a long switch is measured, not taken as nothing.
       // Not while its page is off show, nor once it is gone or its list put away: there is no pill then, and the asking
       // would never end.

@@ -3,7 +3,7 @@
 // leaves the line as ever; ↵ still makes the task. With Vim off, nothing changes.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/line-vim.mjs
 import { checks, jumpsIn, paintedFrames } from './harness.mjs'
-import { sandbox } from './sandbox-lib.mjs'
+import { newWritingNote, sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
@@ -68,16 +68,20 @@ try {
   // In the Margin look (its ⋯, “Look” ›) the notes' column stands left of the words: the pill stays under the words'
   // middle, where it had stood off to their left, under the middle of both.
   {
+    // “Look” is a kept note's (19 Dec: an Inbox note's ⋯ says only where it goes), so one written in Writing.
     await c.size(1500, 900); await h.waitForTimeout(600)
-    await h.locator('[data-note-head] button[aria-label="More"]').first().click(); await h.waitForTimeout(400)
+    const kept = await newWritingNote(h, 'The margin holds', { delay: 10 })
+    await h.keyboard.type('Two words here', { delay: 10 }); await h.waitForTimeout(900)
+    const NOTE = `[data-open="${kept}"] .ProseMirror.haligtree-editor`
+    await h.locator(`[data-open="${kept}"] [data-note-head] button[aria-label="More"], [data-note-head] button[aria-label="More"]:visible`).first().click(); await h.waitForTimeout(400)
     await h.locator('[data-menu-line="Look"]').last().hover(); await h.waitForTimeout(500)
     await h.locator('[data-menu-line="Margin"]').last().click(); await h.waitForTimeout(600)
     for (let n = 0; n < 2 && await h.locator('[role="menu"]').count(); n++) { await h.keyboard.press('Escape'); await h.waitForTimeout(250) }
-    const at = await last.boundingBox(); await h.mouse.click(at.x + 10, at.y + 8); await h.keyboard.press('i'); await h.waitForTimeout(700)
+    const at = await h.locator(`${NOTE} > p`).last().boundingBox(); await h.mouse.click(at.x + 10, at.y + 8); await h.keyboard.press('i'); await h.waitForTimeout(700)
     const margin = await h.evaluate((sel) => {
       const ed = document.querySelector(sel), pads = getComputedStyle(ed), box = ed.getBoundingClientRect(), pill = ed.closest('[data-document]').querySelector('.tiptap-word-count')?.getBoundingClientRect()
       return { look: !!ed.closest('[data-look-margin]'), words: Math.round((box.left + parseFloat(pads.paddingLeft) + box.right - parseFloat(pads.paddingRight)) / 2), pill: pill && Math.round(pill.left + pill.width / 2) }
-    }, ED)
+    }, NOTE)
     if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/vim-pill-margin.png` })
     check('In the Margin look the mode pill stands under the middle of the words', margin.look && !!margin.pill && Math.abs(margin.pill - margin.words) <= 2, JSON.stringify(margin))
     await c.size(1300, 860)

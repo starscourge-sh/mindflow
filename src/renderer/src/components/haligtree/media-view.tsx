@@ -1,4 +1,5 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { useBeforePaint } from '@/lib/before-paint'
 import { useGridPinch } from './grid-pinch'
 import { detent } from '@/lib/haptics'
 import { isKey } from '@/lib/keys'
@@ -230,14 +231,9 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   // How many tiles fit across, worked out from the grid's own width.
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
-  useLayoutEffect(() => {
-    const element = box.current
-    if (!element) return
-    setWidth(element.clientWidth)
-    const watch = new ResizeObserver(() => setWidth(element.clientWidth))
-    watch.observe(element)
-    return () => watch.disconnect()
-  }, [all.length > 0, kind])
+  // Once the page is laid out, before that frame is painted: asked as the tiles were put in, the whole page was laid out
+  // there and then, and again with them at their size (47 ms, 23 Dec).
+  useBeforePaint(() => [box.current], () => box.current && setWidth(box.current.clientWidth), [all.length > 0, kind])
   // Pictures pinched closer or further, as Photos does, in its steps; ⌘0 back to as many as fit (null).
   const pictures = !table && (kind === 'picture' || mixed)
   const [pinched, setPinched] = useState<number | null>(null)

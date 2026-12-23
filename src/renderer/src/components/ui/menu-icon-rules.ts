@@ -8,12 +8,13 @@ import {
   Library, Lightbulb, Link, List, ListChecks, ListPlus, ListStart, Lock, LockOpen, LogOut, Map as MapIcon, Maximize2, Merge, MessageCircleQuestion, MessageSquare, Minimize2, Monitor,
   Share2, MoveRight, NotebookText, Palette, Languages, Scissors, Pause, Play, Scale, ScanText, PanelLeft, PanelRight, Pencil, Pin, PinOff, Plus, Quote, Repeat, RotateCcw, Search, Settings, Shapes, Shield,
   ShieldCheck, Smile, Snowflake, Sparkles, Sprout, Sticker, SquareCheck, SquareSquare, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
-  PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, Cloud, ImagePlus, ImageOff, Crop, Brush, Contrast, Puzzle, type LucideIcon,
+  PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipHorizontal2, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, Cloud, ImagePlus, ImageOff, Crop, Brush, Contrast, Puzzle, type LucideIcon,
   Grid2x2, Blend, ArrowUpZA, ArrowDownWideNarrow, ArrowUpNarrowWide
 } from 'lucide-react'
-/** The projects' own cabinet, named here and drawn by menu-icon.tsx: its drawing (components/ui/icons.tsx) is not
+/** The projects' own cabinet and a picture's taped print, named here and drawn by menu-icon.tsx: their drawings are not
  * imported, so these rules stay plain words and lucide's icons, read by the tests under plain `node --test`. */
 export const CABINET = 'cabinet'
+export const TAPED = 'taped'
 
 /**
  * One icon for every line of a menu, app-wide: a right click on a row, a ⋯
@@ -21,7 +22,8 @@ export const CABINET = 'cabinet'
  * themselves stay lists of words and the drawing follows the meaning. The
  * first rule that fits wins, so the narrow ones come before the broad.
  */
-const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
+type Drawn = LucideIcon | typeof CABINET | typeof TAPED
+const RULES: [RegExp, Drawn][] = [
   // Folding, in every menu, the sidebar's own two (home.tsx's "Fold everything in the sidebar"): chevrons drawn together to
   // fold, apart to unfold. First, so the thing folded ("all subtasks", "every card") never lends its own drawing (the
   // owner, 6 Dec: "the app needs to be consistent please").
@@ -74,6 +76,11 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // A picture run across the margin column, breaking the page's grid on purpose (page-looks.css).
   [/^across the margin$/i, ArrowLeftRight],
   [/^cut out the subject$/i, Scissors],
+  // A picture or a sticker turned over and set straight, and a picture on paper under a strip of tape (image/picture-turned.ts).
+  [/^mirror left to right$/i, FlipHorizontal2],
+  [/^mirror top to bottom$/i, FlipVertical2],
+  [/^set straight$/i, RotateCcw],
+  [/^taped print$/i, TAPED],
   // The row that holds those three looks of a picture (block-menu.tsx), and its caption read as a museum's label.
   [/^effects$/i, WandSparkles],
   [/^as a museum label$/i, Tag],
@@ -521,7 +528,6 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^take it down$/i, PinOff],
   [/^all stickies$/i, Layers],
   [/^put stickies back/i, Undo2],
-  [/^keep open$/i, Pin],
   [/card/i, StickyNote],
   [/sticky|desktop|^stick all/i, StickyNote],
   // Pages and places.
@@ -601,7 +607,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
 ]
 
 /** The drawing a menu line's words call for (the cabinet by its name), or null for words no rule knows yet. */
-export function menuRule(label: string): LucideIcon | typeof CABINET | null {
+export function menuRule(label: string): Drawn | null {
   const words = label.replace(/\s+/g, ' ').trim()
   return RULES.find(([rule]) => rule.test(words))?.[1] ?? null
 }

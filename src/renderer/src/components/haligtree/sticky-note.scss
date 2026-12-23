@@ -101,7 +101,9 @@
     object-fit: cover;
     border-radius: 4px !important;
     outline-offset: 0;
-    margin: 0.25rem 2px !important;
+    // The room a turned one takes (image/picture-turned.css), for the glance it is cut to here.
+    --tall: min(96px, calc((var(--wide, 0px) - var(--across, 0px)) * var(--mf-turn-shape, 0.75) + var(--down, 0px)));
+    margin: calc(0.25rem + var(--mf-turn-room, 0px)) 2px calc(0.25rem + var(--mf-turn-room, 0px) + var(--mf-turn-under, 0px)) !important;
     cursor: pointer; // opens the viewer: the hand, as every pressable thing
   }
 

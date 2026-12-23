@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { useBeforePaint } from '@/lib/before-paint'
 import { cn } from '@/lib/cn'
 
 /**
@@ -19,13 +20,7 @@ export function FitWords({ of, className, children, onOver, ...data }: { /** The
     setOver(!runs ? undefined : box.scrollTop + box.clientHeight >= box.scrollHeight - 2 ? 'end' : 'more')
     onOver?.(runs)
   }
-  useLayoutEffect(() => {
-    read()
-    const watch = new ResizeObserver(read)
-    watch.observe(room.current!)
-    watch.observe(room.current!.firstElementChild!)
-    return () => watch.disconnect()
-  }, [of])
+  useBeforePaint(() => [room.current, room.current?.firstElementChild], read, [of])
   const fade = over === 'more' ? 'linear-gradient(to bottom, #000 calc(100% - 2rem), transparent)' : undefined
   return (
     <div ref={room} data-fit-room data-fit-over={over} onScroll={read}

@@ -6,7 +6,7 @@ import { X } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { useReading } from '@/lib/reads-in'
 import { chime } from '@/lib/sound'
-import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
+import { NO_TASKS, unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
 import { isLate, onTodayIn, todayInOrder, topCount, topName } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { dayjs, dayKey, num, spelled as say } from '../../../../main/dates'
@@ -51,10 +51,10 @@ export function Sticker({ label, onClick, small = false, words, ...marks }: { la
 export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string, focus?: string) => void; /** Notes still open in the Inbox. */ inbox: number; /** Quiet lines under the day's one thing: the Inbox, the Feed. */ more?: ReactNode; /** A digest out and not yet opened: the day's one thing while it is (wrap-story.tsx useDigestCall). */ digest?: DigestCall | null }): React.JSX.Element {
   const settings = useLive(haligtree.settings, null as Settings | null)
   const tasks = useLive(haligtree.tasks, [] as Task[])
-  const due = useLive(haligtree.dueCount, null as number | null, [], ['item'])
+  const due = useLive(haligtree.dueCount, null as number | null, [], NO_TASKS)
   // Of them, the new ones: counted from today's queue, as Review's own line counts them (said here only: the Journal's
   // day said the review again in a look of its own, 3 Dec pass).
-  const fresh = useLive(haligtree.newToday, null as number | null, [], ['item'])
+  const fresh = useLive(haligtree.newToday, null as number | null, [], NO_TASKS)
   // Drawn once what it speaks of is read, so its words never change a moment after they show.
   useReading(unloaded(tasks) || due === null || fresh === null)
   const open = tasks.filter(onTodayIn(tasks))

@@ -25,7 +25,7 @@ const CONNECT_DRAWS = 8
  */
 export type InsightAsk = { day: string; turn: number; level: Level; rested: string[] }
 /** A passage with what a post shows of it: its kind, its words as stored, who said it, when last opened, its weight, and whether an importer brought it. */
-export type Kept = Passage & { kind: string; body: string | null; who: string | null; visited: string | null; weight: number; archive: boolean; decision?: boolean; private?: boolean; /** A note kept in Writing (the Feed's "Pages"), not one in the Inbox. */ page?: boolean; /** Marked to remember: a gem. */ gem?: boolean }
+export type Kept = Passage & { kind: string; body: string | null; who: string | null; visited: string | null; weight: number; archive: boolean; decision?: boolean; private?: boolean; /** A note kept in Writing (the Feed's "Pages"), not one in the Inbox. */ page?: boolean; /** Marked to remember: a gem. */ gem?: boolean; /** Its properties as stored, and where it is from: the Feed's link card reads both. */ fields?: string | null; medium?: string | null }
 
 const textOf = (body: string | null): string => {
   try { return plain(JSON.parse(body ?? '')) } catch { return cardWords(body ?? '') }
@@ -96,7 +96,7 @@ export function bookInsights(db: DatabaseSync) {
    */
   const freshFrom = (): string => sinceFresh(db, '0000-00-00')
   const pool = (withPrivate = false): Kept[] => {
-    type Row = { type: Passage['type']; id: string; kind: string; title: string; body: string | null; made: string; who: string | null; visited: string | null; weight: number | null; archive: number; edited?: string | null; fields: string | null; private?: number; origin?: string | null; page?: number; gem?: number }
+    type Row = { type: Passage['type']; id: string; kind: string; title: string; body: string | null; made: string; who: string | null; visited: string | null; weight: number | null; archive: number; edited?: string | null; fields: string | null; medium?: string | null; private?: number; origin?: string | null; page?: number; gem?: number }
     const kept = withPrivate ? '' : 'and private = 0'
     const days = (db.prepare(`select 'day' as type, day as id, 'day' as kind, day as title, body, day as made, null as who, null as visited, 0 as archive, null as fields,
         (select count(*) from feed_reacts r where r.key = 'day:' || day_pages.day and r.reaction = 'like') as weight
@@ -109,7 +109,7 @@ export function bookInsights(db: DatabaseSync) {
       // A to-do, or a note made into a task, is work to do, not a note: it lives on as its task in Tasks (captures say
       // 'todo', never 'task', so the old test let every one in). A gem is a note marked to remember (kept-things.ts), read
       // here once as the note it is; a question comes back while it is open; a gem corrected comes back as its correction.
-      ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, captured_at as made, attribution as who, ${VISITED} as visited, surfacing_weight as weight, (imported_at is not null) as archive, edited_at as edited, fields, private,
+      ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, captured_at as made, attribution as who, ${VISITED} as visited, surfacing_weight as weight, (imported_at is not null) as archive, edited_at as edited, fields, medium, private,
           (status = 'filed' and remembered_at is null and ${OWN_NOTE} and kind != 'question') as page, remembered_at is not null as gem,
           coalesce(origin_id, page_url, nullif(lower(trim(medium)), '')) as origin from captures
         where kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) ${kept} and status != 'discarded' and archived_at is null and status != 'promoted'
@@ -142,7 +142,7 @@ export function bookInsights(db: DatabaseSync) {
       let fields: Record<string, unknown> | null = null
       try { fields = row.fields ? JSON.parse(row.fields) as Record<string, unknown> : null } catch { /* None to read. */ }
       out.push({
-        type: row.type, id: row.id, kind: row.kind, title, text, body: row.body, made: row.made, who: row.who, visited: row.visited, weight: row.weight ?? 1, archive: !!row.archive, tags, signals: signals(row.id), origin: row.origin ?? null,
+        type: row.type, id: row.id, kind: row.kind, title, text, body: row.body, made: row.made, who: row.who, visited: row.visited, weight: row.weight ?? 1, archive: !!row.archive, tags, signals: signals(row.id), origin: row.origin ?? null, fields: row.fields, medium: row.medium ?? null,
         ...(isDecision(row.kind, fields) ? { decision: true } : {}),
         ...(row.private ? { private: true } : {}),
         ...(row.page ? { page: true } : {}),

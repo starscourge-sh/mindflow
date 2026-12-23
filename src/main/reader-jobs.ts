@@ -7,16 +7,18 @@ import { bookInsights, type InsightAsk } from './book-insights'
 import { bookHome, type HomeAsk } from './book-home'
 import { bookRepeats } from './book-repeats'
 import { bookMentions } from './book-mentions'
+import { lineageOf } from './book-lineage'
 import { bookTags, noteTags } from './book-tags'
 import { bookMap } from './book-map'
 import { bookCharts, type Days, type KeptSpan } from './book-charts'
 import { linesOf } from './kept-words'
 import { firstPictures } from './first-pictures'
 import { pdfIn } from './pdf-in'
-import { LIST } from './book-words'
+import { LIST, like } from './book-words'
 import { pdfsToFind } from './find-files'
 import { plain } from './card-words'
 import { mdWords } from './md-words'
+import { changeLinks, linkTexts, type LinkLook } from './link-rename'
 import { clip } from './clip'
 import { cardArt, deckPictures } from './book-art'
 import { everyCardInParts, everyProof, rememberedByDay, studyReadInParts } from './book-cards'
@@ -161,6 +163,40 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
       'related:tags': (_gone: Gone, table: string, id: string) => {
         const row = db.prepare(`select title, body, fields from ${table === 'nuggets' ? 'nuggets' : 'captures'} where id = ?`).get(id) as { title: string | null; body: string | null; fields: string | null } | undefined
         return row ? noteTags(row.title, row.body, row.fields) : null
+      },
+      /** The same of every note that has any, read a part at a time: what the notes related by tag are first found from, asked for once (haligtree.ts `index`). */
+      'related:all': async (_gone: Gone) => {
+        const all: { id: string; type: string; tags: string[] }[] = []
+        for (const [table, type] of [['captures', "'capture'"], ['nuggets', 'tier']]) {
+          const part = db.prepare(`select rowid as at, id, ${type} as type, title, body, fields from ${table} where rowid > ? order by rowid limit 20`)
+          for (let at = 0; ;) {
+            const rows = part.all(at) as { at: number; id: string; type: string; title: string | null; body: string | null; fields: string | null }[]
+            if (!rows.length) break
+            for (const { id, type, title, body, fields } of rows) {
+              const tags = noteTags(title, body, fields)
+              if (tags.length) all.push({ id, type, tags })
+            }
+            at = rows[rows.length - 1].at
+            await breathe()
+          }
+        }
+        return all
+      },
+      /** Where something came from and what it became (book-lineage.ts). */
+      lineage: (_gone: Gone, id: string) => lineageOf(db, id),
+      /** The notes that hold a link that is looked for (link-rename.ts `LinkLook`): every note's words are gone through, a part at a time. */
+      'links:in': async (_gone: Gone, look: LinkLook) => {
+        const found: { tab: 'captures' | 'nuggets'; id: string }[] = []
+        const texts = linkTexts(look).map((text) => `%${like(text)}%`)
+        for (const tab of ['captures', 'nuggets'] as const) {
+          const last = (db.prepare(`select max(rowid) as at from ${tab}`).get() as { at: number | null }).at ?? 0
+          const part = db.prepare(`select id, body from ${tab} where rowid > ? and rowid <= ? and (${texts.map(() => "body like ? escape '\\'").join(' or ')})`)
+          for (let at = 0; at < last; at += 200) {
+            for (const { id, body } of part.all(at, at + 200, ...texts) as { id: string; body: string }[]) if (changeLinks(body, look).count) found.push({ tab, id })
+            await breathe()
+          }
+        }
+        return found
       }
     },
     /** New words were read in a picture: search's list is read again. */

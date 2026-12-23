@@ -58,7 +58,7 @@ import iconGold from '../../resources/icon-gold.png?asset'
 import { registerUsage, type Via } from './usage'
 import { resolveWaiting, resolveWithin } from './renames'
 import { importApkg, HOLD_OVER, type ApkgAsk, type ApkgChoice } from './anki-apkg'
-import { alreadyImported, blankNote, sourceChanged, captureText, changed, rescueDrawing, database, bookOpen, shutDatabase, importAnki, importBookmarks, importHighlights, importMarkdown, importNote, linkImported, recordOpen, registerCaptures, registerImportConversion, whenChanged, dropDuplicateTags, setImporting, type Imported } from './captures'
+import { alreadyImported, blankNote, sourceChanged, captureText, changed, tellFolded, rescueDrawing, database, bookOpen, shutDatabase, importAnki, importBookmarks, importHighlights, importMarkdown, importNote, linkImported, recordOpen, registerCaptures, registerImportConversion, whenChanged, dropDuplicateTags, setImporting, type Imported } from './captures'
 import { isPrivateFile, looksPrivate, withoutNotionId } from './import'
 import { warmChrono } from './lazy/chrono'
 import { warmEmoji } from './lazy/emoji'
@@ -2532,7 +2532,7 @@ function makeCard(type: string, id: string, place: Electron.Rectangle, ahead = f
     const own: PopupLine[] = [
       { heading: stickyKindWord(type, kind) },
       // Its ring's menu is its card's, and the way to keep the card open.
-      ...(peeking.has(key) ? [{ label: 'Keep open', run: () => pinCard(key, win) }] : []),
+      ...(peeking.has(key) ? [{ label: 'Keep on screen', run: () => pinCard(key, win) }] : []),
       { label: `Open in ${APP_NAME}`, run: () => page.send('sticky:do', 'open') },
       { label: 'Take it down', keys: '⌘W', run: () => page.send('sticky:do', 'down') },
       // A note's own end, as its foot has them: kept out of sight (into the Archive), or into the Bin; each says so on the card with “Bring it back”.
@@ -3337,8 +3337,8 @@ const peeking = new Map<string, Electron.Rectangle>()
 /**
  * The notch: one strip of frosted glass flush with the screen's edge, holding a ring for every card folded away (Today
  * first, then the goals nearest first, then the notes most lately touched) and under them a “+” for a new note. Pointing
- * at a ring says its name beside it; a goal pressed swells the notch itself into its card; a note or Today comes out as
- * a card of its own beside it (notch.tsx draws all of it, notch-place.ts has the measures).
+ * at a ring says its name beside it; a goal or Today pressed swells the notch itself into its card; a note comes out as
+ * a card of its own beside it, and so does any of them asked to stay (“Keep on screen”) (notch.tsx draws all of it, notch-place.ts has the measures).
  *
  * One window for the whole of it, of one size for good, its middle the notch's own. Carried, only that window moves, so
  * its rings, its glass and an open card can never trail one another; with a window to each ring, every step of a carry
@@ -3346,7 +3346,7 @@ const peeking = new Map<string, Electron.Rectangle>()
  */
 let notch: BrowserWindow | null = null
 let notchReady = false
-/** The goal (or the goals together) open in the notch, by its key. */
+/** The card open in the notch, by its key: a goal, the goals together, or Today. */
 let notchOpen: string | null = null
 /** Its rings as last worked out, and the cards its last ring stands for past the sixth (that ring's own first). */
 let notchRings: NotchRing[] = []
@@ -3364,6 +3364,8 @@ ipcMain.on('notch:words', (event, words: unknown) => {
   ringWords.set(key, words as RingWords)
   if (peeking.has(key)) tellNotch()
 })
+/** Whether a card is on the screen, for what it plays only where it is seen: a folded one goes on reading, for its ring. */
+ipcMain.handle('sticky:seen', (event) => BrowserWindow.fromWebContents(event.sender)?.isVisible() ?? false)
 /** A sticky's right-click lines, by its window: its ring's menu is the same. */
 const stickyLines = new WeakMap<BrowserWindow, (params: OwnMenuAsk) => PopupLine[]>()
 /** The most rings the notch shows: past it, the last says how many more and lists them in the app's own menu. */
@@ -3451,7 +3453,11 @@ function tellNotch(): void {
     }
   })
   // Its goal ended, taken down, or past the sixth: the notch closes.
-  if (notchOpen && !notchRings.some((one) => one.key === notchOpen && !one.more)) notchOpen = null
+  // The keys go with it, as when it is folded (openInNotch): left able to take them, it was a window to switch to.
+  if (notchOpen && !notchRings.some((one) => one.key === notchOpen && !one.more)) {
+    notchOpen = null
+    notchKeys(false)
+  }
   placeNotch()
 }
 /** A card taken down or closed: its ring goes with it. */
@@ -3534,13 +3540,15 @@ function openInNotch(key: string | null): void {
   if (was && beaconModes.get(was) === 'sometimes') tuckLater(was)
   updateTray()
 }
-/** A ring pressed (null: the open card folded): a goal opens in the notch or folds, a note or Today comes out, and the last past six lists the rest. */
+/** The cards the strip itself opens (notch.tsx draws them): Today, a goal and the goals together. A note is paper, and comes out of it. */
+const opensInStrip = (key: string): boolean => key === 'today:today' || /^goals?:/.test(key)
+/** A ring pressed (null: the open card folded): a goal or Today opens in the notch or folds, a note comes out as its paper, and the last past six lists the rest. */
 ipcMain.on('notch:press', (event, key: unknown, x: unknown, y: unknown) => {
   if (BrowserWindow.fromWebContents(event.sender) !== notch || !notch) return
   if (typeof key !== 'string') return openInNotch(null)
   const win = stickies.get(key)
   if (!win || win.isDestroyed()) return
-  if (key !== notchMore[0]) return key.startsWith('goal') ? openInNotch(notchOpen === key ? null : key) : pinCard(key, win)
+  if (key !== notchMore[0]) return opensInStrip(key) ? openInNotch(notchOpen === key ? null : key) : pinCard(key, win)
   const goals = new Map(openGoals().map((goal) => [`goal:${goal.id}`, goal.title] as [string, string]))
   const lines: PopupLine[] = notchMore.flatMap((one) => {
     const card = stickies.get(one)
@@ -3697,7 +3705,7 @@ function showCard(key: string, win: BrowserWindow, at: Electron.Rectangle): void
   win.setBounds(at)
 }
 /**
- * Opened and kept open (its ring pressed, “Keep open”, or a page's ask): a folded card comes out of the notch beside it,
+ * Opened and kept on screen (a note's ring pressed, “Keep on screen”, or a page's ask): a folded card comes out of the notch beside it,
  * level with its ring, and is yours to carry anywhere, as any sticky is. Its place is kept from now on.
  */
 function pinCard(key: string, win: BrowserWindow): void {
@@ -3746,11 +3754,17 @@ ipcMain.on('desk:pill', (_event, key: unknown, on: unknown) => {
   if (on === true) foldCard(String(key), win)
   else pinCard(String(key), win)
 })
-/** A card's “–” folds it into its ring in the notch. */
+/** The card a page speaks for, and its window: a sticky's own, or, asked from the strip, the one open in it. */
+function cardAsking(page: Electron.WebContents): { key: string; win: BrowserWindow } | null {
+  const from = BrowserWindow.fromWebContents(page)
+  const key = from && from === notch ? notchOpen : keyOfSticky(from)
+  const win = from && from === notch ? stickies.get(key ?? '') : from
+  return key && win && !win.isDestroyed() ? { key, win } : null
+}
+/** A card's “–” folds it into its ring in the notch; “Keep on screen”, on a card open in the strip, brings it out as a card of its own. */
 ipcMain.on('sticky:pin', (event, on: unknown) => {
-  const win = BrowserWindow.fromWebContents(event.sender)
-  const key = keyOfSticky(win)
-  if (win && key) on === false ? foldCard(key, win) : pinCard(key, win)
+  const card = cardAsking(event.sender)
+  if (card) on === false ? foldCard(card.key, card.win) : pinCard(card.key, card.win)
 })
 
 /**
@@ -5162,7 +5176,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
   }
   const linked = linkImported(made, byName, known)
   // And links already here, from an earlier import or typed by hand, waiting for a page that came in only now.
-  resolveWaiting(...made.map((one) => one.link))
+  await resolveWaiting(...made.map((one) => one.link))
   // And what they link to that was here before them, a note made by hand among it.
   resolveWithin(...made.map((one) => one.link))
   // Everything brought in lands in one folder named after where it came from ("Obsidian", "Notion", "Markdown"), its
@@ -5610,6 +5624,7 @@ function createTray(): void {
   setInterval(() => (updateTray(), beacons()), 30_000)
   // A task done, moved or renamed, a goal renamed, anywhere: the menu bar says so at once, not at the next half minute.
   whenChanged(updateTray)
+  tellFolded((win) => peeking.has(keyOfSticky(win) ?? ''))
 }
 
 let tempusDrawn: { key: string; images: Electron.NativeImage[] } | null = null
@@ -6838,9 +6853,7 @@ app.whenReady().then(() => {
   // Taken down from its own X or ⌘W: it peels off, and the window you can see
   // says so with the way back; the menu bar keeps "Put back" a little longer.
   ipcMain.on('sticky:takedown', (event, title: unknown) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    // Asked by a card open in the notch, it is that card's own.
-    takeDownSticky(win && win === notch ? (stickies.get(notchOpen ?? '') ?? null) : win, String(title ?? ''))
+    takeDownSticky(cardAsking(event.sender)?.win ?? null, String(title ?? ''))
   })
   ipcMain.on('sticky:putback', () => putStickyBack())
   // A sticky's page asks its paper's colour as it starts (a reload keeps it too).
@@ -6864,12 +6877,13 @@ app.whenReady().then(() => {
   // "Open it": the note opens in the main window, its page growing out of where
   // the sticky is (grow.ts). With ⌥ held, the sticky comes down as it does.
   ipcMain.on('sticky:open', (event, tier: unknown, id: unknown, title: unknown, alt: unknown) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    const key = keyOfSticky(win)
-    if (!win || !key || typeof tier !== 'string' || typeof id !== 'string') return
-    const card = cardOf(win.getBounds(), insetOf(key))
+    const card = cardAsking(event.sender)
+    if (!card || typeof tier !== 'string' || typeof id !== 'string') return
+    const { key, win } = card
+    const from = cardOf(win.getBounds(), insetOf(key))
     sendHome(tier, id, undefined, 'window')
-    growFrom(home, card, { title: String(title ?? ''), tint: tintOf(key) ?? undefined, round: 8 })
+    // Out of the strip it only opens, as a goal's does: its own window is put away somewhere else.
+    if (!peeking.has(key)) growFrom(home, from, { title: String(title ?? ''), tint: tintOf(key) ?? undefined, round: 8 })
     if (alt) takeDownSticky(win, String(title ?? ''))
   })
   ipcMain.on('stickies:tidy', (event) => void tidyStickies(event.sender))
@@ -7389,8 +7403,10 @@ app.whenReady().then(() => {
       [data-callout]{margin:1em 0;padding:.7em 1em;background:#f4f1ea;border-radius:6px;break-inside:avoid}
       [data-callout]>:last-child,blockquote>:last-child{margin-bottom:0}
       hr{border:0;border-top:1px solid #d6d0c4;margin:1.8em 25%}
+      html{--mf-paper-gap:1em}
       img,video{display:block;max-width:100%;max-height:220mm;height:auto;margin:1em auto;border-radius:4px;break-inside:avoid}
-      figure{margin:1em 0;break-inside:avoid}figcaption,[data-caption]{font:9pt/1.4 -apple-system,system-ui,sans-serif;color:#6b665d;text-align:center;margin-top:.4em}
+      img[data-mono]{filter:grayscale(1)}
+      figure{margin:1em 0;break-inside:avoid}figure>img{margin-bottom:.5em}figcaption{font:9pt/1.4 -apple-system,system-ui,sans-serif;color:#6b665d;text-align:center;margin-top:.4em}
       code{font:.88em ui-monospace,"SF Mono",Menlo,monospace;background:#f4f1ea;padding:.05em .3em;border-radius:3px}
       pre{font:9pt/1.5 ui-monospace,"SF Mono",Menlo,monospace;background:#f4f1ea;padding:.8em 1em;border-radius:6px;white-space:pre-wrap;break-inside:avoid}
       pre code{background:none;padding:0;font-size:inherit}

@@ -66,19 +66,44 @@
   }
 
   &[data-variant="floating"] {
-    --tt-toolbar-padding: 0.125rem;
-    --tt-toolbar-border-width: 1px;
-
+    /* The one look of every bar that floats over a page: a picture's, picked words', a table's, a film's, a drawing's,
+       a reader's (the owner, 23 Dec, of the page that showed it: "this almost looks better than my current toolbar").
+       The popover's own colour with the page's grain, one soft edge, a light line along its top; its buttons in one
+       quiet ink, words and icons alike, the lit one in the accent. */
     padding: 0.188rem;
-    border-radius: calc(
-      var(--tt-toolbar-padding) + var(--tt-radius-lg) +
-        var(--tt-toolbar-border-width)
-    );
-    border: var(--tt-toolbar-border-width) solid var(--tt-toolbar-border-color);
-    background-color: var(--tt-toolbar-bg-color);
-    box-shadow: var(--mf-panel-shadow);
+    gap: 0.125rem;
+    border-radius: 0.882rem;
+    border: 1px solid color-mix(in srgb, var(--foreground) 11%, transparent);
+    background: var(--popover) var(--mf-card-grain) 0 0 / 160px;
+    box-shadow: var(--mf-float-light), var(--mf-panel-shadow);
     outline: none;
     overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+
+    .tiptap-separator[data-orientation="vertical"] {
+      height: 1.0625rem;
+      margin: 0 0.188rem;
+      background-color: color-mix(in srgb, var(--foreground) 14%, transparent);
+    }
+
+    .tiptap-button.tiptap-button {
+      --tt-button-default-text-color: var(--mf-muted-strong);
+      --tt-button-default-icon-color: var(--mf-muted-strong);
+      --tt-button-default-dropdown-arrows-color: var(--mf-muted-strong);
+      --tt-button-hover-bg-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+      --tt-button-hover-text-color: var(--foreground);
+      --tt-button-hover-icon-color: var(--foreground);
+      --tt-button-active-bg-color: color-mix(in srgb, var(--tt-brand-color-500) 17%, transparent);
+      --tt-button-active-hover-bg-color: color-mix(in srgb, var(--tt-brand-color-500) 24%, transparent);
+      --tt-button-active-text-color: var(--mf-accent-words);
+      --tt-button-active-icon-color: var(--mf-accent-words);
+    }
+
+    .tiptap-button.tiptap-button:not([data-size]) {
+      border-radius: 0.647rem;
+      font-size: 0.8125rem;
+    }
 
     /* A picture's “Size” or “Align” opens its three just under the bar (image-menu.tsx `Choices`): the bar's own clip cut
        them off whole, so the button pressed and nothing showed (the owner, 16 Dec: "when is this getting fixed?"). */

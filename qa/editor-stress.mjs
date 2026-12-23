@@ -457,20 +457,27 @@ async function everyRow(kind, spec, title, { skip = null, step = '2.' } = {}) {
 }
 
 // --- step 3: drags by the grip
+/** Where the page stands: as a place is chosen and as the block is let go, a page that moved under a held block puts it elsewhere. */
+const stands = () => h.evaluate((ED) => { const page = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).getBoundingClientRect(); return { top: Math.round(page.top), tall: Math.round(page.height), offer: document.querySelector('[data-note-offer]')?.dataset.noteOffer ?? '' } }, ED)
 /** Pointed at, the block's grip; held, carried to `to` (a point), let go. Says whether a drop place showed on the way. */
-async function carry(spec, to) {
+async function carry(spec, to, again = true) {
   const from = await find(spec)
   if (!from) throw new Error(`no ${spec.words ?? spec.kind} to carry`)
   await frame()
   const at = await find(spec)
+  const stood = (await stands()).top
   const point = spec.at ? await spec.at(at) : spec.words ? { x: at.x + 20, y: at.y } : { x: (at.left + at.right) / 2, y: at.top + Math.min(12, (at.bottom - at.top) / 2) }
   await h.mouse.move(point.x, point.y, { steps: 3 })
   const band = { top: (at.line?.top ?? at.top) - 10, bottom: (spec.words ? at.line?.bottom : at.bottom) + 10 }
   // Where it settles beside its block, never mid-glide (qa/grip-lib.mjs says why).
   const { x: sx, y: sy } = await reachGrip(h, { top: band.top - 30, bottom: band.bottom + 30 })
   await wait(80)
+  // An offer that comes to the note (or goes) as the hand is on its way moves the page: the grip is not where it was
+  // seen, so a person looks for it again before pressing. Once it is in the hand, nothing may move it (carry.page).
+  if (again && (await stands()).top !== stood) return carry(spec, to, false)
   await h.mouse.down()
   const target = await to()
+  const chosen = await stands()
   let sign = false
   for (let i = 1; i <= 12; i++) {
     await h.mouse.move(sx + ((target.x - sx) * i) / 12, sy + ((target.y - sy) * i) / 12, { steps: 2 }); await wait(30)
@@ -480,6 +487,7 @@ async function carry(spec, to) {
   await wait(450)
   if (!sign) sign = await h.evaluate(() => [...document.querySelectorAll('.prosemirror-dropcursor-block, .prosemirror-dropcursor-inline, [data-drop-line], [data-drop-room], .mf-column-drop, .mf-drop-beside')].some((one) => { const r = one.getBoundingClientRect(); return (r.width > 1 || r.height > 1) && one.checkVisibility({ opacityProperty: true }) }))
   if (!sign) { await shot(`drag-nosign-${(spec.words ?? spec.kind).slice(0, 12)}`.replace(/\W+/g, '-')) }
+  carry.page = { chosen, letGo: await stands() }
   await h.mouse.up(); await wait(350)
   return sign
 }
@@ -505,7 +513,7 @@ async function move(label, spec, to, landed, { margin = false, then = spec } = {
     // Found again by `then`: what it is once it lands (a column out of its row is its words, the row gone).
     const now = await find(then)
     if (!now) problems.push('the block is gone')
-    else if (!(await landed(now))) problems.push(`not where it was dropped: it stands in ${now.chain.join(' › ')} at block ${now.index}`)
+    else if (!(await landed(now))) problems.push(`not where it was dropped: it stands in ${now.chain.join(' › ')} at block ${now.index}; the page as the place was chosen, then as it was let go: ${JSON.stringify(carry.page)}`)
     const has = await holdings()
     if (has !== had) problems.push(`something doubled or lost: was ${had.length} chars of holdings, now ${has.length}`)
     // The line numbers, once it has landed: in order down the page, none on another (they stacked, 17 over 16).

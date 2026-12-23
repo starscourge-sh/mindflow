@@ -6,6 +6,8 @@
  * plain text and works anywhere.
  */
 
+import { siteSaid } from './site-hosts.ts'
+
 /** A few seconds earlier than the moment the box came up, so the sentence is heard from its start. */
 const LEAD_IN = 4
 
@@ -97,11 +99,8 @@ export const withWords = (url: string, picked: string | null | undefined): strin
 export const exactAddress = (url: string, extra: { picked?: string | null; seconds?: number | null } = {}): string =>
   withWords(withMoment(url, extra.seconds), extra.picked)
 
-/** The address as it reads: no scheme, no "www.", and none of a text fragment (which the browser reads, a person need not). */
-export const readable = (url: string): string => url.replace(/#:~:text=.*$/, '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
-
-/** The site's name from an address: "reddit.com" for a thread at www.reddit.com/r/... */
-export const siteOf = (url: string): string => parse(url)?.hostname.replace(/^www\./, '') ?? ''
+/** The address as it reads: no scheme, no "www.", its site by the app's one name for it (site-hosts.ts), and none of a text fragment (which the browser reads, a person need not). */
+export const readable = (url: string): string => url.replace(/#:~:text=.*$/, '').replace(/^https?:\/\//, '').replace(/^[^/?#]+/, (site) => siteSaid(site)).replace(/\/$/, '')
 
 /**
  * The address a gem's words hold when it was lifted from a page in the reader: the reader's own link

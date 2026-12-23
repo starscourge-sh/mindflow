@@ -1461,8 +1461,19 @@ try {
   if (grip) {
     const y = grip.y + grip.height / 2
     await h.mouse.move(grip.x + grip.width / 2, y); await h.mouse.down()
-    for (let i = 1; i <= 6; i++) { await h.mouse.move(grip.x + grip.width / 2 + i * 10, y); await wait(30) }
+    // The page beside it is laid out once, as the edge is let go, never on each move: a long note rewrapped every line
+    // of itself then, and the window drew a frame in every two or three (23 Dec).
+    const pageAt = () => h.evaluate(() => {
+      const card = [...document.querySelectorAll('[data-pane-card]')].find((one) => one.checkVisibility())
+      const page = [...card.children].find((one) => !/^(absolute|fixed)$/.test(getComputedStyle(one).position))
+      return { page: page.offsetWidth, card: card.clientWidth }
+    })
+    const still = [await pageAt()]
+    for (let i = 1; i <= 6; i++) { await h.mouse.move(grip.x + grip.width / 2 + i * 10, y); await wait(30); still.push(await pageAt()) }
     await h.mouse.up(); await wait(500)
+    const settled = await pageAt()
+    check('while the sidebar\'s edge is dragged the page beside it keeps its width, and is laid out once at the new one as it is let go',
+      new Set(still.map((one) => one.page)).size === 1 && new Set(still.map((one) => one.card)).size > 3 && Math.abs(settled.page - settled.card) <= 1, JSON.stringify({ still, settled }))
   }
   // Another app comes in front mid-drag, so the letting go is never seen: the edge gives the pointer back all the same, or
   // the next press anywhere was the edge's and began a drag of its own (22 Dec).

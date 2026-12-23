@@ -57,7 +57,7 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 124 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 124 pass every code check; 0 are flagged in the last column.
 
-### Writing (21)
+### Writing (22)
 
 A note is more than a page of text.
 
@@ -72,6 +72,7 @@ A note is more than a page of text.
 | Drawings and graphs, full screen `drawings` | Draw or plot a graph right inside a note, then open it full screen when it needs the room. | In a note, type /drawing or /graph on a new line, then press the arrows in its corner for the whole screen. |  |  | wired |
 | Lists become a board `board` | A note of headings with lists under them flips into columns of cards, and back again. | Open a note of headings with lists under them, or of bullets with bullets under them, then press ⌥⌘B. | ⌥⌘B |  | wired |
 | Every version, a slider away `versions` | Drag back through what a note has been: a version is kept every ten minutes you write, and before any big cut. A note with more than a hundred keeps its first draft, all of today’s, and fewer of those between. | Open a note, then “Version history” in its ··· menu. |  |  | wired |
+| Tilt and mirror a picture `tilt` | Pull just outside a corner to tilt a picture, pull a side through to the other side to mirror it, or tape it to the page as a print. The words make room. | Click a picture in a note, then pull from just outside one of its corners. | ⌥[ ⌥H |  | wired |
 | Read it to me `readaloud` | Your Mac reads a note, a Journal day or the words in a picture aloud, lighting each word as it says it. | Open a note, press ⌘K and choose “Read it to me”. | ⌘K |  | wired |
 | Find and replace `find` | Find a word in a long note and change every one of them at once. | In any note, press ⌥⌘F. | ⌥⌘F |  | wired |
 | Other names for a note `aliases` | Give a note its nicknames, and search, ⌘K and @ links find it by any of them. | Open a gem, click “Details” at its top right, open “Also called”, and add a name. |  |  | wired |
@@ -218,7 +219,7 @@ Haligtree outside its own window.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
-| Sticky notes on your desktop `stickies` | Put a note or today’s tasks on your desktop like paper, and ⌃⌥⌘N hides or shows them all. | Right-click a note in Writing and choose “Stick on the desktop”; today’s page has “Stick on the desktop” for its tasks. | ⌃⌥⌘N |  | wired |
+| Sticky notes on your desktop `stickies` | Put a note or today’s tasks on your desktop like paper. Folded, each is a ring at the edge of the screen: press Today’s and tick your tasks right there. ⌃⌥⌘N hides or shows them all. | Right-click a note in Writing and choose “Stick on the desktop”; today’s page has “Stick on the desktop” for its tasks. | ⌃⌥⌘N |  | wired |
 | Splits and tabs `split` | Press ⌘\ to split the page, or ⌥⌘\ to pick what opens beside it, each side with its own tabs. | Press ⌥⌘\, type the name of a page, then ↵. | ⌘\ ⌥⌘\ ⌃Tab |  | wired |
 | A note in its own window `window` | ⌥⌘-click a note in a list to open it in a window of its own, beside whatever you are doing. | ⌥⌘-click a row to open it in its own window. |  |  | wired |
 | Your notes in Spotlight `spotlight` | ⌘Space finds your notes by their words from anywhere on your Mac, private and #bit notes never among them. | Press ⌘Space and type a few words from one of your notes. |  |  | wired |

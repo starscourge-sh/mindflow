@@ -313,7 +313,8 @@ let versions = 0
 let reading: { at: number; rows: Promise<Record<string, unknown>[]> } | null = null
 // The list as the windows see it: without what is hidden until a later day.
 let sighted: { key: string; rows: Record<string, unknown>[]; version: number } | null = null
-const writes = (): number => (db.prepare('select total_changes() as n').get() as { n: number }).n
+/** How many rows this connection has written: while it stands still, nothing read before has changed. */
+export const writes = (): number => (db.prepare('select total_changes() as n').get() as { n: number }).n
 /**
  * How many rows were written that no list and no search reads: a note marked as opened, a setting kept, a window
  * shown. Counted apart, so they leave the book's stamp where it was. Anything not written through `quietly` moves
@@ -338,6 +339,14 @@ export const bookStamp = (): number => writes() - unread
 // Hidden windows are told once, when they show, rather than reloading every
 // list on every autosave while nobody sees them.
 const untold = new WeakMap<BrowserWindow, Change[] | null>()
+/**
+ * Hidden, and told at once all the same: a card folded into its ring at the screen's edge, for the ring reads what its
+ * page says (index.ts `peeking`). Told only once shown, a ring kept the count its card was folded with: a task ticked
+ * anywhere, and Today's ring still said six (23 Dec).
+ */
+let ringUp: (win: BrowserWindow) => boolean = () => false
+export const tellFolded = (folded: (win: BrowserWindow) => boolean): void => void (ringUp = folded)
+const hears = (win: BrowserWindow): boolean => win.isVisible() || ringUp(win)
 
 /**
  * Tell every window the list changed, so whichever is showing it reloads.
@@ -390,17 +399,18 @@ const toldAs = (what?: Change): Change[] | null =>
       ? [what, { kind: 'item', id: what.id }]
       : [what]
 
-export const changed = (what?: Change): void => {
+/** `tasks`: the write touched tasks and nothing else, so what shows none (Gems, Questions, the notes' own list) is not read again for it. */
+export const changed = (what?: Change, tasks = false): void => {
   if (listed && what?.kind === 'capture') {
     unlisted.add(what.id)
     listed = { ...listed, at: bookStamp() }
-  } else if (what?.kind === 'item') {
+  } else if (what?.kind === 'item' || tasks) {
     if (listed) listed = { ...listed, at: bookStamp() }
   } else listed = null
   const tells = toldAs(what)
   for (const win of BrowserWindow.getAllWindows()) {
-    if (win.isVisible()) {
-      win.webContents.send('captures:changed', tells)
+    if (hears(win)) {
+      win.webContents.send('captures:changed', tells, tasks)
       continue
     }
     const was = untold.get(win)
@@ -414,7 +424,7 @@ export const changed = (what?: Change): void => {
       }
       // 'show' is not always told on macOS (a window shown without taking
       // the focus never hears it), so it is looked for as well.
-      const look = setInterval(() => (win.isDestroyed() ? clearInterval(look) : win.isVisible() && tell()), 300)
+      const look = setInterval(() => (win.isDestroyed() ? clearInterval(look) : hears(win) && tell()), 300)
       win.once('show', tell)
     }
     untold.set(win, was === null || !tells ? null : [...(was ?? []), ...tells].slice(-50))
@@ -721,7 +731,7 @@ export function registerCaptures(): void {
     if (patch.markdown !== undefined || patch.body !== undefined) void writeMarkdown(number, patch.markdown ?? markdown(patch.body))
     if (patch.body !== undefined) syncLineCards(`capture:${id}`, patch.body, (db.prepare('select private from captures where id = ?').get(id) as { private: number }).private)
     // Made already named: links waiting for that name point at it now.
-    if (patch.body !== undefined || patch.title !== undefined || patch.markdown !== undefined) resolveWaiting(id)
+    if (patch.body !== undefined || patch.title !== undefined || patch.markdown !== undefined) void resolveWaiting(id)
     if (patch.typed) keepTyped('captures', id, patch.typed)
     changed()
     celebrateAfter('captures:create', event.sender, [raw], id)

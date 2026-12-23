@@ -1,17 +1,16 @@
-import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BrowserWindow, ipcMain } from 'electron'
-import helper from '../../resources/labels?asset&asarUnpack'
 import { database } from './captures'
 import { assetsDir } from './pictures'
 import { PICTURE, STORED, hasWords, pictureLines, pictureNamed, type Pictures } from './picture-lines'
 import { isArt } from './picture-sight'
 import { meets } from './needs'
 import { caps } from './understand'
+import { vision } from './vision'
 
 /**
  * The words in every picture you keep (a screenshot, a photo of a slide, a
@@ -55,27 +54,18 @@ export function readPicture(name: string): Promise<string | null> {
   if (!reads.has(name)) reads.set(name, readNow(name, path).finally(() => reads.delete(name)))
   return reads.get(name)!
 }
-function readNow(name: string, path: string): Promise<string | null> {
-  return new Promise((done) => {
-    execFile(helper, ['--text', path], { timeout: 60_000, maxBuffer: 8 * 1024 * 1024 }, (error, out) => {
-      let text: string | null = null
-      try {
-        const said = JSON.parse(String(out).trim().split('\n').pop() ?? '') as { text?: string; sure?: number[] }
-        if (!error && typeof said.text === 'string') {
-          const lines = said.text.split('\n').map((line, n) => ({ text: line, confidence: said.sure?.[n] }))
-          // A painting's windows read as letters are no words: none kept, so search, "Copy text from image" and "Make it a note" see none.
-          text = hasWords(lines, isArt(name)) ? said.text : ''
-        }
-      } catch {
-        // Not read: asked again next time.
-      }
-      if (text !== null) {
-        words().set(name, text)
-        db().prepare('insert or replace into picture_words (name, text, read_at) values (?, ?, ?)').run(name, text, new Date().toISOString())
-      }
-      done(text)
-    })
-  })
+async function readNow(name: string, path: string): Promise<string | null> {
+  const said = await vision<{ text?: string; sure?: number[] }>('text', path)
+  if (typeof said?.text !== 'string') return null
+  const lines = said.text.split('\n').map((line, n) => ({ text: line, confidence: said.sure?.[n] }))
+  // A painting's windows read as letters are no words: none kept, so search, "Copy text from image" and "Make it a note" see none.
+  const text = hasWords(lines, isArt(name)) ? said.text : ''
+  keepWords(name, text)
+  return text
+}
+function keepWords(name: string, text: string): void {
+  words().set(name, text)
+  db().prepare('insert or replace into picture_words (name, text, read_at) values (?, ?, ?)').run(name, text, new Date().toISOString())
 }
 
 /** A word or a line in a picture, its box a share of the picture as it is seen, from the top left. */
@@ -107,25 +97,14 @@ export function readLines(name: string): Promise<PictureLines | null> {
   if (!existsSync(path)) return Promise.resolve(null)
   const asked = inFlight.get(name)
   if (asked) return asked
-  const read = new Promise<PictureLines | null>((done) => {
-    execFile(helper, ['--lines', path], { timeout: 60_000, maxBuffer: 32 * 1024 * 1024 }, (error, out) => {
-      let lines: PictureLine[] | null = null
-      try {
-        const said = JSON.parse(String(out).trim().split('\n').pop() ?? '') as { lines?: PictureLine[] }
-        if (!error && Array.isArray(said.lines)) lines = said.lines
-      } catch {
-        // Not read: asked again next time.
-      }
-      inFlight.delete(name)
-      if (!lines) return done(null)
-      database().prepare('insert or replace into picture_lines (name, lines, read_at) values (?, ?, ?)').run(name, JSON.stringify(lines), new Date().toISOString())
-      // Search's words for it too, the same reading judged the same way (one read before kept a painting's shapes as words).
-      const offered = judged(name, lines)
-      const text = offered.map((line) => line.text).join('\n')
-      words().set(name, text)
-      db().prepare('insert or replace into picture_words (name, text, read_at) values (?, ?, ?)').run(name, text, new Date().toISOString())
-      done({ lines: offered, kept: false })
-    })
+  const read = vision<{ lines?: PictureLine[] }>('lines', path).then((said): PictureLines | null => {
+    inFlight.delete(name)
+    if (!Array.isArray(said?.lines)) return null
+    database().prepare('insert or replace into picture_lines (name, lines, read_at) values (?, ?, ?)').run(name, JSON.stringify(said.lines), new Date().toISOString())
+    // Search's words for it too, the same reading judged the same way (one read before kept a painting's shapes as words).
+    const offered = judged(name, said.lines)
+    keepWords(name, offered.map((line) => line.text).join('\n'))
+    return { lines: offered, kept: false }
   })
   inFlight.set(name, read)
   return read
@@ -145,17 +124,9 @@ export async function readFrameLines(png: Uint8Array): Promise<PictureLine[] | n
   if (kept) return kept
   const path = join(tmpdir(), `haligtree-frame-${key.slice(0, 16)}.png`)
   await writeFile(path, png)
-  const lines = await new Promise<PictureLine[] | null>((done) =>
-    execFile(helper, ['--lines', path], { timeout: 60_000, maxBuffer: 32 * 1024 * 1024 }, (error, out) => {
-      try {
-        const said = JSON.parse(String(out).trim().split('\n').pop() ?? '') as { lines?: PictureLine[] }
-        done(!error && Array.isArray(said.lines) ? said.lines : null)
-      } catch {
-        done(null)
-      }
-    }))
+  const lines = (await vision<{ lines?: PictureLine[] }>('lines', path))?.lines
   await rm(path, { force: true })
-  if (!lines) return null
+  if (!Array.isArray(lines)) return null
   const offered = hasWords(lines) ? lines : []
   frames.set(key, offered)
   return offered
@@ -172,15 +143,8 @@ export async function readPage(name: string): Promise<PageBlock[] | null> {
   if (!PICTURE.test(name) || process.platform !== 'darwin' || !meets(await caps(), 'macos26')) return null
   const path = join(assetsDir(), name)
   if (!existsSync(path)) return null
-  return new Promise((done) =>
-    execFile(helper, ['--doc', path], { timeout: 60_000, maxBuffer: 16 * 1024 * 1024 }, (error, out) => {
-      try {
-        const said = JSON.parse(String(out).trim().split('\n').pop() ?? '') as { blocks?: PageBlock[] }
-        done(!error && Array.isArray(said.blocks) ? said.blocks : null)
-      } catch {
-        done(null)
-      }
-    }))
+  const blocks = (await vision<{ blocks?: PageBlock[] }>('doc', path))?.blocks
+  return Array.isArray(blocks) ? blocks : null
 }
 
 // Pictures waiting to be read, oldest asked first; one at a time.

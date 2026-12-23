@@ -540,7 +540,9 @@ try {
     const tops = {}
     const turned = await toggle.getAttribute('aria-checked')
     const off = await folder()
-    await check('with Scenery off, its folder still says how many pictures it holds, never that it is empty', /· [1-9]\d* picture/.test(full) && off === full, JSON.stringify({ full, off }))
+    // Its pictures may still be coming in between the two reads ("2 pictures, more on the way"): never fewer, never none.
+    const held = (said) => Number(/· ([1-9]\d*) picture/.exec(said)?.[1] ?? 0)
+    await check('with Scenery off, its folder still says how many pictures it holds, never that it is empty', held(full) > 0 && held(off) >= held(full), JSON.stringify({ full, off }))
     for (const id of ['goals', 'queue', 'sources', 'discarded']) { await c.go(id); await wait(900); tops[id] = (await topGap(h))?.gap }
     await shot('no-scenery')
     // The first task typed in: the example goes out over it as it does over a painting, not simply gone from the page.

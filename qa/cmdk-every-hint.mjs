@@ -56,8 +56,20 @@ try {
   // word ("note[s], task[s]", 13 Dec, read in a test's frames).
   await h.locator('[role=dialog][aria-label=Search] input').first().fill(''); await h.keyboard.type('s'); await wait(800)
   let midWord = null
-  for (let i = 0; i < 14 && midWord === null; i++) {
+  // Each preview made while the arrows go down the notes, and the words each showed: one editor is given every row's
+  // words, never made anew for each (35 to 60 ms of every arrow, 23 Dec). Counted, so a busy Mac reads the same.
+  await h.evaluate(() => {
+    const made = (window.__previews = { made: 0, words: new Set() })
+    const panel = document.querySelector('[role=dialog][aria-label=Search]')
+    const read = () => { const one = panel.querySelector('[data-preview-words] .ProseMirror'); if (one?.checkVisibility()) made.words.add(one.textContent.slice(0, 60)) }
+    const isNew = (node) => node instanceof Element && (node.closest('[data-preview-words]') ? node.matches('.ProseMirror') || !!node.querySelector('.ProseMirror') : !!node.querySelector('[data-preview-words] .ProseMirror'))
+    made.watch = new MutationObserver((all) => { for (const one of all) for (const node of one.addedNodes) if (isNew(node)) made.made++; read() })
+    made.watch.observe(panel, { childList: true, subtree: true, characterData: true })
+    read()
+  })
+  for (let i = 0; i < 14 && (midWord === null || i < 6); i++) {
     await h.keyboard.press('ArrowDown'); await wait(250)
+    if (midWord !== null) continue
     midWord = await h.evaluate(() => {
       const lit = [...document.querySelectorAll('[role=dialog][aria-label=Search] .find-and-replace-result')]
       if (!lit.length) return null
@@ -66,6 +78,16 @@ try {
         const said = r.cloneContents(); said.querySelectorAll('.mf-fold').forEach((b) => b.remove()); return /[\p{L}\p{N}]$/u.test(said.textContent) }).map((one) => one.closest('p, h1, h2, h3, li')?.textContent?.slice(0, 40))
     })
   }
+  // Up off the notes onto an action and down onto a note again, as the light goes at every other letter of a word being
+  // typed: the same preview still (made anew each time, it held the window 70 to 90 ms mid-word, 23 Dec).
+  const onNote = () => h.evaluate(() => !!document.querySelector('[data-preview-words] .ProseMirror')?.checkVisibility())
+  const onAction = () => h.evaluate(() => !!document.querySelector('[data-cmdk-panel] [data-action-line]')?.checkVisibility())
+  for (let i = 0; i < 30 && !(await onAction()); i++) { await h.keyboard.press('ArrowUp'); await wait(60) }
+  const left = (await onAction()) && !(await onNote())
+  for (let i = 0; i < 30 && !(await onNote()); i++) { await h.keyboard.press('ArrowDown'); await wait(150) }
+  const again = await onNote()
+  const previews = await h.evaluate(() => { const { made, words, watch } = window.__previews; watch.disconnect(); return { made, words: words.size } })
+  check('⌘K’s light goes from note to note, off them onto an action and back, in one preview: its words change, it is not made again', left && again && previews.made <= 1 && previews.words > 2, JSON.stringify({ ...previews, left, back: again }))
   check('"s" typed lights a note\'s words only where they start, never mid-word', midWord !== null && midWord.length === 0, JSON.stringify(midWord))
   // The line under each row's name marks them the same way ("Giorgio Va[s]ari" was marked mid-word).
   const rowMarks = await h.evaluate(() => [...document.querySelectorAll('[role=dialog][aria-label=Search] mark')].map((one) => {

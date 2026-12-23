@@ -1,5 +1,6 @@
 import { cloneElement, isValidElement, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { WeekSaid } from './week-line'
+import { useBeforePaint } from '@/lib/before-paint'
 import { dragWords } from '@/lib/drag-words'
 import { useReading } from '@/lib/reads-in'
 import { AnimatePresence, motion } from 'motion/react'
@@ -37,7 +38,7 @@ import { monthHere } from '@/lib/calendar-scope'
 import { useHere } from '@/lib/split'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { calendarInk, useCalendars } from '@/lib/events'
-import { call, unloaded, useLive, haligtree, type Settings, type Stats, type Task } from '@/lib/haligtree'
+import { call, unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
 import { dayjs, type Dayjs, dayKey, num, plural, weekNumber } from '../../../../main/dates'
@@ -136,7 +137,7 @@ export function MonthShowMenu({ children }: { /** More lines under the switches:
  * the month named above changing as a month's first week reaches the top.
  * Sideways swipes are never the month's: they are Back and Forward.
  */
-export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onOpen, onWeek, onMonth, onShown, month: held, bare = false, dayExtra, extraSaid = [], bars = [], onPickDay, dayMenu, onDrawDays, pictures, fresh, onPut, weekSaid }: {
+export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onOpen, onWeek, onMonth, onShown, month: held, bare = false, dayExtra, extraSaid, bars = [], onPickDay, dayMenu, onDrawDays, pictures, fresh, onPut, weekSaid }: {
   /** The Calendar's own heading month, which its run tells as it scrolls (`makePassing`). */
   passing?: PassingMonth
   /** A task carried onto a day here: its id, for that day to keep it in sight (`fresh`). */
@@ -156,8 +157,8 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
   dayMenu?: (day: string) => RowItem[]
   /** More chips for a day, before its tasks: the Calendar's events. */
   dayExtra?: (day: string) => React.ReactNode[]
-  /** What `dayExtra` and `bars` are drawn from, compared item by item: a week of the run is drawn again only when it changed. */
-  extraSaid?: unknown[]
+  /** What `dayExtra` and `bars` draw in one week (its seven days), compared item by item: that week of the run is drawn again only when it changed. */
+  extraSaid?: (week: string[]) => unknown[]
   /** Things that run over several days (the Calendar's multi-day events): one bar across the days each covers, as in Week. */
   bars?: Bar[]
   /** The month shown, when the page above steps it (the Calendar); left out, it steps itself. */
@@ -191,13 +192,13 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
   const [from, to] = bare ? [dayKey(quarter.subtract(3, 'month').startOf('week')), dayKey(quarter.add(5, 'month').endOf('month'))] : [dayKey(days[0]), dayKey(days[days.length - 1])]
   // The days you opened Haligtree, and what was captured each day: shown when picked in the Show menu.
   const settings = useLive(haligtree.settings, null as Settings | null)
-  const stats = useLive(haligtree.stats, null as Stats | null)
+  const opened = useLive(haligtree.opens, null as { day: string; n: number }[] | null)
   const back = useLive(haligtree.snoozedBack, [] as Back[])
   const marks = useMilestones(from, to)
   // Its page waits for these too: the marked days, the days opened and those coming back, never a day at a time.
-  useReading(!settings || !stats || unloaded(back) || unloaded(marks))
+  useReading(!settings || !opened || unloaded(back) || unloaded(marks))
   const marking = settings?.monthOpened === true
-  const opens = useMemo(() => new Map((stats?.opens ?? []).map((one) => [one.day, one.n])), [stats])
+  const opens = useMemo(() => new Map((opened ?? []).map((one) => [one.day, one.n])), [opened])
   const counting = settings?.monthCaptures === true
   const caught = useCaptureMarks(from, to, counting)
   // Each day's weather (main/day-sky.ts), drawn small in the day's corner: yours, else the first a capture kept; a day with none shows none.
@@ -205,6 +206,16 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
   const skyOn = useMemo(() => new Map(skies.map((one) => [one.day, one])), [skies])
   const on = useMemo(() => byDay(tasks, back), [tasks, back])
   const kids = useKidCounts(tasks)
+  // A day's tasks and marked days as its words, not as the lists they were read into: every read makes those afresh, so
+  // one task ticked, or the next month's marks read in, drew all eleven weeks of the run again in one frame (23 Dec).
+  const daysSaid = useMemo(() => new Map<string, string>(), [on, kids, marks]) // eslint-disable-line react-hooks/exhaustive-deps
+  const daySaid = (key: string): string => {
+    const known = daysSaid.get(key)
+    if (known !== undefined) return known
+    const said = JSON.stringify([linesOf(on.get(key), kids), marksOn(marks, key)])
+    daysSaid.set(key, said)
+    return said
+  }
   // Everything drawn on the month's days: tasks, the Calendar's events (chips and bars across days) and milestones. Tasks
   // alone said "Nothing planned in December" over a month of holidays and a reading plan (the user, 22 Nov).
   const monthFrom = dayKey(month.startOf('month')), monthTo = dayKey(month.endOf('month'))
@@ -238,21 +249,15 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
   // Whether a day is wide enough for its things by name (5.5rem), worked out here from the box's width, once a resize:
   // a container query on each day made every week coming into sight restyle its seven days as it was laid out.
   const [wide, setWide] = useState(() => (bare ? (lastFit?.wide ?? true) : true))
-  useLayoutEffect(() => {
+  useBeforePaint(() => [body.current], () => {
     const el = body.current
     if (!el) return
-    const fit = (): void => {
-      readRem()
-      // On the run, a whole number of pixels a week, so every week's lines fall on whole pixels as it scrolls.
-      const fitted = { row: bare ? Math.floor(el.clientHeight / SCREEN) : el.clientHeight / ROWS, wide: (el.clientWidth - 2 * rem() - 8) / 7 >= 5.5 * rem() }
-      setRow(fitted.row)
-      setWide(fitted.wide)
-      if (bare && fitted.row > 0) lastFit = fitted
-    }
-    fit()
-    const watch = new ResizeObserver(fit)
-    watch.observe(el)
-    return () => watch.disconnect()
+    readRem()
+    // On the run, a whole number of pixels a week, so every week's lines fall on whole pixels as it scrolls.
+    const fitted = { row: bare ? Math.floor(el.clientHeight / SCREEN) : el.clientHeight / ROWS, wide: (el.clientWidth - 2 * rem() - 8) / 7 >= 5.5 * rem() }
+    setRow(fitted.row)
+    setWide(fitted.wide)
+    if (bare && fitted.row > 0) lastFit = fitted
   }, [])
   const [carried, setCarried] = useState<Line | { kind: 'mark'; one: Milestone } | null>(null)
   const holding = useRef<{ line?: Line; mark?: Milestone } | null>(null)
@@ -340,11 +345,9 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
 
   /** Everything a week of the run is drawn from, for it to be drawn again only when one of them changed. */
   const sign = (monday: Dayjs): unknown[] => {
-    const said: unknown[] = [today, marks, adding, drawn?.kind, draftColor, marking, counting, wide, !onTask, ...extraSaid]
-    for (let at = 0; at < 7; at++) {
-      const key = dayKey(monday.add(at, 'day'))
-      said.push(on.get(key), caught.get(key), opens.get(key), pictures?.get(key), skyOn.get(key)?.sky)
-    }
+    const week = Array.from({ length: 7 }, (_, at) => dayKey(monday.add(at, 'day')))
+    const said: unknown[] = [today, adding, drawn?.kind, draftColor, marking, counting, wide, !onTask, ...(extraSaid?.(week) ?? [])]
+    for (const key of week) said.push(daySaid(key), caught.get(key), opens.get(key), pictures?.get(key), skyOn.get(key)?.sky)
     return said
   }
   /** How many lines a day in a week `height` tall holds, before its bars. */
