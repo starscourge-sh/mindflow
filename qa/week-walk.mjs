@@ -1065,19 +1065,13 @@ try {
   await chapter('The year\'s strokes', async () => {
     await cmdk("year's page", "year's page")
     // Where captures go: its parts add up to the whole said under them. 39, 3, 4 and 122 of 177 left the 9 questions unsaid (22 Dec).
-    // Its figures roll up to their value as they come into sight: read once the whole has stopped.
-    const exits = () => h.evaluate(() => {
+    // The whole is a row of its own in the same section, and its figure rolls: its name for a screen reader is the number it stops on.
+    const split = await h.evaluate(() => {
       const chart = document.querySelector('[data-chart="exits"]')
-      const whole = chart?.parentElement?.innerText.match(/Captures made in \d{4}[^\d]*([\d,]+)/)?.[1]
-      return { parts: [...(chart?.querySelectorAll('p strong') ?? [])].map((one) => Number(one.textContent.replace(/,/g, ''))), whole: Number((whole ?? '').replace(/,/g, '')) }
+      const whole = [...(chart?.closest('section')?.querySelectorAll('[data-fact]') ?? [])].find((one) => /Captures made in/.test(one.textContent))?.querySelector('[data-roll]')
+      const number = (said) => Number((said ?? '').replace(/,/g, ''))
+      return { parts: [...(chart?.querySelectorAll('p strong') ?? [])].map((one) => number(one.textContent)), whole: number(whole?.getAttribute('aria-label')) }
     })
-    let split = await exits()
-    for (let i = 0; i < 12; i++) {
-      await wait(250)
-      const next = await exits()
-      if (next.whole && next.whole === split.whole) break
-      split = next
-    }
     check("Journal › Year: “Where captures go” adds up to every capture made in the year", split.parts.length > 2 && split.parts.reduce((sum, n) => sum + n, 0) === split.whole, JSON.stringify(split))
     check("Journal › Year strokes: the year's page is open", (await pageId()) === 'yearpage' && (await h.locator('[data-year-marks] svg[data-strokes] rect[data-stroke]').count()) > 300, await pageId())
     // The month's story now two lines: its name under the strokes is the first line only, never both run together over
