@@ -81,6 +81,10 @@ try {
     check('a picture post shows its picture', await picture.evaluate((img) => img.complete && img.naturalWidth > 0).catch(() => false))
   }
 
+  // A link that comes up shows its card with its site named: only a post shared again had one (23 Dec).
+  const bare = await h.$$eval('[data-feed-post][data-feed-kind="link"]', (all) => all.filter((one) => !(one.querySelector('[data-feed-site] span span:last-child')?.textContent ?? '').trim()).map((one) => one.textContent.slice(0, 80)))
+  check('a link that comes up shows its card, its site named', !bare.length, bare.join(' | '))
+
   // Reply: the gloss line opens under the post, and the thought shows there at once.
   const post = h.locator('[data-feed-gem]').first()
   await post.locator('[data-feed-reply]').click()

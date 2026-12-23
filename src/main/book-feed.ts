@@ -14,7 +14,7 @@ import { REST_DAYS, pickPassages } from './insight-pick'
 import { urlOf } from './link-facts'
 import type { FeedPost, FeedSide, Reaction } from './feed'
 import { PICTURE_ENDS, anyOf } from './media-words'
-import { siteAt } from './site-hosts'
+import { siteAt, siteSaid } from './site-hosts'
 
 /** Words with a picture in them, in a document or written as a link to it. */
 const PICTURED = new RegExp(`\\]\\([^)]*${anyOf(PICTURE_ENDS)}\\)|"type":"image"`, 'i')
@@ -34,7 +34,7 @@ const PICTURED = new RegExp(`\\]\\([^)]*${anyOf(PICTURE_ENDS)}\\)|"type":"image"
 
 /** Whether the Feed takes your Pages too, and your private notes and gems too (Settings, or the switches on the Feed itself). */
 export type Takes = { pages: boolean; private?: boolean; /** What comes back and how often, kind by kind (Settings' "What comes back"). */ dials?: Record<BackKind, BackDial> }
-export type Row = { type: FeedPost['type']; id: string; kind: string; /** Marked to remember. */ gem?: boolean | number; title: string; body: string | null; who: string | null; made: string; visited: string | null; weight: number; archive?: number | boolean; href?: string; fields?: string | null; private?: boolean | number; /** What it was lifted from (book-insights.ts). */ origin?: string | null; /** A note kept in Writing (book-insights.ts). */ page?: boolean | number }
+export type Row = { type: FeedPost['type']; id: string; kind: string; /** Marked to remember. */ gem?: boolean | number; title: string; body: string | null; who: string | null; made: string; visited: string | null; weight: number; archive?: number | boolean; href?: string; fields?: string | null; /** Where a note is from: a link's site. */ medium?: string | null; private?: boolean | number; /** What it was lifted from (book-insights.ts). */ origin?: string | null; /** A note kept in Writing (book-insights.ts). */ page?: boolean | number }
 /** One look at the Feed: the day, the day's kept set if it has one, and else the poll and quiz keys main picked for it. */
 export type FeedAsk = { today: string; takes: Takes; kept: string | undefined; asks: string[] }
 /** The Feed as read: the day's set (`picked` when it was picked just now, from `pooled` notes), each post in order
@@ -81,9 +81,9 @@ export const shownSince = (db: DatabaseSync, from: string, before?: string): Set
 /** A note's link preview: a link note's from its properties (link-facts.ts), any other's its words' first card (bookmark.ts). */
 const linkCardOf = (row: Row): FeedPost['linkCard'] => {
   if (row.kind === 'link' && urlOf(row.fields)) {
-    let facts: { title?: string; site?: string; _card?: { image?: string; icon?: string } } = {}
+    let facts: { title?: string; _card?: { image?: string; icon?: string } } = {}
     try { facts = JSON.parse(row.fields ?? '{}') } catch { /* only its address */ }
-    return { href: urlOf(row.fields), title: facts.title ?? '', site: facts.site ?? '', image: facts._card?.image ?? '', icon: facts._card?.icon ?? '' }
+    return { href: urlOf(row.fields), title: facts.title ?? '', site: siteSaid(row.medium ?? '') || siteAt(urlOf(row.fields)), image: facts._card?.image ?? '', icon: facts._card?.icon ?? '' }
   }
   const body = row.body
   if (!body?.includes('"type":"bookmark"')) return undefined
@@ -92,7 +92,7 @@ const linkCardOf = (row: Row): FeedPost['linkCard'] => {
   try {
     const attrs = find(JSON.parse(body) as Node)?.attrs
     const text = (key: string): string => (typeof attrs?.[key] === 'string' ? (attrs[key] as string) : '')
-    return attrs && text('href') ? { href: text('href'), title: text('title'), site: text('site'), image: text('image'), icon: text('icon') } : undefined
+    return attrs && text('href') ? { href: text('href'), title: text('title'), site: siteSaid(text('site')) || siteAt(text('href')), image: text('image'), icon: text('icon') } : undefined
   } catch {
     return undefined
   }
@@ -108,7 +108,7 @@ export function bookFeed(db: DatabaseSync) {
     const id = key.slice(key.indexOf(':') + 1)
     if (type === 'day') return db.prepare("select 'day' as type, day as id, 'day' as kind, day as title, body, null as who, day as made, null as visited, 1 as weight, null as fields from day_pages where day = ?").get(id) as Row | undefined
     // Every note, gems and questions among them, is a capture (kept-things.ts); a gem corrected is read as its correction.
-    if (type === 'capture') return db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, attribution as who, captured_at as made, ${VISITED} as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields, remembered_at is not null as gem from captures where id = ? and private = 0 and status != 'discarded' and archived_at is null and superseded_by is null and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id)`).get(id) as Row | undefined
+    if (type === 'capture') return db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, attribution as who, captured_at as made, ${VISITED} as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields, medium, remembered_at is not null as gem from captures where id = ? and private = 0 and status != 'discarded' and archived_at is null and superseded_by is null and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id)`).get(id) as Row | undefined
     if (type === 'highlight') {
       const one = db.prepare('select * from pdf_highlights where id = ?').get(id) as { id: string; src: string; page: number; quote: string; note: string | null; created_at: string; surfacing_weight?: number | null } | undefined
       if (!one) return undefined

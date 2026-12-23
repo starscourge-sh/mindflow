@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { siteSaid } from './site-hosts.ts'
 
 /**
  * A link note's facts live in its properties, and only there (the owner, 19 Dec: "for links … should we be including
@@ -70,6 +71,8 @@ export function linkOut(body: unknown): { body: unknown; link: LinkFacts | null 
     content.push(block)
   }
   if (!link) return { body, link: null }
+  // Its site by the one name the app has for it: a card saved years ago still says "X (formerly Twitter)".
+  if (link.site) link.site = siteSaid(link.site)
   // Nothing of their own left: no words at all, ready for theirs.
   return { body: content.every(blank) ? null : { ...doc, content }, link }
 }
