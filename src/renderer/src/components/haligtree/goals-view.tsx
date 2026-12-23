@@ -1,4 +1,5 @@
 import { FloatingSwitch } from './tab-chips'
+import { useBeforePaint } from '@/lib/before-paint'
 import { PlainField, type PlainHandle } from './presets'
 import { TabChips } from './tab-chips'
 import { TasksTabs } from './tasks-view'
@@ -1785,15 +1786,7 @@ function Field({ goal, from, target, today, logs }: RoadProps): React.JSX.Elemen
   const [width, setWidth] = useState(0)
   const [height, setHeight] = useState(0)
   const box = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const node = box.current
-    if (!node) return
-    const measure = (): void => (setWidth(node.clientWidth), setHeight(node.clientHeight))
-    const watch = new ResizeObserver(measure)
-    watch.observe(node)
-    measure()
-    return () => watch.disconnect()
-  }, [])
+  useBeforePaint(() => [box.current], () => box.current && (setWidth(box.current.clientWidth), setHeight(box.current.clientHeight)), [])
   const byDay = journey(from, target, today)
   const blocks = byDay.by === 'day' && !oneLine(byDay, width)
   const tall = blocks && height > 0 && heatHeight(7) > height

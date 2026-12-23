@@ -1,5 +1,6 @@
 import { cloneElement, isValidElement, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { WeekSaid } from './week-line'
+import { useBeforePaint } from '@/lib/before-paint'
 import { dragWords } from '@/lib/drag-words'
 import { useReading } from '@/lib/reads-in'
 import { AnimatePresence, motion } from 'motion/react'
@@ -248,21 +249,15 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
   // Whether a day is wide enough for its things by name (5.5rem), worked out here from the box's width, once a resize:
   // a container query on each day made every week coming into sight restyle its seven days as it was laid out.
   const [wide, setWide] = useState(() => (bare ? (lastFit?.wide ?? true) : true))
-  useLayoutEffect(() => {
+  useBeforePaint(() => [body.current], () => {
     const el = body.current
     if (!el) return
-    const fit = (): void => {
-      readRem()
-      // On the run, a whole number of pixels a week, so every week's lines fall on whole pixels as it scrolls.
-      const fitted = { row: bare ? Math.floor(el.clientHeight / SCREEN) : el.clientHeight / ROWS, wide: (el.clientWidth - 2 * rem() - 8) / 7 >= 5.5 * rem() }
-      setRow(fitted.row)
-      setWide(fitted.wide)
-      if (bare && fitted.row > 0) lastFit = fitted
-    }
-    fit()
-    const watch = new ResizeObserver(fit)
-    watch.observe(el)
-    return () => watch.disconnect()
+    readRem()
+    // On the run, a whole number of pixels a week, so every week's lines fall on whole pixels as it scrolls.
+    const fitted = { row: bare ? Math.floor(el.clientHeight / SCREEN) : el.clientHeight / ROWS, wide: (el.clientWidth - 2 * rem() - 8) / 7 >= 5.5 * rem() }
+    setRow(fitted.row)
+    setWide(fitted.wide)
+    if (bare && fitted.row > 0) lastFit = fitted
   }, [])
   const [carried, setCarried] = useState<Line | { kind: 'mark'; one: Milestone } | null>(null)
   const holding = useRef<{ line?: Line; mark?: Milestone } | null>(null)

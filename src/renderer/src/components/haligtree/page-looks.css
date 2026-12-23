@@ -163,7 +163,7 @@ html[data-motion='off'] :is(.mf-margin-note, .mf-margin-text, .tiptap.ProseMirro
    line it meant (the owner, 17 Dec: "something is feeling unnatural about having to traverse that gap just to drag
    the thing you left"). Line numbers are not drawn: the margin takes their place, as a printed page has none (3 Dec:
    “Gaston [+⋮⋮] Vere”, the numbers 2 to 5 over it). `--mf-margin-gap` is the room after the column, the grip's;
-   MarginRule (page-looks.tsx) starts the rule under the title. 46rem, as `MARGIN_FROM_REM` there says, so the
+   `Gutters` (page-looks.tsx) starts the rule under the title. 46rem, as `MARGIN_FROM_REM` there says, so the
    notice never claims a column the page cannot show. */
 @container note (min-width: 46rem) {
   [data-look-margin] .mf-lines { display: none; }

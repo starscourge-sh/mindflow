@@ -1,7 +1,7 @@
 import { openReader } from '@/lib/reader-here'
 import { CameBy } from './came-by'
 import { dateIt } from './dated-this-day'
-import { Gutters, MarginRule, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, useNoteLocked, usePageLooks } from './page-looks'
+import { Gutters, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, useNoteLocked, usePageLooks } from './page-looks'
 import { ChangedLine } from './changed-line'
 import { useEffect, useRef, useState } from 'react'
 import { useReading } from '@/lib/reads-in'
@@ -837,7 +837,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     <CameBy id={String(versions.id)} />
     <PageLooksMark looks={looks} />
     <Gutters />
-    <MarginRule on={looks.margin} />
     <div ref={head} data-note-head className={`group/nhead @container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>
       {/* Where it lives first, then the list's stepper: the stepper comes with the list, so nothing beside it ever moves when it does. */}
       {/* While an older text is read in a narrow pane, the row is that text's alone (which one, its slider, “Restore”, the

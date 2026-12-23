@@ -4223,7 +4223,8 @@ export function Grows({ className, inner, children, ...rest }: { className?: str
       box.style.height = `${body.offsetHeight + edge}px`
       wide = body.offsetWidth
     }
-    fit()
+    // The watch reports as it starts, after the browser's own layout and before the frame is painted: measured here too,
+    // the whole page was laid out in the middle of being drawn, once for each such box on it (23 Dec).
     const sized = new ResizeObserver(fit)
     sized.observe(body)
     return () => sized.disconnect()

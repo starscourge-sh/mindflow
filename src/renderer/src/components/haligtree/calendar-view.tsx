@@ -1,5 +1,5 @@
 import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { TaskSite } from './task-site'
 import { CardAt, CarriedCard, swallowRelease } from './carry'
 import { whenDrawn } from '@/lib/when-drawn'
@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight, Inbox } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
+import { useBeforePaint } from '@/lib/before-paint'
 import { edgeProps } from '@/lib/edge'
 import { slotTicker } from '@/lib/proximity'
 import { EASING, byKeys, glideWay, still } from '@/lib/motion'
@@ -284,15 +285,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // A week too narrow to read (the days' pane under 640px, a small window): three days from the day shown, as Fantastical and Apple's Calendar do.
   const pane = useRef<HTMLDivElement>(null)
   const [paneWide, setPaneWide] = useState(Infinity)
-  useLayoutEffect(() => {
-    const el = pane.current
-    if (!el) return
-    const measure = (): void => setPaneWide(el.clientWidth)
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [])
+  useBeforePaint(() => [pane.current], () => pane.current && setPaneWide(pane.current.clientWidth), [])
   const few = mode === 'week' && paneWide < FEW_UNDER
   /** The days a level shows: one, a week's seven, or three from the day shown when the pane is too narrow for seven. */
   const levelDays = (one: Level): Dayjs[] => one.mode === 'day' ? [one.anchor] : one.mode === 'week' && paneWide < FEW_UNDER ? Array.from({ length: FEW }, (_, at) => one.anchor.add(at, 'day')) : Array.from({ length: 7 }, (_, at) => one.anchor.startOf('week').add(at, 'day'))
@@ -1598,8 +1591,9 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
   useLayoutEffect(() => {
     const el = lane.current
     if (!el) return
-    laneFade()
-    const watch = new ResizeObserver(laneFade)
+    // Told as the watch starts, once the frame is laid out and before it is painted: asked here, after every draw, the
+    // whole Calendar was laid out in the middle of each (25 to 39 ms of the D key, 23 Dec).
+    const watch = new ResizeObserver(() => flushSync(laneFade))
     watch.observe(el)
     for (const child of el.children) watch.observe(child)
     return () => watch.disconnect()
@@ -1607,15 +1601,7 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
   // How many blocks fit side by side in a day and still say their names: one for every 64px of its column, one to six.
   const fitIn = (width: number): number => Math.max(1, Math.min(6, Math.floor((width - 64) / days.length / 64)))
   const [most, setMost] = useState(() => (Number.isFinite(wide) ? fitIn(wide) : 3))
-  useLayoutEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    const measure = (): void => setMost(fitIn(el.clientWidth))
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [days.length])
+  useBeforePaint(() => [scroller.current], () => scroller.current && setMost(fitIn(scroller.current.clientWidth)), [days.length])
   // Opened near the working day: an hour before now, or at eight.
   useLayoutEffect(() => {
     const el = scroller.current

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useInView } from 'motion/react'
 import { useStill } from '@/lib/motion'
 import { num } from '../../../../main/dates'
@@ -109,9 +110,10 @@ function StillRow({ items, onOpen, menuFor, counter, label, height, inset = 0, w
       const to = Math.min(items.length, Math.ceil((el.scrollLeft + el.clientWidth) / (cardW + GAP)) + 2)
       setRange((was) => (was[0] === from && was[1] === to ? was : [from, to]))
     }
-    measure()
     el.addEventListener('scroll', measure, { passive: true })
-    const sized = new ResizeObserver(measure)
+    // The watch reports as it starts, once the page is laid out and before it is painted (lib/before-paint.ts): asked
+    // here as well, the whole page was laid out in the middle of being drawn (Stats: 80 ms of its opening, 23 Dec).
+    const sized = new ResizeObserver(() => flushSync(measure))
     sized.observe(el)
     return () => (el.removeEventListener('scroll', measure), sized.disconnect())
   }, [cardW, items.length])
