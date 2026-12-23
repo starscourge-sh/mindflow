@@ -1196,6 +1196,29 @@ try {
     const given = !(await waits())
     await h.locator('[data-toast] button', { hasText: 'Undo' }).first().click({ timeout: 3000 }).catch(() => null); await h.waitForTimeout(1200)
     check('a task in Maybe given tomorrow with M, then Undo: it waits in Maybe again', given && await waits(), JSON.stringify({ given, back: await waits() }))
+    // Ticked where it waits, then ⌘Z, its place in the list read frame by frame (the owner, 23 Dec: "why is completing a
+    // task so stuttery"): it shuts once. The row stood there again, whole and unstruck, till Maybe was read back, then was
+    // cut away. Undone, it opens out from nothing; it was whole in one frame, and the rows under it jumped down.
+    const tall = async (act) => {
+      await h.evaluate((id) => {
+        window.__tall = new Promise((done) => {
+          const out = [], till = performance.now() + 1800
+          const read = () => { out.push(document.querySelector(`[data-task-row][data-id="${id}"]`)?.closest('[data-index]').getBoundingClientRect().height ?? null); if (performance.now() < till) requestAnimationFrame(read); else done(out) }
+          requestAnimationFrame(read)
+        })
+      }, banjo)
+      await act()
+      return await h.evaluate(() => window.__tall)
+    }
+    await banjoRow.scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(400)
+    const whole = (await banjoRow.boundingBox())?.height ?? 0
+    const shuts = await tall(() => banjoRow.locator('[data-task-tick]').click({ timeout: 4000 }).catch(() => null))
+    const again = shuts.slice(shuts.findIndex((one) => one !== null && one < whole / 2)).filter((one) => one !== null && one > whole / 2)
+    await banjoRow.waitFor({ state: 'detached', timeout: 6000 }).catch(() => null); await h.waitForTimeout(600)
+    const opensOut = await tall(() => h.keyboard.press('Meta+z')); const first = opensOut.find((one) => one !== null)
+    check('a task ticked in Maybe: its row shuts once and never stands there again; ⌘Z opens it out from nothing, back in Maybe',
+      whole > 20 && shuts.some((one) => one !== null && one < whole / 2) && !again.length && first < whole / 2 && opensOut.at(-1) > whole - 1 && await waits(),
+      JSON.stringify({ whole, again: again.length, least: Math.min(...shuts.map((one) => one ?? 0)), first, last: opensOut.at(-1) }))
     const { id: trip } = await s.v('task:add', 'Pack for Lisbon !1', null, true)
     const [, later] = [await s.v('task:light', trip, 'Find the passport'), await s.v('task:light', trip, 'Learn some Portuguese')]
     await s.v('task:hold', later, new Date().toISOString())

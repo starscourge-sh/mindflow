@@ -442,6 +442,8 @@ function end(batch: Batch, closed?: Promise<unknown>): void {
  * for it throughout (ui.tsx VirtualList's measure), so it is not drawn again on every frame of the motion.
  */
 export const FOLDING = 'folding'
+/** A row ticked off, shutting by its own style (main.css): its list keeps its whole height the same way until it has gone. */
+export const SHUTTING = '.mf-tick-leave'
 
 /** What of the page is not a box round one row: where climbing from a row stops. */
 const UNIT_STOP = '[data-vlist], [data-island], [data-page], [data-pane], [data-keeps]'

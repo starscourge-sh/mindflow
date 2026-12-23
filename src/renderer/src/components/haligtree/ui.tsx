@@ -14,7 +14,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { BlurLayers, clearOfFoot, useClearOfFootHole } from './blur-edge'
 import { byKeys, EASE, glides, glideWay, hush, shift, speak, speakAfter, still } from '@/lib/motion'
 import { ROWS_MOVING } from '@/lib/row-folds'
-import { FOLDING } from '@/lib/room'
+import { FOLDING, SHUTTING } from '@/lib/room'
 import { edgeProps } from '@/lib/edge'
 import { Arrow } from './marks'
 import { InHand } from './carry'
@@ -3559,6 +3559,10 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
       // on every frame of it, the list was drawn again on every frame, and the rows under it glided on a busy page.
       const folding = (row as HTMLElement).dataset[FOLDING]
       if (folding) return Number(folding)
+      // One ticked off is the same: every tick drew Tasks again on each frame its row took to shut (the owner, 23 Dec:
+      // "why is completing a task so stuttery").
+      const whole = row.querySelector(SHUTTING) && list.itemSizeCache.get(list.options.getItemKey(list.indexFromElement(row)))
+      if (whole) return whole
       const box = seen?.borderBoxSize?.[0]
       if (box) return Math.round(box.blockSize)
       if (!seen) {
