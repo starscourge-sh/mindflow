@@ -160,7 +160,7 @@ export type Due = Item & { body: unknown; intervals: Record<number, string>; glo
 /** How ready a tag with an exam date is. */
 export type Exam = { tag: string; at: string; days: number; total: number; solid: number; learning: number; struggling: number; unseen: number; behind: number; perDay: number }
 /** A tagged thing read whole on its tag's page. */
-export type TagRead = { id: string; type: string; kind: string; status: string; title: string; label: string; body: unknown; private: boolean; at: string; changed: string; tags: string[]; keptIn?: string | null; /** Done: kept under a click, not counted. */ later: boolean; /** A note marked to remember (kept things). */ gem: boolean }
+export type TagRead = { id: string; type: string; kind: string; status: string; title: string; label: string; body: unknown; private: boolean; at: string; changed: string; tags: string[]; keptIn?: string | null; /** Done: kept under a click, not counted. */ later: boolean; /** Open, in Maybe: folded at the foot of the page, counted apart. */ maybe: boolean; /** A note marked to remember (kept things). */ gem: boolean }
 /** A capture in one of the two passes; `why` says how it got into the deciding one. */
 export type PassItem = { id: string; number: number; label: string; kind: string; status: string; private: number; capturedAt: string; attribution: string | null; medium?: string | null; body: unknown; backAt: string | null; why?: 'back' | 'untidied' | 'longest' }
 type PassState = { backAt: string | null; tidiedAt: string | null; passedAt: string | null }
@@ -601,7 +601,7 @@ export const haligtree = {
   unkeepTaskNotes: (id: string, note: string) => call('task:keep-notes:undo', id, note),
   /** Reviews falling on each of the next `days` days, today with what is late. */
   reviewLoad: (days: number) => call<number[]>('review:load', days),
-  tags: () => call<{ tag: string; count: number; later: number; /** When it was last written into anything. */ last: string | null; /** How many carrying it are from the last 30 days. */ recent: number; color: string | null; action: boolean; examAt: string | null; priority?: 'maintaining' | 'paused' | null; lands?: string | null }[]>('tags'),
+  tags: () => call<{ tag: string; /** Live: Maybe's and the done ones are counted apart. */ count: number; /** Its tasks waiting in Maybe. */ maybe: number; /** Its done ones. */ later: number; /** When it was last written into anything. */ last: string | null; /** How many carrying it are from the last 30 days. */ recent: number; color: string | null; action: boolean; examAt: string | null; priority?: 'maintaining' | 'paused' | null; lands?: string | null }[]>('tags'),
   tagMeta: () => call<{ tag: string; color: string | null; action: number; homeHidden: number }[]>('tag:meta'),
   setTag: (tag: string, patch: { deck?: boolean; homeHidden?: boolean; color?: string | null; action?: boolean; aliasOf?: string | null; examAt?: string | null; priority?: 'maintaining' | 'paused' | null; lands?: string | null; speak?: string | null; typed?: 'exact' | 'meaning' | null; newPerDay?: number | null; retention?: number | null; sides?: [string, string] | null; timer?: number | null }) => call('tag:set', tag, patch),
   /** Each tag whose answers are read aloud, and its language. */
@@ -626,7 +626,7 @@ export const haligtree = {
   /** Both notes exactly as they were before the join. */
   unjoinNotes: (token: number) => call<boolean | 'both'>('notes:join:undo', token),
   hintRate: () => call<{ rate: number; tuned: boolean; shown: number; stopped: number }>('hints:rate'),
-  tag: (tag: string) => call<{ tag: string; id: string; type: string; title: string; private: boolean; kind?: string }[]>('tag', tag),
+  tag: (tag: string) => call<{ tag: string; id: string; type: string; title: string; private: boolean; later: boolean; maybe: boolean; kind?: string }[]>('tag', tag),
   /** Everything carrying a tag, whole, newest first, each with its other tags. */
   tagRead: (tag: string) => call<TagRead[]>('tag:read', tag),
   /** The daily tidy pass and the weekly deciding pass: what each walks. */

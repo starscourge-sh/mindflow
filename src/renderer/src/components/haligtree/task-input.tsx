@@ -20,6 +20,7 @@ import { CalendarDays, Timer, X } from 'lucide-react'
 import { chime, step } from '@/lib/sound'
 import { useLive, haligtree, type Task } from '@/lib/haligtree'
 import { BUCKETS, PRIORITY_TINT, bucket, levelSaid, planKey, putDayBack, spanWords } from '@/lib/tasks'
+import { tagHolds } from '@/lib/tag-picks'
 import { hoursSaid } from '@/lib/day-plan'
 import { useFocusRefWhenShown } from '@/lib/reads-in'
 import { PRIORITY_NAMES, TAG_HERE, bucketOf, readTask, readySaid, type ReadTask, type Span } from '../../../../main/task-words'
@@ -327,7 +328,7 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
   const offered: NoteSuggestion[] = part === null || shut === value ? []
     : placing ? placeRows({ projects: places }, part)
     : [...all.filter((one) => one.tag.startsWith(part)), ...all.filter((one) => !one.tag.startsWith(part) && one.tag.includes(part))].filter((one) => one.tag !== part).slice(0, 6)
-      .map((one) => ({ id: one.tag, label: `#${one.tag}`, hint: String(one.count), tint: tagTint(one.tag), group: 'Tags' }))
+      .map((one) => ({ id: one.tag, label: `#${one.tag}`, hint: tagHolds(one), tint: tagTint(one.tag), group: 'Tags' }))
   const list = useRef<SuggestionListHandle>(null)
   // Where the # being typed stands in the field, as drawn (its scroll taken off): the list opens under it.
   const tagAt = (() => {

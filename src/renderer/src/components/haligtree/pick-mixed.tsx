@@ -73,9 +73,11 @@ export function manyMenu(list: Pickable[], { pick, after, keys = true }: { pick?
  * (or x on the one with the focus), ⌘A for all on show, Escape to let go.
  * What is picked can be made tasks or queued to read together, each with a
  * count, a sound and one undo. `keys: false` leaves ⌘A and x to the page (a
- * search box, whose ⌘A is its words').
+ * search box, whose ⌘A is its words'). `current`: the row the list's own
+ * keyboard is on (↑ ↓), which X and ⌫ act on. `tasksMenu`: the menu of
+ * several picked that are all tasks, where the list has a task's own.
  */
-export function usePickMixed(shown: Pickable[], { here = () => true, keys = true }: { here?: () => boolean; keys?: boolean } = {}): {
+export function usePickMixed(shown: Pickable[], { here = () => true, keys = true, current, tasksMenu }: { here?: () => boolean; keys?: boolean; current?: () => Pick<Pickable, 'type' | 'id'> | undefined; tasksMenu?: (ids: string[], after: () => void) => RowItem[] } = {}): {
   picked: (one: Pick<Pickable, 'type' | 'id'>) => boolean
   toggle: (one: Pick<Pickable, 'type' | 'id'>) => void
   /** A row clicked: ⌘ and ⇧ pick as Finder does and say true; a plain click lets the picked ones go and says false, so it opens. */
@@ -115,9 +117,13 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
     if (!refs.length) return
     void moveToBin(refs).then((n) => n && setChosen([]))
   }
+  // This render's own, for a key heard by a listener set up in an earlier one.
+  const reached = useRef(current)
+  reached.current = current
   const focused = (): string | undefined => {
     const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-pick], [data-drag-open]')
-    return row?.dataset.pick ?? row?.dataset.dragOpen
+    const on = reached.current?.()
+    return row?.dataset.pick ?? row?.dataset.dragOpen ?? (on && keyOf(on))
   }
   const selectAll = useSelectAll(() => order, live, setChosen, { here, enabled: keys, onDelete: toBin, current: focused, titleOf: (key) => byKey.get(key)?.title })
   // Every key picked is one on show (live), so all are picked when the counts meet.
@@ -129,8 +135,7 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
       if (!here() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       if ((!typing() || !keys) && escapeLetsGo(event, now.current.length, clear, { stop: true })) return
       if (!keys || typing() || !isKey(event, 'X')) return
-      const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-pick], [data-drag-open]')
-      const key = row?.dataset.pick ?? row?.dataset.dragOpen
+      const key = focused()
       if (!key) return
       const [type, ...rest] = key.split(':')
       event.preventDefault()
@@ -182,8 +187,12 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
   // Among several picked of mixed kinds, the lines every list shares, in the same words and order as one row's menu
   // says them, with the count (lib/one-or-many.ts): what they can become, where they go, the tasks' own day and
   // priority, picking, the Bin last.
-  const menu = (one: Pick<Pickable, 'type' | 'id'>): RowItem[] | null => liveSet.has(keyOf(one)) && live.length > 1
-    ? manyMenu(list, { pick: { picked: true, all: allPicked, toggle: () => toggle(one), selectAll, clear }, after: () => setChosen([]), keys }) : null
+  const menu = (one: Pick<Pickable, 'type' | 'id'>): RowItem[] | null => {
+    if (!liveSet.has(keyOf(one)) || live.length < 2) return null
+    const pick = { picked: true, all: allPicked, toggle: () => toggle(one), selectAll, clear }
+    const after = (): void => setChosen([])
+    return tasksMenu && list.every((each) => each.type === 'task') ? [...tasksMenu(list.map((each) => each.id), after), 'separator', ...pickLines(list.length, pick)] : manyMenu(list, { pick, after, keys })
+  }
   // What a single row's menu adds: picking it, the same lines as above for one.
   const rowItems = (one: Pick<Pickable, 'type' | 'id'>): MenuItem[] => ['separator', ...pickLines(1, { picked: liveSet.has(keyOf(one)), all: allPicked, toggle: () => toggle(one), selectAll, clear }).map((line) => (line.id === 'select' ? { ...line, keys: '⌘-click' } : line.id === 'select-all' && !keys ? { ...line, keys: undefined } : line))]
   return { picked: (one) => liveSet.has(keyOf(one)), toggle, click: (event, one) => picking.click(event, keyOf(one)), extend: (from, to) => picking.extend(from && keyOf(from), keyOf(to)), count: live.length, selectAll, clear, bar, barWith, menu, rowItems }

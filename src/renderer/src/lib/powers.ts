@@ -254,7 +254,7 @@ export const POWERS: Power[] = [
     show: { view: 'upcoming', at: ROW, text: 'Open a task to set how it reminds you, or add !alert, !quiet or !pull as you write it.' }, used: (s) => s.tasks.some((task) => !!task.notify) },
   { id: 'reminders', group: 'Tasks and time', name: 'A task in your Reminders', needs: 'every', tryIt: 'Right-click a task and choose “Add to Reminders”.', line: 'Put a task in your Mac’s Reminders to have it on your phone, and a tick in either place ticks both.',
     show: { view: 'today', text: 'Right-click a task and choose “Add to Reminders”.' } },
-  { id: 'tagtask', group: 'Tasks and time', name: 'Tags that make a task', tryIt: 'Open a tag, choose “Manage”, turn on “Tagged notes become tasks”, and pick a day beside “dated:”.', line: 'Mark a tag as one that makes tasks, and anything you write with it lands in your tasks.',
+  { id: 'tagtask', group: 'Tasks and time', name: 'Tags that make a task', tryIt: 'Open a tag, choose “Manage”, turn on “Tagged notes become tasks”, and pick a day beside “dated:”.', line: 'Mark a tag as one that makes tasks, and anything you write with it lands in your tasks. A tag’s own page lists every task that wears it, ready to tick, with those in Maybe folded under them.',
     show: { view: 'tags', at: ROW, text: 'Open a tag, choose “Manage”, turn on “Tagged notes become tasks”, and pick a day beside “dated:”.' }, used: (s) => s.actionTag },
   { id: 'onetask', group: 'Tasks and time', name: 'One task from many notes', line: 'Pick a few notes that are really one job, and turn them into one task that links back to each.', keys: ['⌘K'],
     show: { view: 'inbox', at: ROW, text: '⇧-click a few rows to pick them, then ⌘K and “Make one task”.' } },

@@ -516,6 +516,21 @@ export const moveTo = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, 
   giveDay(task, shiftTo(days, task.dueAt)).then(() => chime('tap'))
 
 /**
+ * The keys a task answers under the cursor, the same on every list that has one (Tasks, the Today panel, a tag's page):
+ * 0 to 4 its priority, E done, T, M and W its day. False when the key is none of them.
+ */
+export function taskKeys(event: KeyboardEvent, task: Task, press: (task: Task) => void): boolean {
+  if (event.metaKey || event.ctrlKey || event.altKey) return false
+  const said = keySaid(event)
+  const days = { t: 0, m: 1, w: 7 }[said]
+  if (/^[0-4]$/.test(said)) setPriority(task, Number(said))
+  else if (isKey(event, 'E')) press(task)
+  else if (days !== undefined) void moveTo(task, days)
+  else return false
+  return true
+}
+
+/**
  * Done, heard and seen first, then undoable from the notice: a routine goes
  * back to the date it had and the time it was done is struck off, the same
  * as a one-off is opened again.
@@ -900,6 +915,28 @@ export async function bringAllBack(tasks: Pick<Task, 'id' | 'title'>[]): Promise
   chime('unshelve')
   toast(`Out of Maybe: ${num(back.length)} tasks`, () => void Promise.all(back.map(([id, at]) => call('task:hold', id, at))).then(() => chime('away')))
   return back.length
+}
+
+/** Maybe's heading at the foot of a list, on Tasks and on a tag's page: its count, folded or open, and the way to bring every one of `held` back. */
+export function MaybeHeading({ held, count, open, hint, onTurn }: { held: Task[]; count: string | number; open: boolean; /** What it means here, quiet beside it. */ hint: string; onTurn: () => void }): React.JSX.Element {
+  return (
+    <h2 data-row-part={ON_HOLD} className="list-ink mt-6 mb-1 flex items-start gap-3 border-b pb-1.5 text-meta font-medium text-muted-foreground">
+      {/* The words on the same edge as every heading; the fold's chevron after the count. */}
+      <button type="button" data-on-hold aria-expanded={open} onClick={() => (chime(open ? 'off' : 'tap'), onTurn())} className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-1 text-left">
+        {ON_HOLD} <span className="font-normal"><Rolling text={count} /></span>
+        <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
+        {/* Short enough for a list beside an open task (its heading about 268px wide): beside the heading, or whole on
+            a line of its own under it. The longer words ran past the heading's edge there (13 Dec); they still say what is left out and where to drag. */}
+        <SideHint className="text-(--mf-muted-strong)">{hint}</SideHint>
+      </button>
+      {open && (
+        <Tip label="Out of “Maybe”, counted in your list again">
+          <button type="button" data-bring-all-back onClick={() => void bringAllBack(held)}
+            className="-my-0.5 shrink-0 cursor-pointer rounded-md px-1.5 py-0.5 text-foreground hover:bg-accent">{held.length === 1 ? 'Bring it back' : 'Bring all back'}</button>
+        </Tip>
+      )}
+    </h2>
+  )
 }
 
 /** A fresh start: every open task on hold in one move, nothing deleted. Each comes back on its day, or when you bring it back. */
@@ -1367,7 +1404,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   }, [writing?.after, writing?.before, writing?.step, !writing]) // eslint-disable-line react-hooks/exhaustive-deps
   // Or as the Matrix: Today's tasks, or on All every task, in its four boxes; the Matrix's own keys and drags take over.
   const matrixed = !project && !newOnly && (mode === 'today' || mode === 'alltasks') && view.group === 'matrix'
-  const facets = taskFacets(tasks)
+  // Maybe's too: a tag worn only by tasks waiting there was not offered, so its tasks could not be found by it (23 Dec).
+  const withHeld = [...tasks, ...held]
+  const facets = taskFacets(withHeld)
   // Filtered and ordered first; the view's own groups are cut from what is left.
   // By the one table of orders (lib/tasks.ts TASK_ORDERS), the one Today is listed by everywhere else too.
   const [[, chosenTasks]] = arrange(tasks, view, facets, TASK_ORDERS)
@@ -1443,7 +1482,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const onlyHeld = !open_.some((task) => !task.heldAt && !task.light && (mode === 'alltasks' || homeOf(task) === home))
   // Maybe, found by the same typed words as every other row: a search that matches none of it leaves no "Maybe 1" folded
   // under "Nothing matches" (the owner, 9 Dec: hunt down every list that shows something a search should have hidden).
-  const heldHere = held.filter(found)
+  // And by what is filtered (Sort and View): with #health picked, all of Maybe still stood folded under its few (23 Dec).
+  const [[, heldChosen]] = arrange(held, view, facets, {})
+  const heldHere = heldChosen.filter(found)
   const heldGroup: [string, Task[], string?][] = !example && heldHere.length ? [[ON_HOLD, heldShown ? heldHere : [], 'held']] : []
   const doneList = !example && (mode === 'alltasks' || project) ? tasks.filter(doneIn(every)).filter((task) => found(task) && !(stay && doneNow(task))).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)) : []
   // Done, by when (the owner, 30 Nov: "so where does this end? ... what is the time window too?"): This week, Last
@@ -1967,7 +2008,6 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         return
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return
-      if (/^[0-4]$/.test(keySaid(event))) return setPriority(task, Number(keySaid(event)))
       // s: a subtask under the row, as its + does (on a subtask, one more beside it).
       if (isKey(event, 'S')) {
         const home = subtaskHome(task)
@@ -1975,11 +2015,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       }
       // ; a thought on the row, into the task's log; with the task open, its log takes the key.
       if (isKey(event, ';') && !open) return (event.preventDefault(), chime('tap'), setGlossing(task.id))
-      // e completes, as in Todoist.
-      if (isKey(event, 'E')) return pressTask(task, complete)
-      const days = { t: 0, m: 1, w: 7 }[keySaid(event)]
-      if (days === undefined) return
-      moveTo(task, days)
+      // 0 to 4, E, T, M and W (e completes, as in Todoist).
+      taskKeys(event, task, (one) => pressTask(one, complete))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -2456,7 +2493,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               view={view}
               onChange={setView}
               facets={facets}
-              items={tasks}
+              items={withHeld}
               // Only what applies on this tab: a later list has no day to sort by, a routine no due-by.
               // In the Matrix each box keeps your own order (matrix-view.tsx inBox), so that is the one it names.
               // New is always newest first, in one list: the one order it names, and no grouping to pick.
@@ -2791,22 +2828,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                 ) : row.key === 'held' ? (
                   // A fresh start's tasks, folded and quiet at the foot of their own tab: one click (or opening one) brings them out.
                   // Open, “Bring all back” at its right brings every one of them back at once (the owner, 30 Nov).
-                  <h2 data-row-part={ON_HOLD} className="list-ink mt-6 mb-1 flex items-start gap-3 border-b pb-1.5 text-meta font-medium text-muted-foreground">
-                    {/* The words on the same edge as every heading; the fold's chevron after the count. */}
-                    <button type="button" data-on-hold aria-expanded={heldShown} onClick={() => (chime(heldShown ? 'off' : 'tap'), heldShown || unfold(heldHere), setHeldOpen(!heldShown))} className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-1 text-left">
-                      {row.heading} <span className="font-normal"><Rolling text={row.count} /></span>
-                      <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${heldShown ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
-                      {/* Short enough for a list beside an open task (its heading about 268px wide): beside the heading, or whole on
-                          a line of its own under it. The longer words ran past the heading's edge there (13 Dec); they still say what is left out and where to drag. */}
-                      <SideHint className="text-(--mf-muted-strong)">{onlyHeld ? 'Nothing else here · drag one above this line' : 'Left out of the count · drag above this line'}</SideHint>
-                    </button>
-                    {heldShown && (
-                      <Tip label="Out of “Maybe”, counted in your list again">
-                        <button type="button" data-bring-all-back onClick={() => void bringAllBack(heldHere)}
-                          className="-my-0.5 shrink-0 cursor-pointer rounded-md px-1.5 py-0.5 text-foreground hover:bg-accent">{heldHere.length === 1 ? 'Bring it back' : 'Bring all back'}</button>
-                      </Tip>
-                    )}
-                  </h2>
+                  <MaybeHeading held={heldHere} count={row.count} open={heldShown} hint={onlyHeld ? 'Nothing else here · drag one above this line' : 'Left out of the count · drag above this line'}
+                    onTurn={() => (heldShown || unfold(heldHere), setHeldOpen(!heldShown))} />
                 ) : row.key.startsWith('tgroup:') ? (
                   // A group in a project: its heading folds it, renames in place (F2, its menu), and lets its tasks go.
                   <GroupHeading id={row.key.slice(7)} name={row.heading} count={row.count} folded={!!taskGroups.find((one) => one.id === row.key.slice(7))?.folded} naming={namingGroup === row.key.slice(7)} fresh={freshGroup === row.key.slice(7)}

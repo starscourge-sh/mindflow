@@ -144,6 +144,7 @@ import { MediaView } from '@/components/haligtree/media-view'
 import { ReadingPage } from '@/components/haligtree/reading/reading-page'
 import { sideOrder, sectionMoves, useSectionDrag } from '@/lib/side-sections'
 import { sideTagsOf } from '@/lib/side-tags'
+import { tagHolds } from '@/lib/tag-picks'
 import { homeOf, homePlaces, placesIn, usualIn, moveItems, hideItem, HomeSlot, HOME_GROUPS, HOMED, LOOKS, pickLook, type Home } from '@/components/haligtree/place-homes'
 import { blockOf, FOOT, G_ALIASES, JOURNAL_SCALES, LIBRARY, SECTIONS as PLACES, OFF_SIDEBAR, startPageOf, NEW_NOTE, PlaceIcon, SECTIONS, SIDE_GROUPS, ShowList, showGroup, type Place, placeDrawing, TASK_PAGES, dropInBlock, dropOrder, orderItems, risen, litRow, showWords, sidebarItself, sidebarParts, useInOrder, useOrder, useSections, useShown } from '@/components/haligtree/places'
 import { BlockList, SortableList, SortableRow } from '@/components/haligtree/sortable'
@@ -3375,7 +3376,7 @@ export function Home(): React.JSX.Element {
           {/* Stepped in under the heading, the trunk where Writing's folders hang theirs. */}
           <Branches bare={tab} className={`flex flex-col ${narrow || tab ? '' : 'ml-5'}`}>
           {/* Dragged into your own order, as the pages and pins above are; saved. */}
-          <SortableList items={sideTags} keyOf={(one) => one.tag} onMove={narrow ? undefined : dropOrder('tagOrder', tags.map((one) => one.tag), (id) => `#${id}`)}>{(items) => items.map(({ tag, count, color }) => (
+          <SortableList items={sideTags} keyOf={(one) => one.tag} onMove={narrow ? undefined : dropOrder('tagOrder', tags.map((one) => one.tag), (id) => `#${id}`)}>{(items) => items.map(({ tag, count, maybe, later, color }) => (
             <SortableRow key={tag} id={tag} grip={false} glide={`side-tag-${tag}`}>
             <RowMenu items={() => [
               // A tag's one menu, as its row on the Tags page has it (tags-view.tsx), then the sidebar's own order lines.
@@ -3403,7 +3404,7 @@ export function Home(): React.JSX.Element {
             >
               <TagColourPick tag={tag} color={color} />
               <Weighted on={light === `tag:${tag}`} className="flex-1 text-left">{tag}</Weighted>
-              {countsOn && <Count n={count} className="text-xs text-muted-foreground" />}
+              {countsOn && (count ? <Count n={count} className="text-xs text-muted-foreground" /> : <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{tagHolds({ count, maybe, later })}</span>)}
             </button>
             </RowMenu>
             </SortableRow>

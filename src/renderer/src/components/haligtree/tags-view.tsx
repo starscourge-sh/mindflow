@@ -19,7 +19,8 @@ const LANDS = [
 ] as const
 
 import { unloaded, useLive, haligtree, type Pin, type Task, type TagRead } from '@/lib/haligtree'
-import { taskName } from '@/lib/tasks'
+import { taskName, useEvery } from '@/lib/tasks'
+import { tagHolds } from '@/lib/tag-picks'
 import { useHere } from '@/lib/split'
 import { usePickMixed } from './pick-mixed'
 import { PICKED } from './row-shape'
@@ -98,7 +99,7 @@ function DoesChip({ tag, color, action }: { tag: string; color?: string | null; 
 const exampleCalls = (): TagRead[] => {
   const call = (n: number, daysAgo: number, body: string): TagRead => {
     const at = new Date(Date.now() - daysAgo * 86400000).toISOString()
-    return { id: `${EXAMPLE}call-${n}`, type: 'capture', kind: 'note', status: 'open', title: '', label: body.split('\n')[0], body, private: false, at, changed: at, tags: ['meeting'], later: false, gem: false }
+    return { id: `${EXAMPLE}call-${n}`, type: 'capture', kind: 'note', status: 'open', title: '', label: body.split('\n')[0], body, private: false, at, changed: at, tags: ['meeting'], later: false, maybe: false, gem: false }
   }
   return [
     call(1, 1, 'Lecture: Vasari’s Lives, week 3\nDr. Hale: Vasari starts everything with Giotto so Florence can own the story. Me: is he fair to Siena and Duccio?\nTo take away: read the Life of Duccio before Thursday.'),
@@ -129,7 +130,8 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
   const loaded = useLiveFor(chosen ?? '', () => (chosen ? haligtree.tag(chosen) : Promise.resolve([]))).value
   const items = loaded ?? []
   // Manage's rows answer as every list does: the row's own menu, ⇧-click, x, ⌘A, ⌫ to the Bin, Esc.
-  const allTasks = useLive(haligtree.tasks, [] as Task[])
+  // Maybe's with them: one waiting there had no menu of its own among a tag's rows.
+  const allTasks = useEvery(useLive(haligtree.tasks, [] as Task[]))
   const pins = useLive(haligtree.pins, [] as Pin[])
   const fullMenu = useFullMenu()
   const taskNow = useTaskNow()
@@ -203,7 +205,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
           <VirtualList items={lines} keyOf={(line) => line.map((one) => one.tag).join(' ')} holds={(line, id) => line.some((one) => one.tag === id)} cursor={cursor < 0 ? -1 : Math.floor(cursor / across)} estimate={36}>
             {(line, row) => (
               <div className={across > 1 ? 'grid grid-cols-2 gap-x-6' : undefined}>
-              {line.map(({ tag, count, later, color, examAt, action, recent, last }, at) => {
+              {line.map(({ tag, count, maybe, later, color, examAt, action, recent, last }, at) => {
                 const index = row * across + at
                 return (
               <RowMenu key={tag} items={() => tagLines(tag, {
@@ -250,8 +252,8 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
                     </Tip>
                   )
                 })()}
-                {/* All it holds is done: said so, never a bare 0 (22 Dec, after Start fresh). */}
-                {!count && later ? <span data-tag-count className="shrink-0 text-xs text-muted-foreground tabular-nums">{num(later)} done</span>
+                {/* Nothing live: what waits in Maybe, or that all it holds is done, never a bare 0 (22 Dec, after Start fresh). */}
+                {!count && (maybe || later) ? <span data-tag-count className="shrink-0 text-xs text-muted-foreground tabular-nums">{tagHolds({ count, maybe, later })}</span>
                   : <span data-tag-count className="min-w-8 shrink-0 text-right text-sm font-semibold text-foreground tabular-nums"><Count n={count} /></span>}
               </button>
               </RowMenu>

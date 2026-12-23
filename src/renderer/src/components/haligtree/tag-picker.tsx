@@ -7,7 +7,6 @@ import { readTyped, tagPicks, tagProblem, type TagPick } from '@/lib/tag-picks'
 import { PICK_LIST, PickFoot, PickIsland, PickerAt, placeFor } from './picker-at'
 import { TagChip, TagIcon } from './tag-icon'
 import { Tip } from './ui'
-import { num } from '../../../../main/dates'
 
 /**
  * The one tag picker (the owner, 20 Dec: "why do i feel like tags interface is not consistent with that of notes", "is
@@ -29,7 +28,7 @@ export function TagPickRows({ rows, onPick }: { rows: TagPick[]; onPick: (tag: s
               <CommandItem key={one.tag} value={one.tag} {...(one.make ? { 'data-tag-new': one.tag } : { 'data-tag-option': one.tag })} onSelect={() => onPick(one.tag)}>
                 {one.make ? <Plus aria-hidden className="size-3.5" /> : <TagIcon tag={one.tag} color={one.color} className="size-3.5" />}
                 <span className="min-w-0 flex-1 truncate text-foreground">{one.make ? `New tag “${one.tag}”` : one.tag}</span>
-                {!one.make && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{num(one.count ?? 0)}</span>}
+                {!one.make && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{one.holds}</span>}
               </CommandItem>
             ))}
           </PickIsland>

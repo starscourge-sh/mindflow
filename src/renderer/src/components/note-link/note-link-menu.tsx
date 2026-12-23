@@ -148,7 +148,7 @@ export const tagRenderer = createSuggestionRenderer(forwardRef<SuggestionListHan
     <div ref={box} data-tag-menu="" className="tiptap-slash-menu p-1.5">
       <Command shouldFilter={false} value={selected} onValueChange={setSelected} className="min-h-0 bg-transparent">
         <CommandList data-note-side className="mf-more max-h-none min-h-0">
-          <TagPickRows rows={items.map((one) => ({ tag: one.id, island: one.group as TagPick["island"], count: Number(one.hint), color: one.color }))} onPick={(tag) => command(items.find((one) => one.id === tag)!)} />
+          <TagPickRows rows={items.map((one) => ({ tag: one.id, island: one.group as TagPick["island"], holds: one.hint, color: one.color }))} onPick={(tag) => command(items.find((one) => one.id === tag)!)} />
         </CommandList>
       </Command>
       <PickFoot what="Add a tag.">Type on to find one, or to make it.</PickFoot>

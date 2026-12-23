@@ -49,7 +49,7 @@ import { DOT_IN_LINE, SessionDot, spentSaid, useTaskTime } from './haligtree/tas
 import { sideMenu, useFullMenu } from './haligtree/side-menu'
 import { recentlyOpened } from '@/lib/open-today'
 import { PriorityWord } from './haligtree/task-input'
-import { BUCKETS, bucket, taskName } from '@/lib/tasks'
+import { BUCKETS, bucket, taskName, useEvery } from '@/lib/tasks'
 import { FOUND_FEW } from '../../../main/kinds'
 import { PRIORITY_NAMES } from '../../../main/task-words'
 import { GlossLine, openGloss } from './haligtree/gloss-line'
@@ -481,7 +481,8 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // The box keeps ⌘A for its words: the first press selects them, the next picks every result.
   const several = usePickMixed(results.map((one) => ({ type: one.type, id: one.id, title: one.label, status: one.status })), { keys: false })
   // A result's right click: a task's menu as on Today, a note's as in the sidebar.
-  const tasks = useLive(haligtree.tasks, [] as Task[])
+  // Maybe's too, found as every task is: one waiting there had neither a task's menu nor its marks (23 Dec).
+  const tasks = useEvery(useLive(haligtree.tasks, [] as Task[]))
   const pins = useLive(haligtree.pins, [] as Pin[])
   const fullMenu = useFullMenu()
   const taskNow = useTaskNow()
@@ -1380,6 +1381,7 @@ function TaskPreview({ id }: { id: string }): React.JSX.Element | null {
   if (!task) return null
   const later = bucket(task)
   const facts = [
+    task.heldAt && task.status === 'open' && 'In Maybe',
     task.dueAt ? `Scheduled ${whenInLine(task.dueAt, !!task.allDay)}` : later ? BUCKETS[later] : 'No date',
     task.deadline && `Due by ${whenInLine(task.deadline, !task.deadlineTimed)}`,
     task.priority ? PRIORITY_NAMES[task.priority] : null,
@@ -1406,6 +1408,8 @@ function TaskPreview({ id }: { id: string }): React.JSX.Element | null {
 /** The day a task found is planned for, or due by, said as the lists say it. */
 function TaskDay({ task }: { task: Task | undefined }): React.JSX.Element | null {
   const at = task?.dueAt ?? task?.deadline
+  // Waiting in Maybe, it says so where the others say their day: it stands in no list of what to do.
+  if (task?.heldAt && task.status === 'open') return <span data-search-task-day className="shrink-0 text-control text-muted-foreground">Maybe</span>
   if (!task || !at || task.status !== 'open') return null
   const late = dayjs(at).isBefore(dayjs(), 'day')
   return (

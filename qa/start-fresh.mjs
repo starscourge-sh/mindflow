@@ -45,7 +45,8 @@ try {
   // and held Start fresh at 02:38 (18 Dec): the week's summary by Hal AI still read it afterwards.
   await h.evaluate(() => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'math app for ios and mac' }] }] } }))
   // A task tagged as a person types it on Tasks, its tag mid-sentence: Start fresh holds it in "From before", and its tag
-  // then counts it nowhere (the owner, 18 Dec: #vigil said "2 tasks with #vigil", both held in "From before").
+  // then counts it as waiting in Maybe, never as live (the owner, 18 Dec: #vigil said "2 tasks with #vigil", both held in
+  // "From before"; 23 Dec: left out whole, the page said everything with it was done).
   await c.go('today'); await wait(600)
   await h.locator('form input[data-task-input]').first().click(); await wait(300)
   await h.keyboard.type('Ring the framer #framing-shop about the print', { delay: 8 }); await wait(300); await h.keyboard.press('Enter'); await wait(900)
@@ -194,11 +195,11 @@ try {
   const homeSays = JSON.stringify(await v('home'))
   const drawn = (await v('archive:list')).things.map((one) => (one.title ?? one.name ?? '').trim()).filter((one) => one.length > 8 && homeWords.includes(one) && !homeSays.includes(one))
   await check('Home, as drawn, names nothing put away', homeWords.length > 40 && drawn.length === 0, JSON.stringify({ words: homeWords.length, drawn: drawn.slice(0, 6) }))
-  // Tags: the held task's tag is gone from the list and its page, as the task is gone from Tasks.
+  // Tags: the held task's tag counts nothing live; its one task is there as waiting in Maybe, as it is on Tasks.
   {
     const listed = (await v('tags')).find((one) => one.tag === 'framing-shop')
     const page = await v('tag', 'framing-shop')
-    await check('Tags: a tag only a task held in “From before” carried is not listed, nor counts it on its page', !listed && page.length === 0, JSON.stringify({ listed, page }))
+    await check('Tags: a tag only a task held in “From before” carried counts none live, and one in Maybe', listed?.count === 0 && listed.maybe === 1 && page.length === 1 && page[0].maybe, JSON.stringify({ listed, page }))
   }
   // The week's summary reads only what was written since the fresh moment: nothing yet, so it has nothing to sum up.
   {
@@ -389,7 +390,8 @@ try {
       if (id === 'tags') {
         // The tasks done before are still on record, so their tags are: each says what it holds, never a bare 0 (22 Dec).
         const counts = await h.evaluate(() => [...document.querySelectorAll('[data-page="tags"] [data-tag-count]')].map((one) => one.innerText.trim()))
-        await check('Tags: a tag whose tasks are all done says so, never 0', counts.some((one) => / done$/.test(one)) && !counts.includes('0'), JSON.stringify(counts))
+        // One whose open tasks went to Maybe says how many wait there (23 Dec).
+        await check('Tags: a tag with nothing live says what is in Maybe or done, never 0', counts.some((one) => / (done|in Maybe)$/.test(one)) && !counts.includes('0'), JSON.stringify(counts))
       }
       const seen = await h.evaluate((id) => {
         const on = (one) => one.checkVisibility({ visibilityProperty: true, opacityProperty: true })

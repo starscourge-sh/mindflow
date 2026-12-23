@@ -1,3 +1,4 @@
+import { num } from '../../../main/dates.ts'
 import { TAG_PART, isTagWord } from '../../../main/tag-words.ts'
 import { forgives } from './slash-rank.ts'
 
@@ -29,9 +30,17 @@ export function readTyped(typed: string): { before: string[]; word: string } {
   return { before: [...new Set(parts.filter(isTagWord))], word }
 }
 
-type Known = { tag: string; count: number; color?: string | null; last?: string | null }
+type Held = { count: number; /** Tasks waiting in Maybe. */ maybe?: number; /** Done, or dealt with. */ later?: number }
+/**
+ * What a tag holds, said the same wherever a tag is listed: how many are live; with none, what waits in Maybe; with
+ * none of those, what is done. Never a bare 0 over a tag still in use.
+ */
+export const tagHolds = ({ count, maybe = 0, later = 0 }: Held): string =>
+  count || !(maybe || later) ? num(count) : maybe ? `${num(maybe)} in Maybe` : `${num(later)} done`
+
+type Known = Held & { tag: string; color?: string | null; last?: string | null }
 /** A row of the picker: a tag in use, or (`make`) the one typed, not used yet. */
-export type TagPick = { tag: string; island: 'Used lately' | 'All tags'; count?: number; color?: string | null; make?: boolean }
+export type TagPick = { tag: string; island: 'Used lately' | 'All tags'; /** What it holds (`tagHolds`). */ holds?: string; color?: string | null; make?: boolean }
 
 /** How many “Used lately” names, as the folder picker does. */
 const RECENT = 3
@@ -43,7 +52,7 @@ const RECENT = 3
  */
 export function tagPicks(all: readonly Known[], word: string, on: readonly string[] = [], most = 100): TagPick[] {
   const used = all.filter((one) => !on.includes(one.tag)).sort((a, b) => Number(b.tag === word) - Number(a.tag === word) || b.count - a.count)
-  const row = (one: Known, island: TagPick['island'] = 'All tags'): TagPick => ({ tag: one.tag, island, count: one.count, color: one.color })
+  const row = (one: Known, island: TagPick['island'] = 'All tags'): TagPick => ({ tag: one.tag, island, holds: tagHolds(one), color: one.color })
   if (!word) {
     const lately = used.filter((one) => one.last).sort((a, b) => b.last!.localeCompare(a.last!)).slice(0, RECENT)
     return [...lately.map((one) => row(one, 'Used lately')), ...used.filter((one) => !lately.includes(one)).map((one) => row(one))].slice(0, most)
