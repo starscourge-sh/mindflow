@@ -429,6 +429,10 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
   const latest = useRef<JSONContent | null>(doc)
   // Read off the editor itself as it is left: a change it has not yet told (a dev build's slower editor) is kept too.
   const editor = useRef<Editor | null>(null)
+  // The words as they were last read or kept here: leaving writes only what was written since. Told by the folder it was
+  // given instead, a field on its way out (⌘Z took its first words back) still held the old folder, and wrote the words
+  // taken back in again as it went.
+  const read = useRef<Editor['state']['doc'] | null>(null)
   const save = (left = false): void => {
     // The words' own part only: the cover's part never holds them (it would put back what it read at first).
     if (part !== 'words') return
@@ -439,9 +443,13 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
     // Only a person leaving it (Esc, a click away) closes it: an unmount's save (StrictMode's first editor in the
     // dev build) closed it the moment "Add words" opened it (the user, 22 Nov: "not doing anything").
     if (!words && left) onLeave?.()
-    if (words === (folder.front ?? null)) return
+    if (words === (folder.front ?? null) || (editor.current && read.current?.eq(editor.current.state.doc))) return
     const was = folder.front
-    void folders.set(folder.id, { front: words }).then(() => quietly(() => void folders.set(folder.id, { front: was }).then(() => show(was))))
+    if (editor.current) read.current = editor.current.state.doc
+    // Its ⌘Z is there at once and waits for the save itself: offered only once the save had answered, a ⌘Z pressed
+    // before that took back the change before this one.
+    const kept = folders.set(folder.id, { front: words })
+    quietly(() => void kept.then(() => folders.set(folder.id, { front: was })).then(() => show(was)))
   }
   // Shown here as they are kept now, unless they are being written in.
   const show = (front: string | null | undefined): void => {
@@ -449,6 +457,7 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
     if (!one || one.isDestroyed || one.isFocused) return
     latest.current = wordsIn(front)
     showIn(one, latest.current)
+    read.current = one.state.doc
   }
   // Left once, however it is left: Esc blurs the words, and that blur is a way out too. Both ran the leaving, so an
   // empty field told its page twice that it was gone while the note under it was still handling the key. Written in
@@ -501,7 +510,7 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
           <HaligtreeEditor kind="field" defaultContent={doc ?? ''} toolbar={false} autofocus={doc ? false : 'end'} placeholder="A few words about this folder, and links to keep with it"
             // Asked for by "Add words": the caret in it at once, as a new page's is (once ready, StrictMode's second editor too).
             onGone={(gone) => void (editor.current === gone && (editor.current = null))}
-            onReady={(ready) => void ((editor.current = ready), !doc && ready.commands.focus('end'))}
+            onReady={(ready) => void ((editor.current = ready), (read.current = ready.state.doc), !doc && ready.commands.focus('end'))}
             onChange={(next) => void (latest.current = next)} />
         </div>
       )}
