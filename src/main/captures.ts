@@ -984,7 +984,7 @@ function insert(patch: CapturePatch & { source?: string }, capturedAt: string, p
   if (term?.meaning) patch.body = term.body as never
   // Its copy is written from its words as kept, its facts being its properties (backup.ts writes them at its top).
   if (link?.link || term?.meaning) patch.markdown = undefined
-  const id = randomUUID()
+  const id = place.id ?? randomUUID()
   // Open in the Inbox only with no folder: a note in a folder is kept.
   const status = place.status === 'filed' || place.folder ? 'filed' : 'open'
   const { number } = db
@@ -1035,7 +1035,7 @@ export function rememberedNote(note: { title?: string; kind?: string; body: unkn
 }
 
 /** Where a new note starts: see `insert`. `taskBy: 'caller'`: a to-do whose task the caller makes itself. */
-type Place = { status?: 'open' | 'filed'; folder?: string | null; group?: string | null; groupOrder?: number | null; taskBy?: 'caller' }
+type Place = { id?: string; status?: 'open' | 'filed'; folder?: string | null; group?: string | null; groupOrder?: number | null; taskBy?: 'caller' }
 
 /**
  * A new note kept in Writing, never in the Inbox: in `folder`, or at Writing's top with none, and in a group of
@@ -1202,9 +1202,9 @@ export function keepTaskNotes(title: string, body: unknown): string {
   return id
 }
 
-/** A new empty note in the Inbox, for the desk's “+” (index.ts, notch:new-note): stuck open, ready to write in. */
-export function blankNote(): string {
-  const { id } = insert({ title: '', kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph' }] } as never, source: '' }, new Date().toISOString())
+/** A new empty note in the Inbox, for the desk's “+” (index.ts, notch:new-note): stuck open, ready to write in; `as`: the id its card was made on ahead of the press. */
+export function blankNote(as?: string): string {
+  const { id } = insert({ title: '', kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph' }] } as never, source: '' }, new Date().toISOString(), { id: as })
   changed()
   return id
 }

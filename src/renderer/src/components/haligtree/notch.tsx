@@ -220,6 +220,8 @@ function Ring({ edge, top, name, said, label, ring, open = false, onClick, onCon
 }): React.JSX.Element {
   const words = useRef<HTMLSpanElement>(null)
   const [lines, setLines] = useState([name])
+  // The “+” pressed: its name goes, since the note comes out just where it was, and says itself again the next time it is pointed at.
+  const [pressed, setPressed] = useState(false)
   // Measured in its own face, again once that has arrived: a name is whole on one line or two, cut only after a whole word.
   useLayoutEffect(() => {
     const pen = document.createElement('canvas').getContext('2d')
@@ -236,7 +238,8 @@ function Ring({ edge, top, name, said, label, ring, open = false, onClick, onCon
   }, [name])
   return (
     <motion.button type="button" data-notch-ring={ring?.key ?? 'plus'} aria-label={label} aria-expanded={ring && !ring.more ? open : undefined}
-      onClick={onClick} onContextMenu={onContextMenu}
+      data-pressed={pressed ? '' : undefined}
+      onClick={(event) => (setPressed(!ring), onClick(event))} onPointerLeave={() => setPressed(false)} onFocus={() => setPressed(false)} onContextMenu={onContextMenu}
       initial={{ opacity: 0, y: top }} animate={{ opacity: 1, y: top }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={still() ? { duration: 0 } : GLIDE}
       style={{ [edge]: RING_IN, width: NOTCH.ring, height: NOTCH.ring }}
       className="pointer-events-auto absolute top-0 cursor-pointer rounded-full text-foreground outline-none">

@@ -4465,7 +4465,7 @@ html:not([data-light]) {
 :root [data-notch][data-flat] { --glance-light: inset 0 0 0 transparent; --glance-depth: 0 0 0 transparent; }
 /* A ring's name, a piece of glass of its own: it fades in and rises beside its ring, and goes at once, so two never show. */
 [data-notch-pill] { corner-shape: round; background: var(--notch-glass); box-shadow: var(--glance-light), var(--glance-edge), var(--glance-depth); opacity: 0; transform: translateY(10px); transition: opacity 0.1s ease-out, transform 0.1s ease-out; }
-[data-notch]:not([data-open], [data-carried]) :is([data-notch-ring]:is(:hover, :focus-visible), [data-timer-ring]:is(:hover, :has(:focus-visible))) [data-notch-pill],
+[data-notch]:not([data-open], [data-carried]) :is([data-notch-ring]:not([data-pressed]):is(:hover, :focus-visible), [data-timer-ring]:is(:hover, :has(:focus-visible))) [data-notch-pill],
 /* The session timer's says itself when its time is up, or it asks something. */
 [data-notch]:not([data-open], [data-carried]) [data-notch-pill][data-tells] { opacity: 1; transform: none; transition: opacity 0.2s ease-out 0.03s, transform 0.28s var(--notch-out) 0.03s; }
 /* One name at a time: the pointer's, over the one the keys are on, whose name is all its focus shows. */
