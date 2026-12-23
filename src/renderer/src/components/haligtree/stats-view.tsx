@@ -11,7 +11,7 @@ import { WritingSection } from './writing-stats'
 import { ReadingSections } from './reading-stats'
 import { ForgottenSection, GoalStepsSection, TaskTimingSection, UnsortedSection, UntouchedSection } from './more-stats'
 import { ISLAND } from '@/lib/float'
-import { Count, FoldItem, MenuRows, Page, Rolling } from './ui'
+import { Count, Fades, FoldItem, MenuRows, Page, Rolling } from './ui'
 import { Button } from '@/components/ui/button'
 import { useFold } from './islands'
 import { Activity, BookCheck, BookOpen, Brain, CalendarCheck, CalendarDays, CalendarRange, ChevronRight, Clock, FileText, Flag, Hash, Hourglass, ListChecks, Repeat, Search, Shapes, ShieldBan, Split, Sprout, Sun, Target, Timer, Users, type LucideIcon } from 'lucide-react'
@@ -90,7 +90,7 @@ export function Section({ title, big, icon, children }: { title: string; big?: {
                 <p className="flex items-baseline gap-2 pt-1">
                   <span className="mf-big-number text-[2.25rem] leading-none text-foreground"><Rolling text={big.value} /></span>
                   {/* The unit in the body's size and full ink: in small grey it read as a footnote to its own number. */}
-                  <span className="text-body text-foreground">{big.label}</span>
+                  <span className="text-body text-foreground"><Fades>{big.label}</Fades></span>
                 </p>
               )}
               {row}

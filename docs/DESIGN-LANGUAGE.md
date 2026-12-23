@@ -301,6 +301,9 @@ One object to a page, as large as the page, made of one real material. Never a r
 - One mark for how far along one thing is. Only the mark takes a colour for a state, never the words. A dot beside words
   that wrap stands on their first line. The picked choice in a switch has the thin border its frame has.
 - Nothing to press in a chart but the chart's own parts.
+- What a chart says never pops: a value, a name or an axis that changes as you point, change a tab or a span is wrapped in
+  `Fades` (`ui.tsx`), so the old fades out where it stands as the new fades in (the owner, 23 Dec: "new values and label
+  just pops in"). A count that only grew rolls (`Rolling`).
 
 ### The sound of something opening (`lib/sound.ts`)
 

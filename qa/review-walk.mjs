@@ -371,7 +371,21 @@ try {
     }
     const card = h.locator('[data-mono-card="minutes"]')
     const tall = () => card.evaluate((one) => Math.round(one.getBoundingClientRect().height))
+    // Pointed at, the readout fades: the old words and the new are both part way for a moment (the owner, 23 Dec: "when i
+    // hover a portion of a pie chart, new values and label just pops in"). Watched frame by frame from before the pointer comes.
+    await h.mouse.move(5, 5); await wait(500)
+    await card.evaluate((one) => {
+      window.__faded = 0
+      const end = performance.now() + 3000
+      const look = () => {
+        const [was, now] = ['.mf-fades-was', '.mf-fades-now'].map((part) => one.querySelector(`[data-mono-head] ${part}`)).map((el) => (el ? Number(getComputedStyle(el).opacity) : 0))
+        if (was > 0.05 && was < 0.95 && now > 0.05 && now < 0.95) window.__faded++
+        if (performance.now() < end) requestAnimationFrame(look)
+      }
+      look()
+    })
     const rest = await tall(); await card.locator('[data-mono-stage]').hover(); await wait(500); const pointed = await tall()
+    check('Stats: pointed at, a chart’s old value and its new one fade over each other, neither pops', (await h.evaluate(() => window.__faded)) > 1, `${await h.evaluate(() => window.__faded)} frames with both`)
     await h.mouse.move(5, 5); await c.size(1300, 860); await wait(700)
     check('Stats: every chart card says its chips whole beside its switch, in a narrow window too, and pointing at a bar moves nothing', Object.values(cutAt).every((one) => !one.length) && rest === pointed, JSON.stringify({ cutAt, rest, pointed }))
     // One count of what is due: Stats' "N cards are due today" is the number the sidebar's "Review" shows (gate 13 Dec:

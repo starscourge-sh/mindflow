@@ -9,7 +9,7 @@ import { dated, dayjs, hourWords, howLong, num, plural } from '../../../../main/
 import { moment, short } from '@/lib/clock'
 import { Chips } from './display'
 import { ActivityHeatmap } from './activity-heatmap'
-import { Island, Rolling, Tags, Tip } from './ui'
+import { Fades, Island, Rolling, Tags, Tip } from './ui'
 import { RowMenu } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { DOT_IN_MARGIN, SessionDot, useTaskTime } from './task-time'
@@ -59,7 +59,7 @@ export function Bars({ values, tips, tint, className, highlight, peak, every, en
     <div className={cn('relative', peak && values[top] > 0 && 'pt-5')}>
     {peak && !every && values[top] > 0 && (
       <span data-focus-peak className="pointer-events-none absolute top-0 text-xs font-medium whitespace-nowrap text-foreground tabular-nums"
-        style={{ left: `${at}%`, transform: `translateX(${at < 12 ? '-10%' : at > 88 ? '-90%' : '-50%'})` }}>{peak(values[top])}</span>
+        style={{ left: `${at}%`, transform: `translateX(${at < 12 ? '-10%' : at > 88 ? '-90%' : '-50%'})` }}><Fades by={`${top} ${values[top]}`}>{peak(values[top])}</Fades></span>
     )}
     <div data-focus-bars data-chart="focus-bars" className={cn('flex items-end gap-[0.1765rem]', className)}>
       {values.map((value, index) => (
@@ -69,7 +69,7 @@ export function Bars({ values, tips, tint, className, highlight, peak, every, en
           <div className="relative flex h-full flex-1 items-end justify-center">
             {every && peak && value > 0 && (
               <span data-bar-label className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-xs font-medium whitespace-nowrap text-foreground tabular-nums"
-                style={{ bottom: `calc(max(6px, ${(value / max) * 100}%) + 4px)` }}>{peak(value)}</span>
+                style={{ bottom: `calc(max(6px, ${(value / max) * 100}%) + 4px)` }}><Fades>{peak(value)}</Fades></span>
             )}
             <div {...(value ? { 'data-mark': '' } : {})}
               className="w-full max-w-2.5 rounded-none transition-[height] duration-240"
@@ -87,8 +87,8 @@ export function Bars({ values, tips, tint, className, highlight, peak, every, en
         with nothing under them could not be read). */}
     {ends && (
       <div data-bars-axis className="mt-1 flex justify-between gap-2 text-xs text-muted-foreground tabular-nums">
-        <span className="truncate">{ends[0]}</span>
-        <span className="shrink-0">{ends[1]}</span>
+        <Fades className="truncate">{ends[0]}</Fades>
+        <Fades className="shrink-0">{ends[1]}</Fades>
       </div>
     )}
     </div>
@@ -247,13 +247,13 @@ export function FocusSections(): React.JSX.Element | null {
       <Section title="Focus" big={{ value: timeSaid(focus.days.reduce((sum, one) => sum + one.minutes, 0)), label: 'of focus in the last four weeks' }}>
         <div data-focus-chart>
           <div className="mb-2 flex items-center justify-between gap-3">
-            <span className="text-sm text-foreground">{days ? 'Each day, the last four weeks' : 'Each week, the last twelve'}</span>
+            <Fades className="text-sm text-foreground">{days ? 'Each day, the last four weeks' : 'Each week, the last twelve'}</Fades>
             <Chips options={[{ id: 'days', label: 'Days' }, { id: 'weeks', label: 'Weeks' }]} on={(id) => id === span} pick={(id) => (chime('tap'), setSpan(id as 'days' | 'weeks'))} className="" />
           </div>
           <Bars className="h-24" values={values} tips={tips} highlight={values.length - 1} peak={timeSaid} />
           <div className="mt-1.5 flex justify-between text-xs tabular-nums">
-            <span>{days ? dated(focus.days[0].day) : dated(focus.weeks[0].start)}</span>
-            <span>{days ? 'Today' : 'This week'}</span>
+            <Fades>{days ? dated(focus.days[0].day) : dated(focus.weeks[0].start)}</Fades>
+            <Fades>{days ? 'Today' : 'This week'}</Fades>
           </div>
         </div>
         <div className="grid grid-cols-1 gap-2 @[40rem]/page:grid-cols-3">
@@ -395,13 +395,13 @@ function SitesKeptOff(): React.JSX.Element | null {
     <Section title="Sites it kept you off" big={{ value: num(total), label: `${total === 1 ? 'time' : 'times'} a site was sent away ${name}` }}>
       <div data-sites-chart data-chart="sites">
         <div className="mb-2 flex items-center justify-between gap-3">
-          <span className="text-sm text-foreground">{weeks ? 'Each week, the last eight' : 'Each month, the last six'}</span>
+          <Fades className="text-sm text-foreground">{weeks ? 'Each week, the last eight' : 'Each month, the last six'}</Fades>
           <Chips options={[{ id: 'weeks', label: 'Weeks' }, { id: 'months', label: 'Months' }]} on={(id) => id === span} pick={(id) => (chime('tap'), setSpan(id as 'weeks' | 'months'))} className="" />
         </div>
         <Bars className="h-16" values={totals} tips={totals.map((n, i) => `${label(i)} · ${n ? sums[i].map((one) => `${siteSaid(one.site)} ${timesSaid(one.count)}`).join(', ') : 'none sent away'}`)} highlight={count - 1} peak={num} every />
         <div className="mt-1.5 flex justify-between text-xs tabular-nums">
-          <span>{weeks ? `Week of ${dated(periods[0])}` : periods[0].format('MMMM')}</span>
-          <span>{`This ${unit}`}</span>
+          <Fades>{weeks ? `Week of ${dated(periods[0])}` : periods[0].format('MMMM')}</Fades>
+          <Fades>{`This ${unit}`}</Fades>
         </div>
       </div>
       {now.length > 0 && (
@@ -411,17 +411,17 @@ function SitesKeptOff(): React.JSX.Element | null {
               <SiteIcon site={one.site} size={16} />
               <span className="w-40 min-w-0 truncate text-foreground">{siteSaid(one.site)}</span>
               <span className="h-1.5 flex-1"><span data-mark className="block h-full min-w-1.5 rounded-none" style={{ width: `${(one.count / most) * 100}%`, background: INK }} /></span>
-              <span className="min-w-16 shrink-0 text-right font-semibold text-foreground tabular-nums">{timesSaid(one.count)}</span>
+              <span className="min-w-16 shrink-0 text-right font-semibold text-foreground tabular-nums"><Fades>{timesSaid(one.count)}</Fades></span>
             </div>
           ))}
         </div>
       )}
-      <p data-sites-said className="text-foreground">
+      <p data-sites-said className="text-foreground"><Fades>
         {now.length
           ? <>{weeks ? 'This week' : 'This month'} it kept you off {now.slice(0, 3).map((one, i, all) => <span key={one.site}><strong className="font-semibold">{siteSaid(one.site)}</strong> {timesSaid(one.count)}{i < all.length - 2 ? ', ' : i === all.length - 2 ? ' and ' : ''}</span>)}{now.length > 3 ? `, and ${plural(now.length - 3, 'more site', 'more sites')}` : ''}.</>
           : <>Nothing was sent away {name}.</>}
         {' '}{before ? <>The {unit} before, <N>{plural(before, 'time', 'times')}</N>.</> : `None the ${unit} before.`}
-      </p>
+      </Fades></p>
     </Section>
   )
 }

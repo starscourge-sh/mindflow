@@ -4003,6 +4003,35 @@ export function Rolling({ text, className = '', by = 'character', eager = false,
   )
 }
 
+/** The words of what is drawn, as text. */
+const wordsOf = (node: ReactNode): string =>
+  Array.isArray(node) ? node.map(wordsOf).join('') : isValidElement<{ children?: ReactNode; text?: ReactNode }>(node) ? wordsOf(node.props.children ?? node.props.text) : node === null || node === undefined || typeof node === 'boolean' ? '' : String(node)
+/**
+ * What a chart says as you point at it, change its tab or its span: a value, a name, an axis. The old one fades out where
+ * it stands while the new one fades in over it, both there for a moment (the owner, 23 Dec: "why are the axes poping in
+ * instead of faiding in, you make the same mistae with your other graphs"). The one part every chart's changing words
+ * wear. It is another thing once its words are others, or once `by` is. At once with Motion off or
+ * Reduce motion; a change in the middle of a fade starts from how far that one had come.
+ */
+export function Fades({ by, children, className }: { by?: string | number; children: ReactNode; className?: string }): React.JSX.Element {
+  const key = by ?? wordsOf(children)
+  const el = useRef<HTMLSpanElement>(null)
+  // What stands there now, as last drawn: it is what fades out.
+  const last = useRef(children)
+  const [at, setAt] = useState<{ key: string | number; was: ReactNode; from: number; n: number }>({ key, was: null, from: 1, n: 0 })
+  if (at.key !== key) {
+    const shown = el.current
+    setAt({ key, was: still() || !shown ? null : last.current, from: shown ? Number(getComputedStyle(shown).opacity) : 1, n: at.n + 1 })
+  }
+  useLayoutEffect(() => void (last.current = children))
+  return (
+    <span data-fades={at.was === null ? '' : 'on'} className={cn('mf-fades', className)}>
+      <span key={at.n} ref={el} className={at.was === null ? undefined : 'mf-fades-now'}>{children}</span>
+      {at.was !== null && <span key={`was-${at.n}`} aria-hidden inert data-fades-was className="mf-fades-was" style={{ '--from': at.from } as React.CSSProperties} onAnimationEnd={(event) => event.target === event.currentTarget && setAt((one) => (one.n === at.n ? { ...one, was: null } : one))}>{at.was}</span>}
+    </span>
+  )
+}
+
 /** Names the app gave, by what it renamed (a note, a task, a group): the name, so only that change rolls in. */
 const appNames = new Map<string, string>()
 /** Said just before the app renames something, so its name rolls in over the old one wherever it is shown. */

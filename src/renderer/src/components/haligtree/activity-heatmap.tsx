@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, FocusEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import {
-  AnimatePresence,
   animate,
   motion,
   useInView,
@@ -13,6 +12,7 @@ import { FLOAT } from '@/lib/float'
 import { heatGrid, heatModel, heatMonths, inkShade, type HeatSpot } from '@/lib/heat-days'
 import { dayjs, num } from '../../../../main/dates'
 import { SQUARE as CELL, SQUARE_GAP as GAP } from './time-dots'
+import { Fades } from './ui'
 import styles from './activity-heatmap.module.css'
 
 export type { HeatSpot }
@@ -205,8 +205,8 @@ export function ActivityHeatmap({
   const [tip, setTip] = useState<Tip | null>(null)
   const [open, setOpen] = useState(false)
   const [on, setOn] = useState<number | null>(null)
-  // The tip's words appear at once when it opens, and roll from day to day only while it is already open.
-  const [fresh, setFresh] = useState(true)
+  // The tip's words are there at once when it opens, and fade from day to day while it is already open.
+  const [opening, setOpening] = useState(0)
   const wasOpen = useRef(false)
   const keyed = useRef(false)
   const hide = useRef(0)
@@ -227,7 +227,7 @@ export function ActivityHeatmap({
     window.clearTimeout(hide.current)
     const one = model.spots[index]
     const next = { ...sayOf(one), key: one.day, anchor }
-    setFresh(!open)
+    if (!open) setOpening((n) => n + 1)
     setTip(next)
     setOpen(true)
     setOn(index)
@@ -502,24 +502,7 @@ export function ActivityHeatmap({
       {scale && (
         <div data-heat-key className="flex h-4 items-center justify-end gap-3 text-xs">
           <span className="min-w-0 flex-1 truncate text-right" aria-live="polite">
-            <AnimatePresence mode="popLayout" initial={false}>
-              {caption && (
-                <motion.span
-                  key={caption}
-                  className="inline-block"
-                  initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4, filter: 'blur(2px)' }}
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                  exit={
-                    reduced
-                      ? { opacity: 0, transition: { duration: 0 } }
-                      : { opacity: 0, y: -4, filter: 'blur(1px)', transition: { duration: 0.1 } }
-                  }
-                  transition={{ duration: 0.2, ease: EASE }}
-                >
-                  {caption}
-                </motion.span>
-              )}
-            </AnimatePresence>
+            <Fades>{caption}</Fades>
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
             <span aria-hidden>Less</span>
@@ -576,27 +559,14 @@ export function ActivityHeatmap({
             className="relative grid grid-cols-[minmax(0,1fr)] overflow-hidden whitespace-nowrap"
             style={{ width: tipWidth }}
           >
-            <AnimatePresence mode="popLayout" initial={false}>
-              {tip && (
-                <motion.span
-                  key={tip.key}
-                  className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5"
-                  initial={
-                    reduced || fresh ? { opacity: 1 } : { opacity: 0, y: 3, filter: 'blur(2px)' }
-                  }
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                  exit={
-                    reduced
-                      ? { opacity: 0, transition: { duration: 0 } }
-                      : { opacity: 0, y: -3, filter: 'blur(1px)', transition: { duration: 0.08 } }
-                  }
-                  transition={{ duration: 0.18, ease: EASE }}
-                >
+            {tip && (
+              <Fades key={opening} by={tip.key} className="w-full">
+                <span className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5">
                   <span className="truncate font-medium text-foreground">{tip.primary}</span>
                   <span className="truncate text-muted-foreground">{tip.secondary}</span>
-                </motion.span>
-              )}
-            </AnimatePresence>
+                </span>
+              </Fades>
+            )}
           </motion.span>
         </motion.div>
       </motion.div>

@@ -25,7 +25,7 @@ import { CALM, land as landOn, type Landing } from '@/lib/snap'
 import { call, unloaded, useLive, haligtree, whenInLine, type Item, type Task } from '@/lib/haligtree'
 import { lengthSaid } from '../../../../main/day-load'
 import { dayjs, dayKey, num, plural, weekNumber, type Dayjs } from '../../../../main/dates'
-import { Island, NewButton, POP_ISLANDS, Rolling, Tip, listEnd, stage, typing, useScrollEnds } from './ui'
+import { Fades, Island, NewButton, POP_ISLANDS, Rolling, Tip, listEnd, stage, typing, useScrollEnds } from './ui'
 import { MORE_STEP } from './show-more'
 import { IslandBox, useFold } from './islands'
 import { RowMenu, type RowItem } from './row-menu'
@@ -1465,16 +1465,16 @@ function TimeWent({ events, week, name }: { events: Shown[]; week: Dayjs; name: 
       <IslandBox name="Where your time went" island={island} shown={rows.length} unit={['calendar', 'calendars']} icon={<Hourglass aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>
         <div className="flex flex-col gap-1.5 px-2 py-1.5">
           {/* The point first, in words: on its own line, the body's size. */}
-          <p data-cal-time-point className="text-body text-foreground">
+          <p data-cal-time-point className="text-body text-foreground"><Fades>
             {rows.length === 1 ? `All of ${thisWeek ? 'this week so far' : 'that week'} went to ${top.name}: ${lengthSaid(top.minutes)}.` : `Most of ${thisWeek ? 'this week so far' : 'that week'} went to ${top.name}: ${lengthSaid(top.minutes)} of ${lengthSaid(total)}.`}
-          </p>
+          </Fades></p>
           <ul className="flex flex-col gap-1">
             {rows.map((one) => (
               <li key={one.name} data-cal-time-row={one.name} className="flex flex-col gap-0.5">
                 <span className="flex items-baseline gap-2 text-control">
                   <span aria-hidden className="size-2 shrink-0 self-center rounded-[2px]" style={{ background: one.color }} />
                   <span className="min-w-0 flex-1 truncate text-foreground">{one.name}</span>
-                  <span className="shrink-0 text-muted-foreground tabular-nums">{lengthSaid(one.minutes)}, {share(one.minutes)}%</span>
+                  <span className="shrink-0 text-muted-foreground tabular-nums"><Fades>{`${lengthSaid(one.minutes)}, ${share(one.minutes)}%`}</Fades></span>
                 </span>
                 {/* Its share of the week's hours, as long as the share: the longest reaches furthest. */}
                 <span aria-hidden className="ml-4 h-1 rounded-full bg-muted">
