@@ -334,9 +334,12 @@ try {
   const plusSays = (await read()).names
   check('the “+” says “New note”, and no other name is out', plusSays.length === 1 && plusSays[0].lines.join() === 'New note', JSON.stringify(plusSays))
   const count = stickies().length
-  await notch.click('[data-notch-ring="plus"]'); await wait(2500)
+  await notch.click('[data-notch-ring="plus"]')
+  // Typed in the moment the card is out, as a person does: nothing waited for but the card itself.
+  for (let n = 0; n < 100 && stickies().length === count; n++) await wait(50)
   const fresh = stickies().at(-1)
   check('the “+” makes a new note on the desktop', stickies().length === count + 1)
+  await (await electron.browserWindow(fresh)).evaluate((win) => new Promise((go) => { const look = () => (win.isVisible() ? go() : setTimeout(look, 10)); look() }))
   await fresh.keyboard.type('milk'); await wait(500)
   check('that can be typed in at once', await fresh.evaluate(() => document.body.textContent?.includes('milk')))
   const first = (await read()).rings.find((one) => one.key.startsWith('goal:')).key

@@ -11,7 +11,7 @@ import { menuIcon } from '@/components/ui/menu-icon'
 import { SECTIONS } from './places'
 import { spring, still } from '@/lib/motion'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { Archive, CalendarDays, CircleCheck, Copy, ListChecks, ListPlus, ListStart, ListTodo, Scale, Tag } from 'lucide-react'
+import { Archive, CalendarDays, CircleCheck, Copy, Hash, ListChecks, ListPlus, ListStart, ListTodo, Scale, Tag } from 'lucide-react'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { motion } from 'motion/react'
 
@@ -106,7 +106,7 @@ import { keepTitle, useHere, usePane } from '@/lib/split'
 import { ShowAgain, TaskDetail, useTaskNow, useTickOff } from './tasks-view'
 import { useTaskTime } from './task-time'
 import { MadeChip, MadeCue, SnoozedChip, TASK_KIND, TaskStateMenu, becameSaid, doneTasks, emptyFor, fromSaid, showsTask, taskEntry, taskGroups, taskRow, useMadeShown, useSources, useTaskState, type Row } from './everything'
-import { ArchiveRestore, CloudSun, Gem, Download, Eye, EyeOff, FileText, Tag as Hash, Laptop, Link, Bookmark as Pin, Timer, Trash2, X } from '@/components/ui/icons'
+import { ArchiveRestore, CloudSun, Gem, Download, Eye, EyeOff, FileText, Laptop, Link, Bookmark as Pin, Timer, Trash2, X } from '@/components/ui/icons'
 import { menuOpen } from '@/lib/menu-keys'
 
 type Capture = NonNullable<Awaited<ReturnType<typeof window.api.captures.get>>>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { yearMarks } from '@/lib/liked-years'
 import { isKey } from '@/lib/keys'
 import { Orb } from './orb'
-import { Heart } from 'lucide-react'
+import { Heart, Tag } from 'lucide-react'
 
 import { call, splitTags, unloaded, unread, useLive } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
@@ -315,7 +315,7 @@ function LikedSideColumn({ side, onOpen }: { side: LikedSide; onOpen: (post: Lik
         <SideCard name="keep-liking" title="What you keep liking">
           {side.tags.map((one) => (
             <button key={one.tag} type="button" data-liked-tag={one.tag} onClick={() => (chime('page'), openTag(one.tag))} className={row}>
-              <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">#</span>
+              <Tag aria-hidden className="mx-[3px] size-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{one.tag}</span>
               <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{likesSaid(one.n)}</span>
             </button>

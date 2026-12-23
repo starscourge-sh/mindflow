@@ -12,7 +12,7 @@ import { GoalChips, goalsToLog } from './goals-view'
 import { Kbd, Tip } from './ui'
 import { clip } from '../../../../main/clip'
 import { Orbit } from '@/components/ui/icons'
-import { Hash, Quote } from 'lucide-react'
+import { Quote, Tag } from 'lucide-react'
 import { hoverNote } from './note-preview'
 import { quoted } from '../../../../main/clip'
 
@@ -137,7 +137,7 @@ export function BoxOffers({ words, linked, all, onHidden, onClue, onLog, onTag, 
             </>
           ) : best.kind === 'tag' ? (
             <>
-              <Hash className="size-3.5 shrink-0" />
+              <Tag className="size-3.5 shrink-0" />
               <span className="min-w-0 truncate">Tag it <span className="text-(--mf-muted-strong)">{best.one.title}</span></span>
               <span aria-hidden className="shrink-0">·</span>
               <Tip label="Your notes most like this one carry it">

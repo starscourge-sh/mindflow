@@ -31,7 +31,7 @@ import EyeIconDrawing from '@/components/ui/eye-icon'
 import EyeOffIconDrawing from '@/components/ui/eye-off-icon'
 import FileDescriptionIconDrawing from '@/components/ui/file-description-icon'
 import FilledBellIconDrawing from '@/components/ui/filled-bell-icon'
-import HashtagIconDrawing from '@/components/ui/hashtag-icon'
+import TagIconDrawing from '@/components/ui/tag-icon'
 import HistoryCircleIconDrawing from '@/components/ui/history-circle-icon'
 import HomeIconDrawing from '@/components/ui/home-icon'
 import InfoCircleIconDrawing from '@/components/ui/info-circle-icon'
@@ -106,7 +106,7 @@ export const Fit = /* @__PURE__ */ alive(ExpandIconDrawing)
 export const Gem = /* @__PURE__ */ alive(LibraryIconDrawing)
 export const GripVertical = /* @__PURE__ */ alive(GripVerticalIconDrawing)
 export const HardDrive = /* @__PURE__ */ alive(SaveIconDrawing)
-export const Tag = /* @__PURE__ */ alive(HashtagIconDrawing)
+export const Tag = /* @__PURE__ */ alive(TagIconDrawing)
 export const History = /* @__PURE__ */ alive(HistoryCircleIconDrawing)
 export const House = /* @__PURE__ */ alive(HomeIconDrawing)
 export const Inbox = /* @__PURE__ */ alive(StackIconDrawing)

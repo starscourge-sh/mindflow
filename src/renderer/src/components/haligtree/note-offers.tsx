@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom'
 import { isLong } from '../../../../main/long-rule'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Editor } from '@tiptap/core'
-import { Copy, FolderInput, Hash, Link2, Sparkles, UserRound, UserRoundPlus, UsersRound, VenetianMask, X } from 'lucide-react'
+import { Copy, FolderInput, Link2, Sparkles, Tag, UserRound, UserRoundPlus, UsersRound, VenetianMask, X } from 'lucide-react'
 
 import { call, haligtree, isNote } from '@/lib/haligtree'
 import { follow } from '@/lib/capture-links'
@@ -590,19 +590,19 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       done()
     } }]
   } else if (offer.kind === 'tag') {
-    icon = <Hash className="size-4" />
+    icon = <Tag className="size-4" />
     lead = `Tag it #${offer.tag}?`
     rest = offer.ai ? 'Picked by Hal AI from your tags, on this Mac.' : offer.notes === offer.of ? `The ${offer.of} notes most like it carry it.` : `${offer.notes} of the ${offer.of} notes most like it carry it.`
     if (offer.ai) icon = <Sparkles className="size-4" />
     // Kept in Properties, as the Tags row's "+" keeps one: the words are left as they are (the owner, 18 Dec).
     actions = [{ label: 'Add the tag', data: 'tag', run: () => tagIt([offer.tag]) }]
   } else if (offer.kind === 'deck') {
-    icon = <Hash className="size-4" />
+    icon = <Tag className="size-4" />
     lead = `Tag it #${offer.tag}?`
     rest = `It is written in ${offer.language}, the language #${offer.tag} is read aloud in.`
     actions = [{ label: 'Add the tag', data: 'tag', run: () => tagIt([offer.tag]) }]
   } else if (offer.kind === 'tags') {
-    icon = <Hash className="size-4" />
+    icon = <Tag className="size-4" />
     lead = 'Tag it?'
     rest = offer.list[0]?.ai ? 'Picked by Hal AI from your tags, on this Mac.' : `The notes most like it carry these ${num(offer.list.length)}.`
     if (offer.list[0]?.ai) icon = <Sparkles className="size-4" />

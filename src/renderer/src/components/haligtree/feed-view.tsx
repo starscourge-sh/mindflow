@@ -9,7 +9,7 @@ import { useStepped } from '@/lib/nav'
 import { heroAround, heroOpen } from '@/lib/hero'
 import { hoverNote, hoverThought } from './note-preview'
 import prayingHands from '@/assets/drawings/marks/praying-hands.webp'
-import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Flag, SlidersHorizontal, Heart, CornerDownRight, EyeOff, ImageDown, Link2, Lock, MessageCircle, Repeat2, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Flag, SlidersHorizontal, Heart, CornerDownRight, EyeOff, ImageDown, Link2, Lock, MessageCircle, Repeat2, Shuffle, Sparkles, SquareStack, Tag, Trash2, X } from 'lucide-react'
 
 import { call, haligtree, splitTags, unloaded, unread, useLive, type Gloss, type Settings } from '@/lib/haligtree'
 import { thumbsRead, useThumb } from '@/lib/notes'
@@ -1690,7 +1690,7 @@ export function SideColumn({ onOpen }: { onOpen: (type: string, id: string) => v
         <SideCard name="quiet" title="Not heard from in a while">
           {side.quiet.map((one) => (
             <button key={`${one.kind}:${one.name}`} type="button" data-feed-quiet={one.kind} onClick={() => go(() => (one.kind === 'tag' ? openTag(one.name) : openSource('attribution', one.name)))} className={row}>
-              {one.kind === 'tag' ? <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">#</span> : <Avatar name={one.name} size={20} letters={letters.get(one.name.trim())} className="shrink-0" />}
+              {one.kind === 'tag' ? <Tag aria-hidden className="mx-[3px] size-3.5 shrink-0 text-muted-foreground" /> : <Avatar name={one.name} size={20} letters={letters.get(one.name.trim())} className="shrink-0" />}
               <span className="min-w-0 flex-1 truncate">{one.name}</span>
               <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{quietFor(one.last)}</span>
             </button>
@@ -1701,7 +1701,7 @@ export function SideColumn({ onOpen }: { onOpen: (type: string, id: string) => v
         <SideCard name="week" title="On your mind this week">
           {side.week.map((one) => (
             <button key={one.tag} type="button" data-feed-week={one.tag} onClick={() => go(() => openTag(one.tag))} className={row}>
-              <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">#</span>
+              <Tag aria-hidden className="mx-[3px] size-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{one.tag}</span>
               <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{num(one.n)} {one.n === 1 ? 'note' : 'notes'}</span>
             </button>

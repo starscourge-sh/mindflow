@@ -752,7 +752,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
           className="sticky-text private-text min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-6 text-muted-foreground [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.75rem),transparent)]" style={STILL}>
           {editing ? (
             // The note's own editor, small and bare: no handles, toolbar or slash menu, saving as you type.
-            <Suspense fallback={drawn}>
+            <Suspense fallback={<div aria-busy className="contents">{drawn}</div>}>
               <div className="[&_.tiptap-word-count]:hidden">
                 <HaligtreeEditor defaultContent={(editing.body as JSONContent | string | null) ?? ''} host={window.api} placeholder="Write…"
                   kind="box" toolbar={false} slash={false} vim={vimOn} smoothScroll={false} autofocus={editing.at ? false : 'end'}

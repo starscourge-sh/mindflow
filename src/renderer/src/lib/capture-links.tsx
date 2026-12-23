@@ -4,7 +4,7 @@ import { openReader } from '@/lib/reader-here'
 import { Images } from 'lucide-react'
 import { blockOf, looseFiles } from './media-files'
 import { via } from './usage'
-import { BookOpen, CalendarDays, CircleArrowUp, CircleCheck, CircleDashed, CircleX, FileText, Flag, Gem, Hash, ListChecks, Orbit, UserRound, Sun, VenetianMask } from 'lucide-react'
+import { BookOpen, CalendarDays, CircleArrowUp, CircleCheck, CircleDashed, CircleX, FileText, Flag, Gem, ListChecks, Orbit, Tag, UserRound, Sun, VenetianMask } from 'lucide-react'
 
 import { Avatar } from '@/components/haligtree/avatar'
 import { ask, askQuestion, refuse, toast } from '@/components/haligtree/ui'
@@ -371,7 +371,7 @@ export const linkKinds = (): Record<string, LinkKind & { group: string }> => (ki
   // Someone in a work, not the world: a group of their own, each marked with the work they are from.
   character: { label: 'Character', group: 'Characters', icon: VenetianMask, color: 'purple' },
   work: { label: 'Source', group: 'Sources', icon: BookOpen, color: 'brown' },
-  tag: { label: 'Tag', group: 'Tags', icon: Hash, color: 'gray' }
+  tag: { label: 'Tag', group: 'Tags', icon: Tag, color: 'gray' }
 })
 
 /** "edited today", "edited 3 days ago": what a note list says to choose by. */
@@ -421,7 +421,7 @@ setLinkKinds({
     return [
       ...(people ? [{ id: '', label: name, make: true, makeKind: 'person', group, makeSaid: `New person “${name}”`, icon: <person.icon className="size-4 shrink-0" style={{ color: `var(--tt-color-text-${person.color})` }} /> }] : []),
       ...kinds.map((one) => ({ id: '', label: name, make: true, makeKind: one.id, group, makeSaid: `New ${one.label.toLowerCase()} “${name}”`, icon: <one.icon className="size-4 shrink-0" style={{ color: one.tint }} /> })),
-      ...own.slice(0, 6).map((tag) => ({ id: '', label: name, make: true, makeKind: `#${tag}`, group, makeSaid: `New #${tag} “${name}”`, icon: <Hash className="size-4 shrink-0 text-muted-foreground" /> }))
+      ...own.slice(0, 6).map((tag) => ({ id: '', label: name, make: true, makeKind: `#${tag}`, group, makeSaid: `New #${tag} “${name}”`, icon: <Tag className="size-4 shrink-0 text-muted-foreground" /> }))
     ]
   },
   makeOf: async (name, kind) => {

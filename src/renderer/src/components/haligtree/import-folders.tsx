@@ -7,7 +7,7 @@ import { EASE, shift, spring, still } from '@/lib/motion'
 import { isKey } from '@/lib/keys'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
-import { num } from '../../../../main/dates'
+import { num, plural } from '../../../../main/dates'
 import type { Asked, NotesFolder } from '../../../../main/apple-notes'
 import { Kbd, Rolling, stopJob, toast } from './ui'
 import { Orb } from './orb'
@@ -216,7 +216,7 @@ export function ImportFolders(): React.JSX.Element | null {
                       </span>
                       <FolderClosed className="size-4 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1 truncate text-base text-foreground" title={one.name}>{one.name}{ask.from === 'Obsidian' && !one.id && <span className="text-muted-foreground"> (notes at the top)</span>}</span>
-                      <span data-folder-unread={one.unread ? '' : undefined} className="shrink-0 text-control text-foreground tabular-nums">{one.unread ? `Could not be read: ${one.unread}` : `${num(one.count)} ${one.count === 1 ? 'note' : 'notes'}`}</span>
+                      <span data-folder-unread={one.unread ? '' : undefined} className="shrink-0 text-control text-foreground tabular-nums">{one.unread ? `Could not be read: ${one.unread}` : plural(one.count, 'note')}</span>
                     </button>
                   )
                 })}

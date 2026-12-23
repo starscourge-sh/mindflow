@@ -13,7 +13,7 @@ import { PLACE_TINT } from '@/lib/place-tints'
 import type { AnimatedIconHandle, AnimatedIconProps } from '@/components/ui/types'
 import HomeIcon from '@/components/ui/home-icon'
 import QuillIcon from '@/components/ui/quill-icon'
-import HashtagIcon from '@/components/ui/hashtag-icon'
+import TagIcon from '@/components/ui/tag-icon'
 import ChartBarIcon from '@/components/ui/chart-bar-icon'
 import TrashIcon from '@/components/ui/trash-icon'
 import RefreshIcon from '@/components/ui/refresh-icon'
@@ -79,7 +79,7 @@ export const SECTIONS: (Place & { key: string })[] = [
   // The books and papers you read: what is in hand, what is next, what you finished (reading/reading-page.tsx). Its id is
   // `reading` and its words are “Books”: in this code a "book" is a notebook. G and the semicolon: every letter is taken.
   { id: 'reading', label: 'Books', icon: BookOpen, key: ';', tint: 'orange', group: 'Library' },
-  { id: 'tags', label: 'Tags', icon: Tag, alive: HashtagIcon, key: '#', tint: 'red' },
+  { id: 'tags', label: 'Tags', icon: Tag, alive: TagIcon, key: '#', tint: 'red' },
   // Every person and source your notes are from, a page each (source-page.tsx).
   { id: 'sources', label: 'Sources', icon: BookUser, key: 'j', tint: 'blue', group: 'Library' },
   { id: 'stats', label: 'Stats', icon: BarChart3, alive: ChartBarIcon, key: 's', tint: 'blue', group: 'Library' },

@@ -170,7 +170,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^unlink\b/i, Unlink],
   [/^play from\b/i, Play],
   [/^don’t show\b|^don't show\b/i, EyeOff],
-  [/^gathers a tag|^gather them$/i, Hash],
+  [/^gathers a tag|^gather them$/i, Tag],
   [/^follow a link$|^another$/i, Footprints],
   // A link to a name two notes in the vault have (note-link.ts chooseNote): each note by its path, or neither.
   [/\.md$/i, FileText],
@@ -450,7 +450,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/icon/i, Smile],
   [/^colou?r|theme|^paint/i, Palette],
   [/kind/i, Shapes],
-  [/^tag|#|^add a tag/i, Hash],
+  [/^tag|#|^add a tag/i, Tag],
   // Keeping and letting go.
   [/^unarchive|^restore/i, ArchiveRestore],
   [/^archive/i, Archive],

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { motion, useAnimationControls, type TargetAndTransition, type Transition } from 'motion/react'
-import { CornerDownLeft, Hash, Mic, MousePointer2, Paperclip, Search } from 'lucide-react'
+import { CornerDownLeft, Mic, MousePointer2, Paperclip, Search, Tag } from 'lucide-react'
 import { still } from '@/lib/motion'
 
 /**
@@ -93,7 +93,7 @@ const Chip = ({ children }: { children: ReactNode }): React.JSX.Element => (
 /** The buttons along the box's foot. */
 const Buttons = (): React.JSX.Element => (
   <span className="flex items-center gap-[0.2941rem] text-muted-foreground [&_svg]:size-[0.4706rem]">
-    <Hash /><Paperclip /><Mic />
+    <Tag /><Paperclip /><Mic />
     <span className="grid h-[11px] w-[13px] place-items-center rounded-[3px] border border-foreground/20 text-foreground"><CornerDownLeft /></span>
   </span>
 )
