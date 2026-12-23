@@ -1,6 +1,7 @@
-import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Children, cloneElement, createContext, Fragment, isValidElement, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { faceOf } from '@/lib/face-of'
 import { afterLayout } from '@/lib/after-layout'
+import { useAfterFirstPaint } from '@/lib/early-read'
 import { scrollerOf } from '@/lib/note-place'
 import { useToolKeys } from '@/lib/tool-keys'
 import { caretTakesEscape, layerOpen, menuShowing } from '@/lib/menu-keys'
@@ -16,7 +17,7 @@ import { BlurLayers, clearOfFoot, useClearOfFootHole } from './blur-edge'
 import { byKeys, EASE, glides, glideWay, hush, shift, speak, speakAfter, still } from '@/lib/motion'
 import { ROWS_MOVING } from '@/lib/row-folds'
 import { FOLDING, SHUTTING } from '@/lib/room'
-import { edgeProps } from '@/lib/edge'
+import { edgeProps, holdWidths } from '@/lib/edge'
 import { Arrow } from './marks'
 import { InHand } from './carry'
 import Lenis from 'lenis'
@@ -166,7 +167,11 @@ function useListWidth(): [string, React.JSX.Element] {
           return [LIST_LEAST, (page?.getBoundingClientRect().width ?? 0) * LIST_MOST]
         },
         home: () => 400,
-        onMove: keep
+        // The list alone widens under the hand, and the page beside it is laid out once, as it is let go: kept and drawn
+        // again on every move, the list, its rows and the note were all laid out each time (23 Dec).
+        onStart: (grip) => holdWidths(grip.closest('[data-pane-card]')?.querySelectorAll<HTMLElement>('.note-pane > *') ?? []),
+        onMove: (next, grip) => void (grip.parentElement!.style.width = `${next}px`),
+        onKeep: keep
       })}
       data-home={width === 400 || undefined}
       className="group/grip absolute inset-y-0 -right-1.5 z-20 w-3 cursor-col-resize outline-none"
@@ -3029,7 +3034,9 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
       // page") put the ↓ under the list of sections (the owner, 16 Dec: "not centered in the content").
       const own = box.getBoundingClientRect()
       const words = columnOf(box)
-      setPlace({ left: box.offsetLeft + (words.left - own.left), width: words.width, bottom: under + lift })
+      const next = { left: box.offsetLeft + (words.left - own.left), width: words.width, bottom: under + lift }
+      // The same place: nothing is drawn again (a list whose rows open or fold tells it on every frame).
+      setPlace((was) => (was.left === next.left && was.width === next.width && was.bottom === next.bottom ? was : next))
       // The box's own empty strip (main.css [data-more-room]) reaches up to the ↓ where it now stands.
       box.style.setProperty('--mf-pill-foot', `${lift}px`)
     }
@@ -3445,6 +3452,15 @@ const watchRect = (instance: Virtualizer<HTMLElement, Element>, cb: (rect: { wid
   return () => watch.disconnect()
 }
 
+/**
+ * One row of a long list, drawn again only as the list's owner is (its words, or `draw`, change): a scroll that brings a
+ * row in, or a row measured, draws that row and no other. Every row on show was worked out again for each, 17 to 26 ms
+ * of a frame through a fling of All tasks (23 Dec).
+ */
+const Drawn = memo(function Drawn({ draw, item, index }: { draw: (item: unknown, index: number) => ReactNode; item: unknown; index: number }): React.JSX.Element {
+  return <>{draw(item, index)}</>
+})
+
 /** How far apart a VirtualList's rows stand, by its `rowClass`: what a run of picked rows fills between them. */
 const ROW_GAPS: Record<string, string> = { 'pb-px': '1px', 'pb-0.5': '2px', 'pb-1': '4px' }
 export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShown, estimate = 48, sizeOf, className = '', rowClass = 'pb-0.5', children }: {
@@ -3534,6 +3550,9 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
     if (list.parentElement) watch.observe(list.parentElement)
     return () => watch.disconnect()
   }, [scroller, items.length])
+  // The first frame draws the rows on show; the ones kept ready past the fold come right after it, a few at a time. Drawn
+  // with them, a third of a page's opening frame went on rows nobody could see yet (Tasks: 130 to 200 ms, 23 Dec).
+  const firstDrawn = useAfterFirstPaint()
   const rows = useVirtualizer({
     count: items.length,
     getScrollElement: () => scroller,
@@ -3546,7 +3565,7 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
     // Its size told by the size watch alone, after each layout; never read at once as the list takes its scroller up.
     observeElementRect: watchRect,
     estimateSize: (index) => (sizeOf ? sizeOf(items[index]) : estimate),
-    overscan: items.length > LAZY ? 4 : 10,
+    overscan: !firstDrawn ? 1 : items.length > LAZY ? 4 : 10,
     scrollMargin: margin,
     // Keeping what is on screen still as rows above it change height is done at once, never eased: in a scroller
     // that eases its own scrolls (a note's), the correction glided, and the page drifted under the reader.
@@ -3755,7 +3774,7 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
           // through it was kept as a gap above the list while the heading was drawn and dropped once it scrolled out of
           // the rows drawn, so a list thrown down jumped 25px under the reader, and back on the way up (6 Dec).
           <div key={key} data-index={index} ref={rows.measureElement} className={`flow-root w-full ${rowClass}`}>
-            {children(items[index], index)}
+            <Drawn draw={children as (item: unknown, index: number) => ReactNode} item={items[index]} index={index} />
           </div>
         ))}
       </div>
@@ -4238,7 +4257,8 @@ export function Grows({ className, inner, children, ...rest }: { className?: str
       box.style.height = `${body.offsetHeight + edge}px`
       wide = body.offsetWidth
     }
-    fit()
+    // The watch reports as it starts, after the browser's own layout and before the frame is painted: measured here too,
+    // the whole page was laid out in the middle of being drawn, once for each such box on it (23 Dec).
     const sized = new ResizeObserver(fit)
     sized.observe(body)
     return () => sized.disconnect()

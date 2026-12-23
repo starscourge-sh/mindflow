@@ -1,5 +1,5 @@
 import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { TaskSite } from './task-site'
 import { CardAt, CarriedCard, swallowRelease } from './carry'
 import { whenDrawn } from '@/lib/when-drawn'
@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight, Inbox } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
+import { useBeforePaint } from '@/lib/before-paint'
 import { edgeProps } from '@/lib/edge'
 import { slotTicker } from '@/lib/proximity'
 import { EASING, byKeys, glideWay, still } from '@/lib/motion'
@@ -42,7 +43,7 @@ import { PlanDid, PlannedTotal, useFocusOn } from './planned-did'
 import { calendarHere } from '@/lib/calendar-scope'
 import { useLayers, useEvents, events as eventsApi, zoneShort } from '@/lib/events'
 import { CalendarLayers, EventBlock, EventChip, EventLine, HOUR, ZoneHeads, ZoneHours, allDayOn, changeOne, colorFor, copyEvent, cutEvent, duplicateEvent, eventSpans, gutterOf, holding, hm, macShown, pasteEvent, span as timeSpan, useSecondZone, type Shown } from './calendar-events'
-import { TaskLine, TouchedDot, pressSaid, pressTask } from './tasks-view'
+import { TaskLine, TouchedDot, pressSaid, pressTask, useTickOff } from './tasks-view'
 import { ParentLine, twigs, useTaskRows } from './task-tree'
 import { KidsCount, KidsFold, useKidsTurn } from './kids-fold'
 import { Branches } from './branches'
@@ -163,7 +164,7 @@ const spotAt = (x: number, y: number): Spot | null => {
  * its days or by its middle to move it (`span`; `grab`, the day it was taken on; `to`, the day under the pointer).
  */
 type Carry =
-  | { kind: 'move'; task: Task; grab: number; length: number; x: number; y: number; to: Spot | null }
+  | { kind: 'move'; task: Task; grab: number; length: number; to: Spot | null }
   | { kind: 'resize'; task: Task; day: string; start: number; length: number }
   | { kind: 'new'; day: string; from: number; to: number }
   | { kind: 'days'; from: string; to: string }
@@ -205,6 +206,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // header said "23 late" after a fresh start (the owner, 18 Dec: "ive just started afresh...?").
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const taskNow = useTaskNow()
+  // One with no day, ticked off in Tasks' one motion: filled, held, faded as its room closes, saved after.
+  const tick = useTickOff(280, tasks)
   // The time on tasks, for the Unscheduled rows' small line, as Tasks shows it (task-time.tsx).
   const taskTime = useTaskTime()
   const [mode, setModeRaw] = useState<Mode>(() => stored('vigil.calendar.mode', 'week', ['day', 'week', 'month'] as const))
@@ -282,15 +285,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // A week too narrow to read (the days' pane under 640px, a small window): three days from the day shown, as Fantastical and Apple's Calendar do.
   const pane = useRef<HTMLDivElement>(null)
   const [paneWide, setPaneWide] = useState(Infinity)
-  useLayoutEffect(() => {
-    const el = pane.current
-    if (!el) return
-    const measure = (): void => setPaneWide(el.clientWidth)
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [])
+  useBeforePaint(() => [pane.current], () => pane.current && setPaneWide(pane.current.clientWidth), [])
   const few = mode === 'week' && paneWide < FEW_UNDER
   /** The days a level shows: one, a week's seven, or three from the day shown when the pane is too narrow for seven. */
   const levelDays = (one: Level): Dayjs[] => one.mode === 'day' ? [one.anchor] : one.mode === 'week' && paneWide < FEW_UNDER ? Array.from({ length: FEW }, (_, at) => one.anchor.add(at, 'day')) : Array.from({ length: 7 }, (_, at) => one.anchor.startOf('week').add(at, 'day'))
@@ -348,7 +343,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   }
   useLayoutEffect(() => (cross(), tidy()))
   // A level drawn ahead that the page reached some other way (a key, a view button) is the level in front now.
-  useEffect(() => void (shadow && shadow.mode === mode && setShadow(null)), [shadow, mode])
+  if (shadow?.mode === mode) setShadow(null)
   /**
    * Another level (Day, Week, Month) by Back, Forward or a view button: the two levels cross as a pinch crosses them,
    * never a jump (owner, 27 Nov: Calendar's Back is "jarring"). The D, W and M keys still change it at once. The same
@@ -483,7 +478,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // Newest first: one just put down keeps the one before in its line until it is drawn there itself.
   const [fresh, setFresh] = useState<{ ids: string[]; month: string } | null>(null)
   const freshHere = fresh && fresh.month === anchor.format('YYYY-MM') ? fresh.ids : null
-  useEffect(() => void (fresh && !freshHere && setFresh(null)), [fresh, freshHere])
+  if (fresh && !freshHere) setFresh(null)
   const isFreshNow = (id: string): void => setFresh((was) => ({ ids: [id, ...(was?.month === anchor.format('YYYY-MM') ? was.ids.filter((one) => one !== id) : [])], month: anchor.format('YYYY-MM') }))
   const [placed, setPlaced] = useState<{ key: string; start: string; end: string } | null>(null)
   const stretch = carry?.kind === 'span' && carry.edge !== 'move' && carry.to ? { key: carry.one.key, days: stretched(carry.one, carry.edge, carry.to) } : null
@@ -492,12 +487,10 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const shownTasks = layers.tasks ? tasks : []
   const taskBars = shownTasks.flatMap((task) => taskBar(task) ?? [])
   const shownTaskBars = putAt ? taskBars.map((one) => (one.key !== putAt.key ? one : { ...one, start: putAt.start, end: putAt.end })) : taskBars
-  useEffect(() => void (placed && ![...allEvents, ...taskBars].some((one) => one.key === placed.key && (one.start !== placed.start || one.end !== placed.end)) && setPlaced(null)))
-  const barsSaid = shownTaskBars.map((one) => `${one.key}|${one.title}|${one.start}|${one.end}|${one.task.priority}|${running(one.task)}`).join('\n')
+  if (placed && ![...allEvents, ...taskBars].some((one) => one.key === placed.key && (one.start !== placed.start || one.end !== placed.end))) setPlaced(null)
   // Each week's line of its summary (week-line.tsx): the month's weeks, and the one before it the run shows above them; the week's own.
   const lineFrom = mode === 'month' ? anchor.startOf('month').startOf('week').subtract(1, 'week') : anchor.startOf('week')
   const weekLines = useWeekLines(Array.from({ length: mode === 'month' ? 8 : 1 }, (_, at) => dayKey(lineFrom.add(at, 'week'))))
-  const linesSaid = [...weekLines].map(([monday, one]) => `${monday}|${one.kept}|${one.text}`).join('\n')
   const openWeek = (monday: string): void => onOpen?.('week', monday)
   // Its days drawn as a bar, a running task is not drawn again as a line on its first day.
   const dayTasks = taskBars.length ? shownTasks.filter((task) => !taskBars.some((one) => one.task.id === task.id)) : shownTasks
@@ -505,8 +498,6 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // Month's events by day, sorted once a draw rather than sought again for each day: a fling draws a new week every few frames.
   // A single day's all-day event sits on its day; those over several days are the month's bars.
   const eventsByDay = new Map<string, Shown[]>()
-  // What a week's events are drawn from, as one line: a week of the month is drawn again only when it changed.
-  const eventsSaid = monthUp ? shownEvents.map((one) => `${one.key}|${one.title}|${one.color}|${one.start}|${one.end}|${one.allDay}`).join('\n') : ''
   if (monthUp) for (const one of shownEvents) if (!manyDays(one)) (eventsByDay.get(dayKey(one.start)) ?? (eventsByDay.set(dayKey(one.start), []), eventsByDay.get(dayKey(one.start))!)).push(one)
   // The study plan for the days shown: cards due and books' finishing days ("Study" in My calendars).
   const study = useStudy(dayKey(span[0]), dayKey(span[1].subtract(1, 'minute')), layers.study)
@@ -514,6 +505,25 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const goalItems = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'], 'cal-goals')
   const startedFresh = useLive(() => call<string>('fresh:since'), '', [], ['item'], 'cal-fresh')
   const goalsOn = useMemo(() => goalDays(goalItems, startedFresh), [goalItems, startedFresh])
+  // What one week of the month is drawn from: its own events, bars, study, goals and summary, so it is drawn again only
+  // when one of those changed. Said for the whole run at once, a month come to rest on read its own days in and drew all
+  // eleven weeks again in one frame (60 to 90 ms, 23 Dec). Worked out once a draw: the run asks at every week it passes.
+  const weeksAre = new Map<string, unknown[]>()
+  const weekIs = (week: string[]): unknown[] => {
+    const [first, last] = [week[0], week[week.length - 1]]
+    const known = weeksAre.get(first)
+    if (known) return known
+    const across = (one: Pick<Shown, 'start' | 'end'>): boolean => { const [from, to] = firstLast(one); return from <= last && to >= first }
+    const line = weekLines.get(first)
+    const said = [
+      [...week.flatMap((day) => eventsByDay.get(day) ?? []), ...shownEvents.filter((one) => manyDays(one) && across(one))].map((one) => `${one.key}|${one.title}|${one.color}|${one.start}|${one.end}|${one.allDay}`).join('\n'),
+      shownTaskBars.filter(across).map((one) => `${one.key}|${one.title}|${one.start}|${one.end}|${one.task.priority}|${running(one.task)}`).join('\n'),
+      line && `${line.kept}|${line.text}`,
+      JSON.stringify(week.map((day) => [study.get(day), goalsOn.get(day)]))
+    ]
+    weeksAre.set(first, said)
+    return said
+  }
   // Drawn once every read it is made of has answered: drawn before, the calendars' list comes in above the
   // unscheduled tasks and pushes them down, and the late count and the blocks fill in a beat apart.
   const ready = !unloaded(tasks) && !unloaded(captures) && !unloaded(own) && layers.ready
@@ -709,14 +719,22 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       if (day !== now.to && day) dayTicks(day)
       return day === now.to ? now : { ...now, to: day }
     }
-    if (now.kind === 'move') return { ...now, x, y, to: spot && spot.minute !== null ? { ...spot, minute: snap(spot.minute - now.grab) } : spot }
+    // The same carry given back while it is over the same quarter hour: the Calendar is drawn again only as that changes.
+    // Every move of the pointer made a new one, and drew the whole month or week again for each (the owner, 23 Dec:
+    // “hunt down all other areas of the app that stutter”). The card in the hand follows the pointer by itself (CardAt).
+    if (now.kind === 'move') {
+      const to = spot && spot.minute !== null ? { ...spot, minute: snap(spot.minute - now.grab) } : spot
+      return to?.day === now.to?.day && to?.minute === now.to?.minute ? now : { ...now, to }
+    }
     if (now.kind === 'resize') {
       const col = document.querySelector<HTMLElement>(`[data-cal-col="${now.day}"]`)
       const end = col ? snap(((y - col.getBoundingClientRect().top) / HOUR) * 60) : now.start + now.length
-      return { ...now, length: Math.max(SNAP, end - now.start) }
+      const length = Math.max(SNAP, end - now.start)
+      return length === now.length ? now : { ...now, length }
     }
     const col = document.querySelector<HTMLElement>(`[data-cal-col="${now.day}"]`)
-    return { ...now, to: col ? snap(((y - col.getBoundingClientRect().top) / HOUR) * 60) : now.to }
+    const to = col ? snap(((y - col.getBoundingClientRect().top) / HOUR) * 60) : now.to
+    return to === now.to ? now : { ...now, to }
   }
   const land = (now: Carry): void => {
     if (now.kind === 'move') {
@@ -966,20 +984,20 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
               <ul ref={looseBox} {...looseHover.handlers} data-cal-unscheduled className="relative isolate flex flex-col">
                 <Highlight light={looseHover.light} className="bg-accent/25" />
                 {looseRows.map((row) => row.lent ? <li key={row.task.id} data-index=""><div {...twigs(row)}><ParentLine task={row.task} onOpen={() => openTask(row.task.id)} className="px-2 pt-1.5 pb-0.5" /></div></li> : (({ task }) => (
-                  <li key={task.id} data-index="">
-                    <RowMenu items={() => taskMenu(task, { open: () => openTask(task.id, looseBox.current?.querySelector<HTMLElement>(`[data-cal-loose="${CSS.escape(task.id)}"]`) ?? null), now: taskNow })}>
+                  <li key={task.id} data-index="" className={tick.ticking(row.under && !looseRows.some((one) => one.lent && one.task.id === row.under!.id) ? row.under.id : task.id) ? 'mf-tick-leave' : undefined}>
+                    <RowMenu items={() => taskMenu(task, { complete: () => tick.tickOff(task), open: () => openTask(task.id, looseBox.current?.querySelector<HTMLElement>(`[data-cal-loose="${CSS.escape(task.id)}"]`) ?? null), now: taskNow })}>
                       {/* Tasks' own row (tasks-view.tsx TaskLine): its tick, date chip, priority, project and tags, as in Tasks
                           and the Journal. A press anywhere but the tick lifts it to carry onto a day or an hour; a click opens it. */}
                       <div data-cal-loose={task.id} {...twigs(row)} data-open={task.id === picked || undefined} tabIndex={-1}
-                        onPointerDown={(event) => { if ((event.target as Element).closest('[data-task-tick], [data-task-site], [data-kids-fold]')) return; const at = event.currentTarget; start(event, (x, y) => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, x, y, to: null }), () => openTask(task.id, at)) }}
+                        onPointerDown={(event) => { if ((event.target as Element).closest('[data-task-tick], [data-task-site], [data-kids-fold]')) return; const at = event.currentTarget; start(event, () => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, to: null }), () => openTask(task.id, at)) }}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') (event.preventDefault(), openTask(task.id, event.currentTarget))
-                          if (isKey(event, 'E') && task.status === 'open') (event.preventDefault(), pressTask(task))
+                          if (isKey(event, 'E') && task.status === 'open') (event.preventDefault(), tick.press(task))
                           if (event.key === 'Backspace' || event.key === 'Delete') (event.preventDefault(), void moveToBin([{ type: 'task', id: task.id, status: task.status }]))
                         }}
                         className={`group relative flex w-full touch-none items-start gap-2.5 rounded-md px-2 py-1.5 text-body text-foreground ${row.under ? 'ml-6 w-[calc(100%-1.5rem)]' : ''} ${task.id === picked ? 'bg-accent' : ''} ${carry?.kind === 'move' && carry.task.id === task.id ? 'opacity-40' : ''}`}>
-                        <TaskLine task={task} time={taskTime} under={!!row.under} onRow={(event) => event.preventDefault()}
-                          onTick={() => pressTask(task)}
+                        <TaskLine task={task} time={taskTime} under={!!row.under} going={tick.ticking(task.id)} onRow={(event) => event.preventDefault()}
+                          onTick={() => tick.press(task)}
                           project={!!row.under && row.under.projectId === task.projectId} shared={row.under ? taskName(row.under.title).tags : undefined}
                           more={row.kids.all > 0} extra={row.kids.all > 0 && <KidsFold id={task.id} kids={row.kids} open={row.open} onTurn={() => looseTurn(task.id, !row.open)} />} />
                       </div>
@@ -1008,7 +1026,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                 <Kept still={!top} of={`${one.mode} ${dayKey(one.anchor)}`}>
                 {one.mode === 'month' ? (
                   <div className="flex min-h-0 flex-1 flex-col p-3">
-                    <MonthPlan bare passing={run} month={one.anchor} tasks={dayTasks} onOpen={onOpen} pictures={dayPictures} fresh={freshHere} onPut={isFreshNow} extraSaid={[eventsSaid, barsSaid, linesSaid, freshHere?.join(), study, goalsOn, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
+                    <MonthPlan bare passing={run} month={one.anchor} tasks={dayTasks} onOpen={onOpen} pictures={dayPictures} fresh={freshHere} onPut={isFreshNow} extraSaid={(week) => [...weekIs(week), freshHere?.join(), layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
                       // A double-click on a day: an event there, all day, written in the popover beside its draft. A task in the month opens in that popover by a click.
                       onSide={setPanel} onTask={openTask} onAddDay={(day) => openAdd({ day, minute: null, length: 0, kind: 'event' })}
                       onPickDay={setPickedDay} dayMenu={(day) => addLines(day, null)}
@@ -1092,7 +1110,10 @@ function usePanelWidth(at: { key: string; home: number; least: number; most: num
         unit: () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16,
         step: 1,
         fromRight: side === 'right',
-        onMove: keep
+        // The panel alone widens under the hand, its width kept as it is let go: kept on every move, the whole Calendar
+        // was drawn again for each (23 Dec).
+        onMove: (next, grip) => void (grip.parentElement!.style.width = `${next}rem`),
+        onKeep: keep
       })}
       aria-valuemin={at.least} aria-valuemax={at.most} aria-valuenow={Math.round(rem)}
       data-cal-grip={side} data-home={rem === at.home || undefined}
@@ -1573,8 +1594,9 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
   useLayoutEffect(() => {
     const el = lane.current
     if (!el) return
-    laneFade()
-    const watch = new ResizeObserver(laneFade)
+    // Told as the watch starts, once the frame is laid out and before it is painted: asked here, after every draw, the
+    // whole Calendar was laid out in the middle of each (25 to 39 ms of the D key, 23 Dec).
+    const watch = new ResizeObserver(() => flushSync(laneFade))
     watch.observe(el)
     for (const child of el.children) watch.observe(child)
     return () => watch.disconnect()
@@ -1582,15 +1604,7 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
   // How many blocks fit side by side in a day and still say their names: one for every 64px of its column, one to six.
   const fitIn = (width: number): number => Math.max(1, Math.min(6, Math.floor((width - 64) / days.length / 64)))
   const [most, setMost] = useState(() => (Number.isFinite(wide) ? fitIn(wide) : 3))
-  useLayoutEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    const measure = (): void => setMost(fitIn(el.clientWidth))
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [days.length])
+  useBeforePaint(() => [scroller.current], () => scroller.current && setMost(fitIn(scroller.current.clientWidth)), [days.length])
   // Opened near the working day: an hour before now, or at eight.
   useLayoutEffect(() => {
     const el = scroller.current
@@ -1957,7 +1971,7 @@ function Block({ task, day, at, length, lane, lifted, did, carry, start, onPick,
         onPointerDown={(event) => {
           const box = event.currentTarget.getBoundingClientRect()
           const grab = ((event.clientY - box.top) / HOUR) * 60
-          start(event, (x, y) => ({ kind: 'move', task, grab, length, x, y, to: null }))
+          start(event, () => ({ kind: 'move', task, grab, length, to: null }))
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') (event.preventDefault(), onPick(task.id, event.currentTarget))
@@ -2007,7 +2021,7 @@ function Untimed({ task, due, kids, carry, start, onPick, taskNow, landed }: { t
     <RowMenu items={() => taskMenu(task, { open: () => onPick(task.id), now: taskNow })}>
       <Tip label={`${due ? 'Due: ' : ''}${name}`}>
       <button type="button" data-cal-untimed={task.id} data-landed={(!due && landed?.id === task.id && landed.due === task.dueAt) || undefined} data-cal-due={due || undefined}
-        onPointerDown={due ? undefined : (event) => start(event, (x, y) => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, x, y, to: null }))}
+        onPointerDown={due ? undefined : (event) => start(event, () => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, to: null }))}
         // A click or ↵ opens it; ⇧- or ⌘-click only picks it (the page's own press, above).
         onClick={(event) => clickOpens(event) && onPick(task.id, event.currentTarget)}
         onDoubleClick={(event) => event.stopPropagation()}

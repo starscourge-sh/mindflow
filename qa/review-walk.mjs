@@ -446,6 +446,15 @@ try {
     console.log(`  grades: ${JSON.stringify(await h.$$eval('[data-grades] button', (all) => all.map((one) => one.textContent.replace(/\s+/g, ' ').trim())))}`)
     // Pressed with the pointer, from where it sits at the foot.
     const press = h.locator('[data-grades] button').last()
+    // How often main itself looks for where a card came from, over the next card shown and this one turned again (checked below).
+    await c.electron.evaluate(() => {
+      const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
+      const looked = (globalThis.__looked = { times: 0, prepare: DatabaseSync.prototype.prepare })
+      DatabaseSync.prototype.prepare = function (sql) {
+        if (/id in \(select capture_id from nuggets where id = \?/.test(String(sql))) looked.times++
+        return looked.prepare.call(this, sql)
+      }
+    })
     await press.click()
     check('a grade pressed where it sits: the next card', await waitFor(async () => (await asked()) !== first))
     await wait(400)
@@ -455,6 +464,10 @@ try {
     await h.evaluate(() => document.activeElement?.blur())
     await h.keyboard.press('Space')
     await waitFor(shown)
+    // The line under the answer says where the card came from: every note's words are looked through for it, by the
+    // reading thread. Main did it, every window waiting 40 to 110 ms at each card (23 Dec). Counted, so a busy Mac reads the same.
+    const looks = await c.electron.evaluate(() => { const { prepare, times } = globalThis.__looked; process.getBuiltinModule('node:sqlite').DatabaseSync.prototype.prepare = prepare; return times })
+    check('a card shown and turned: main never looks through the notes for where it came from (the reading thread does)', looks === 0, `${looks} times`)
     await h.keyboard.press('3')
     check('3: the next card', await waitFor(async () => (await asked()) !== first))
     // Space and ↵ on the answer side grade Good, as Anki has them; ⌘Z takes each back.

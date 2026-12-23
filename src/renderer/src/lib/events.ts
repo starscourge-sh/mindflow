@@ -133,10 +133,20 @@ export function useLayers(from: Date, to: Date): {
 
 // --- a second time zone, for the grid's second hour column
 
+/** Each way a zone is said, made once: making one costs half a millisecond, and the day's grid asked for a dozen at every draw. */
+const saying = new Map<string, Intl.DateTimeFormat>()
+const saysIn = (locale: string, how: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => {
+  const key = `${locale} ${how.timeZone} ${how.timeZoneName ?? ''}`
+  const kept = saying.get(key)
+  if (kept) return kept
+  const made = new Intl.DateTimeFormat(locale, how)
+  saying.set(key, made)
+  return made
+}
 /** How far a zone is ahead of UTC at a moment, in minutes. */
 function zoneOffset(zone: string, at = new Date()): number {
   try {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    const parts = Object.fromEntries(saysIn('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
       .formatToParts(at).map((part) => [part.type, part.value]))
     const wall = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour) % 24, Number(parts.minute))
     return Math.round((wall - Math.floor(at.getTime() / 60000) * 60000) / 60000)
@@ -150,7 +160,7 @@ export const inZone = (zone: string, at: Date): Date => new Date(at.getTime() + 
 export function zoneShort(zone: string, at = new Date()): string {
   for (const locale of ['en-US', 'en-GB', 'en-AU', 'en-IN', 'en-NZ']) {
     try {
-      const name = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'short' }).formatToParts(at).find((part) => part.type === 'timeZoneName')?.value
+      const name = saysIn(locale, { timeZone: zone, timeZoneName: 'short' }).formatToParts(at).find((part) => part.type === 'timeZoneName')?.value
       if (name && !/^(GMT|UTC)[+-]/.test(name)) return name
     } catch {
       return zone

@@ -413,6 +413,13 @@ if (goal) {
   }, { first, otherDay })
   await shot('goal-heat-month-hover')
   check('hovering a square in a goal’s heatmap keeps its month lit and dims the other months', dim.mine === 1 && dim.other !== null && dim.other < 0.6, JSON.stringify(dim))
+  // On to the next square: those two are drawn, not the whole road. Every square's date was worked out again for each one
+  // the pointer crossed, 33 ms a square on a year (23 Dec); the dates made are counted, which a busy Mac cannot change.
+  await h.evaluate(() => { const real = window.Date; window.__dates = 0; window.Date = new Proxy(real, { construct: (of, given) => (window.__dates++, new of(...given)) }); window.__realDate = real })
+  await cells.nth(1).hover()
+  await wait(300)
+  const crossed = await h.evaluate(() => { window.Date = window.__realDate; return { dates: window.__dates, squares: document.querySelectorAll('[data-heat-grid] [data-day]').length, on: document.querySelector('[data-heat-grid] [data-on]')?.dataset.day } })
+  check('the pointer crossing a heatmap’s square draws that square, not every day of it again', !!crossed.on && crossed.on !== first && crossed.squares > 20 && crossed.dates < crossed.squares / 2, JSON.stringify(crossed))
   check('a picture copied from a note and pasted into a goal’s log waits in the box as the same picture',
     !!src && copied === src && !refused, JSON.stringify({ src, copied, refused, clip: await h.evaluate(() => window.__copied) }))
 } else check('a goal to log on', false)

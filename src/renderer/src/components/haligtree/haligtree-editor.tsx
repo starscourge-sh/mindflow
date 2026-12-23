@@ -54,7 +54,7 @@ import { lowlight, whenGrammars } from "@/lib/lowlight"
 import { setHost, type HaligtreeHost } from "@/lib/host"
 import { currentVim, onVimChange } from "@/lib/vim"
 import { cue } from "@/lib/cues"
-import { byKeys } from "@/lib/motion"
+import { byKeys, EASING, still } from "@/lib/motion"
 import "katex/dist/katex.min.css"
 
 // --- Extensions ---
@@ -876,7 +876,7 @@ const bareDoc = (doc: ProseMirrorNode): boolean => doc.childCount === 1 && !!doc
  * never remounts, so nobody who never had an id is caught by this.
  */
 /** Where the caret starts in a note: the first place words can be typed, never a picture picked whole. */
-const openingCaret = (doc: ProseMirrorNode): PMSelection => PMSelection.findFrom(doc.resolve(0), 1, true) ?? PMSelection.atStart(doc)
+export const openingCaret = (doc: ProseMirrorNode): PMSelection => PMSelection.findFrom(doc.resolve(0), 1, true) ?? PMSelection.atStart(doc)
 
 export function HaligtreeEditor({
   documentId,
@@ -1245,7 +1245,19 @@ function Surface({
       view.dispatch(view.state.tr.setMeta("hideDragHandle", true))
     }
     handle.addEventListener("pointerleave", leave)
-    const observer = new MutationObserver(sync)
+    // On show, it glides from block to block with the pointer, never snapping a line or a picture away in one frame (the
+    // owner: every move glides or fades). The plugin writes its new place at once and it is seen going there by a
+    // transform, each glide added to the one still under way: gliding by `top` and `left`, it had the browser lay the
+    // whole note out in every frame of a pointer moving down it (the owner, 23 Dec: “stutter when you interact”).
+    let place = { x: 0, y: 0 }
+    const follow = (): void => {
+      const now = { x: parseFloat(handle.style.left) || 0, y: parseFloat(handle.style.top) || 0 }
+      const by = { x: place.x - now.x, y: place.y - now.y }
+      place = now
+      if ((!by.x && !by.y) || still() || !handle.classList.contains("is-shown") || handle.hasAttribute("data-arriving") || handle.dataset.dragging === "true") return
+      handle.animate([{ translate: `${by.x}px ${by.y}px` }, { translate: "0px 0px" }], { duration: 180, easing: EASING, composite: "add" })
+    }
+    const observer = new MutationObserver(() => (sync(), follow()))
     observer.observe(handle, { attributes: true, attributeFilter: ["style"] })
     sync()
     detach.current = () => {

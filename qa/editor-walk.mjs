@@ -180,11 +180,11 @@ try {
   await type('[] A checklist item'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter')
   await type('Plain line below.'); await wait(400)
   const gripX = () => h.evaluate(() => { const g = document.querySelector('[data-open] .tiptap-drag-handle.is-shown'); return g && getComputedStyle(g).opacity > 0.5 ? Math.round(g.getBoundingClientRect().left * 10) / 10 : null })
-  const column = []
+  const column = []; let lastLine = null
   for (const words of ['Plain line above', 'A bullet item', 'A numbered item', 'A checklist item', 'Plain line below']) {
     const at = await h.evaluate(([sel, words]) => { const p = [...document.querySelector(sel).querySelectorAll('p')].find((one) => one.textContent.startsWith(words)); const r = p.getBoundingClientRect(); return { x: r.left + 30, y: r.top + r.height / 2 } }, [sel, words])
     await h.mouse.move(at.x, at.y, { steps: 4 }); await wait(450)
-    column.push([words, await gripX()])
+    column.push([words, await gripX()]); lastLine = at
   }
   const gripXs = column.map(([, x]) => x)
   check('one grip column: beside a plain line, a bullet, a numbered item, a checklist item and a plain line the grip stands at the same left (±1px)', gripXs.every((x) => x != null && Math.abs(x - gripXs[0]) <= 1), JSON.stringify(column))
@@ -194,6 +194,13 @@ try {
   await h.mouse.move(bullet.x + 1, bullet.y); await h.mouse.move(bullet.x, bullet.y)
   const held = await h.evaluate(() => new Promise((done) => { const seen = new Set(); const t0 = performance.now(); const tick = () => { const g = document.querySelector('[data-open] .tiptap-drag-handle.is-shown'); if (g) seen.add(Math.round(g.getBoundingClientRect().left)); if (performance.now() - t0 < 1000) requestAnimationFrame(tick); else done([...seen]) }; requestAnimationFrame(tick) }))
   check('held still beside the bullet, the grip stays in one place', held.length === 1, JSON.stringify(held))
+  // On to the last line: it glides there, and is only seen going. Its own place in the page is written once, or the whole
+  // note is laid out in every frame of a pointer moving down it (23 Dec).
+  await h.evaluate(() => { window.__gripWay = new Promise((done) => { const drawn = new Set(), laid = new Set(), t0 = performance.now(); const tick = () => { const g = document.querySelector('[data-open] .tiptap-drag-handle.is-shown'); if (g) (drawn.add(Math.round(g.getBoundingClientRect().top)), laid.add(g.offsetTop)); if (performance.now() - t0 < 900) requestAnimationFrame(tick); else done({ drawn: drawn.size, laid: laid.size }) }; requestAnimationFrame(tick) }) })
+  await h.mouse.move(lastLine.x, lastLine.y)
+  const way = await h.evaluate(() => window.__gripWay)
+  check('down to the last line, the grip glides there and its place in the page is written once', way.drawn >= 4 && way.laid <= 2, JSON.stringify(way))
+  await h.mouse.move(bullet.x, bullet.y, { steps: 4 }); await wait(450)
   // The owner, 19 Dec, 12:51: from a line onto its grip and on out of the grip, away from the note (to the list or the
   // sidebar beside it), the "+ ⠿" stayed on show beside a line nobody pointed at. Out through the grip, it goes as it
   // does leaving the note anywhere else; and every grip on the page sits in a note that is drawn.

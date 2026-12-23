@@ -86,11 +86,9 @@ function useReflow(box: RefObject<HTMLElement | null>, then: () => void, /** Tol
     // What can change layout without any row changing size, or happen while
     // no frames run: a font arriving, the window resized or shown again.
     const back = (): void => void (!document.hidden && soon())
+    // Told of each font as it arrives, never asked for them (`fonts.ready`): asking lays out the whole page there and then,
+    // 31 ms on Gems, for every list that comes on show.
     document.fonts?.addEventListener('loadingdone', soon)
-    // Asked once the window has drawn: asking for the fonts lays out the whole
-    // page there and then, and this runs as a new page is being drawn.
-    let fonts = 0
-    const fontsFrame = requestAnimationFrame(() => void (fonts = window.setTimeout(() => void document.fonts?.ready.then(() => watching.current?.el === el && soon()), 0)))
     window.addEventListener('resize', soon)
     window.addEventListener('focus', back)
     window.addEventListener('pageshow', back)
@@ -100,8 +98,6 @@ function useReflow(box: RefObject<HTMLElement | null>, then: () => void, /** Tol
       el,
       stop: () => {
         cancelAnimationFrame(frame)
-        cancelAnimationFrame(fontsFrame)
-        clearTimeout(fonts)
         sized.disconnect()
         outer.disconnect()
         changed.disconnect()

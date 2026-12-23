@@ -8,6 +8,55 @@ const { check, done } = checks()
 const s = await sandbox({ width: 1300, height: 900 })
 const { h, close } = s
 h.setDefaultTimeout(8000)
+// Rows (or cards) named `names`, read in every frame as `act` ticks them off: how tall each stood, how many heights it
+// was drawn at between whole and shut, and the last it was seen at. A row that is cut away has none between.
+const leaving = async (kind, names, act) => {
+  await h.evaluate(({ kind, names }) => {
+    const rows = names.map((name) => { const one = [...document.querySelectorAll(kind)].find((el) => el.getClientRects().length && el.textContent.includes(name)); return one?.closest('[data-index]') ?? one?.closest('.mf-more > *') ?? one }).filter(Boolean)
+    window.__leaving = new Promise((done) => {
+      const out = rows.map(() => []), till = performance.now() + 1800
+      const read = () => {
+        rows.forEach((row, i) => row.isConnected && out[i].push(Math.round(row.getBoundingClientRect().height * 10) / 10))
+        if (performance.now() < till) requestAnimationFrame(read)
+        else done(out.map((all) => ({ whole: all[0], between: new Set(all.filter((one) => one > 1 && one < all[0] - 1)).size, last: all.at(-1) })))
+      }
+      requestAnimationFrame(read)
+    })
+  }, { kind, names })
+  await act()
+  return await h.evaluate(() => window.__leaving)
+}
+// What main asks of the book while `act` runs, counted by the words of each question: a tick reads the tasks, not the
+// gems and the questions with them, and the settings are read once a write, not by every timer and gate that asks. Main
+// held, every window's keys and pointer wait. Counted, so a busy Mac reads the same. `plan`: how SQLite finds each gem's card.
+const mainAsks = async (act) => {
+  await s.electron.evaluate(() => {
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
+    const asked = (globalThis.__asked = { settings: 0, gems: 0, questions: 0, stats: 0, plan: null, prepare: DatabaseSync.prototype.prepare })
+    DatabaseSync.prototype.prepare = function (sql) {
+      const said = String(sql)
+      if (said === 'select key, value from settings') asked.settings++
+      if (/as clues[\s\S]*order by remembered_at desc$/.test(said)) (asked.gems++, (asked.plan = asked.prepare.call(this, `explain query plan ${said}`).all().map((one) => one.detail).filter((one) => / k /.test(one))))
+      if (/kind = 'question'[\s\S]*order by captured_at desc$/.test(said)) asked.questions++
+      if (/^select title, body, fields from captures where captured_at >= /.test(said)) asked.stats++
+      return asked.prepare.call(this, said)
+    }
+  })
+  await act()
+  return await s.electron.evaluate(() => { const { prepare, ...asked } = globalThis.__asked; process.getBuiltinModule('node:sqlite').DatabaseSync.prototype.prepare = prepare; return asked })
+}
+// How many weeks of the Calendar's month are drawn while `act` runs: each one drawn works out its number twice, from its
+// year's 1 January, so those dates are counted. A count, so a busy Mac reads the same.
+const weeksDrawn = async (act) => {
+  await h.evaluate(() => {
+    const Own = window.Date
+    window.__weeks = { Own, n: 0 }
+    window.Date = new Proxy(Own, { construct: (to, how, by) => (how.length === 3 && how[1] === 0 && how[2] === 1 && window.__weeks.n++, Reflect.construct(to, how, by)) })
+  })
+  await act()
+  return await h.evaluate(() => { const { Own, n } = window.__weeks; window.Date = Own; return Math.round(n / 2) })
+}
+const shutsSoftly = (rows) => rows.length > 0 && rows.every((one) => one.whole > 20 && one.between >= 3 && one.last <= 4)
 try {
   // A first-timer's sandbox at 900 tall, as it opens: the welcome line and the week's digest both want the sidebar's
   // corner. One card at a time, and the list above keeps a dozen rows or more (13 Dec: the two stacked left 10 at 900
@@ -778,6 +827,14 @@ try {
   // One more task typed into the project, open as it goes away: every other one here is done or in Maybe by now.
   await h.locator('form.list-box input').first().click()
   await h.keyboard.type('Count the spare suits tomorrow'); await h.keyboard.press('Enter'); await h.waitForTimeout(1200)
+  // On its board a card ticked leaves its lane as a row leaves the list, and ⌘Z puts it back.
+  await h.keyboard.type('Patch the greenhouse'); await h.keyboard.press('Enter'); await h.waitForTimeout(1000); await h.keyboard.press('Escape')
+  await h.locator('[data-project-look="board"]').first().click(); await h.waitForTimeout(1200)
+  const patch = h.locator('[data-board-card]').filter({ hasText: 'Patch the greenhouse' }).first()
+  const cardLeft = await leaving('[data-board-card]', ['Patch the greenhouse'], () => patch.locator('[data-task-tick]').first().click({ timeout: 4000 }).catch(() => null))
+  const patched = (await s.v('tasks')).find((t) => t.title === 'Patch the greenhouse')?.status
+  check('a card ticked on a project\'s board shuts over several frames, never gone in one', shutsSoftly(cardLeft) && patched === 'done', JSON.stringify({ cardLeft, patched }))
+  await h.locator('[data-project-look="list"]').first().click(); await h.waitForTimeout(900)
 
   // A subtask put in Maybe, its project archived and brought back from Projects' “Archived” (the owner, 18 Dec: "maybe
   // says 3 but when i click and collapse, nothing shows. context: ive unarchived this project"): Maybe's count is the
@@ -1060,7 +1117,14 @@ try {
   const states = async () => (await s.v('tasks')).filter((t) => t.id === van.id || boxesIn.includes(t.id)).map((t) => t.status).join(' ')
   const vanRow = h.locator('[data-matrix-list] [data-card]', { hasText: 'Pack the van' }).first()
   await vanRow.waitFor({ timeout: 4000 }).catch(() => null)
-  await vanRow.locator('[data-task-tick]').first().click(); await h.waitForTimeout(1200)
+  // It leaves as a row of Tasks does: held ticked, then shut a little at a time (23 Dec: gone in one frame, here, on the
+  // Calendar, on a project's board and when several were done at once).
+  let left = []
+  const asks = await mainAsks(async () => { left = await leaving('[data-matrix-list] [data-card]', ['Pack the van'], () => vanRow.locator('[data-task-tick]').first().click()) })
+  check('a tick reads no gem and no question again, and the settings a few times, not at every ask', asks.gems === 0 && asks.questions === 0 && asks.settings <= 4, JSON.stringify(asks))
+  const finds = await mainAsks(() => s.v('gems'))
+  check('each gem’s card is found by its note, never by reading every card in the book', finds.plan?.length > 0 && finds.plan.every((one) => /nuggets_by_capture_kind/.test(one)), JSON.stringify(finds.plan))
+  check('a task ticked on the matrix shuts over several frames, never gone in one', shutsSoftly(left), JSON.stringify(left))
   const doneAs = await states()
   const saidSo = await h.locator('[data-toast]').first().innerText().catch(() => '')
   await h.locator('[data-toast] button', { hasText: 'Undo' }).first().click({ timeout: 3000 }).catch(() => null); await h.waitForTimeout(900)
@@ -1247,6 +1311,19 @@ try {
     }
     const tagged = await byTag(), back = await byTag()
     check('Tasks filtered by a tag worn only in Maybe: the filter offers it, and only “Maybe 1” and the “Done 2” that wear it are left', tagged.rows === 0 && tagged.maybe === '1' && tagged.done === '2' && back.rows > 0 && +back.done > 2, JSON.stringify({ tagged, back }))
+    // Three picked with ⌘ held, then done from the bar: they leave together, each shut a little at a time, and ⌘Z has all three back.
+    const three = ['Sort the slides', 'Post the parcel', 'Mend the lamp']
+    for (const one of three) await s.v('task:add', `${one} today`, null, true)
+    await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(1200)
+    const lot = (name) => h.locator('[data-task-row]').filter({ hasText: name }).first()
+    for (const one of three) await lot(one).locator('button[data-row]').first().click({ modifiers: ['Meta'], position: { x: 60, y: 10 }, timeout: 4000 }).catch(() => null)
+    const lotLeft = await leaving('[data-task-row]', three, () => h.getByRole('button', { name: 'Complete 3', exact: true }).first().click({ timeout: 4000 }).catch(() => null))
+    await h.waitForTimeout(600)
+    const goneAll = (await s.v('tasks')).filter((t) => three.includes(t.title)).map((t) => t.status).join(' ')
+    await h.keyboard.press('Meta+z'); await h.waitForTimeout(1500)
+    const backAll = (await s.v('tasks')).filter((t) => three.includes(t.title)).map((t) => t.status).join(' ')
+    check('three tasks done at once from the bar shut together over several frames, and ⌘Z has all three open again', lotLeft.length === 3 && shutsSoftly(lotLeft) && goneAll === 'done done done' && backAll === 'open open open', JSON.stringify({ lotLeft, goneAll, backAll }))
+    for (const one of three) await s.v('task:done', (await named(one))?.id)
     const { id: trip } = await s.v('task:add', 'Pack for Lisbon !1', null, true)
     const [, later] = [await s.v('task:light', trip, 'Find the passport'), await s.v('task:light', trip, 'Learn some Portuguese')]
     await s.v('task:hold', later, new Date().toISOString())
@@ -1274,5 +1351,15 @@ try {
     check('Later with every task of it in the Bin: no tag’s heading stands over nothing, and “Maybe” says nothing else is here',
       before.some((one) => /No tag yet [1-9]/.test(one)) && after.length === 1 && /^Maybe .*Nothing else here/.test(after[0]), JSON.stringify({ before, after }))
   }
+  // The Calendar opened asks which days the app was opened, never every figure Stats shows (217 ms of main, 23 Dec).
+  const opening = await mainAsks(() => s.go('calendar'))
+  check('the Calendar opens without working out every figure of Stats', opening.stats === 0, JSON.stringify(opening))
+  // A task put on today with the month up: its own week is drawn, never all eleven the run holds (60 to 90 ms, 23 Dec).
+  await h.keyboard.press('m'); await h.waitForTimeout(1200)
+  const lamp = await s.v('task:add', 'Trim the lamp wick'); await h.waitForTimeout(900)
+  const nine = s.now(); nine.setHours(9, 0, 0, 0)
+  const weeks = await weeksDrawn(async () => { await s.v('task:save', lamp.id, { due: nine.toISOString(), allDay: 1 }); await h.waitForTimeout(1200) })
+  const there = await h.evaluate(() => [...document.querySelectorAll('[data-month-run] [data-plan-task]')].some((one) => /Trim the lamp wick/.test(one.textContent)) || !!document.querySelector('[data-month-run] [data-plan-more]'))
+  check('a task put on a day of the month draws that week, not the whole run again', there && weeks > 0 && weeks <= 4, JSON.stringify({ weeks, there }))
 } catch (error) { if (!error.skip) check('ran', false, error.stack) } finally { await close() }
 done()

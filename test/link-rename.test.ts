@@ -1,7 +1,7 @@
 // Run with: node --test test/link-rename.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { renameLinks, resolveLinks, unresolveLinks } from '../src/main/link-rename.ts'
+import { changeLinks, linkTexts, renameLinks, resolveLinks, unresolveLinks } from '../src/main/link-rename.ts'
 
 const link = (attrs: Record<string, unknown>) => ({ type: 'noteLink', attrs: { key: '', heading: '', text: '', kind: '', ...attrs } })
 const line = (...content: unknown[]) => ({ type: 'paragraph', content })
@@ -113,4 +113,25 @@ test('a link picked from @ by one of the note’s other names keeps that name wh
   assert.equal(count, 1)
   assert.deepEqual((out as { content: { content: { attrs: { label: string } }[] }[] }).content[0].content.map((one) => one.attrs.label), ['SPQR', 'New name'])
   assert.equal(renameLinks('[[@n1|SPQR]] and [[@n1|Old name]]', { ...target, keep: ['SPQR'] }).body, '[[@n1|SPQR]] and [[@n1|New name]]')
+})
+
+// Every note is looked through for the texts first and only those that hold one are read: a note the texts pass over keeps its link grey for good.
+test('a page made after the links to it were typed: the notes that wait for it are found, however they were written, and those that only say its name are left', () => {
+  const name = 'A "quoted" 50% name_x'
+  const stored = (body: unknown): string => JSON.stringify(body)
+  const chip = stored(doc(line({ type: 'text', text: 'see ' }, link({ id: '', label: name }))))
+  const markdown = stored(`Read [[${name}]], then ![[${name.toUpperCase()}#Why|this]]`)
+  const says = stored(doc(line({ type: 'text', text: `${name}, in passing` })))
+  const elsewhere = stored(doc(line(link({ id: 'n9', label: name }))))
+  const one = { waiting: [[name.toLowerCase(), 'n1']] as [string, string][] }
+  const many = { waiting: [...one.waiting, ...Array.from({ length: 30 }, (_, at): [string, string] => [`page ${at}`, `p${at}`])] }
+  for (const look of [one, many, { renamed: { ids: ['n1'], from: name, to: 'New name' } }]) {
+    const passes = (body: string): boolean => linkTexts(look).some((text) => body.toLowerCase().includes(text.toLowerCase()))
+    assert.deepEqual([chip, markdown].map((body) => [passes(body), changeLinks(body, look).count]), [[true, 1], [true, 2]])
+    assert.deepEqual([says, elsewhere].map((body) => changeLinks(body, look).count), [0, 0])
+  }
+  // And gone again, the same links wait once more.
+  const pointed = changeLinks(chip, one)
+  assert.equal(linkTexts({ gone: 'n1' }).every((text) => stored(pointed.body).includes(text)), true)
+  assert.equal(stored(changeLinks(stored(pointed.body), { gone: 'n1' }).body), chip)
 })

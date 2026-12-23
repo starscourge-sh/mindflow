@@ -120,7 +120,9 @@ const footClear = async (name) => {
 // still gives a frame each step; pictures came 1 or 2 per glide under load, 13 Dec). Each tab's words are seen when the
 // pill's light words stay held over their tabs (the light row stands where it stood at rest while the pill moves over
 // it) and the pill is never wider than the widest tab (13 Dec: "Answered" and "Looked up" blank under a pill caught
-// between them; then a pill ballooned over two tabs mid-glide).
+// between them; then a pill ballooned over two tabs mid-glide). The pill is what is seen of its layer (its clip-path):
+// the layer keeps its size and place in every frame, or the browser lays the page out for each (23 Dec, a glide by its
+// left and width: every frame of every tab pressed).
 const glideSeen = async (chips, value) => {
   const out = await h.evaluate(async ({ chips, value }) => {
     const bar = document.querySelector(`[data-chips="${chips}"]`)
@@ -128,18 +130,24 @@ const glideSeen = async (chips, value) => {
     const most = Math.max(...tabs.map((one) => one.getBoundingClientRect().width))
     const ink = bar.querySelector('[data-chip-ink]'), row = ink?.firstElementChild
     if (!row) return { frames: 0, slips: 0, widest: 0, most, none: true }
+    const seen = () => { const clip = getComputedStyle(ink).clipPath; return parseFloat(/100% - ([\d.]+)px/.exec(clip)?.[1] ?? '999') - parseFloat(/([\d.]+)px round/.exec(clip)?.[1] ?? '0') }
+    const box = () => [ink.offsetLeft, ink.offsetWidth].join()
+    const lies = box()
     const place = () => row.getBoundingClientRect().left - tabs[0].getBoundingClientRect().left
     const rest = place()
     bar.querySelector(`[data-chip="${value}"]`).click()
-    let frames = 0, slips = 0, widest = 0
+    let frames = 0, slips = 0, widest = 0, laid = 0
+    const steps = new Set()
     const end = performance.now() + 700
     while (performance.now() < end) {
       await new Promise((go) => requestAnimationFrame(go))
       frames++
       if (Math.abs(place() - rest) > 1.5) slips++
-      widest = Math.max(widest, ink.getBoundingClientRect().width)
+      widest = Math.max(widest, seen())
+      steps.add(getComputedStyle(ink).clipPath)
+      if (box() !== lies) laid++
     }
-    return { frames, slips, widest: Math.round(widest), most: Math.round(most) }
+    return { frames, slips, laid, steps: steps.size, widest: Math.round(widest), most: Math.round(most) }
   }, { chips, value })
   await wait(500)
   return out
@@ -148,6 +156,7 @@ const glideCheck = async (chips, value, label) => {
   const glide = await glideSeen(chips, value)
   check(`${label}: every tab's words stay seen through the glide, and the pill never grows past one tab`, glide.frames >= 10 && glide.slips === 0 && glide.widest <= glide.most + 6,
     glide.none ? 'no pill carrying light words: the lit tab draws its words only after the pill arrives' : `${glide.frames} frames; light words off their tabs in ${glide.slips}; pill at most ${glide.widest}px, widest tab ${glide.most}px`)
+  check(`${label}: the pill glides there, and no frame of it lays the page out (its layer keeps its size and place)`, glide.steps >= 5 && glide.laid === 0, `${glide.steps} places seen; its layer moved or resized in ${glide.laid} of ${glide.frames} frames`)
 }
 // A row's right-click, then "Open in…" › the way asked for (row-menu.tsx folds every other way to open in there).
 const openIn = async (row, label) => {

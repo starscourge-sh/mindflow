@@ -1300,7 +1300,7 @@ export function LaneBox({ id, title, count, folded, here, renaming, onFold, onRe
         </header>
       </RowMenu>
       {/* Its cards scroll inside it when they are more than the window holds; its heading and its foot stay in sight. */}
-      <div ref={dropRef} data-lane-cards="" className="flex min-h-10 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain px-1.5 pt-0.5 pb-1.5">{children}</div>
+      <div ref={dropRef} data-lane-cards="" className="flex min-h-10 flex-1 flex-col gap-1.5 [--row-gap:0.375rem] overflow-y-auto overscroll-contain px-1.5 pt-0.5 pb-1.5">{children}</div>
       {foot && <div data-lane-foot="" className="flex shrink-0 flex-col gap-1 px-1.5 pb-1.5">{foot}</div>}
     </section>
   )

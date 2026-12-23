@@ -2378,13 +2378,7 @@ html[data-motion="off"] .tiptap-drag-handle.is-shown {
     z-index: 30 !important;
   }
 
-  // On show, it glides from block to block with the pointer, as the margin's cue does (page-looks.css), never
-  // snapping a line or a picture away in one frame (the owner: every move glides or fades). Arriving from hidden it
-  // is placed at once and only fades (`data-arriving`, watchHandle in haligtree-editor.tsx).
-  &.is-shown:not([data-arriving]) {
-    transition: opacity 160ms var(--mf-ease), top 180ms var(--mf-ease), left 180ms var(--mf-ease);
-  }
-
+  // On show, it glides from block to block with the pointer (watchHandle in haligtree-editor.tsx, by a transform).
   // Typing: out of the way until the mouse moves (haligtree-editor.tsx, data-gutter-away).
   .haligtree-editor-wrapper[data-gutter-away] &.is-shown:not([data-dragging]) {
     opacity: 0;

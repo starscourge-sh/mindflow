@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, FocusEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import {
   animate,
@@ -62,6 +62,44 @@ export const heatHeight = (rows: number, bands = 1): number =>
 /** How many columns a line of `room` pixels has room for, beside the weekday names when the rows are days. */
 export const heatFits = (room: number, weekdays: boolean): number =>
   Math.max(1, Math.floor((room - (weekdays ? SIDE : 0) + GAP) / STEP))
+
+/**
+ * One square, drawn again only when something of its own changes. Written out in the grid, all 371 of a year were drawn
+ * again, their dates worked out anew, for every square the pointer crossed: 33 ms each time (23 Dec).
+ */
+const Square = memo(function Square({ index, day, n, ahead, level, now, ringed, picked, on, inMonth, tab, says, picks, wave, col, row }: {
+  index: number; day: string; n: number; ahead: boolean; level: number; now: boolean; ringed: string | undefined; picked: boolean
+  on: boolean; inMonth: boolean; tab: boolean; says: string; picks: boolean; wave: number; col: number; row: number
+}): React.JSX.Element {
+  return (
+    <span
+      role="gridcell"
+      data-index={index}
+      data-day={day}
+      data-n={n}
+      data-level={level}
+      {...(now ? { 'data-today': '' } : {})}
+      {...(ahead ? { 'data-ahead': '' } : {})}
+      {...(ringed ? { 'data-ring': '' } : {})}
+      {...(picked ? { 'data-picked': '' } : {})}
+      {...(on ? { 'data-on': '' } : {})}
+      {...(inMonth ? { 'data-in-month': '' } : {})}
+      tabIndex={tab ? 0 : -1}
+      aria-label={says}
+      aria-selected={picks ? picked : undefined}
+      className={styles.cell}
+      style={{
+        '--wave': `${wave}ms`,
+        ...(ringed ? { '--ring': ringed } : {}),
+        gridColumn: col + 1,
+        gridRow: row + 1,
+        width: CELL,
+        height: CELL,
+        background: ahead ? 'transparent' : inkShade(level)
+      } as CSSProperties}
+    />
+  )
+})
 
 export function ActivityHeatmap({
   amount,
@@ -236,6 +274,8 @@ export function ActivityHeatmap({
           primary: said ? said(one.n) : one.n ? `${num(one.n)} ${noun(one.n)}` : `No ${unit[1]}`,
           secondary: `${dayjs(one.day).format('ddd D MMM YYYY')}${one.day === today ? ', today' : ''}`
         }
+  // What each square says, worked out once for the days drawn, not again for every square the pointer crosses.
+  const says = useMemo(() => model.spots.map((one) => `${sayOf(one).primary}, ${sayOf(one).secondary}`), [model, tipSaid, said, unit[0], unit[1], today]) // eslint-disable-line react-hooks/exhaustive-deps
   const show = (index: number, anchor: HTMLElement): void => {
     window.clearTimeout(hide.current)
     const one = model.spots[index]
@@ -473,35 +513,10 @@ export function ActivityHeatmap({
                         const col = one.col % per
                         const now = isToday(one)
                         const ringed = ring?.(one) ?? under.find((named) => named.ringed === one.day)?.ink ?? (now ? 'var(--primary)' : undefined)
-                        const say = sayOf(one)
                         return (
-                          <span
-                            key={one.day}
-                            role="gridcell"
-                            data-index={index}
-                            data-day={one.day}
-                            data-n={one.n}
-                            data-level={model.levels[index]}
-                            {...(now ? { 'data-today': '' } : {})}
-                            {...(one.ahead ? { 'data-ahead': '' } : {})}
-                            {...(ringed ? { 'data-ring': '' } : {})}
-                            {...(picked === one.day ? { 'data-picked': '' } : {})}
-                            {...(on === index ? { 'data-on': '' } : {})}
-                            {...(onMonthOf && one.day.slice(0, 7) === onMonthOf ? { 'data-in-month': '' } : {})}
-                            tabIndex={index === tabAt ? 0 : -1}
-                            aria-label={`${say.primary}, ${say.secondary}`}
-                            aria-selected={onPick ? picked === one.day : undefined}
-                            className={styles.cell}
-                            style={{
-                              '--wave': `${Math.round((col + row + band * 3) * step)}ms`,
-                              ...(ringed ? { '--ring': ringed } : {}),
-                              gridColumn: col + 1,
-                              gridRow: row + 1,
-                              width: CELL,
-                              height: CELL,
-                              background: one.ahead ? 'transparent' : inkShade(model.levels[index])
-                            } as CSSProperties}
-                          />
+                          <Square key={one.day} index={index} day={one.day} n={one.n} ahead={!!one.ahead} level={model.levels[index]} now={now} ringed={ringed}
+                            picked={picked === one.day} on={on === index} inMonth={!!onMonthOf && one.day.slice(0, 7) === onMonthOf} tab={index === tabAt} says={says[index]}
+                            picks={!!onPick} wave={Math.round((col + row + band * 3) * step)} col={col} row={row} />
                         )
                       })}
                     </div>

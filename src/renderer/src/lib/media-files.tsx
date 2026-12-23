@@ -213,7 +213,7 @@ if (typeof window !== 'undefined' && window.api) {
   window.addEventListener('contextmenu', () => void refreshKept(), true)
   // A change no note made (a file added, kept, binned), in this window or another: what is kept may have changed. A
   // window put away is told on its return, so coming back needs no read of its own.
-  window.api.captures?.onChange?.(() => void refreshKept(), [])
+  window.api.captures?.onChange?.(() => void refreshKept(), ['no-tasks'])
 }
 
 /**

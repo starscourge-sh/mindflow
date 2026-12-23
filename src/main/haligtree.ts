@@ -24,7 +24,7 @@ import { StrategyMode, createEmptyCard, default_w, forgetting_curve, fsrs, gener
 
 import { rollOver } from './held'
 import type { TimerWhere } from './timer-place'
-import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, keptNote, movedOn, owedNoMore, quietly, rememberedNote, saveNote, whenAnyChanged, type Change } from './captures'
+import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, keptNote, movedOn, owedNoMore, quietly, rememberedNote, saveNote, whenAnyChanged, writes, type Change } from './captures'
 import { LOOKUP, MEANING } from './book-words'
 import { fileThings } from './folders'
 import { deleteNoteForGood, forgetBeforeBin, freeOrphan, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
@@ -1000,7 +1000,23 @@ export const startLook = (): { startPage: string; sidebarShown: string[]; sideba
     return null
   }
 }
+/**
+ * As they were last read, until anything at all is written: they are asked for by every timer, gate and list, dozens of
+ * times a second, and each asking read and parsed the whole table, one row of it 86 KB (the notes' words kept for an
+ * Undo): a quarter of what held main on the owner's book (23 Dec).
+ */
+let settled: { of: ReturnType<typeof database>; writes: number; all: Settings } | null = null
 function settings(): Settings {
+  // In the middle of a write that may yet be taken back whole, they are read as they stand and not kept.
+  if (database().isTransaction) return readSettings()
+  if (settled?.of !== database() || settled.writes !== writes()) {
+    const all = readSettings()
+    // Counted after: reading them the first time writes down what was never asked.
+    settled = { of: database(), writes: writes(), all }
+  }
+  return { ...settled.all }
+}
+function readSettings(): Settings {
   const rows = database().prepare('select key, value from settings').all() as { key: string; value: string }[]
   // A row that no longer reads (a damaged file) falls back to its default,
   // rather than every window failing to start.
@@ -1609,7 +1625,9 @@ export function registerHaligtree(): void {
   // Starred in Review (S): a card you want to come back to, with a round of its own.
   column('nuggets', 'starred_at text')
   // What lineage looks up on every change: where each gem and task came from.
-  db.exec('create index if not exists nuggets_by_capture on nuggets(capture_id); create index if not exists tasks_by_capture on tasks(origin_capture_id); create index if not exists captures_by_origin on captures(origin_id)')
+  // A note's card is asked for by the note and the kind together: with an index on each alone, SQLite took the kind's and
+  // read every card in the book for every gem, five times over (652 gems, 200 cards: 103 ms of main after each write; 2 now).
+  db.exec('create index if not exists nuggets_by_capture_kind on nuggets(capture_id, tier, created_at); drop index if exists nuggets_by_capture; create index if not exists tasks_by_capture on tasks(origin_capture_id); create index if not exists captures_by_origin on captures(origin_id)')
   // Every list of gems counts each one's lapses and clues, and review counts
   // today's grades: without these each count read the whole log, 100 ms a list.
   // A new book is given `archived_at` here as notes.ts gives it, since the index on what is due holds it and is made first.
@@ -1908,7 +1926,8 @@ export function registerHaligtree(): void {
     })
   // Above zero while a batch writes many: each one's telling is left to the batch's one.
   let quiet = 0
-  const write = <T>(result: T, what?: Change): T => (quiet || changed(what), result)
+  /** `tasks`: tasks and nothing else were written (captures.ts `changed`). */
+  const write = <T>(result: T, what?: Change, tasks = false): T => (quiet || changed(what, tasks), result)
   /** The tier a card made while reading is kept in: a study card, or a gem when ⌥ was held or Settings says so. */
   // A card made while reading keeps its words as a passage too when ⌥ is held or Settings says so (kept things, 19 Dec).
   const keepsPassage = (gem = false): boolean => gem || settings().readCards === 'gem'
@@ -2350,44 +2369,9 @@ export function registerHaligtree(): void {
     }
     return out
   })
-  // Where something came from and what it became: the lineage both ways. What links to it is the foot's "linked
-  // mentions" (cut list #92: "Linked from" in Details said it again).
-  handle('lineage', (id: string) => {
-    // Words in a note made into something stay there marked as kept, with its id (extensions/kept.ts).
-    const keptIn = `%"keptId":"${id}"%`
-    const body = (db.prepare('select body from captures where id = ? union all select body from nuggets where id = ?').get(id, id) as { body: string | null } | undefined)?.body ?? ''
-    const kept = [...new Set([...body.matchAll(/"keptId":"([^"]+)"/g)].map((one) => one[1]))]
-    const once = (rows: never[]): never[] => rows.filter((row: { id: string }, at) => rows.findIndex((one: { id: string }) => one.id === row.id) === at)
-    return {
-      from: once([
-        ...(db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, private from captures where id in (select capture_id from nuggets where id = ? union select origin_capture_id from tasks where id = ?
-          union select origin_id from captures where id = ? union select item_id from task_links where task_id = ?) or (id != ? and body like ?)`).all(id, id, id, id, id, keptIn) as never[]),
-        ...(db.prepare('select tier as type, id, title, private from nuggets where id = (select origin_id from captures where id = ?) or (id != ? and body like ?)').all(id, id, keptIn) as never[]),
-        // A task made from another's subtask: that task.
-        ...(db.prepare("select 'task' as type, id, title, private from tasks where id = (select origin_capture_id from tasks where id = ?)").all(id) as never[]),
-        // The gems a note or a gem was made from (a page from gems: `article`).
-        ...(JSON.parse((db.prepare('select origins from captures where id = ? union all select origins from nuggets where id = ?').get(id, id) as { origins: string | null } | undefined)?.origins ?? '[]') as string[])
-          .map((origin) => db.prepare('select tier as type, id, title, private from nuggets where id = ?').get(origin) as never)
-          .filter(Boolean)
-      ]),
-      became: once([
-        ...(db.prepare("select tier as type, id, title, private from nuggets where capture_id = ? or origins like ?").all(id, `%"${id}"%`) as never[]),
-        // A note made from it (a gem in a page made from gems).
-        ...(db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, private from captures where origins like ?`).all(`%"${id}"%`) as never[]),
-        // Its own task, or one it became part of with others.
-        ...(db.prepare("select 'task' as type, id, title, private from tasks where origin_capture_id = ? or id in (select task_id from task_links where item_id = ?)").all(id, id) as never[]),
-        ...(db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, private from captures where origin_id = ?`).all(id) as never[]),
-        // Kept as a clue in a question someone is holding.
-        ...(db.prepare('select tier as type, id, title, private from nuggets where id in (select item_id from glosses where source_id = ?)').all(id) as never[]),
-        // Its words marked as kept: what they became.
-        ...(kept.flatMap((one) => [
-          db.prepare('select tier as type, id, title, private from nuggets where id = ?').get(one),
-          db.prepare("select 'task' as type, id, title, private from tasks where id = ?").get(one),
-          db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, private from captures where id = ?`).get(one)
-        ]).filter(Boolean) as never[])
-      ])
-    }
-  })
+  // Where something came from and what it became, for a note's Details and under a card in Review: every note's words are
+  // looked through for it, so the reading thread does it (book-lineage.ts).
+  handle('lineage', (id: string) => askReader('lineage', [id]))
   // Backlinks the way Obsidian lists them under a note (book-mentions.ts), read on the reading thread: they read
   // every note in the book. One ask a window: a newer one from the same window takes the older's place (a note you
   // have already left is not matched to the end; one saved again is answered once, with the newer reading).
@@ -2637,7 +2621,7 @@ export function registerHaligtree(): void {
   // it draws; each ask read the whole table past every note's words: 60 to 116 ms of main on a big book).
   const listsKept = new Map<string, { changes: number; rows: unknown }>()
   const keptList = (name: string, read: () => unknown): unknown => {
-    const changes = (db.prepare('select total_changes() as n').get() as { n: number }).n
+    const changes = writes()
     const kept = listsKept.get(name)
     if (kept?.changes === changes) return kept.rows
     const rows = read()
@@ -3123,7 +3107,7 @@ export function registerHaligtree(): void {
     const shared = parts.length > 1 ? parts.slice(1).reduce((common, part) => common.filter((tag) => tagsOf(part).includes(tag)), tagsOf(parts[0]))[0] : undefined
     const title = parts.length > 1 ? (shared ? `On ${shared.replace(/[-_]/g, ' ')}` : `On ${parts[0].title}`) : (parts[0]?.title ?? 'Untitled')
     const { id } = keptNote({ title, body: text, origins: ids })
-    resolveWaiting(linkOf('captures', id))
+    void resolveWaiting(linkOf('captures', id))
     return write(id)
   })
   // Words picked out of a note, a PDF or a web page and remembered: a passage, a note of its own in the Passages
@@ -3151,11 +3135,11 @@ export function registerHaligtree(): void {
       db.prepare("insert into nuggets (id, tier, capture_id, origins, kind, title, body, attribution, medium, passage, page_url, page_name, created_at, updated_at) values (?, 'card', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         .run(id, note ?? origin.captureId ?? null, note ? JSON.stringify([note]) : from && !text.trim() ? JSON.stringify([from]) : null, origin.kind === 'quote' ? 'quote' : 'note', cut(text.split('\n')[0], 160), body, attribution?.trim() || null, medium?.trim() || null, origin.passage?.trim() || null, address || null, (address && nameInWords(text)) || null, now(), now())
       if (note && from) db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(from)
-      resolveWaiting(linkOf('nuggets', id))
+      void resolveWaiting(linkOf('nuggets', id))
       return write(id)
     }
     const id = passageOf()
-    resolveWaiting(id)
+    void resolveWaiting(id)
     // The note it was lifted from has done its job in the Inbox: it is kept in Writing, where its passage points.
     if (from) db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(from)
     return write(id)
@@ -3457,7 +3441,7 @@ export function registerHaligtree(): void {
     const { id } = keptNote({ title: asked, body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: asked }] }] } })
     // Named by its first line, as a note is: the question is the first line of its words, changed where it is written.
     db.prepare("update captures set kind = 'question', status = 'asked', named = 0 where id = ?").run(id)
-    resolveWaiting(id)
+    void resolveWaiting(id)
     return write(id)
   })
   // Notes moved to Writing: each note itself, kept ('filed'), in the folder named or at Writing's top with none, or in
@@ -5214,11 +5198,13 @@ export function registerHaligtree(): void {
   // The first five links in its notes (videos, bookmark cards, linked words), in order, each with its title, the site's
   // icon and the page's picture: drawn on its row as one chip, or as a stack of circles when there are more (the owner,
   // 9 Dec: a video added to a task's notes showed nothing on its row; then "show the first four like this").
+  // Found by the name each block and mark says of itself, then read where it stands: every object in the notes taken out
+  // whole to ask it its name was two thirds of what a list of tasks costs main, after every tick (8.6 ms, 2.9 now).
+  const LINK_SAYS = (what: string): string => `json_extract(tasks.notes, j.path || '.attrs.${what}')`
   const NOTE_LINKS = `case when json_valid(tasks.notes) then (select json_group_array(json_object('href', href, 'title', title, 'icon', icon, 'image', image)) from (
-      select coalesce(json_extract(j.value, '$.attrs.href'), json_extract(j.value, '$.attrs.src')) as href, json_extract(j.value, '$.attrs.title') as title,
-        json_extract(j.value, '$.attrs.icon') as icon, json_extract(j.value, '$.attrs.image') as image
-      from json_tree(tasks.notes) j where j.type = 'object' and json_extract(j.value, '$.type') in ('youtube', 'bookmark', 'link')
-      and coalesce(json_extract(j.value, '$.attrs.href'), json_extract(j.value, '$.attrs.src')) like 'http%' order by j.id limit 20)) end as noteLinks`
+      select coalesce(${LINK_SAYS('href')}, ${LINK_SAYS('src')}) as href, ${LINK_SAYS('title')} as title, ${LINK_SAYS('icon')} as icon, ${LINK_SAYS('image')} as image
+      from json_tree(tasks.notes) j where j.key = 'type' and j.atom in ('youtube', 'bookmark', 'link')
+      and coalesce(${LINK_SAYS('href')}, ${LINK_SAYS('src')}) like 'http%' order by j.id limit 20)) end as noteLinks`
   const TASK = `id, number, title, status, due_at as dueAt, all_day as allDay, recurrence, origin_capture_id as captureId,
     created_at as createdAt, completed_at as completedAt, waiting_on as waitingOn, estimate, sort_order as sortOrder, repeat_until as repeatUntil,
     important, deadline_at as deadline, deadline_timed as deadlineTimed, blocker, reschedules, notify, priority, plan_for as planFor, snoozed_until as snoozedUntil, get_ready as getReady, rollovers, skips, held_at as heldAt, span_end as spanEnd, touched, goal_id as goal, sites_through as sitesThrough,
@@ -5449,7 +5435,8 @@ export function registerHaligtree(): void {
     // An undo back to done says when it was done, so it keeps its place among the day's done lines.
     if (patch.status !== undefined) setStatus(db, id, patch.status, patch.completedAt)
     if (patch.notifiedAt !== undefined) db.prepare('update tasks set notified_at = ? where id = ?').run(patch.notifiedAt, id)
-    return write(before ?? true)
+    // A new name that links a person tells of that itself (sources.ts linkTaskPeople).
+    return write(before ?? true, undefined, true)
   }
   handle('task:save', saveTaskOne)
   // A task's description, from its editor (lib/same-words.ts): written only over the words it was made from, else
@@ -5479,7 +5466,7 @@ export function registerHaligtree(): void {
     } finally {
       quiet--
     }
-    changed()
+    changed(undefined, true)
     if (watches('task:save') && saves.length) celebrateAfter('task:save', event.sender, [saves.at(-1)!.id, saves.at(-1)!.patch], results.at(-1))
     return results
   })
@@ -5490,7 +5477,7 @@ export function registerHaligtree(): void {
       return atomically(run)
     } finally {
       quiet--
-      write(null)
+      write(null, undefined, true)
     }
   }
   // Done. A routine moves to its next date instead: from the due date when the
@@ -6179,6 +6166,9 @@ export function registerHaligtree(): void {
   // --- the numbers: observations with a comparison, never a score to keep up. Every count of things in a span comes
   // from counts.ts, so Stats, the digest and Home never disagree (work list 303). Each tab reads one span: At a glance
   // today and this week (from Monday), Your month this calendar month, Your year this calendar year.
+  // A year of opens, a count a day, for the marks on the month's days: asked for alone. The Calendar asked for every
+  // figure Stats shows to have them, which held main 40 to 217 ms each time it opened (23 Dec).
+  handle('opens', () => db.prepare("select date(opened_at, 'localtime') day, count(*) n from app_opens where opened_at >= ? group by day").all(ago(400)))
   handle('stats', () => {
     const one = <T>(sql: string, ...args: (string | number)[]): T => db.prepare(sql).get(...args) as T
     const all = <T>(sql: string, ...args: (string | number)[]): T[] => db.prepare(sql).all(...args) as T[]
@@ -6195,8 +6185,6 @@ export function registerHaligtree(): void {
       gemsHeld: one<{ n: number }>(`select count(*) n from captures where ${GEM_NOTE} and kind != 'word' and archived_at is null`).n,
       recall: one<{ n: number }>(`select count(*) n from captures where ${GEM_NOTE} and kind != 'word' and archived_at is null and exists (select 1 from nuggets k where k.tier = 'card' and k.capture_id = captures.id and coalesce(k.prompt, '') != '')`).n,
       days: all<{ day: string }>("select distinct date(opened_at, 'localtime') day from app_opens where opened_at >= ?", ago(84)).map((row) => row.day),
-      // A year of opens, a count a day, for the month calendar's marks on Home.
-      opens: all<{ day: string; n: number }>("select date(opened_at, 'localtime') day, count(*) n from app_opens where opened_at >= ? group by day", ago(400)),
       hints: one<{ shown: number }>('select count(*) shown from hint_events where shown_at >= ?', month).shown,
       // A hint "stopped you" if you voted it up, or it stayed on screen four seconds or more.
       stopped: one<{ n: number }>("select count(*) n from hint_events where shown_at >= ? and (reaction = 'up' or dwell_ms >= 4000)", month).n,
@@ -6440,10 +6428,10 @@ export function registerHaligtree(): void {
   // to look for its tags, once any note's related ones had been asked for.
   db.function('note_tags', (title, body) => JSON.stringify(noteTags(title, body)))
   db.function('kept_tags', (fields) => JSON.stringify(tagsKept(fields)))
-  // Made in turns, the first time it is asked for: filling it reads every note's words (150 ms of main's one thread
-  // on a book of 95 MB, every window waiting behind it). Its triggers come first, so a note written while it fills
-  // is kept true by them; each turn then clears and fills forty notes, and lets the thread go once it has been
-  // held 8 ms. Whoever asks waits for the whole of it.
+  // Made the first time it is asked for, its tags read by the reading thread too: that is every note's words, and read
+  // here, eight notes a turn, the first note opened of the day held every window 110 ms in one go at one note of 4 MB, 270 in all (23 Dec).
+  // Its triggers come first, so a note written while it is read is kept true by them: one made since has its tags
+  // already, one saved again is due. The rows go in a few at a time, never over 8 ms at once. Whoever asks waits for all of it.
   let indexing: Promise<void> | null = null
   const index = (): Promise<void> => (indexing ??= (async () => {
     // The tables these rules change are named without `temp.`: a rule of this connection's own finds them there
@@ -6462,21 +6450,15 @@ export function registerHaligtree(): void {
       create temp trigger note_tag_gem_in after insert on main.nuggets begin ${fill('new.tier', 'new')}; end;
       create temp trigger note_tag_gem_edit after update of title, body, tier, fields on main.nuggets begin ${due('new.tier')}; end;
       create temp trigger note_tag_gem_out after delete on main.nuggets begin ${out}; end;`)
+    const all = await askReader('related:all', [])
+    const add = db.prepare(`insert into temp.note_tag (id, type, tag) select ?1, ?2, value from json_each(?3)
+      where not exists (select 1 from temp.note_tag where id = ?1) and not exists (select 1 from temp.note_tag_due where id = ?1)`)
     let since = performance.now()
-    for (const [table, type] of [['captures', "'capture'"], ['nuggets', 't.tier']]) {
-      const next = db.prepare(`select max(rowid) as upTo from (select rowid from ${table} where rowid > ? order by rowid limit 40)`)
-      const clear = db.prepare(`delete from temp.note_tag where id in (select id from ${table} where rowid > ? and rowid <= ?)`)
-      const add = db.prepare(`insert into temp.note_tag select t.id, ${type}, j.value from ${table} t, json_each(note_tags(t.title, t.body)) j where t.rowid > ? and t.rowid <= ?`)
-      const addKept = db.prepare(`insert into temp.note_tag select t.id, ${type}, j.value from ${table} t, json_each(kept_tags(t.fields)) j where t.rowid > ? and t.rowid <= ? and j.value not in (select value from json_each(note_tags(t.title, t.body)))`)
-      for (let at = 0; ;) {
-        const { upTo } = next.get(at) as { upTo: number | null }
-        if (upTo === null) break
-        timed('related: forty notes indexed', () => (clear.run(at, upTo), add.run(at, upTo), addKept.run(at, upTo)))
-        at = upTo
-        if (performance.now() - since < 8) continue
-        await new Promise((done) => setImmediate(done))
-        since = performance.now()
-      }
+    for (const { id, type, tags } of all) {
+      add.run(id, type, JSON.stringify(tags))
+      if (performance.now() - since < 8) continue
+      await new Promise((done) => setImmediate(done))
+      since = performance.now()
     }
   })())
   // Ranked by the tags they share, a rare tag worth more than a common one

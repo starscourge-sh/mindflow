@@ -1,4 +1,5 @@
 import { app, ipcMain } from 'electron'
+import { decodeHTML } from 'entities'
 import { parseHTML } from 'linkedom'
 import { fetchOutside, unreached } from './outside'
 
@@ -48,9 +49,9 @@ export const ask = (url: string, wait = 8000, get: (url: string, init?: RequestI
     return response
   })
 }
-/** A site's marked-up words as plain words: its tags gone, its entities read. */
-const words = (html: string | null | undefined): string =>
-  (parseHTML(`<p>${html ?? ''}</p>`).document.querySelector('p')?.textContent ?? '').replace(/\s+/g, ' ').trim()
+/** A site's marked-up words as plain words: its tags gone, its entities read. One line of an answer: read as a whole web
+ * page, the first one loaded all of linkedom, and every window stood still while ⌘K was typed in (up to 1.4 s, 23 Dec). */
+const words = (html: string | null | undefined): string => decodeHTML((html ?? '').replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim()
 
 /** A picture of an answer, only one on Wikimedia Commons (freely licensed): an English-only file can be fair use. */
 async function commons(src: string | null | undefined): Promise<string | null> {

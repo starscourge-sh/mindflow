@@ -5175,7 +5175,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
   }
   const linked = linkImported(made, byName, known)
   // And links already here, from an earlier import or typed by hand, waiting for a page that came in only now.
-  resolveWaiting(...made.map((one) => one.link))
+  await resolveWaiting(...made.map((one) => one.link))
   // And what they link to that was here before them, a note made by hand among it.
   resolveWithin(...made.map((one) => one.link))
   // Everything brought in lands in one folder named after where it came from ("Obsidian", "Notion", "Markdown"), its

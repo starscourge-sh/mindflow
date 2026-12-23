@@ -25,6 +25,21 @@ export type Edge = {
 }
 
 /**
+ * What stands beside an edge keeps its width while the edge is dragged and is laid out once, as it is let go: the card
+ * clips it, or shows its own paper past it. Laid out on every move, a long note rewrapped every line of itself, and the
+ * window drew a frame in every two or three (the split's, as Trellis does; the sidebar's and a list's, 23 Dec). What it
+ * gives back lets go of them.
+ */
+export function holdWidths(boxes: Iterable<HTMLElement>): () => void {
+  const held = [...boxes].filter((one) => !/^(absolute|fixed)$/.test(getComputedStyle(one).position)).map((one) => ({ one, wide: one.offsetWidth, was: { width: one.style.width, flex: one.style.flex } }))
+  for (const { one, wide } of held) Object.assign(one.style, { width: `${wide}px`, flex: 'none' })
+  return () => held.forEach(({ one, was }) => Object.assign(one.style, was))
+}
+
+/** The page in each pane's card, held so. */
+export const holdPages = (root: ParentNode = document): (() => void) => holdWidths(root.querySelectorAll<HTMLElement>('[data-pane-card] > *'))
+
+/**
  * The one way a panel's edge is dragged: the sidebar's, a list's, the Calendar's panels', a split's and a PDF's rail.
  * It moves with the pointer from where on the grip it was taken, stops at its least and its most, and ← → move it.
  *

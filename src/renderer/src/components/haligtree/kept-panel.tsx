@@ -4,7 +4,7 @@ import { quoted } from '../../../../main/clip'
 import { useEffect, useState } from 'react'
 import { Plus, Trash, X } from 'lucide-react'
 
-import { unloaded, useLive, haligtree, type KeptNote } from '@/lib/haligtree'
+import { NO_TASKS, unloaded, useLive, haligtree, type KeptNote } from '@/lib/haligtree'
 import { GEM_LIST } from '@/lib/groups'
 import { exampleIdeas, exampleQuestions } from '@/lib/examples'
 import { Example } from './example'
@@ -36,9 +36,9 @@ export function KeptPanel({ onOpen, open, inFront }: { onOpen: (type: string, id
   const [tier, setTier] = useState<'gems' | 'questions'>('gems')
   const read = (): Promise<KeptNote[]> => (tier === 'gems' ? haligtree.gems() : haligtree.questions())
   // Archived, or in the Bin, is out of sight here as in the main window.
-  const all = useLive(() => read().then((list) => list.filter((one) => !one.archivedAt && (tier !== 'questions' || !one.closedAt))), [] as KeptNote[], [tier], ['item'])
+  const all = useLive(() => read().then((list) => list.filter((one) => !one.archivedAt && (tier !== 'questions' || !one.closedAt))), [] as KeptNote[], [tier], NO_TASKS)
   // Some kept, all put away (after "Start fresh", say): never the made-up ones, which read as the person's own (the owner, 18 Dec).
-  const away = useLive(() => read().then((list) => list.some((one) => !!one.archivedAt)), false, [tier], ['item'])
+  const away = useLive(() => read().then((list) => list.some((one) => !!one.archivedAt)), false, [tier], NO_TASKS)
   // The same filters as the main window's list, kept apart per list (under the names they were first kept by).
   const { groups, display, chips, density } = useItemDisplay(`prompt:${tier === 'gems' ? GEM_LIST : 'question'}`, all)
   const items = groups.flatMap(([, list]) => list)
