@@ -612,7 +612,7 @@ export const haligtree = {
   history: (id: string) => call<{ reviews: { at: string; grade: number; ms?: number | null }[]; dueAt: string | null }>('review:history', id),
   source: (id: string) => call<{ type: string; id: string; title: string; body: unknown } | null>('review:source', id),
   nudge: () => call<{ kind: 'exam' | 'tidy' | 'goal'; view: string; id?: string; label: string; text: string } | null>('nudge'),
-  memory: () => call<{ id: string; captureId: string; kind: string; title: string; body: unknown; /** A note marked to remember. */ gem: boolean; event: number; memory: string } | null>('memory'),
+  memory: () => call<{ id: string; captureId: string; kind: string; title: string; body: unknown; /** A note marked to remember. */ gem: boolean; memory: string } | null>('memory'),
   /** Old captures still open; -1 when the book has never had one old enough to rot. */
   rotLeft: () => call<number>('rot:left'),
   rotWaiting: () => call<number>('rot:waiting'),
