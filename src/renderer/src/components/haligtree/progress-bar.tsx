@@ -443,10 +443,10 @@ const FRAME_H = 13
 const cells = (rows: string[], top = 0, left = 0): string =>
   rows.flatMap((row, y) => [...row.matchAll(/#+/g)].map((run) => `M${left + (run.index ?? 0)} ${y + top}h${run[0].length}v1h-${run[0].length}z`)).join('')
 
-const STRIP_INK = POSES.map((pose, i) => cells(BODY, 1 - pose.lift, i * 16) + cells(pose.legs, 11 - pose.lift, i * 16)).join('')
-const STRIP_SCARF = POSES.map((pose, i) => cells(SCARF, 1 - pose.lift, i * 16) + cells(pose.scarf, 1 - pose.lift, i * 16)).join('')
-const SAT_INK = cells(BODY.slice(0, 9), 2) + cells(SIT, 11)
-const SAT_SCARF = cells(SCARF, 2) + cells(SCARF_A, 2)
+export const STRIP_INK = POSES.map((pose, i) => cells(BODY, 1 - pose.lift, i * 16) + cells(pose.legs, 11 - pose.lift, i * 16)).join('')
+export const STRIP_SCARF = POSES.map((pose, i) => cells(SCARF, 1 - pose.lift, i * 16) + cells(pose.scarf, 1 - pose.lift, i * 16)).join('')
+export const SAT_INK = cells(BODY.slice(0, 9), 2) + cells(SIT, 11)
+export const SAT_SCARF = cells(SCARF, 2) + cells(SCARF_A, 2)
 
 /** A length in grid pixels. */
 const pu = (n: number): string => `calc(var(--pu) * ${n})`
