@@ -283,6 +283,8 @@ try {
     dye.remove()
     return [...document.querySelectorAll('[data-page] button')].filter((one) => one.checkVisibility() && getComputedStyle(one).backgroundColor === fill && one.getBoundingClientRect().width > 20).map((one) => one.textContent.trim())
   })
+  // A part's own chip, whole: beside the digest's ticket Home's “Today” read “TO…” at this width (24 Dec).
+  const chips = []
   const mains = {}
   for (const tall of [800, 600]) {
     await c.size(820, tall)
@@ -301,6 +303,8 @@ try {
       const gap = await cutAbove()
       if (gap) cut.push(`${name}: ${gap}px`)
       if (tall === 600) feet.push(`${name}: ${await footNow()}`)
+      const short = await h.evaluate(() => [...document.querySelectorAll('[data-section-chip] .truncate')].filter((one) => one.checkVisibility() && one.scrollWidth > one.clientWidth + 1).map((one) => one.textContent))
+      if (short.length) chips.push(`${name}: ${short.join(', ')}`)
       const top = tall === 600 && (await topGap(h))
       if (top) tops.push({ name, ...top })
       if (tall === 600) mains[name] = await filledNow()
@@ -322,6 +326,7 @@ try {
     check(`at 820 by ${tall}, on ${which}, scrolled to the end, the last line ends above "New"`, endOn.length === 0, endOn.join(' | '))
     check(`at 820 by ${tall}, on ${which}, scrolled to the end, no line of the page is left under the foot's blur`, endBlurred.length === 0, endBlurred.join(' | '))
   }
+  check('at 820, no part’s chip is cut short', !chips.length, chips.join(' | '))
   const lead = { Writing: 'New note', Gems: 'New gem', Questions: 'New question', Projects: 'New project', Sources: 'New', Goals: 'New goal', Media: 'Add' }
   const wrong = Object.entries(mains).filter(([name, acts]) => acts.length > 1 || (lead[name] && acts[0] !== lead[name]))
   check('on every page the main button is the one filled button, and Gems, Goals, Questions and the rest have it', !wrong.length, wrong.map(([name, acts]) => `${name}: ${acts.join(', ') || 'none'}`).join(' | '))
