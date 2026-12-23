@@ -130,6 +130,7 @@ try {
   await h.locator('[data-start-focus] input[aria-label="How long"]').fill('1 min')
   await h.locator('[data-start-focus] button[type=submit]').dblclick()
   const pill = await windowOf('view=focus')
+  await pill.evaluate(() => { const small = () => document.querySelector('[data-timer-small]')?.textContent ?? ''; new MutationObserver(() => /Paused/.test(small()) && (window.saidPaused = small())).observe(document.body, { childList: true, subtree: true, characterData: true }) })
   // The five-second count-in (Settings' default) lets it go.
   await until(async () => { const now = await v('focus:now'); return now?.taskId === task && !now.pausedAt }, 60)
   const rows = await v('sessions', task)
@@ -147,6 +148,8 @@ try {
   }, words)
   await until(() => pill.evaluate(() => !!document.querySelector('[data-more-chip]')))
   const lastMinute = await roomFor('Hang the washing')
+  const wrongly = await pill.evaluate(() => window.saidPaused ?? null)
+  check('from “Starting in 5” to its first second the pill never says “Paused”', wrongly === null, String(wrongly))
   check('in its last minute the shut pill has “+10 min” on it, and room for “Hang the washing” beside it', !!lastMinute && lastMinute.key && lastMinute.needs > 60 && lastMinute.needs <= lastMinute.has, JSON.stringify(lastMinute))
   if (SHOTS) await pill.screenshot({ path: `${SHOTS}/0-last-minute.png` })
 

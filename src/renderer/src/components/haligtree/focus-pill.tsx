@@ -329,13 +329,13 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
   // with a tick each, its clock held until the count is done. Asked again for
   // each run the pill shows, since one pill can go from a break to the session again.
   const [count, setCount] = useState<number | null>(null)
-  useEffect(() => {
-    // Held since the moment it began: how the main process starts one with the rule on. Another shown in its place: no count.
-    setCount(focus.pausedAt === focus.startedAt && !focus.pausedMs ? 5 : null)
-  }, [focus.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Held since the moment it began: how the main process starts one with the rule on. Another shown in its place: no count.
+  // The count is over once the session on screen is let go, never before: “Paused” stood there for a moment as it began.
+  const letGo = focus.pausedAt !== focus.startedAt || !!focus.pausedMs
+  useEffect(() => setCount(letGo ? null : 5), [focus.id, letGo])
   useEffect(() => {
     if (count === null) return
-    if (count === 0) return void haligtree.resumeSession(focus.id).then(() => (chime('on'), setCount(null)))
+    if (count === 0) return void haligtree.resumeSession(focus.id).then(() => chime('on'))
     // The first count is the start's own moment: whatever started it has just made its sound.
     if (count < 5) chime('tick')
     const next = setTimeout(() => setCount(count - 1), 1000)
@@ -918,7 +918,7 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
   const chip = `${KEY} timer-small pointer-events-auto`
   const onPill = count !== null ? null : over && backTo ? (
     <Tip label={backTo.tip}><button type="button" data-again-chip={rounds ? undefined : ''} data-rounds-on-chip={rounds ? '' : undefined} onClick={backTo.on} className={chip}>Back to work</button></Tip>
-  ) : last && focus.plannedMs !== null && !onBreak ? (
+  ) : last && focus.plannedMs !== null && !onBreak && !paused ? (
     <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more-chip onClick={() => extend()} className={chip}>+10 min</button></Tip>
   ) : null
   // A break that is over says so in the place of its name: “Break” beside “Break’s over” said it twice.
