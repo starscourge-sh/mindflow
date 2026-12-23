@@ -2098,7 +2098,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
   // before its save came back, so the rows went back into it until then (2,500 "Remove from group" showed late).
   const shape = (one: Layout): string => [flatten(one).join(), ...Object.keys(one.groups).sort().map((id) => `${id}:${one.groups[id].join()}`)].join('\n')
   const savedOrder = shape(saved)
-  useEffect(() => void (held && shape(held) === savedOrder && setHeld(null)), [savedOrder, held]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (held && shape(held) === savedOrder) setHeld(null)
   // Held until the save has answered: counted from the press, a slow save put the rows back and then forward again.
   // Once it has, never for long (another window's change is the truth), and a save refused lets go at once.
   const saves = useRef(0)

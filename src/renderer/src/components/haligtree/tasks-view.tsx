@@ -95,6 +95,7 @@ import { detent } from '@/lib/haptics'
 import { Hourglass as HourglassMark } from 'lucide-react'
 import { EASE, EASING, glideWay, shift, still } from '@/lib/motion'
 import { expectBack, opens } from '@/lib/room'
+import { useAsRead } from '@/lib/as-read'
 import { notes, privateMany, useOpenOver, type Day } from '@/lib/notes'
 import { ISLANDS, privateLine } from '@/lib/one-or-many'
 import { ProgressBar } from './progress-bar'
@@ -1297,11 +1298,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // own order on that drop re-sorted it by the old places first, so the task stood back where it was picked up until
   // the save came back, then jumped (17 Nov 18; 58). Let go of once the tasks read back hold them, or once any read
   // after the save has come; a save that fails puts the rows back, and says why.
-  const [placing, setPlacing] = useState<{ at: Map<string, Partial<Task>>; saved: boolean } | null>(null)
-  useEffect(() => {
-    if (placing && (placing.saved || [...placing.at].every(([id, patch]) => { const task = real.find((one) => one.id === id); return !!task && Object.entries(patch).every(([key, value]) => task[key as keyof Task] === value) }))) setPlacing(null)
-  }, [real]) // eslint-disable-line react-hooks/exhaustive-deps
-  const placed = useMemo(() => (placing ? real.map((task) => (placing.at.has(task.id) ? { ...task, ...placing.at.get(task.id) } : task)) : real), [real, placing])
+  const [placing, setPlacing] = useState<Map<string, Partial<Task>> | null>(null)
+  /** The ones whose save has answered. Not a state: told as one, the whole list was drawn once more only to know it. */
+  const placesSaved = useRef<Map<string, Partial<Task>> | null>(null)
+  useAsRead(real, placing, (at) => {
+    if (placesSaved.current === at || [...at].every(([id, patch]) => { const task = real.find((one) => one.id === id); return !!task && Object.entries(patch).every(([key, value]) => task[key as keyof Task] === value) })) setPlacing(null)
+  })
+  const placed = useMemo(() => (placing ? real.map((task) => (placing.has(task.id) ? { ...task, ...placing.get(task.id) } : task)) : real), [real, placing])
   const tasks = example ? examples : placed
   // Opened from elsewhere with its words already read: on them from the first frame.
   const [open, setOpen] = useState<TaskFull | null>(() => (focus ? readNow<TaskFull>('task', focus) ?? null : null))
@@ -2027,10 +2030,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const numbers = orderNumbers(order, new Map(placed.map((one) => [one.id, one.sortOrder])))
     const at = new Map<string, Partial<Task>>([...numbers].map(([one, sortOrder]) => [one, { sortOrder }]))
     if (also) at.set(also.id, { ...at.get(also.id), ...also.patch })
-    setPlacing({ at, saved: false })
+    setPlacing(at)
     const ordered = numbers.size ? haligtree.saveTasks([...numbers].map(([one, sortOrder]) => ({ id: one, patch: { sortOrder } }))) : Promise.resolve()
     const saving = also ? Promise.all([ordered, also.save]) : ordered
-    void saving.then(() => setPlacing((now) => (now?.at === at ? { at, saved: true } : now)), (error: unknown) => (setPlacing((now) => (now?.at === at ? null : now)), refuse(`Not moved: ${whyFailed(error)}.`, 'error')))
+    void saving.then(() => void (placesSaved.current = at), (error: unknown) => (setPlacing((now) => (now === at ? null : now)), refuse(`Not moved: ${whyFailed(error)}.`, 'error')))
     return saving
   }
   /** Put in today's three, a task is today's: one with no day, or another day, moves to today, and one in Maybe comes back. Gives what puts it back, for the one Undo. */

@@ -14,6 +14,7 @@ import { chime } from '@/lib/sound'
 import { edge } from '@/lib/haptics'
 import { dragWords } from '@/lib/drag-words'
 import { EASING, still } from '@/lib/motion'
+import { useAsRead } from '@/lib/as-read'
 import { useSideEnds } from '@/lib/side-ends'
 import { useHere } from '@/lib/split'
 import { doneIn, useKidCounts, yourOrder } from '@/lib/tasks'
@@ -77,9 +78,9 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const [placing, setPlacing] = useState<Map<string, Partial<Task>> | null>(null)
   // A light subtask (item 286) is never a card: it is counted on its task's card.
   const real = useMemo(() => every.filter((task) => task.projectId === id && !task.heldAt && !task.light), [every, id])
-  useEffect(() => {
-    if (placing && [...placing].every(([one, patch]) => { const task = real.find((t) => t.id === one); return !task || Object.entries(patch).every(([key, value]) => key === 'completedAt' || task[key as keyof Task] === value) })) setPlacing(null)
-  }, [real]) // eslint-disable-line react-hooks/exhaustive-deps
+  useAsRead(real, placing, (at) => {
+    if ([...at].every(([one, patch]) => { const task = real.find((t) => t.id === one); return !task || Object.entries(patch).every(([key, value]) => key === 'completedAt' || task[key as keyof Task] === value) })) setPlacing(null)
+  })
   useEffect(() => {
     const letGo = (): void => void setPlacing(null)
     window.addEventListener('haligtree:undone', letGo)
@@ -104,7 +105,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const folderNotes = useFolderNotes(folder)
   const placed = useLive(() => projects.boardNotes(id), [] as BoardNote[], [id], undefined, `projects:board-notes:${id}`)
   const [noteHeld, setNoteHeld] = useState<{ id: string; section: string | null } | null>(null)
-  useEffect(() => void setNoteHeld(null), [placed])
+  useAsRead(placed, noteHeld, () => setNoteHeld(null))
   const noteOf = new Map(folderNotes.map((one) => [NOTE + one.id, one]))
   const columnOf = new Map(placed.filter((one) => noteOf.has(NOTE + one.id)).map((one) => [NOTE + one.id, one.section && known.has(one.section) ? one.section : NONE]))
   if (noteHeld) columnOf.set(NOTE + noteHeld.id, noteHeld.section ?? NONE)

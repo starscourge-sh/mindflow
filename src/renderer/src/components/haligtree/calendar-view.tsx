@@ -343,7 +343,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   }
   useLayoutEffect(() => (cross(), tidy()))
   // A level drawn ahead that the page reached some other way (a key, a view button) is the level in front now.
-  useEffect(() => void (shadow && shadow.mode === mode && setShadow(null)), [shadow, mode])
+  if (shadow?.mode === mode) setShadow(null)
   /**
    * Another level (Day, Week, Month) by Back, Forward or a view button: the two levels cross as a pinch crosses them,
    * never a jump (owner, 27 Nov: Calendar's Back is "jarring"). The D, W and M keys still change it at once. The same
@@ -478,7 +478,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // Newest first: one just put down keeps the one before in its line until it is drawn there itself.
   const [fresh, setFresh] = useState<{ ids: string[]; month: string } | null>(null)
   const freshHere = fresh && fresh.month === anchor.format('YYYY-MM') ? fresh.ids : null
-  useEffect(() => void (fresh && !freshHere && setFresh(null)), [fresh, freshHere])
+  if (fresh && !freshHere) setFresh(null)
   const isFreshNow = (id: string): void => setFresh((was) => ({ ids: [id, ...(was?.month === anchor.format('YYYY-MM') ? was.ids.filter((one) => one !== id) : [])], month: anchor.format('YYYY-MM') }))
   const [placed, setPlaced] = useState<{ key: string; start: string; end: string } | null>(null)
   const stretch = carry?.kind === 'span' && carry.edge !== 'move' && carry.to ? { key: carry.one.key, days: stretched(carry.one, carry.edge, carry.to) } : null
@@ -487,7 +487,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const shownTasks = layers.tasks ? tasks : []
   const taskBars = shownTasks.flatMap((task) => taskBar(task) ?? [])
   const shownTaskBars = putAt ? taskBars.map((one) => (one.key !== putAt.key ? one : { ...one, start: putAt.start, end: putAt.end })) : taskBars
-  useEffect(() => void (placed && ![...allEvents, ...taskBars].some((one) => one.key === placed.key && (one.start !== placed.start || one.end !== placed.end)) && setPlaced(null)))
+  if (placed && ![...allEvents, ...taskBars].some((one) => one.key === placed.key && (one.start !== placed.start || one.end !== placed.end))) setPlaced(null)
   // Each week's line of its summary (week-line.tsx): the month's weeks, and the one before it the run shows above them; the week's own.
   const lineFrom = mode === 'month' ? anchor.startOf('month').startOf('week').subtract(1, 'week') : anchor.startOf('week')
   const weekLines = useWeekLines(Array.from({ length: mode === 'month' ? 8 : 1 }, (_, at) => dayKey(lineFrom.add(at, 'week'))))

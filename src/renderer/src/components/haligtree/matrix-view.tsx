@@ -4,6 +4,7 @@ import { keySaid } from '@/lib/keys'
 import { moveToBin } from '@/lib/to-bin'
 import { motion } from 'motion/react'
 import { byKeys } from '@/lib/motion'
+import { useAsRead } from '@/lib/as-read'
 import { useFluidHover } from './glide'
 import { DndContext, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection } from '@dnd-kit/core'
 import { RowSensor } from '@/lib/own-press'
@@ -103,13 +104,13 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
   const [carried, setCarried] = useState<{ task: Task; width: number } | null>(null)
   // Just moved here: shown in its new box at once while the move saves.
   const [landing, setLanding] = useState<{ id: string; q: Quadrant } | null>(null)
-  useEffect(() => setLanding(null), [tasks])
+  useAsRead(tasks, landing, () => setLanding(null))
   // Out of an urgent box: how far its date goes is asked in the box it went to.
   const [pushing, setPushing] = useState<{ task: Task; to: Quadrant } | null>(null)
   // A box's new order, shown at once while each task's place saves; the saved one takes over once all are in.
   const [held, setHeld] = useState<string[] | null>(null)
   const saving = useRef(0)
-  useEffect(() => void (saving.current || setHeld(null)), [tasks])
+  useAsRead(tasks, held, () => void (saving.current || setHeld(null)))
   useLetGoOnUndo(() => setHeld(null))
   // Where a card carried in its own box will go: above or below the card under it.
   const [between, setBetween] = useState<{ id: string; after: boolean } | null>(null)
