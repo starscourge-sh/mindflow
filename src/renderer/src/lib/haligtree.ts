@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { tagColors } from '@/extensions/tokens'
 import type { BlockColor } from '@/extensions/block-color'
 import { MotionGlobalConfig } from 'motion/react'
@@ -861,9 +861,15 @@ const SLOW_READ = 120
 const flush = (one: Wave): void => {
   if (one.done) return
   one.done = true
-  // One task: React draws every change it is given here as one.
-  for (const apply of one.apply.splice(0)) apply()
+  show(one.apply.splice(0))
 }
+/**
+ * React draws every change it is given here as one, and in pieces: it gives way to the next frame, a key or the pointer
+ * between them, and puts the whole on the page once all of it is ready. Drawn in one go, every list the write touched was
+ * worked out in a single frame (80 to 164 ms), in the middle of the row's own leaving or of whatever you did next (the
+ * owner, 23 Dec: “hunt down all other areas of the app that stutter when you interact with them”).
+ */
+const show = (all: (() => void)[]): void => startTransition(() => { for (const apply of all) apply() })
 export function together<T>(read: Promise<T>, apply: (value: T) => void): void {
   if (!wave) {
     const fresh: Wave = { pending: 0, apply: [], sealed: false, done: false }
@@ -882,7 +888,7 @@ export function together<T>(read: Promise<T>, apply: (value: T) => void): void {
     mine.pending--
     if (mine.done) {
       // Answered after the wave was put on screen: on its own, at once.
-      for (const late of mine.apply.splice(0)) late()
+      show(mine.apply.splice(0))
     } else if (mine.sealed && !mine.pending) flush(mine)
   }
   void read.then((value) => (mine.apply.push(() => apply(value)), settle()), settle)
