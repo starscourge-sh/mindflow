@@ -104,7 +104,7 @@ import { TooltipProvider } from './components/ui/tooltip'
 import { MenuPeek } from './components/haligtree/menu-peeks'
 import { useStickiesOut } from './lib/stickies-out'
 import { useReadsIn } from './lib/reads-in'
-import { KEPT_NOTES, afterPaint, call, keptType, unloaded, unread, useAppearance, useLive, haligtree, type AnyKept, type Item, type KeptNote, type KeptWhole, type Pin, type Settings, type Task } from './lib/haligtree'
+import { KEPT_NOTES, NO_TASKS, afterPaint, call, keptType, unloaded, unread, useAppearance, useLive, haligtree, type AnyKept, type Item, type KeptNote, type KeptWhole, type Pin, type Settings, type Task } from './lib/haligtree'
 import { newBoard } from './lib/boards'
 import { Button } from '@/components/ui/button'
 import { allRecorded, recordAll } from './lib/recordings'
@@ -1707,18 +1707,18 @@ export function Home(): React.JSX.Element {
     const one = captures.find((capture) => capture.id === id) ?? peekRead<CaptureMeta>('capture', id)
     return !!one && keepInbox(one)
   }
-  const dueRead = useLive(haligtree.dueCount, null as number | null, [], ['item'])
+  const dueRead = useLive(haligtree.dueCount, null as number | null, [], NO_TASKS)
   const due = dueRead ?? 0
   const tasks = useLive(haligtree.tasks, [] as Task[])
   // What ⌘K offers for the Calendar, read once as it opens: the task picked on it, the day it shows.
   const palette = useMemo(() => (searching ? calendarPalette((day) => setView({ id: 'calendar', focus: day })) : null), [searching]) // eslint-disable-line react-hooks/exhaustive-deps
   // Named as Writing's and Gems' own lists name them (items-view.tsx): one read shared, and a drop finds what it carries
   // by name to draw it where it lands at once (lib/folders.ts `landsFor`).
-  const gems = useLive(() => haligtree.gems(), [] as KeptNote[], ['gems'], ['item'], KEPT_NOTES)
+  const gems = useLive(() => haligtree.gems(), [] as KeptNote[], ['gems'], NO_TASKS, KEPT_NOTES)
   // Writing: every note kept there (filed), in a folder or loose; and where each kept note lives.
   const keptNotes = useMemo(() => captures.filter((one) => one.status === 'filed' && !one.archivedAt), [captures])
   const captureHomes = useCaptureFolderOf()
-  const questions = useLive(() => haligtree.questions(), [] as KeptNote[], ['questions'], ['item'], KEPT_NOTES)
+  const questions = useLive(() => haligtree.questions(), [] as KeptNote[], ['questions'], NO_TASKS, KEPT_NOTES)
   const goals = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
   const queued = useQueue()
   // "New" makes a blank page, as in Obsidian (a new book's way), or a capture in quick capture.
@@ -1749,7 +1749,7 @@ export function Home(): React.JSX.Element {
   const abandonAction = useAbandonAction()
   const practiceActions = usePracticeActions()
   // The tags whose cards ⌘K offers to study.
-  const cardTags = useLive(haligtree.cardTags, null as string[] | null, [], ['item'])
+  const cardTags = useLive(haligtree.cardTags, null as string[] | null, [], NO_TASKS)
   const madeDecks = useMadeDecks()
   // Seen in screen recordings or not: all at once here, each kind of window on its own in Settings.
   const recordable = allRecorded(settings?.inRecordings)

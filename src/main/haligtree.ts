@@ -1925,7 +1925,8 @@ export function registerHaligtree(): void {
     })
   // Above zero while a batch writes many: each one's telling is left to the batch's one.
   let quiet = 0
-  const write = <T>(result: T, what?: Change): T => (quiet || changed(what), result)
+  /** `tasks`: tasks and nothing else were written (captures.ts `changed`). */
+  const write = <T>(result: T, what?: Change, tasks = false): T => (quiet || changed(what, tasks), result)
   /** The tier a card made while reading is kept in: a study card, or a gem when ⌥ was held or Settings says so. */
   // A card made while reading keeps its words as a passage too when ⌥ is held or Settings says so (kept things, 19 Dec).
   const keepsPassage = (gem = false): boolean => gem || settings().readCards === 'gem'
@@ -5467,7 +5468,8 @@ export function registerHaligtree(): void {
     // An undo back to done says when it was done, so it keeps its place among the day's done lines.
     if (patch.status !== undefined) setStatus(db, id, patch.status, patch.completedAt)
     if (patch.notifiedAt !== undefined) db.prepare('update tasks set notified_at = ? where id = ?').run(patch.notifiedAt, id)
-    return write(before ?? true)
+    // A new name that links a person tells of that itself (sources.ts linkTaskPeople).
+    return write(before ?? true, undefined, true)
   }
   handle('task:save', saveTaskOne)
   // A task's description, from its editor (lib/same-words.ts): written only over the words it was made from, else
@@ -5497,7 +5499,7 @@ export function registerHaligtree(): void {
     } finally {
       quiet--
     }
-    changed()
+    changed(undefined, true)
     if (watches('task:save') && saves.length) celebrateAfter('task:save', event.sender, [saves.at(-1)!.id, saves.at(-1)!.patch], results.at(-1))
     return results
   })
@@ -5508,7 +5510,7 @@ export function registerHaligtree(): void {
       return atomically(run)
     } finally {
       quiet--
-      write(null)
+      write(null, undefined, true)
     }
   }
   // Done. A routine moves to its next date instead: from the due date when the

@@ -13,6 +13,7 @@ import type { Counts, SpanName } from '../../../main/counts'
 import { nameWithoutTags, tagsIn as tagWords } from '../../../main/tag-words'
 // The main process's own shapes, read from where they are made: type only, no code of main's comes along.
 // Settings is every setting as main keeps them (DEFAULTS), GiphyPin a GIF from Giphy kept downloaded.
+import type { Kinds } from '../../../preload/told'
 import type { Media, Moment, MomentKind } from '../../../main/celebrate'
 import type { GiphyMedia, GiphyWhy } from '../../../main/giphy'
 import type { Mood, Scene } from '../../../main/scenery'
@@ -156,6 +157,8 @@ export type KeptWhole = ItemFull | KeptFull
 export const rowOnly = (one: KeptWhole | null): ItemFull | null => (one && !isNote(one) ? one : null)
 /** The name the lists of kept notes (Gems' and Questions') are held by, for a move to land in them at once. */
 export const KEPT_NOTES = 'kept-notes'
+/** What a list of gems, questions or cards hears (`useLive`): its own changes, and never a task's, which changes none of them. */
+export const NO_TASKS: Kinds = ['item', 'no-tasks']
 export type Due = Item & { body: unknown; intervals: Record<number, string>; gloss: string | null; exam: string | null; /** Never studied: one of today's new cards (in today's queue only). */ first?: boolean }
 /** How ready a tag with an exam date is. */
 export type Exam = { tag: string; at: string; days: number; total: number; solid: number; learning: number; struggling: number; unseen: number; behind: number; perDay: number }
@@ -995,7 +998,7 @@ export function useHoldWindow(on: boolean): void {
  * The one way every view stays current without each one wiring it up.
  * `hold`: as LiveHeld, for a view's own reads (it cannot sit inside the hold it gives).
  */
-export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] = [], kinds?: ('capture' | 'item')[], keep?: string, hold = false): T {
+export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] = [], kinds?: Kinds, keep?: string, hold = false): T {
   const windowWaits = useSyncExternalStore(hearWindowHold, windowHeld)
   const held = useContext(LiveHeld) || hold || windowWaits
   const heldNow = useRef(held)
@@ -1077,7 +1080,7 @@ export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] =
     // reads of everything a page holds (Today's every task, every tag) went ahead of what the page
     // is waiting for, and the main process answers one at a time.
     const later = last !== undefined ? afterPaint(() => load()) : (load(), undefined)
-    // `kinds`: what it shows, so a save of something else leaves it be.
+    // `kinds`: what it shows, so a save of something else leaves it be ('no-tasks' beside them: a task's, too).
     const off = window.api.captures.onChange(() => (heldNow.current ? void (owed.current = () => load(true)) : load(true)), kinds)
     return () => {
       gone = true

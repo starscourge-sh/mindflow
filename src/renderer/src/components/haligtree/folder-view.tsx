@@ -28,7 +28,7 @@ import { cn } from '@/lib/cn'
 import { useFullMenu } from './side-menu'
 import { chime } from '@/lib/sound'
 import { showIn } from '@/lib/same-words'
-import { haligtree, unloaded, useLive, type KeptNote } from '@/lib/haligtree'
+import { NO_TASKS, haligtree, unloaded, useLive, type KeptNote } from '@/lib/haligtree'
 import { folders, gatherItem, writeFrom, pathOf, passagesItem, useCaptureFolderOf, useFolders, usePassages, type Folder, type FolderItem, type FolderKind, type Side } from '@/lib/folders'
 import { FolderRows, TOP_DROP, folderDrop, newFolderHere, pageOf } from './side-folder-section'
 import { calendarInk, events, useCalendars } from '@/lib/events'
@@ -320,7 +320,7 @@ const exampleEdited = (): { list: Kept[]; home: (one: Kept) => Folder | undefine
  */
 function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: string, id: string, folder?: string) => void }): React.JSX.Element {
   const notes = useCaptures()
-  const gems = useLive(() => haligtree.gems(), [] as KeptNote[], [], ['item'], 'recent:gems')
+  const gems = useLive(() => haligtree.gems(), [] as KeptNote[], [], NO_TASKS, 'recent:gems')
   const all = useFolders()
   // Every note lives in captures, a gem too (kept things, 19 Dec): one map says where each is kept.
   const folderOf = useCaptureFolderOf()

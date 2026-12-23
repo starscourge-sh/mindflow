@@ -14,7 +14,7 @@ import { EASE, shift } from '@/lib/motion'
 import { HaligtreeEditor } from '../haligtree'
 import { chime } from '@/lib/sound'
 import { backOf } from '../../../../main/come-back'
-import { useLive, haligtree, when, shownName, splitTags, withTagsOf, type Gloss, type KeptFull, type KeptNote, type Settings } from '@/lib/haligtree'
+import { NO_TASKS, useLive, haligtree, when, shownName, splitTags, withTagsOf, type Gloss, type KeptFull, type KeptNote, type Settings } from '@/lib/haligtree'
 import { flying, follow, noteLinkText } from '@/lib/capture-links'
 import { archive, saveAttachments, stageOf, useOpenNote } from '@/lib/notes'
 import { bringBackLine } from '@/lib/archive'
@@ -239,7 +239,7 @@ export async function addToQuestion(captureIds: string | string[], onUndo?: () =
 export function QuestionAsker(): React.JSX.Element | null {
   const [asked, setAsked] = useState<{ answer: (picked: Picked | null) => void } | null>(null)
   const [typed, setTyped] = useState('')
-  const open = useLive(() => (asked ? haligtree.questions() : Promise.resolve([] as KeptNote[])), [] as KeptNote[], [!!asked], ['item'])
+  const open = useLive(() => (asked ? haligtree.questions() : Promise.resolve([] as KeptNote[])), [] as KeptNote[], [!!asked], NO_TASKS)
   useEffect(() => {
     const onAsk = (event: Event): void => {
       chime('open')
@@ -884,7 +884,7 @@ const WEEK_MS = 7 * 86_400_000
  * asked this week.
  */
 export function StillWondering({ onOpen, className = '' }: { onOpen: (type: string, id: string) => void; className?: string }): React.JSX.Element | null {
-  const questions = useLive(() => haligtree.questions(), null as KeptNote[] | null, [], ['item'])
+  const questions = useLive(() => haligtree.questions(), null as KeptNote[] | null, [], NO_TASKS)
   useReading(!questions)
   const [gone, setGone] = useState(false)
   const [adding, setAdding] = useState(false)

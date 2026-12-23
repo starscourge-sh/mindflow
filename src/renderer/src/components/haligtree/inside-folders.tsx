@@ -1,7 +1,7 @@
 import { createContext, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { chime } from '@/lib/sound'
 import { isKey } from '@/lib/keys'
-import { haligtree, useLive, type KeptNote } from '@/lib/haligtree'
+import { NO_TASKS, haligtree, useLive, type KeptNote } from '@/lib/haligtree'
 import { useCaptureFolderOf, useFolders, type Folder } from '@/lib/folders'
 import { GEM_LIST, groups } from '@/lib/groups'
 import { duplicateLine, linksLine, type Copies, type Line, type Selecting } from '@/lib/one-or-many'
@@ -40,8 +40,8 @@ export const fromCapture = (one: CaptureMeta): Kept => ({
 
 /** Every gem, question and note, by id, and where each is kept. `on` false reads nothing. */
 export function useKept(on = true): { byId: Map<string, Kept>; homes: Record<string, string>; folders: Folder[]; inView: Set<string> } {
-  const gems = useLive(() => (on ? haligtree.gems() : Promise.resolve([])), [] as KeptNote[], [on], ['item'], 'kept:gems')
-  const questions = useLive(() => (on ? haligtree.questions() : Promise.resolve([])), [] as KeptNote[], [on], ['item'], 'kept:questions')
+  const gems = useLive(() => (on ? haligtree.gems() : Promise.resolve([])), [] as KeptNote[], [on], NO_TASKS, 'kept:gems')
+  const questions = useLive(() => (on ? haligtree.questions() : Promise.resolve([])), [] as KeptNote[], [on], NO_TASKS, 'kept:questions')
   const captures = useCaptures(true, on)
   // Every note lives in captures, a gem and a question too (kept things, 19 Dec): one map says where each is kept.
   const homes = useCaptureFolderOf()

@@ -37,7 +37,7 @@ import { KINDS, asksFor, byKind, kindOf, type CaptureType } from '../capture-kin
 import { age, fieldOf, kindItem } from '../capture-list'
 import { headword, letterOf } from '@/lib/headword'
 import { exitMany, follow, forget, noteLinkText, recallOffered, rememberLine } from '@/lib/capture-links'
-import { KEPT_NOTES, isNote, keptTable, keptType, splitTags, unloaded, unread, useLastAsked, useLive, haligtree, whenInLine, type ItemBase, type KeptNote, type KeptWhole, type Settings } from '@/lib/haligtree'
+import { KEPT_NOTES, NO_TASKS, isNote, keptTable, keptType, splitTags, unloaded, unread, useLastAsked, useLive, haligtree, whenInLine, type ItemBase, type KeptNote, type KeptWhole, type Settings } from '@/lib/haligtree'
 import { exampleIdeas, exampleQuestions } from '@/lib/examples'
 /** After "Start fresh", every one put away: the ghost example still shows the page, and says where the person's went. */
 const ARCHIVED = ' Yours are in the Archive, nothing lost: bring any back from there.'
@@ -300,7 +300,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
   // The name its groups, its Display and what arrived are kept under: Gems' stored list name, or Questions'.
   const tier = of === 'gems' ? GEM_LIST : 'question'
   const gems = of === 'gems'
-  const own = useLive(() => (gems ? haligtree.gems() : haligtree.questions()), [] as KeptNote[], [of], ['item'], KEPT_NOTES)
+  const own = useLive(() => (gems ? haligtree.gems() : haligtree.questions()), [] as KeptNote[], [of], NO_TASKS, KEPT_NOTES)
   useArrivals(tier, own)
   // Questions are a page of their own (a row under Writing in the sidebar), drawn by this same list: the questions,
   // open first, each with its answer or none yet. Their folders are Writing's.

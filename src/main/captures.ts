@@ -391,17 +391,18 @@ const toldAs = (what?: Change): Change[] | null =>
       ? [what, { kind: 'item', id: what.id }]
       : [what]
 
-export const changed = (what?: Change): void => {
+/** `tasks`: the write touched tasks and nothing else, so what shows none (Gems, Questions, the notes' own list) is not read again for it. */
+export const changed = (what?: Change, tasks = false): void => {
   if (listed && what?.kind === 'capture') {
     unlisted.add(what.id)
     listed = { ...listed, at: bookStamp() }
-  } else if (what?.kind === 'item') {
+  } else if (what?.kind === 'item' || tasks) {
     if (listed) listed = { ...listed, at: bookStamp() }
   } else listed = null
   const tells = toldAs(what)
   for (const win of BrowserWindow.getAllWindows()) {
     if (win.isVisible()) {
-      win.webContents.send('captures:changed', tells)
+      win.webContents.send('captures:changed', tells, tasks)
       continue
     }
     const was = untold.get(win)

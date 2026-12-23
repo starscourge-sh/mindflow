@@ -1,7 +1,7 @@
 // Run with: node --test test/told.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { heardOf, toldMore, toldNone } from '../src/preload/told.ts'
+import { hears, heardOf, toldMore, toldNone } from '../src/preload/told.ts'
 
 // Two notes joined while an import writes beside it: main tells the join's whole and a plain "anything" in the same
 // moment, and the open note must still hear the whole, or it is patched block by block (38 s for a long note, 16 Nov).
@@ -17,4 +17,16 @@ test('a note join told in the same moment as a plain write keeps its whole', () 
   const two = toldMore(toldMore(toldNone, [{ kind: 'capture', id: 'a' }]), [{ kind: 'item', id: 'b' }])
   assert.deepEqual(heardOf(two)[0], [{ kind: 'capture', id: 'a' }, { kind: 'item', id: 'b' }])
   assert.deepEqual(heardOf(toldNone), [[], []])
+})
+
+// Ticking a task off read every gem and question again, three and four times a tick, 40 to 130 ms of main each, while
+// the row was still leaving (23 Dec). What shows no task is left be by a write to tasks alone, and hears all the rest.
+test('a task ticked is not told to what shows no tasks, unless something else was written beside it', () => {
+  const gems = ['item', 'no-tasks'] as const
+  const tick = toldMore(toldNone, null, true)
+  assert.equal(hears(tick, [...gems]), false, 'Gems is left be by a tick')
+  assert.equal(hears(tick, ['item']), true, 'goals count their tasks')
+  assert.equal(hears(tick), true, 'Tasks hears every write')
+  assert.equal(hears(toldMore(tick, [{ kind: 'item', id: 'gem' }], false), [...gems]), true, 'a gem saved in the same moment')
+  assert.equal(hears(toldMore(tick, null), [...gems]), true, 'a plain write in the same moment')
 })
