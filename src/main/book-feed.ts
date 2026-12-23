@@ -16,6 +16,7 @@ import { urlOf } from './link-facts'
 import type { FeedPost, FeedSide, Reaction } from './feed'
 import { PICTURE_ENDS, anyOf } from './media-words'
 import { siteAt } from './site-hosts'
+import { clip } from './clip'
 
 /** Words with a picture in them, in a document or written as a link to it. */
 const PICTURED = new RegExp(`\\]\\([^)]*${anyOf(PICTURE_ENDS)}\\)|"type":"image"`, 'i')
@@ -184,7 +185,7 @@ export function bookFeed(db: DatabaseSync) {
     const name = flat(row.title)
     if (row.kind !== 'quote' && row.type !== 'day') while (lines.length && name.includes(flat(lines[0]))) lines.shift()
     text = lines.join('\n')
-    return text.length > 600 ? `${text.slice(0, 600).replace(/\s+\S*$/, '')}…` : text
+    return clip(text, 600)
   }
 
   const tagsOfRow = (row: { title: string; body: string | null; fields?: string | null }): string[] => noteTags(row.title, row.body, row.fields)

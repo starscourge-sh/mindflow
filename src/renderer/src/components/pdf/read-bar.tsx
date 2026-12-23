@@ -14,7 +14,7 @@ import { Swatch } from "@/components/haligtree/dot"
 import { MenuIsland } from "@/components/haligtree/menu-island"
 import { BLANK } from "@/lib/blanks"
 import { chime } from "@/lib/sound"
-import { quoted } from '../../../../main/clip'
+import { clip, quoted } from '../../../../main/clip'
 
 /** "Make a question from it" wears the icon every menu gives it. */
 const AskIcon = menuIcon("Make a question from it")
@@ -167,14 +167,14 @@ export function blankOf({ words, sentence, where }: Picked): { asked: string; an
 }
 
 /** Cut at a word, with "…", so a long pick still fits its little card. */
-const short = (text: string, most = 120): string => (text.length <= most ? text : `${text.slice(0, most).replace(/\s+\S*$/, "")}…`)
+const short = (text: string): string => clip(text, 120)
 /** The sentence round the words: [before, the words, after], each side cut to a few words. */
 function around({ words, sentence }: Picked): [string, string, string] {
   const at = sentence.indexOf(words)
   if (at < 0) return ["", short(words), ""]
   const before = sentence.slice(0, at)
   const after = sentence.slice(at + words.length)
-  return [before.length > 50 ? `…${before.slice(-50).replace(/^\S*\s+/, "")}` : before, short(words), after.length > 50 ? `${after.slice(0, 50).replace(/\s+\S*$/, "")}…` : after]
+  return [before.length > 50 ? `…${before.slice(-50).replace(/^\S*\s+/, "")}` : before, short(words), clip(after, 51)]
 }
 const lit = (color: string): React.CSSProperties => ({ backgroundColor: `color-mix(in oklab, ${color} 32%, transparent)`, borderRadius: 2 })
 const Before = ({ children }: { children: React.ReactNode }): React.JSX.Element => <p className="font-serif text-[0.6471rem] leading-snug">{children}</p>

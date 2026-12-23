@@ -22,14 +22,6 @@ export const VERDICT_SAID: Record<Verdict, string> = {
   off: 'Not the same in meaning'
 }
 
-/** Words cut at a word, for "the card says “…”". */
-export function cutWords(text: string, most = 60): string {
-  const one = text.replace(/\s+/g, ' ').trim()
-  if (one.length <= most) return one
-  const cut = one.slice(0, most)
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), most / 2)).replace(/[,;:.]$/, '')}…`
-}
-
 /** How long a time reads, in minutes, as Review says it ("24h" and "1d" read the same). */
 const MINUTES: Record<string, number> = { m: 1, h: 60, d: 1440, w: 10080, mo: 43800, y: 525600 }
 function shown(iso: string, now: number): number {

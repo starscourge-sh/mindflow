@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn'
 import { Island, Kbd, Rolling, Tip, quietly, toast, typing, Pressed } from './ui'
 import { Term } from './term'
 import { GhostText } from './ghost'
+import { cutWords } from '../../../../main/clip'
 import { ago } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { useComposed } from './thought-bar'
@@ -136,11 +137,6 @@ export function putBack(field: React.RefObject<Pick<HTMLTextAreaElement, 'focus'
  * is clicked (or ; is pressed), when it opens into a field right where it
  * sits. Enter keeps it, Shift-Enter starts a second line, Escape lets it go.
  */
-/** Words cut at a word, with one ellipsis, only when they run long. */
-export const cutWords = (text: string, size: number): string => {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  return flat.length > size ? `${flat.slice(0, size).replace(/\s+\S*$/, '').replace(/[\s,;:·–-]+$/, '')}…` : flat
-}
 
 export function GlossLine({ id, className, placeholder = 'A thought on it, in your own words', latest = true, quiet = false, open = false, onDone, keys = ';', onRead }: {
   id: string

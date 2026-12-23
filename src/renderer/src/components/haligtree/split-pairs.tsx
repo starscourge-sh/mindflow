@@ -6,7 +6,7 @@ import { chime } from '@/lib/sound'
 import type { Step } from '@/lib/nav'
 import { MCard, MLines, Peek } from './peek'
 import { toast } from './ui'
-import { cut } from '../../../../main/clip'
+import { clip } from '../../../../main/clip'
 
 /**
  * A split pinned on purpose: its panes read as ONE row in the sidebar's
@@ -57,7 +57,7 @@ export const dropLayout = (id: string, said: string): void => {
 export type PaneName = { title: string; icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint?: string; private?: boolean; /** What it is, said on the row's card: "Quote", "Page"; none for a place in the app. */ kind?: string }
 
 /** A name in a menu line or a notice: whole, or cut at a word with "…" so the line never runs on. */
-export const short = (title: string): string => (title.length > 32 ? `${cut(title, 30).replace(/\s+\S*$/, '')}…` : title)
+export const short = (title: string): string => clip(title, 32)
 
 /** The split drawn as one icon for the narrow sidebar: a small rounded window, divided, each half holding its pane's mark. */
 function SplitMark({ names }: { names: PaneName[] }): React.JSX.Element {

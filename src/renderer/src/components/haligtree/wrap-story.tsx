@@ -35,7 +35,7 @@ import { nonZero, quietLine } from '@/lib/nonzero'
 import { issueOf, shareAsCard, SIZES as SHARE_SIZES } from '@/lib/share-card'
 import { ChevronDown, ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
-import { quoted } from '../../../../main/clip'
+import { clip, quoted } from '../../../../main/clip'
 import { pictureOfElement, pictureOfThing } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
@@ -547,7 +547,7 @@ function GoalsTouched({ f, accent }: { f: Facts; accent?: number }): React.JSX.E
         <ol data-wrap-goals-touched className="m-0 my-auto list-none p-0">
           {shown.map((one) => (
             <PileLine as="li" key={one.id} id={one.id} data-wrap-goal={one.id}>
-              <p className="m-0 text-balance" style={{ ...ROLE.lead, lineHeight: 1.25 }}>{cut(one.title, 70)}</p>
+              <p className="m-0 text-balance" style={{ ...ROLE.lead, lineHeight: 1.25 }}>{clip(one.title, 70)}</p>
               <p className="m-0 mt-[0.15em] tabular-nums" style={ROLE.small}>{gotSaid(one)}</p>
             </PileLine>
           ))}
@@ -603,7 +603,7 @@ function GoalsUntouched({ f }: { f: Facts }): React.JSX.Element {
           const gaveUp = now?.closedHow === 'let go'
           return (
             <li key={one.id} data-wrap-goal-untouched={one.id}>
-              <p className="m-0 text-balance" style={{ ...ROLE.body, ...(gaveUp ? { color: 'var(--wp-quiet)', textDecoration: 'line-through' } : {}) }}>{cut(one.title, 70)}</p>
+              <p className="m-0 text-balance" style={{ ...ROLE.body, ...(gaveUp ? { color: 'var(--wp-quiet)', textDecoration: 'line-through' } : {}) }}>{clip(one.title, 70)}</p>
               <p className="m-0 mt-[0.1em]" style={ROLE.small}>{untouchedSaid(one)}</p>
               <div className="mt-[0.7em] flex items-center gap-[0.6em]">
                 {gaveUp ? <Note>Given up: kept under “Ended” in Goals.</Note> : kept.includes(one.id) ? <Note>Kept: still under way.</Note> : <>
@@ -689,7 +689,7 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
               : <input ref={field} value={title} onChange={(event) => setTitle(event.target.value)} onFocus={() => setCaret(true)} onBlur={() => setCaret(false)} placeholder={example} aria-label={`Your one ${ask} for ${next.name}`} style={{ fontFamily: 'inherit' }} />}
             foot={[
               ['Goes to', week ? 'Tasks' : 'Goals'], [week ? 'Across' : 'Due', week ? 'next week' : due],
-              ...(kept?.part ? [['A step on', cut(kept.part, 40)] as [string, ReactNode]] : !kept && open.length > 0 ? [['Part of', <PartOf key="part" goals={open} part={partOf} onPick={setPart} />] as [string, ReactNode]] : [])
+              ...(kept?.part ? [['A step on', clip(kept.part, 40)] as [string, ReactNode]] : !kept && open.length > 0 ? [['Part of', <PartOf key="part" goals={open} part={partOf} onPick={setPart} />] as [string, ReactNode]] : [])
             ]}
             end={kept ? <motion.span className="wf-stamp" style={{ fontFamily: TYPE.label }} initial={still() ? false : { opacity: 0, scale: 1.5 }} animate={{ opacity: 0.86, scale: 1 }} transition={{ duration: 0.22, ease: EASE }}>Kept</motion.span>
               : <Press type="submit" idle={!title.trim()} keys="↵" onClick={(event) => !title.trim() && (event.preventDefault(), field.current?.focus())}>Keep it</Press>} />
@@ -1709,8 +1709,6 @@ const wholeSentence = (text: string | null, most: number): string | null => {
   return out || null
 }
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${num(n)} times`)
-/** Words cut at a word to at most `most` letters, ending in an ellipsis when cut. */
-const cut = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most).replace(/\s+\S*$/, '')}…`)
 
 /** Lines fitted to a page: in order, while their letters fit the room (`room` letters), at most `most`. */
 const fitted = <T extends { text: string }>(list: T[], room: number, most: number): T[] => {
@@ -1771,7 +1769,7 @@ function Said({ who: speaker, from, className = '' }: { who: string | null; from
   if (!who && !from) return null
   return (
     <p className={`m-0 mt-[0.5em] ${className}`} style={{ ...ROLE.small, fontSize: '0.8em' }}>
-      {who && <span style={{ ...ROLE.label, fontSize: '0.82em' }}>{cut(who, 30)}</span>}{who && from ? ', ' : ''}{from && <i>{cut(from, 38)}</i>}
+      {who && <span style={{ ...ROLE.label, fontSize: '0.82em' }}>{clip(who, 30)}</span>}{who && from ? ', ' : ''}{from && <i>{clip(from, 38)}</i>}
     </p>
   )
 }
@@ -2025,7 +2023,7 @@ const ink = (seed: string, className: string): React.JSX.Element => <Painting se
  * smaller tasks, or with none named). The 13 Dec walk's receipt listed 3 h of rows under a total of 3 h 50 min.
  */
 const focusRows = (f: Facts): { name: string; said: string }[] => {
-  const rows = f.focusTasks.map((one) => ({ name: cut(one.name, 60), said: howLong(one.minutes) }))
+  const rows = f.focusTasks.map((one) => ({ name: clip(one.name, 60), said: howLong(one.minutes) }))
   const rest = f.minutes - f.focusTasks.reduce((sum, one) => sum + one.minutes, 0)
   if (rest >= 1) rows.push({ name: rows.length ? 'Everything else' : 'Focus, no task named', said: howLong(rest) })
   return rows
@@ -2045,9 +2043,9 @@ const sidesOf = (f: Facts): { name: string; tracks: Track[] }[] => {
     const day = [...days].filter((one) => b.dayLines[one]).sort((x, y) => (b.perDay[y] ?? 0) - (b.perDay[x] ?? 0) || x.localeCompare(y))[0]
     return { month: dayjs(`${month}-01`), line: day && b.dayLines[day], said: plural(days.length, 'day') }
   })
-  const lined = wrote.map(({ month, line, said }) => ({ name: line ? `${month.format('MMM')}: ${cut(line, 44)}` : month.format('MMMM'), said }))
+  const lined = wrote.map(({ month, line, said }) => ({ name: line ? `${month.format('MMM')}: ${clip(line, 44)}` : month.format('MMMM'), said }))
   const months = inlayLines(lined) <= INLAY.lines ? lined : wrote.map(({ month, said }) => ({ name: month.format('MMMM'), said }))
-  const works = [...new Map([...b.sources.map((one) => ({ name: cut(one.title, 44), said: plural(one.n, 'line') })), ...b.finished.map((one) => ({ name: cut(one.title, 44), said: 'finished' }))].map((one) => [one.name, one])).values()]
+  const works = [...new Map([...b.sources.map((one) => ({ name: clip(one.title, 44), said: plural(one.n, 'line') })), ...b.finished.map((one) => ({ name: clip(one.title, 44), said: 'finished' }))].map((one) => [one.name, one])).values()]
   return [{ name: 'What you wrote', tracks: months }, { name: 'What you read', tracks: works.filter((_, i) => inlayLines(works.slice(0, i + 1)) <= INLAY.lines) }].filter((one) => one.tracks.length)
 }
 /** One page of the story. */
@@ -2104,7 +2102,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         // The issue as the thing it is printed as: a stamp, three tickets, a length of film (digest-prints.tsx).
         a: <Cover period={f.period} from={f.from} to={date} running={date < f.to} kept={bookName} at={accent}
           pictures={f.pictures.map((one) => ({ src: one.src, title: one.title }))}
-          caption={picture && { name: cut(picture.title.replace(/\.[a-z0-9]+$/i, ''), 90), said: `your picture of ${dayjs(picture.at ?? f.from).format('D MMMM')}` }} />,
+          caption={picture && { name: clip(picture.title.replace(/\.[a-z0-9]+$/i, ''), 90), said: `your picture of ${dayjs(picture.at ?? f.from).format('D MMMM')}` }} />,
         // From the page's own top line (the label's), as the left column is: the sheet's one-em lift is taken back.
         b: <div className="-mt-[1em]">
           <Label>{bookName}, a digest · {f.period === 'year' ? `${f.name} ${yearSaid(f)}` : `No. ${issueOf(f.period, f.from)}`}</Label>
@@ -2181,10 +2179,10 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         b: <><div aria-hidden className="invisible">{heading}</div><ol data-wrap-lines className="m-0 mt-[1.2em] list-none space-y-[1.1em] p-0">
           {shown.map((one, i) => (
             <li key={one.id} data-wrap-line={i + 1} className={i ? 'border-t pt-[1.1em]' : ''} style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 14%, transparent)' }}>
-              <p className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: i === 0 ? '1.45em' : shown.length > 3 ? '1.08em' : '1.2em', lineHeight: 1.35 }}>“{cut(one.text, i === 0 ? 200 : 160)}”</p>
-              <p className="m-0 mt-[0.35em]" style={ROLE.label}>{one.who && !sameName(one.who, one.from) ? cut(one.who, 40) : one.from ? '' : 'Kept without a name'}{one.from ? <span className="normal-case tracking-normal italic" style={{ fontFamily: TYPE.serif, fontSize: '1.25em', fontWeight: 400 }}>{`${one.who && !sameName(one.who, one.from) ? ', ' : ''}${cut(one.from, 56)}`}</span> : null}</p>
+              <p className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: i === 0 ? '1.45em' : shown.length > 3 ? '1.08em' : '1.2em', lineHeight: 1.35 }}>“{clip(one.text, i === 0 ? 200 : 160)}”</p>
+              <p className="m-0 mt-[0.35em]" style={ROLE.label}>{one.who && !sameName(one.who, one.from) ? clip(one.who, 40) : one.from ? '' : 'Kept without a name'}{one.from ? <span className="normal-case tracking-normal italic" style={{ fontFamily: TYPE.serif, fontSize: '1.25em', fontWeight: 400 }}>{`${one.who && !sameName(one.who, one.from) ? ', ' : ''}${clip(one.from, 56)}`}</span> : null}</p>
               {i === 0 && one.back >= 3 && <p data-wrap-line-back className="m-0 mt-[0.4em]" style={ROLE.small}>The line you went back to most: {times(one.back)}.</p>}
-              {i === 0 && one.thought && <p data-wrap-line-aside className="m-0 mt-[0.4em] text-pretty" style={{ fontFamily: TYPE.hand, fontSize: '1.2em', lineHeight: 1.15, color: 'var(--wp-red)' }}>{cut(one.thought, 90)}</p>}
+              {i === 0 && one.thought && <p data-wrap-line-aside className="m-0 mt-[0.4em] text-pretty" style={{ fontFamily: TYPE.hand, fontSize: '1.2em', lineHeight: 1.15, color: 'var(--wp-red)' }}>{clip(one.thought, 90)}</p>}
             </li>
           ))}
         </ol></>
@@ -2209,7 +2207,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         </div>}
         {b.finished.length > 0 && <div>
           <Label>Books finished {spanWord(f)}</Label>
-          {b.finished.slice(0, 3).map((one) => <p key={one.title} className="m-0 mt-[0.4em] text-[1.05em]"><i>{cut(one.title, 48)}</i>{one.by ? <span style={{ color: 'var(--wp-quiet)' }}>, {cut(one.by, 26)}</span> : null}</p>)}
+          {b.finished.slice(0, 3).map((one) => <p key={one.title} className="m-0 mt-[0.4em] text-[1.05em]"><i>{clip(one.title, 48)}</i>{one.by ? <span style={{ color: 'var(--wp-quiet)' }}>, {clip(one.by, 26)}</span> : null}</p>)}
         </div>}
         {total > 0 && <div>
           {/* With no shelf beside it, the figure leads, large, as the other one-figure pages set theirs: said only in a
@@ -2218,7 +2216,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
           <Label>Articles in the reader</Label>
           <p className="m-0 mt-[0.4em] text-[1.05em] leading-[1.4]">You finished {num(finished)} of the {plural(total, 'article')} you opened.</p>
           {left.slice(0, shelf ? 2 : 3).map((one, i) => (
-            <p key={one.title + i} className="m-0 mt-[0.35em] flex items-baseline gap-[0.6em] text-[0.92em]"><span className="min-w-0 flex-1 italic">{cut(one.title, 36)}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{one.minutes < 1 ? 'under a minute' : `${num(one.minutes)} min`} of {num(Math.max(1, one.needs))} read</span></p>
+            <p key={one.title + i} className="m-0 mt-[0.35em] flex items-baseline gap-[0.6em] text-[0.92em]"><span className="min-w-0 flex-1 italic">{clip(one.title, 36)}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{one.minutes < 1 ? 'under a minute' : `${num(one.minutes)} min`} of {num(Math.max(1, one.needs))} read</span></p>
           ))}
           <Note className="mt-[0.6em]">Finished: read to its end, with at least half its reading time spent.</Note>
         </div>}
@@ -2234,8 +2232,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
             const line = b.lines.find((one) => one.from && one.from.toLowerCase().startsWith(top.title.toLowerCase()))
             return (
               <div data-wrap-shelf-said className="mt-[1.6em]">
-                <p className="m-0 text-pretty" style={ROLE.lead}>You kept lines from {plural(b.sources.length, 'work')} {spanWord(f)}{b.sources.length > 1 ? (top.n > b.sources[1].n ? '; most from ' : ', among them ') : ': '}<i>{cut(top.title, 48)}</i>{top.by && !sameName(top.by, top.title) ? `, ${cut(top.by, 30)}` : ''}.</p>
-                {line && <Hand text={cut(line.text, 160)} className="mt-[0.8em] text-[1.45em] leading-[1.25] text-pretty" />}
+                <p className="m-0 text-pretty" style={ROLE.lead}>You kept lines from {plural(b.sources.length, 'work')} {spanWord(f)}{b.sources.length > 1 ? (top.n > b.sources[1].n ? '; most from ' : ', among them ') : ': '}<i>{clip(top.title, 48)}</i>{top.by && !sameName(top.by, top.title) ? `, ${clip(top.by, 30)}` : ''}.</p>
+                {line && <Hand text={clip(line.text, 160)} className="mt-[0.8em] text-[1.45em] leading-[1.25] text-pretty" />}
                 {/* Where they came from right under it, one block in the middle of the column: set at the column's foot it
                     left a band of bare paper between (the 13 Dec walk). */}
                 {more && <div className="mt-[1.8em]">{more}</div>}
@@ -2317,7 +2315,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
               <p className="m-0 text-pretty @xl:text-right" style={{ ...ROLE.small, lineHeight: 1.45 }}>You wrote in your journal on {wrote}</p>
             </div>
             <Planner period={f.period} from={f.from} days={plannerDays(f)} at={accent}
-              note={top ? { text: cut(top.line, 90), day: top.day, said: `“${top.word}”, ${times(top.n)}` } : j.first ? { text: cut(j.first.line, 90), day: j.first.day, said: j.last ? 'The first line' : 'Its one day' } : null}
+              note={top ? { text: clip(top.line, 90), day: top.day, said: `“${top.word}”, ${times(top.n)}` } : j.first ? { text: clip(j.first.line, 90), day: j.first.day, said: j.last ? 'The first line' : 'Its one day' } : null}
               beside={<>
                 {(lifts.length > 0 || weighs.length > 0) && read && <p className="m-0 text-pretty" style={ROLE.body}>
                   {read.lean.lifts > read.lean.weighs * 1.5 ? 'It leaned light: ' : read.lean.weighs > read.lean.lifts * 1.5 ? 'It leaned heavy: ' : 'It held about even: '}
@@ -2343,11 +2341,11 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         b: <div className="my-auto space-y-[1.8em]">
           {j.first && <div>
             <div><Label>{j.last ? 'The first line' : 'Its one day'}, {dayFull(j.first.day)}</Label></div>
-            <Hand text={cut(j.first.line, 110)} className="mt-[0.4em] text-[1.9em] leading-[1.22] text-pretty" />
+            <Hand text={clip(j.first.line, 110)} className="mt-[0.4em] text-[1.9em] leading-[1.22] text-pretty" />
           </div>}
           {j.last && <div>
             <div><Label>The last, {dayFull(j.last.day)}</Label></div>
-            <Hand text={cut(j.last.line, 110)} className="mt-[0.4em] text-[1.2em] leading-[1.25] text-pretty" style={{ color: 'var(--wp-quiet)' }} />
+            <Hand text={clip(j.last.line, 110)} className="mt-[0.4em] text-[1.2em] leading-[1.25] text-pretty" style={{ color: 'var(--wp-quiet)' }} />
           </div>}
         </div>
       })
@@ -2369,7 +2367,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
             : `From “What I learned” on your week pages ${spanWord(f)}, in your words:`} />
           <figure data-wrap-learned-top className="relative m-0 my-auto">
             <Label>{top.said}</Label>
-            <Hand text={cut(top.text, 220)} className={`mt-[0.4em] ${top.text.length > 120 ? 'text-[1.5em]' : 'text-[1.95em]'} leading-[1.25] text-pretty`} />
+            <Hand text={clip(top.text, 220)} className={`mt-[0.4em] ${top.text.length > 120 ? 'text-[1.5em]' : 'text-[1.95em]'} leading-[1.25] text-pretty`} />
           </figure>
         </>,
         drawing: rest.length ? undefined : ink(`learned:${f.from}`, 'w-[60%]'),
@@ -2460,7 +2458,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
             {a.returning.map((one) => (
               <PileLine key={one.word} id={one.word} data-wrap-returning={one.word}>
                 <Subject word={one.word} alone={a.returning.length === 1} said={`in ${num(one.weeks)} different weeks`} />
-                <Hand text={cut(one.line, 120)} className="mt-[0.6em] text-[1.45em] leading-[1.22] text-pretty" />
+                <Hand text={clip(one.line, 120)} className="mt-[0.6em] text-[1.45em] leading-[1.22] text-pretty" />
                 <p className="m-0 mt-[0.15em]" style={ROLE.small}>{dayFull(one.day)}, and {plural(one.days, 'day')} in all</p>
               </PileLine>
             ))}
@@ -2468,8 +2466,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
               {a.returning.length > 0 && <Label className="mb-[0.6em]">What you wrote about, and what you did</Label>}
               {a.doing.map((one) => (
                 <PileLine key={one.word} id={one.word}>
-                  <p className="m-0 text-pretty" style={ROLE.body}>You wrote about “{one.word}” on {plural(one.wrote, 'day')}{one.closed ? ` and closed ${plural(one.closed, 'task')} with it` : one.open ? `; “${cut(one.open, 60)}” is still open` : ''}.</p>
-                  <p className="m-0 mt-[0.15em] text-pretty" style={ROLE.small}>“{cut(one.line, 110)}”, {dayFull(one.day)}</p>
+                  <p className="m-0 text-pretty" style={ROLE.body}>You wrote about “{one.word}” on {plural(one.wrote, 'day')}{one.closed ? ` and closed ${plural(one.closed, 'task')} with it` : one.open ? `; “${clip(one.open, 60)}” is still open` : ''}.</p>
+                  <p className="m-0 mt-[0.15em] text-pretty" style={ROLE.small}>“{clip(one.line, 110)}”, {dayFull(one.day)}</p>
                 </PileLine>
               ))}
             </div>}
@@ -2479,7 +2477,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
                 {/* In whole days, the same span both years: "Hardly a day a week then; 0.6 now" said nothing anyone could picture (22 Dec). */}
                 You wrote on {plural(a.lastYear.then.days, 'day')} then and {num(a.lastYear.now.days)} now; {plural(a.lastYear.then.words, 'word')} an entry then, {num(a.lastYear.now.words)} now.
               </p>
-              <p className="m-0 mt-[0.15em] text-pretty" style={ROLE.small}>“{cut(a.lastYear.line, 110)}”, {dayFull(a.lastYear.day)} last year</p>
+              <p className="m-0 mt-[0.15em] text-pretty" style={ROLE.small}>“{clip(a.lastYear.line, 110)}”, {dayFull(a.lastYear.day)} last year</p>
             </div>}
           </div>
           <Note className="mt-[0.8em]">Counted on this Mac from your own journal and tasks. No model wrote it, and nothing leaves the Mac. Settings › In the Journal turns it off.</Note>
@@ -2545,7 +2543,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
           <Heading lead title="Where your focus went" note={`${plural(f.sessions, 'focus session')} ${spanWord(f)}. The receipt has each task and the total.`} wash={WASH.sienna} />
           {top ? <div data-wrap-focus-top className="my-auto">
             <Label>Most of it went on</Label>
-            <p className="m-0 mt-[0.3em] text-balance" style={ROLE.head}>{cut(top.name, 70)}</p>
+            <p className="m-0 mt-[0.3em] text-balance" style={ROLE.head}>{clip(top.name, 70)}</p>
             <p className="m-0 mt-[0.4em]" style={ROLE.lead}>{howLong(top.minutes)}{share >= 5 && share < 100 ? `, ${num(share)}% of your focus` : share >= 100 ? ', all of your focus' : ''}.</p>
           </div> : <div className="my-auto" />}
         </>,
@@ -2585,7 +2583,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         // Each task's done against its planned; nothing done is said in words, never a 0%.
         b: <div className="my-auto"><Held by={6}><Receipt at={accent} title="Planned · done" when={spanSaid(f)} total={f.did ? 'Done' : 'Planned'}
           totalSaid={f.did ? howLong(f.did) : howLong(f.planned)} foot={f.did ? `of ${howLong(f.planned)} planned` : undefined}
-          rows={rows.map((row) => ({ name: cut(row.name, 60), said: row.did ? `${howLong(row.did)} / ${howLong(row.planned)}` : `0 / ${howLong(row.planned)}` }))} /></Held></div>
+          rows={rows.map((row) => ({ name: clip(row.name, 60), said: row.did ? `${howLong(row.did)} / ${howLong(row.planned)}` : `0 / ${howLong(row.planned)}` }))} /></Held></div>
       })
     }
     case 'goals':
@@ -2618,7 +2616,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       const people = { ...f.counts.people, fresh: f.counts.people.fresh.filter(person), returning: f.counts.people.returning.filter(person), most: f.counts.people.most.filter(person) }
       const { sources } = f.counts
       const names = (list: { name: string; n: number }[]): string => {
-        const shown = list.slice(0, 3).map((one) => cut(one.name, 40))
+        const shown = list.slice(0, 3).map((one) => clip(one.name, 40))
         return list.length > 3 ? `${shown.join(', ')} and ${num(list.length - 3)} more` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0] ?? ''
       }
       const rows = ([
@@ -2676,7 +2674,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
           {shown.map((one) => (
             <li key={one.id} data-wrap-idea-note className="border-l pl-[1em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 18%, transparent)' }}>
               <Label>{dayFull(one.at)}</Label>
-              <Hand text={cut(one.title, 90)} className={`mt-[0.4em] ${shown.length === 3 ? 'text-[1.25em]' : 'text-[1.5em]'} leading-[1.25] text-pretty`} />
+              <Hand text={clip(one.title, 90)} className={`mt-[0.4em] ${shown.length === 3 ? 'text-[1.25em]' : 'text-[1.5em]'} leading-[1.25] text-pretty`} />
             </li>
           ))}
         </ol>,
@@ -2695,7 +2693,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
           <Heading lead title="It keeps coming back" note={`${parts.charAt(0).toUpperCase()}${parts.slice(1)}, ${spanWord(f)}.`} wash={WASH.sap} />
           <div data-wrap-back-note className="my-auto">
             <Label>Kept {dayjs(c.kept).format('D MMMM YYYY')}</Label>
-            <Hand text={cut(c.title, 120)} className={`mt-[0.4em] ${handSize(c.title)} leading-[1.25] text-pretty`} />
+            <Hand text={clip(c.title, 120)} className={`mt-[0.4em] ${handSize(c.title)} leading-[1.25] text-pretty`} />
           </div>
         </>,
         b: <div data-wrap-back-figure className="my-auto">
@@ -2713,7 +2711,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         a: <>
           <Heading lead title={`You still knew it after ${plural(k.card.days, 'day')}`} note={`The card you got right after the longest wait ${spanWord(f)}.`} wash={WASH.sap} />
           <div data-wrap-known-card className="my-auto">
-            <Hand text={cut(k.card.prompt, 160)} className={`${handSize(k.card.prompt)} leading-[1.25] text-pretty`} />
+            <Hand text={clip(k.card.prompt, 160)} className={`${handSize(k.card.prompt)} leading-[1.25] text-pretty`} />
           </div>
         </>,
         b: <div data-wrap-known className="my-auto">
@@ -2753,7 +2751,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
               {shownChain.map((name, i) => (
                 <li key={`${i}-${name}`} className="relative">
                   <span aria-hidden className="absolute top-[0.55em] -left-[1.5em] size-[0.6em] rounded-full" style={{ background: i === shownChain.length - 1 ? 'var(--wp-red)' : 'var(--wp-ink)' }} />
-                  <Hand text={cut(name, 60)} className="text-[1.35em] leading-[1.2] text-pretty" />
+                  <Hand text={clip(name, 60)} className="text-[1.35em] leading-[1.2] text-pretty" />
                 </li>
               ))}
             </ol>
@@ -2924,8 +2922,8 @@ function DraftWeeks({ f }: { f: Facts }): React.JSX.Element {
             style={{ background: mine ? 'transparent' : 'color-mix(in srgb, var(--wp-ink) 5%, transparent)', transition: 'background-color 0.3s' }}>
             <Label>{mine ? `Your summary, week of ${dayjs(one.monday).format('D MMMM')}` : week ? 'Hal AI' : `Hal AI, week of ${dayjs(one.monday).format('D MMMM')}`}</Label>
             {mine
-              ? <Hand text={cut(one.text, week ? 520 : 200)} className={`mt-[0.4em] ${week ? 'text-[1.35em]' : 'text-[1.1em]'} leading-[1.3] text-pretty`} />
-              : <p className="m-0 mt-[0.4em] text-pretty italic" style={{ ...(week ? ROLE.lead : ROLE.body), color: 'var(--wp-quiet)' }}>{cut(one.text, week ? 520 : 200)}</p>}
+              ? <Hand text={clip(one.text, week ? 520 : 200)} className={`mt-[0.4em] ${week ? 'text-[1.35em]' : 'text-[1.1em]'} leading-[1.3] text-pretty`} />
+              : <p className="m-0 mt-[0.4em] text-pretty italic" style={{ ...(week ? ROLE.lead : ROLE.body), color: 'var(--wp-quiet)' }}>{clip(one.text, week ? 520 : 200)}</p>}
             {!mine && (
               <Press quiet data-wrap-draft-keep className="mt-[0.8em]" onClick={() => keep(one)}>Keep it as the summary</Press>
             )}

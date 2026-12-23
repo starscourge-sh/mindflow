@@ -3,6 +3,7 @@ import { motion } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { useSurface } from '@/lib/use-alive'
 import { small as smallCopy } from '@/lib/small-picture'
+import { clip } from '../../../../main/clip'
 import { dayjs, dayKey } from '../../../../main/dates'
 import { TOOTH } from './digest-prints'
 import { SKY_WORD, SkyMark, type Sky } from './sky'
@@ -29,8 +30,6 @@ const HEAVY = "'Archivo Black', 'Helvetica Neue', sans-serif"
 const UNDER = 'M10 33C17 31 27 32 36 30M34 35.5C26 35 18 36 13 38'
 const RING = 'M35 11C26 3 8 8 4 18C1 29 14 35 26 31C38 27 41 14 31 8C25 5 17 7 12 11'
 const LEANS = { lifts: 'words like “glad”', weighs: 'words like “tired”', both: 'some of both' } as const
-/** Its words, cut at a word. */
-const clip = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most).replace(/[\s.,;:]+\S*$/, '').replace(/[.,;:]+$/, '')}…`)
 
 /** A day's first sentence, where it is short enough to stand whole on one line across two of a month's squares. */
 const brief = (text?: string | null): string | null => { const first = text?.trim().split(/(?<=[.!?])\s/)[0] ?? ''; return first && first.length <= 32 ? first : null }

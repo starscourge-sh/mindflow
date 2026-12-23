@@ -5,6 +5,7 @@ import { paper as paperSound, stamp as stampSound } from '@/lib/sound'
 import { useFramed } from '@/lib/picture-focus'
 import { useSurface } from '@/lib/use-alive'
 import { issueOf, SPAN_INK } from '@/lib/share-card'
+import { clip } from '../../../../main/clip'
 import { dayjs } from '../../../../main/dates'
 import type { FutureStamp } from '../../../../main/future-notes'
 import { TYPE } from './wrap-look'
@@ -128,7 +129,6 @@ const daysOf = (period: Period, from: string): string => {
   if (period === 'year') return 'January to December'
   return `${a.format(a.month() === b.month() ? 'D' : 'D MMMM')} to ${b.format('D MMMM')}`
 }
-const cut = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most).replace(/\s+\S*$/, '')}…`)
 
 /** Colours from darkest to lightest, as the filter that prints a picture in them. */
 const inked = (inks: string[]): Record<'R' | 'G' | 'B', string> => {
@@ -154,7 +154,7 @@ export function IssueStamp({ period, from, picture, kept }: { period: Period; fr
   const ink = dark ? '#efe9da' : '#1d1a19'
   const plate = inked(dark ? ['#241e11', '#5c4a26', '#6f93c4', '#a9c5f2', '#dfe9fb'] : ['#101c3e', '#24467f', '#6f9cbd', second, '#efd09a', '#f1ddb4'])
   const name = issueName(period, from).toUpperCase()
-  const fine = `${kept ? `Kept in ${cut(kept, 24)} ` : ''}${daysOf(period, from)}`.toUpperCase()
+  const fine = `${kept ? `Kept in ${clip(kept, 24)} ` : ''}${daysOf(period, from)}`.toUpperCase()
   // Set to the stamp's full measure: the size its letters reach it at, a third wider than they are drawn.
   const size = Math.min(11.5, 90 / (name.length * 0.72 * 1.28))
   return (
@@ -231,7 +231,7 @@ function ArchTickets({ from, to, running, kept, pictures, at }: { from: string; 
         <ArchTicket {...look} art={second ?? first} crop={second ? undefined : '12%'} glyph="1" name={dayjs(from).format('ddd')} line="First day" below={dayjs(from).format('D MMM')} />
       </SetDown>
       <SetDown at={set(1)} style={{ width: `${TALL.w / 1.08}%` }}>
-        <ArchTicket {...look} tall art={first} glyph={String(dayjs(from).month() + 1)} name={dayjs(from).format('MMMM')} line={`No. ${dayjs(from).month() + 1}`} below={`Kept in ${cut(kept, 22)}.`} />
+        <ArchTicket {...look} tall art={first} glyph={String(dayjs(from).month() + 1)} name={dayjs(from).format('MMMM')} line={`No. ${dayjs(from).month() + 1}`} below={`Kept in ${clip(kept, 22)}.`} />
       </SetDown>
       <SetDown at={set(2)} quiet style={{ width: `${SHORT.w / 1.08}%` }}>
         <ArchTicket {...look} art={third ?? first} crop={third ? undefined : '88%'} glyph={String(dayjs(to).date())} name={dayjs(to).format('ddd')} line={running ? 'So far' : 'Last day'} below={dayjs(to).format('D MMM')} />
@@ -285,7 +285,7 @@ function YearFilm({ from, to, kept, pictures, at }: { from: string; to: string; 
         {/* The title, in the picture and not over the page: the third frame down, on its left. */}
         <p className="absolute m-0 whitespace-nowrap" style={{ left: '20.5%', top: '79cqh', color: '#d8c545', fontFamily: "'Helvetica Neue', Arial, sans-serif", fontWeight: 700, fontSize: '5.6cqw', lineHeight: 1, letterSpacing: '0.18em', textShadow: '-0.8px 0 rgb(255 70 40 / 0.5), 0.9px 0 rgb(60 150 255 / 0.4), 0 1px 8px rgb(0 0 0 / 0.5)' }}>Your {dayjs(from).format('YYYY')}</p>
       </motion.div>
-      <p data-film-credit className="absolute bottom-[2.6cqh] m-0 overflow-hidden text-ellipsis whitespace-nowrap uppercase" style={{ right: 'calc(83% + 0.45em)', maxHeight: '35cqh', writingMode: 'vertical-rl', transform: 'rotate(180deg)', color: 'rgb(246 240 228 / 0.86)', fontFamily: "'Helvetica Neue', Arial, sans-serif", fontWeight: 500, fontSize: 'max(0.7em, var(--wp-floor, 0px))', letterSpacing: '0.03em' }}>{kept.length > 16 ? cut(kept, 26) : `Kept in ${kept}`} | {dayjs(from).format('D MMM')} to {dayjs(to).format('D MMM')}</p>
+      <p data-film-credit className="absolute bottom-[2.6cqh] m-0 overflow-hidden text-ellipsis whitespace-nowrap uppercase" style={{ right: 'calc(83% + 0.45em)', maxHeight: '35cqh', writingMode: 'vertical-rl', transform: 'rotate(180deg)', color: 'rgb(246 240 228 / 0.86)', fontFamily: "'Helvetica Neue', Arial, sans-serif", fontWeight: 500, fontSize: 'max(0.7em, var(--wp-floor, 0px))', letterSpacing: '0.03em' }}>{kept.length > 16 ? clip(kept, 26) : `Kept in ${kept}`} | {dayjs(from).format('D MMM')} to {dayjs(to).format('D MMM')}</p>
     </div>
   )
 }

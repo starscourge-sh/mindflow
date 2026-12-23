@@ -11,7 +11,7 @@ import { NodeRangeSelection } from '@tiptap/extension-node-range'
 import { chime } from './sound'
 import { slotTicker } from './proximity'
 import { SETTLE, still } from './motion'
-import { cut } from '../../../main/clip'
+import { clip, cut } from '../../../main/clip'
 import '@/lib/carry-cursor'
 
 /**
@@ -647,7 +647,7 @@ function spotOf(one: Held): Aim | null {
     const middle = (y - over.box.top) / Math.max(1, over.box.height)
     if (middle > 0.25 && middle < 0.75) {
       const whole = nameOf(shut.node)
-      const name = whole.length > 20 ? `${cut(whole, 19).trimEnd()}…` : whole
+      const name = clip(whole, 20)
       return { kind: 'into', into: over.piece, words: `Move into “${name}”`, key: `into:${shut.pos}`, holds: `into:${shut.pos}` }
     }
   }
@@ -752,7 +752,7 @@ function intoOf(one: Held, piece: Piece): Extract<Aim, { kind: 'into' }> | null 
   if (item.lastChild?.type !== list.type && !item.contentMatchAt(item.childCount).matchType(list.type)) return null
   // Short enough to leave the card room for what it carries: the words never wrap or push its title out.
   const whole = nameOf(item)
-  const name = whole.length > 20 ? `${cut(whole, 19).trimEnd()}…` : whole
+  const name = clip(whole, 20)
   const step = item.type.name === 'taskItem' && one.nodes[0].type.name === 'taskItem'
   return { kind: 'into', into: piece, words: step ? `Make it a subtask of “${name}”` : `Move into “${name}”`, key: `into:${piece.pos}`, holds: `into:${piece.pos}` }
 }

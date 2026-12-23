@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chapterRange, chapterText, pageWords, cutWords, hintedTimes, meaningGrade } from '../src/main/study-ai.ts'
+import { chapterRange, chapterText, pageWords, hintedTimes, meaningGrade } from '../src/main/study-ai.ts'
+import { cutWords } from '../src/main/clip.ts'
 
 test('a hint brings each grade back sooner, Again as it is, the four kept four and in order', () => {
   const now = Date.parse('2026-11-06T10:00:00Z')

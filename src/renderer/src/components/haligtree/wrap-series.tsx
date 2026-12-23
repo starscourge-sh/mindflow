@@ -334,7 +334,7 @@ const BOOK = '#2b2825'
 /** A book's cloth and the foil a binder would pick for it (shelf.css .mf-book-case, the Settings book's own). */
 const bound = (cloth: string): CSSProperties => ({ '--mf-cloth': cloth, '--mf-weave': '4px' }) as CSSProperties
 /** A title kept whole: cut only past 70 letters, and then at a word. */
-const whole = (title: string): string => (title.length > 70 ? `${title.slice(0, 69).replace(/\s+\S*$/, '')}…` : title)
+const whole = (title: string): string => clip(title, 70)
 
 /** The size a page's labels are set at, the least any title on the shelf is pressed in, and how wide a letter runs for its size. */
 const LEAST = 0.66, LETTER = 0.66

@@ -38,7 +38,7 @@ import { CAPTURE_TYPES, kindOf, signOf } from '@/components/capture-kinds/captur
 import { Gem } from '@/components/ui/icons'
 import { motion } from 'motion/react'
 import { EASE, motionNow } from '@/lib/motion'
-import { GlossLine, cutWords, keepGloss, openGloss } from './gloss-line'
+import { GlossLine, keepGloss, openGloss } from './gloss-line'
 import { VERDICT_SAID, meaningGrade, useMeaning, useStudyAi, wordsOf } from '@/lib/study-ai'
 import { useHas } from '@/lib/needs'
 import { Orb } from './orb'
@@ -59,7 +59,7 @@ import { useHere } from '@/lib/split'
 import { followLink, followPdfLink } from '@/components/pdf/pdf-reader'
 import { OfferNote } from './note-offers'
 import { Example } from './example'
-import { clip, quoted } from '../../../../main/clip'
+import { clip, cutWords, quoted } from '../../../../main/clip'
 import { VIDEO_END } from '../../../../main/media-words'
 
 /**

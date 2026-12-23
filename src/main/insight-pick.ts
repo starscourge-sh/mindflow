@@ -16,6 +16,8 @@
  * is not resting. One the person faded ("Less of this") never counts as mattered and drops sharply.
  */
 
+import { clip } from './clip.ts'
+
 export type Level = 'resurface' | 'connect' | 'stretch' | 'surprise'
 /** The insight cards, written by Apple Intelligence: Resurface is the Feed's own posts. */
 export type CardLevel = Exclude<Level, 'resurface'>
@@ -142,10 +144,7 @@ export const sameThing = (a: Passage, b: Passage): boolean => {
 }
 
 /** A passage's words cut at a word to a size. */
-export const cutTo = (text: string, size: number): string => {
-  const flat = text.replace(/\s+\n/g, '\n').trim()
-  return flat.length > size ? `${flat.slice(0, size).replace(/\s+\S*$/, '')}…` : flat
-}
+export const cutTo = (text: string, size: number): string => clip(text.replace(/\s+\n/g, '\n').trim(), size)
 
 export type Picked = { lane: Lane | 'mattered'; passages: Passage[] }
 

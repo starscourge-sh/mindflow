@@ -38,6 +38,7 @@ test('words are cut at a word, quoted or not, and inside one only when it is nea
   // “I ough…” stood in the Feed (22 Dec): every cut but a title's stopped wherever the count ran out.
   assert.equal(clip('Remember that I am thy creature; I ought to be thy Adam', 40), 'Remember that I am thy creature; I…')
   assert.equal(clip('Read the whole Odyssey', 14), 'Read the…')
+  assert.equal(clip('Good tired, the best kind. A bench in the sun.', 28), 'Good tired, the best kind…')
   assert.equal(clip('Donaudampfschifffahrtsgesellschaft', 12), 'Donaudampfs…')
   assert.equal(fittedTitle('One line\nand another'), 'One line')
   assert.equal(unquoted(line), 'You either get what you want, or you just get old')
@@ -45,9 +46,11 @@ test('words are cut at a word, quoted or not, and inside one only when it is nea
 })
 
 // Seventeen places still cut a name by counting code units and adding "…", after the shared cut was made: an emoji on
-// the cut showed "�" in a menu, a digest or a citation (22 Dec). One cut at a word's end may stay: it leaves no half.
+// the cut showed "�" in a menu, a digest or a citation (22 Dec). Eleven more cut at a word's end by hand, each leaving
+// other marks before the "…" ("kind.…"), and still broke a letter in words written without spaces (23 Dec). Only a cut
+// that counts whole words (a `split` or a list of them, joined again) may be made by hand.
 test('every name shown short is cut by the one shared cut', () => {
   const byHand = globSync('src/**/*.{ts,tsx}').filter((file) => !file.endsWith('src/main/clip.ts'))
-    .flatMap((file) => readFileSync(file, 'utf8').split('\n').flatMap((line, n) => (/\.slice\(0, [^()]*\)(\.trim(End)?\(\))?\}…/.test(line) ? [`${file}:${n + 1}`] : [])))
+    .flatMap((file) => readFileSync(file, 'utf8').split('\n').flatMap((line, n) => (/\.slice\(0, [^`]*\}…/.test(line) && !/\.join\(' '\)|\.join\(" "\)|console\./.test(line) ? [`${file}:${n + 1}`] : [])))
   assert.deepEqual(byHand, [])
 })

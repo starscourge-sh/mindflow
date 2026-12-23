@@ -24,11 +24,11 @@ export function cut(text: string, n: number): string {
   return text.slice(0, end)
 }
 
-/** What is kept of `text` up to `end`: to the last whole word, unless that leaves under two fifths of it (a long word, or a script written without spaces). */
+/** What is kept of `text` up to `end`: to the last whole word, unless that leaves under two fifths of it (a long word, or a script written without spaces), and no mark before the “…” (“the best kind.…”). */
 const toWord = (text: string, end: number): string => {
   const head = text.slice(0, end)
   const space = /\s/.test(text[end] ?? '') ? end : head.search(/\s\S*$/)
-  return (space > end * 0.4 ? head.slice(0, space) : head).trimEnd()
+  return (space > end * 0.4 ? head.slice(0, space) : head).replace(/[\s.,;:·–-]+$/, '')
 }
 
 /** `text` in at most `n` characters, ending "…" when it was cut, at a word ("I ough…" stood in the Feed, 22 Dec): for words shown in a sentence or a menu. Read only as far as it takes to know it is too long. */
@@ -43,6 +43,9 @@ export function clip(text: string, n: number): string {
   }
   return count > n ? `${toWord(text, end)}…` : text
 }
+
+/** The same, on one line: a note's or an answer's words said inside a sentence or a row. */
+export const cutWords = (text: string, n: number): string => clip(text.replace(/\s+/g, ' ').trim(), n)
 
 /** The most a title holds; past it, the words go on in the notes. */
 const TITLE_MOST = 500

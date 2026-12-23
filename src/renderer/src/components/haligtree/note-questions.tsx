@@ -9,7 +9,7 @@ import { Orb } from './orb'
 import { CloseBeside, toast, refuse, whyFailed } from './ui'
 import { DraftFoot, DraftList, type CardDraft } from './card-drafts'
 import { draftQuestions, type QuestionDraft } from '../../../../main/note-questions'
-import { cutWords } from '../../../../main/study-ai'
+import { cutWords } from '../../../../main/clip'
 import { num, plural } from '../../../../main/dates'
 
 /**

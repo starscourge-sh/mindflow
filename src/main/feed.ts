@@ -3,7 +3,7 @@ import { writeFile } from 'fs/promises'
 import { randomUUID } from 'crypto'
 
 import { LABEL, changed, database, rememberedNote } from './captures'
-import { cut } from './clip'
+import { clip, cut } from './clip'
 import { cardForQuiz, cardWords, comeBackDials, dueCards, feedTakesPages, feedTakesPrivate, gate, plain } from './haligtree'
 import { BACK_KINDS, SOMEDAY_DAYS, backAll, backOf, type BackKind } from './come-back'
 import { LEARN_TAG } from './name'
@@ -95,8 +95,6 @@ export type LikedPost = FeedPost & { likedOn: string; likes: number }
 export type LikedSide = { total: number; notes: number; weeks: { start: string; n: number }[]; tags: { tag: string; n: number }[]; sources: { name: string; n: number }[]; yearAgo: LikedPost[]; yearAgoExact: boolean }
 export type FeedSide = { quiet: { kind: 'source' | 'tag'; name: string; last: string }[]; week: { tag: string; n: number }[] }
 
-/** Cut at a word, with one ellipsis, and only when it runs long. */
-const cutAt = (text: string, size: number): string => (text.length > size ? `${text.slice(0, size).replace(/\s+\S*$/, '').replace(/[\s,;:·–-]+$/, '')}…` : text)
 /** A like's step, the same size as a fade's the other way, and how far likes can take it. */
 const MORE = 1.5
 const MOST = 4
@@ -333,7 +331,7 @@ export function registerFeed(): void {
     if (!card) return []
     const answer = typeof card.body === 'string' ? cardWords(card.body) : plain(card.body)
     return [{ ...blank, type: 'quiz', id: rest, kind: 'card', title: card.title, text: '', made: String(card.createdAt ?? ''),
-      quiz: { prompt: card.prompt ?? '', answer: cutAt(answer.replace(/(?<=^|\s)#\p{L}[\p{L}\p{N}_/-]*/gmu, '').replace(/[ \t]+$/gm, '').trim(), 600), intervals: card.intervals, graded: (graded.get(today, rest) as { grade: number; due: string } | undefined) ?? null } }]
+      quiz: { prompt: card.prompt ?? '', answer: clip(answer.replace(/(?<=^|\s)#\p{L}[\p{L}\p{N}_/-]*/gmu, '').replace(/[ \t]+$/gm, '').trim(), 600), intervals: card.intervals, graded: (graded.get(today, rest) as { grade: number; due: string } | undefined) ?? null } }]
   }
   let looks: Promise<unknown> = Promise.resolve()
   const look = async (): Promise<Feed> => {

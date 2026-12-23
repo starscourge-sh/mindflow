@@ -6,6 +6,7 @@ import { useSurface } from '@/lib/use-alive'
 import { cutFor } from '@/lib/picture-focus'
 import { useAvatar } from '@/lib/people'
 import { small as smallCopy } from '@/lib/small-picture'
+import { clip } from '../../../../main/clip'
 import { dayjs, dayKey, num, plural } from '../../../../main/dates'
 import { surname } from '../../../../main/cite-ids'
 import mill from '@/assets/drawings/bewick/mill-and-punt.webp'
@@ -37,7 +38,6 @@ const svgUrl = (svg: string): string => `url("data:image/svg+xml,${encodeURIComp
 const label = (size: string, extra: CSSProperties = {}): CSSProperties => ({ fontFamily: TYPE.label, fontSize: size, fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', lineHeight: 1.25, ...extra })
 const small: CSSProperties = { fontFamily: TYPE.serif, fontSize: '0.86em', lineHeight: 1.45, color: 'var(--wp-quiet)' }
 const display = (size: string): CSSProperties => ({ fontFamily: TYPE.display, fontSize: size, lineHeight: 1.04, fontWeight: 400, ...PRESS })
-const clip = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most).replace(/\s+\S*$/, '')}…`)
 
 /** A page made of one object and the words beside it (over it, where the page is tall). */
 function Page({ object, a, b, words, children }: { object: string; a?: string; b?: string; words: ReactNode; children: ReactNode }): React.JSX.Element {
