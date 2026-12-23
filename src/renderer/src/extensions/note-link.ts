@@ -988,7 +988,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
             // takes a tag that only holds them. A slip of the keys still finds it ("#recipies").
             .filter((one) => !one.make && (one.tag.startsWith(word) || word.length >= 4))
             .slice(0, 8)
-            .map(({ tag, count, color, island }) => ({ id: tag, label: `#${tag}`, hint: String(count), color, group: island }))
+            .map(({ tag, holds, color, island }) => ({ id: tag, label: `#${tag}`, hint: holds, color, group: island }))
         },
         command: ({ editor, range, props }) => {
           editor.chain().focus().insertContentAt(range, `#${props.id} `).run()

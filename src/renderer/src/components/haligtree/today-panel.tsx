@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useProjects } from '@/lib/projects'
-import { isKey, keySaid } from '@/lib/keys'
+import { isKey } from '@/lib/keys'
 import { TaskLink } from './task-site'
 import { Plus } from 'lucide-react'
 import { AnimatePresence, PresenceContext, motion } from 'motion/react'
@@ -14,10 +14,10 @@ import { BUCKETS, bucket, isNewTask, kidCounts, makeListTasks, makeTask, nestSub
 import { readLines, tasksOf } from '../../../../main/day-lines'
 import { Count, Empty, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
 import { Chips, Display, arrange, useView } from './display'
-import { PartOf, TaskPriority, TaskRename, TaskWhen, TouchedDot, landed, pressSaid, useTickOff, moveTo, openUnlessRenamed, taskFacets, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
+import { PartOf, TaskPriority, TaskRename, TaskWhen, TouchedDot, landed, pressSaid, useTickOff, moveTo, openUnlessRenamed, taskFacets, taskKeys, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, TaskSpent, useTaskTime, type TaskTime } from './task-time'
 import { frogOn } from '@/lib/day-plan'
-import { TaskInput, keptIn, setPriority, tickRing, tickSaid, useKept } from './task-input'
+import { TaskInput, keptIn, tickRing, tickSaid, useKept } from './task-input'
 import { RowMenu } from './row-menu'
 import { Tip } from '@/components/haligtree/ui'
 import { Rest } from './scenery'
@@ -173,12 +173,9 @@ export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; ope
       }
       const task = example ? undefined : due[cursor]
       if (!task) return
-      const days = { t: 0, m: 1, w: 7 }[keySaid(event)]
-      if (/^[0-4]$/.test(keySaid(event))) setPriority(task, Number(keySaid(event)))
       // ; a thought on the row, into the task's log; with the task open, its log takes the key.
-      else if (isKey(event, ';') && !open) (event.preventDefault(), chime('tap'), setGlossing(task.id))
-      else if (isKey(event, 'E')) press(task)
-      else if (days !== undefined) move(task, days)
+      if (isKey(event, ';') && !open) (event.preventDefault(), chime('tap'), setGlossing(task.id))
+      else taskKeys(event, task, press)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

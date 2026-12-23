@@ -1219,6 +1219,34 @@ try {
     check('a task ticked in Maybe: its row shuts once and never stands there again; ⌘Z opens it out from nothing, back in Maybe',
       whole > 20 && shuts.some((one) => one !== null && one < whole / 2) && !again.length && first < whole / 2 && opensOut.at(-1) > whole - 1 && await waits(),
       JSON.stringify({ whole, again: again.length, least: Math.min(...shuts.map((one) => one ?? 0)), first, last: opensOut.at(-1) }))
+    // Two tasks with a tag of their own put in Maybe and one done, then the tag opened to see what is left of it (the
+    // owner, 23 Dec: "how do i view tasks with this tag as well?"): its page said “Everything with #luthier is done”.
+    // “Show them” opens the two, ↓ and E tick one, and the head counts each part apart; Tasks' own “Tag” filter, which
+    // never offered a tag worn only in Maybe, leaves the one still waiting.
+    for (const words of ['Carve a new bridge #luthier', 'Bend the ribs #luthier', 'Buy hide glue #luthier']) await s.v('task:add', words, null)
+    await s.v('task:done', (await named('Buy hide glue #luthier')).id)
+    for (const words of ['Carve a new bridge #luthier', 'Bend the ribs #luthier']) await s.v('task:hold', (await named(words)).id, new Date().toISOString())
+    await s.send('tag', 'luthier'); await h.locator('[data-tag-page]:visible').first().waitFor({ timeout: 8000 }).catch(() => null); await h.waitForTimeout(900)
+    const tagPage = () => h.evaluate(() => { const page = [...document.querySelectorAll('[data-tag-page]')].find((one) => one.checkVisibility()); const said = (at) => page?.querySelector(at)?.innerText.replace(/\s+/g, ' ').trim() ?? ''; return { head: said('[data-tag-held]').replace(/ ?· ?/g, ' · '), nothing: said('[data-tag-nothing] p'), done: /is done/.test(page?.innerText ?? 'is done'), rows: [...(page?.querySelectorAll('[data-tag-maybe] [data-task-row]') ?? [])].length } })
+    const shut = await tagPage()
+    await h.locator('[data-show-maybe]:visible').click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(900)
+    const opened = await tagPage()
+    await h.keyboard.press('ArrowDown'); await h.waitForTimeout(300); await h.keyboard.press('e'); await h.waitForTimeout(1800)
+    const ticked = await tagPage()
+    check('a tag worn only by tasks in Maybe: its page counts them apart, says they wait and never “done”, “Show them” opens both, and ↓ then E ticks one',
+      shut.head === '2 tasks in Maybe · 1 done' && shut.nothing === 'Nothing to do now, 2 wait in Maybe' && !shut.done && shut.rows === 0 && opened.rows === 2 && ticked.head === '1 task in Maybe · 2 done' && ticked.rows === 1,
+      JSON.stringify({ shut, opened, ticked }))
+    await s.go('alltasks')
+    // Picked in “Tag”, and pressed again to take it off: the rest of the walk's tasks come back.
+    const byTag = async () => {
+      await h.locator('[data-display]:visible').first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(600)
+      await h.locator('[data-panel-row]:visible', { hasText: /^Tag/ }).locator('button').first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(400)
+      await h.getByRole('menuitemcheckbox', { name: '#luthier' }).first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(500)
+      await h.keyboard.press('Escape'); await h.waitForTimeout(300); await h.keyboard.press('Escape'); await h.waitForTimeout(700)
+      return await h.evaluate(() => ({ rows: [...document.querySelectorAll('[data-task-row]')].filter((one) => one.checkVisibility()).length, maybe: document.querySelector('[data-on-hold]')?.innerText.match(/Maybe\s*(\d+)/)?.[1] ?? null, done: document.querySelector('[data-done-fold]')?.innerText.match(/Done\s*(\d+)/)?.[1] ?? null }))
+    }
+    const tagged = await byTag(), back = await byTag()
+    check('Tasks filtered by a tag worn only in Maybe: the filter offers it, and only “Maybe 1” and the “Done 2” that wear it are left', tagged.rows === 0 && tagged.maybe === '1' && tagged.done === '2' && back.rows > 0 && +back.done > 2, JSON.stringify({ tagged, back }))
     const { id: trip } = await s.v('task:add', 'Pack for Lisbon !1', null, true)
     const [, later] = [await s.v('task:light', trip, 'Find the passport'), await s.v('task:light', trip, 'Learn some Portuguese')]
     await s.v('task:hold', later, new Date().toISOString())

@@ -19,7 +19,7 @@ import { withoutTags } from '../../../../main/tag-words'
 import { sources } from '@/lib/sources'
 import { avatarOf } from '@/lib/people'
 import { hideForMenus, menuShowing } from '@/lib/menu-showing'
-import { plural } from '../../../../main/dates'
+import { num, plural } from '../../../../main/dates'
 import { GoalFacts } from './goals-view'
 
 /** The first picture in a stored body, for its card: an image node, or Markdown's ![](src). */
@@ -228,10 +228,13 @@ export function NotePreview(): React.JSX.Element | null {
             const one = all.find((tag) => tag.tag.toLowerCase() === id.toLowerCase())
             const count = one?.count ?? 0
             const later = one?.later ?? 0
+            const maybe = one?.maybe ?? 0
             const notes = (n: number): string => `${plural(n, 'note')}`
             return {
               title: `#${id}`, body: '', private: false, picture: null,
-              tally: count || !later ? `${notes(count)}${later ? `, and ${later} done` : ''}` : `${notes(later)}, all done`,
+              // Tasks waiting in Maybe said apart, as its page says them: with nothing else live they read "all done".
+              tally: maybe ? [count && notes(count), `${count ? num(maybe) : plural(maybe, 'task')} in Maybe`, later && `${num(later)} done`].filter(Boolean).join(', ')
+                : count || !later ? `${notes(count)}${later ? `, and ${later} done` : ''}` : `${notes(later)}, all done`,
               latest: read.slice(0, 3).map((note) => withoutTags(note.title || note.label || '').replace(/\s+/g, ' ').trim() || 'New note')
             }
           })

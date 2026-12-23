@@ -13,7 +13,7 @@ import { atomically, changed, database, setting } from './captures'
  * written to project_move so "Put them back" (`unmoveProjects`) returns each task to its folder exactly.
  */
 
-import { freeWith, holdArchived } from './held'
+import { ARCHIVED, freeWith, holdArchived } from './held'
 import { LIGHT } from './light-subtask'
 import { projectBack } from './start-fresh'
 import { orderNumbers } from './task-order'
@@ -102,11 +102,14 @@ export const bareTag = (tag: string): string => tag.trim().replace(/^#+/, '').to
 /** The SQL that finds a task's title carrying #tag (or a tag under it, #tag/sleep), the tag a word of its own. */
 const TAGGED = "(lower(' ' || title || ' ') like '% #' || ? || ' %' or lower(' ' || title || ' ') like '% #' || ? || '/%')"
 
-/** Open tasks that carry `tag`, outside `project`: what "Gather them" would move. */
+/**
+ * Open tasks that carry `tag`, outside `project`: what "Gather them" would move. Those in Maybe too, which stay in Maybe
+ * where they go: left out, they were never said to be elsewhere (23 Dec). Not one put away with an archived project.
+ */
 export function taggedOutside(project: string, tag: string): string[] {
   const bare = bareTag(tag)
   if (!bare) return []
-  return (database().prepare(`select id from tasks where status = 'open' and held_at is null and coalesce(project_id, '') != ? and ${TAGGED}`).all(project, bare, bare) as { id: string }[]).map((one) => one.id)
+  return (database().prepare(`select id from tasks where status = 'open' and coalesce(project_id, '') != ? and coalesce(project_id, '') not in (${ARCHIVED}) and ${TAGGED}`).all(project, bare, bare) as { id: string }[]).map((one) => one.id)
 }
 
 /**
@@ -319,7 +322,8 @@ export function registerProjects(): void {
     if (!bare) return []
     const was = atomically(() => {
       db.prepare(`update note_groups set gathers = ?, gathers_at = ? where id = ? and list = '${LIST}'`).run(bare, now(), id)
-      const loose = (db.prepare(`select id from tasks where status = 'open' and held_at is null and project_id is null and ${TAGGED}`).all(bare, bare) as { id: string }[]).map((one) => one.id)
+      // Maybe's too, as `gatherTagged` takes them at the next save: left out here, they moved later with nothing said and no Undo.
+      const loose = (db.prepare(`select id from tasks where status = 'open' and project_id is null and ${TAGGED}`).all(bare, bare) as { id: string }[]).map((one) => one.id)
       return putTasks(loose, id)
     })
     changed()

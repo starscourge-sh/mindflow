@@ -8,7 +8,7 @@ import type { JSONContent } from '@tiptap/core'
 import { AlignJustify, ChevronDown } from 'lucide-react'
 
 import { KINDS, kindOf, signOf } from '../capture-kinds/capture-kind-picker'
-import { useLive, haligtree, type Pin as Pinned, type TagRead, type Task } from '@/lib/haligtree'
+import { unloaded, useLive, haligtree, type Pin as Pinned, type TagRead, type Task } from '@/lib/haligtree'
 import { openApart } from '@/lib/apart'
 import { statusSaid } from '@/lib/capture-links'
 import { rowBody } from '@/lib/row-body'
@@ -18,8 +18,12 @@ import { chime } from '@/lib/sound'
 import { Decoded, Empty, pin, refuse, renameHere, sayNow, toast, useListKeys, whyFailed } from './ui'
 import { Button } from '@/components/ui/button'
 import { RowMenu, RowMenuButton, copy, type MenuItem, type RowItem } from './row-menu'
-import { taskMenu, useTaskNow } from './tasks-view'
-import { DOT_IN_LINE, SessionDot, TaskSpentWords, useTaskTime } from './task-time'
+import { MaybeHeading, bringAllBack, taskMenu, useTaskNow } from './tasks-view'
+import { TaskTree, useTaskRows } from './task-tree'
+import { SectionHead } from './kept-groups'
+import { doneTasks } from './everything'
+import { runAt, type Run } from '@/lib/picked-run'
+import { useTaskTime } from './task-time'
 import { addToQuestion } from './questions-view'
 import { ViewSwitch, pictureIn } from './collection-header'
 import { PictureTiles } from './picture-tiles'
@@ -33,24 +37,18 @@ import { gatherTag } from '@/lib/folders'
 import { Display, FilterChips, arrange, useView, type Facet } from './display'
 import { ListSearch } from './note-list'
 import { motion } from 'motion/react'
-import { ago, dayKey, dayMonth, dayName, dayjs, noon, num, plural } from '../../../../main/dates'
+import { ago, dayKey, dayName, dayjs, noon, num, plural } from '../../../../main/dates'
 import { canSplit, useHere } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
 import { queueItems } from '@/lib/reading-queue'
-import { usePickMixed } from './pick-mixed'
+import { usePickMixed, type Pickable } from './pick-mixed'
 import { PICKED } from './row-shape'
-import { itemName } from '@/lib/tasks'
+import { itemName, useEvery, type TreeRow } from '@/lib/tasks'
 import { Gem, List, ListTodo, Orbit } from '@/components/ui/icons'
 import { useFullMenu } from './side-menu'
 
 const ICON = { nugget: Gem, question: Orbit, task: ListTodo }
 const NAME: Record<string, string> = { capture: 'Capture', nugget: 'Gem', question: 'Question', task: 'Task' }
-
-/** What a tag holds, named once: notes, tasks, or items for both. */
-const heldSaid = (list: { type: string }[]): [string, string] => {
-  const tasks = list.filter((one) => one.type === 'task').length
-  return tasks === 0 ? ['note', 'notes'] : tasks === list.length ? ['task', 'tasks'] : ['item', 'items']
-}
 
 /** A tag's colour as CSS: its own, or one picked from its name so it is always the same. */
 export const tagColour = (tag: string, color: string | null | undefined): string => tagTint(tag, color)
@@ -230,11 +228,15 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
 }): React.JSX.Element {
   // Shown at once from what was read before (a tag gone back to, or pointed
   // at in the sidebar), then read again; never another tag's notes.
-  const { value: items, failed, again } = useLiveFor(tag, () => readTag(tag), () => kept.get(tag) ?? null)
+  const { value: read, failed, again } = useLiveFor(tag, () => readTag(tag), () => kept.get(tag) ?? null)
   const tags = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>)
   const pins = useLive(haligtree.pins, [] as Pinned[])
-  // A task tagged here gets the menu it has on Today: a focus session, done, when.
-  const tasks = useLive(haligtree.tasks, [] as Task[])
+  // Its tasks as Tasks has them, those in Maybe and those put off with them: a tag leaves none of its own out.
+  const listed = useLive(haligtree.tasksWithHidden, [] as Task[])
+  const every = useEvery(listed)
+  const taskOf = useMemo(() => new Map(every.map((task) => [task.id, task])), [every])
+  // One ticked is done from the moment the task list says so: this page's own read may come back a moment after it.
+  const items = useMemo(() => read && read.map((item) => (item.type === 'task' && !item.later && taskOf.get(item.id)?.status === 'done' ? { ...item, later: true, maybe: false } : item)), [read, taskOf])
   // Each note's full right-click menu, as its own page has it.
   const fullMenu = useFullMenu()
   const taskNow = useTaskNow()
@@ -247,6 +249,8 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   // A task done, a to-do dealt with and a note made into a task wait under a
   // click, as Everything keeps them; what is counted is what shows at first.
   const [laterShown, setLaterShown] = useState(false)
+  // Its tasks in Maybe wait folded at the foot, as on Tasks.
+  const [maybeOpen, setMaybeOpen] = useState(false)
   // A few notes come with the tag's name, the rest of the first screenful a
   // frame later, so a switch shows the new tag at once instead of after
   // every note on its first screen has been laid out.
@@ -273,7 +277,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   // The tags most often written beside this one, counted once per load.
   const facts = useMemo(() => {
     const together = new Map<string, number>()
-    for (const item of items ?? []) if (!item.later) for (const other of item.tags) together.set(other, (together.get(other) ?? 0) + 1)
+    for (const item of items ?? []) if (!item.later && !item.maybe) for (const other of item.tags) together.set(other, (together.get(other) ?? 0) + 1)
     // The pictures found in its notes, one per picture, each with the note it was found in: shown as a row under the head.
     const seen = new Set<string>()
     const pictures: { id: string; src: string; title: string }[] = []
@@ -284,59 +288,88 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
     return { often: [...together].sort((a, b) => b[1] - a[1]).slice(0, 8), pictures }
   }, [items])
   // The words of each, for the filter, only once something is looked for.
-  const texts = useMemo(() => (query.trim() && items ? new Map(items.map((item) => [item.id, `${item.title} ${item.label} ${textIn(item.body)}`.toLowerCase()])) : null), [items, query.trim() !== ''])
+  // A task's subtasks are looked through with it, as they stand under it.
+  const texts = useMemo(() => {
+    if (!query.trim() || !items) return null
+    const under = new Map<string, string>()
+    for (const task of every) if (task.stepOf) under.set(task.stepOf, `${under.get(task.stepOf) ?? ''} ${task.title}`)
+    return new Map(items.map((item) => [item.id, `${item.title} ${item.label} ${textIn(item.body)} ${under.get(item.id) ?? ''}`.toLowerCase()]))
+  }, [items, every, query.trim() !== ''])
   const tagMeta = useLive(haligtree.tagMeta, [] as Awaited<ReturnType<typeof haligtree.tagMeta>>)
   // By kind, as every list is filtered, and by what it is: a capture, an idea, an article.
-  const counted = (items ?? []).filter((item) => !item.later)
-  const later = (items?.length ?? 0) - counted.length
-  const all = laterShown ? items ?? [] : counted
-  const unit = heldSaid(counted.length ? counted : items ?? [])
+  // Counted apart, as its reader does (src/main/book-tags.ts): what is live, what waits in Maybe, what is done.
+  const later = (items ?? []).filter((item) => item.later).length
+  const waiting = (items ?? []).filter((item) => item.maybe).length
+  const live = (items ?? []).filter((item) => !item.later && !item.maybe)
+  const liveTasks = live.filter((item) => item.type === 'task').length
+  const all = laterShown ? items ?? [] : (items ?? []).filter((item) => !item.later)
   const facets: Facet<TagRead>[] = [
     { key: 'kind', label: 'Kind', options: KINDS.filter((type) => all.some((one) => one.kind === type.id)).map(({ id, label, icon, tint }) => ({ id, label, icon, tint })), test: (one, kind) => one.kind === kind },
     { key: 'type', label: 'Is', options: Object.entries(NAME).filter(([id]) => all.some((one) => one.type === id)).map(([id, label]) => ({ id, label })), test: (one, type) => one.type === type }
   ]
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const [[, sorted]] = arrange(all, display, facets, {
-    newest: (a, b) => b.at.localeCompare(a.at),
-    oldest: (a, b) => a.at.localeCompare(b.at),
-    changed: (a, b) => (b.changed ?? b.at).localeCompare(a.changed ?? a.at),
-    name: (a, b) => (a.title || a.label).localeCompare(b.title || b.label)
-  })
-  const shown = words.length && texts ? sorted.filter((item) => words.every((word) => texts.get(item.id)?.includes(word))) : sorted
-  const narrowed = shown.length !== all.length
+  // Kept between draws: moving the keyboard's row over hundreds asks for none of it again.
+  const found = useMemo(() => {
+    const [[, sorted]] = arrange(all, display, facets, {
+      newest: (a, b) => b.at.localeCompare(a.at),
+      oldest: (a, b) => a.at.localeCompare(b.at),
+      changed: (a, b) => (b.changed ?? b.at).localeCompare(a.changed ?? a.at),
+      name: (a, b) => (a.title || a.label).localeCompare(b.title || b.label)
+    })
+    return words.length && texts ? sorted.filter((item) => words.every((word) => texts.get(item.id)?.includes(word))) : sorted
+  }, [items, laterShown, display, texts, query]) // eslint-disable-line react-hooks/exhaustive-deps
+  const narrowed = found.length !== all.length
+  // Its notes, then its tasks drawn as Tasks draws them, then those in Maybe, folded. Notes first, as everywhere.
+  const shown = found.filter((item) => item.type !== 'task')
+  const [doing, maybes] = useMemo(() => [false, true].map((maybe) => found.flatMap((item) => (item.type === 'task' && item.maybe === maybe && taskOf.get(item.id)) || [])), [found, taskOf])
+  const taskRows = useTaskRows(doing, listed)
+  const maybeRows = useTaskRows(maybes, listed)
+  const own = (rows: TreeRow[]): Pickable[] => rows.flatMap(({ lent, task }) => (lent ? [] : [{ type: 'task', id: task.id, title: task.title, status: task.status, private: task.private }]))
+  const taskPicks = own(taskRows)
+  const maybePicks = maybeOpen ? own(maybeRows) : []
   // Split, only the pane in front answers keys.
   const here = useHere()
-  // ⇧-click, x and ⌘A pick several of what is shown, to make tasks of or queue together.
-  const several = usePickMixed(shown, { here })
   // One row's kind, and what a run of them is headed: “Notes 9”, as every other page heads them.
   const kindName = (item: TagRead): string => item.type === 'task' || (item.type === 'capture' && item.kind === 'todo') ? 'Task'
     : item.type === 'capture' ? kindOf(item.kind).label : NAME[item.type] ?? 'Gem'
-  const kindsName = (item: TagRead): string => (item.type === 'capture' && item.kind !== 'todo' ? kindOf(item.kind).many : `${kindName(item)}s`)
+  // A note still to be made a task of is no row of Tasks: headed apart from the tag's tasks.
+  const kindsName = (item: TagRead): string => (item.type === 'capture' ? (item.kind === 'todo' ? 'To-dos' : kindOf(item.kind).many) : `${kindName(item)}s`)
   // The list by kind (Display's "Group"), only where kinds are mixed: one kind alone is one run, in the order picked.
+  const hasTasks = taskRows.length > 0 || maybes.length > 0
   const oneKind = new Set(shown.map(kindName)).size <= 1
   const grouped: [string, TagRead[]][] = (() => {
-    if (display.group !== 'kind' || oneKind) return [['', shown]]
+    if (display.group !== 'kind' || (oneKind && !hasTasks)) return [['', shown]]
     const groups = new Map<string, TagRead[]>()
     for (const item of shown) (groups.get(kindsName(item)) ?? groups.set(kindsName(item), []).get(kindsName(item))!).push(item)
     return [...groups]
   })()
   // The rows in the order the list draws them, for the keys: ↑ ↓ (and j k) move, ↵ opens, ⇧↑ ⇧↓ pick a run.
-  const ordered = view === 'list' ? grouped.flatMap(([, list]) => list) : []
-  const byId = (id: string): TagRead | undefined => ordered.find((one) => one.id === id)
+  const notesDrawn = grouped.flatMap(([, list]) => list)
+  const drawn: Pickable[] = [...notesDrawn, ...taskPicks, ...maybePicks]
+  const ordered = view === 'list' ? drawn : []
+  const byId = (id: string): TagRead | undefined => shown.find((one) => one.id === id)
+  // ⇧-click, x and ⌘A pick several of what is drawn, to make tasks of or queue together; tasks alone get a task's own menu.
+  const at = useRef<Pickable | undefined>(undefined)
+  const several = usePickMixed(drawn, { here, current: () => at.current, tasksMenu: (ids, after) => {
+    const lot = ids.flatMap((id) => taskOf.get(id) ?? [])
+    return taskMenu(lot, { after, complete: () => void doneTasks(lot.filter((task) => task.status === 'open')).then(after) })
+  } })
   const [cursor, setCursor] = useListKeys(ordered.length, {
     onOpen: (index) => ordered[index] && onOpen(ordered[index].type, ordered[index].id),
     onExtend: (from, to) => ordered[to] && several.extend(ordered[from], ordered[to])
   })
+  at.current = ordered[cursor]
+  const taskAt = at.current?.type === 'task' ? at.current.id : undefined
   // NoteList picks by id: each row stands for itself in the page's one picking (⌘ and ⇧-click, as Finder).
   const picking: Picking = {
     click: (event, id) => { const one = byId(id); return !!one && several.click(event, one) },
     extend: (from, to) => { const a = from ? byId(from) : undefined; const b = byId(to); if (b) several.extend(a, b) },
     toggle: (id) => { const one = byId(id); if (one) several.toggle(one) }
   }
-  const chosenIds = ordered.filter((one) => several.picked(one)).map((one) => one.id)
+  const chosenIds = shown.filter((one) => several.picked(one)).map((one) => one.id)
 
   // Its page waits for its notes (lib/reads-in.tsx), and the list of tags beside it with it: one step, not the list and then the tag.
-  useReading(!items && !failed)
+  useReading((!items || unloaded(listed)) && !failed)
   if (!items && failed)
     return <Empty title={`#${tag} could not be read`} action={<Button size="sm" data-read-again onClick={() => (chime('tap'), again())}>Try again</Button>}>{failed.charAt(0).toUpperCase() + failed.slice(1)}.</Empty>
   if (!items) return <Waiting tag={tag} color={color ?? null} />
@@ -350,8 +383,6 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   const open = (item: TagRead, event?: React.MouseEvent | React.KeyboardEvent): void => (event?.metaKey && !canSplit() ? openApart(item.type, item.id) : onOpen(item.type, item.id))
   // A note's right-click menu is the full one it has on its own page.
   const rowMenu = (item: TagRead): RowItem[] => {
-    const task = item.type === 'task' ? tasks.find((one) => one.id === item.id) : null
-    if (task) return taskMenu(task, { open: () => open(item), now: taskNow })
     return fullMenu(item.type, item.id, () => open(item)) ?? noteMenu(item)
   }
   const noteMenu = (item: TagRead): MenuItem[] => [
@@ -370,15 +401,10 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   // are mixed and grouped by none, its state, and the tags the others do not all carry. Its menu is built when opened.
   const entryOf = (item: TagRead): NoteEntry => {
     const kind = item.type === 'capture' ? kindOf(item.kind) : undefined
-    const task = item.type === 'task' ? tasks.find((one) => one.id === item.id) : undefined
-    const status = item.type === 'capture' && item.status !== 'open' ? statusSaid(item.status, item.keptIn) : item.type === 'task' && item.status === 'done' ? 'Done' : ''
+    const status = item.type === 'capture' && item.status !== 'open' ? statusSaid(item.status, item.keptIn) : ''
     // Tagged on a block of a longer note: that block, as the line under its name.
     const block = taggedBlocks(item.body, tag)?.lines[0]
     const sub = [block ? quoted(block, 90) : '', differs.kind && display.group !== 'kind' ? kindName(item) : '', status].filter(Boolean).join(' · ')
-    // A task says the day it is for, as on Today; everything else when it was written. A task in a focus session wears the
-    // session's dot at the head of its small line, with the day after it.
-    const day = item.type === 'task' ? (task?.dueAt ? dayMonth(task.dueAt) : undefined) : age(item.at)
-    const dotHere = item.type === 'task' && taskTime.running?.taskId === item.id
     return {
       id: item.id,
       type: item.type,
@@ -386,21 +412,34 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
       tags: item.tags.filter((one) => !shared.includes(one)),
       icon: ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind, item.id),
       tint: kind?.tint,
-      age: dotHere ? undefined : day,
-      // A task's time, last in its small line. In a focus session the dot leads that line, then the day, under the start of
-      // its name, as on Today's Matrix card and quick capture's rows with no number column: a row here has a picture tile,
-      // no tick and no margin, and the row's own marks stand at its far end, 700 px from the name on a wide page (13 Nov).
-      sub: dotHere || (item.type === 'task' && taskTime.of(item.id)) ? <>
-        {dotHere && <SessionDot id={item.id} time={taskTime} className={`${DOT_IN_LINE} mr-1.5`} />}
-        {dotHere && day}
-        {dotHere && day && sub ? ' · ' : ''}
-        {sub}
-        {taskTime.of(item.id) && <TaskSpentWords task={{ id: item.id, estimate: task?.estimate ?? null, status: task?.status ?? (item.status === 'done' ? 'done' : 'open') }} time={taskTime} lead={sub || (dotHere && day) ? ' · ' : ''} />}
-      </> : sub || undefined,
+      age: age(item.at),
+      sub: sub || undefined,
       private: item.private,
       done: item.later,
       menu: () => several.menu(item) ?? [...rowMenu(item), ...several.rowItems(item)]
     }
+  }
+  // The head's parts, in order: a part with none is left out where another stands.
+  const link = 'cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-4 transition-colors hover:decoration-foreground/60'
+  const strong = (said: string): React.JSX.Element => <span className="font-semibold text-foreground">{said}</span>
+  const heldParts = [
+    live.length > liveTasks && { key: 'notes', said: strong(plural(live.length - liveTasks, 'note')) },
+    liveTasks > 0 && { key: 'tasks', said: strong(plural(liveTasks, 'task')) },
+    waiting > 0 && { key: 'maybe', said: <button type="button" data-tag-waiting aria-expanded={maybeOpen} onClick={() => (chime(maybeOpen ? 'off' : 'tap'), setMaybeOpen(!maybeOpen))} className={link}>{liveTasks ? num(waiting) : plural(waiting, 'task')} in Maybe</button> },
+    later > 0 && { key: 'done', said: <button type="button" data-later onClick={() => (chime(laterShown ? 'fold' : 'open'), setLaterShown(!laterShown))} className={link}>{laterShown ? `hide the ${num(later)} done` : `${num(later)} done`}</button> }
+  ].filter((part) => !!part)
+  // Under the notes: at once in the list, once every note is drawn in the stream.
+  const whole = view === 'list' || count >= shown.length
+  const asPick = (task: Task): Pickable => ({ type: 'task', id: task.id, title: task.title })
+  // Those picked that wait in Maybe come back together, as on Tasks.
+  const back = maybes.filter((task) => several.picked(asPick(task)))
+  const pickBar = several.barWith(back.length > 0 && <Button variant="secondary" size="sm" data-bring-back-picked onClick={() => void bringAllBack(back)}>{back.length === 1 ? 'Bring it back' : `Bring back ${num(back.length)}`}</Button>)
+  const tree = {
+    every: listed, time: taskTime, onOpen, said: [tag],
+    menu: (task: Task): RowItem[] => several.menu(asPick(task)) ?? [...taskMenu(task, { open: () => onOpen('task', task.id), now: taskNow }), ...several.rowItems(asPick(task))],
+    click: (event: React.MouseEvent, task: Task): boolean => several.click(event, asPick(task)),
+    picked: (task: Task): boolean => several.picked(asPick(task)),
+    run: (task: Task): Run | undefined => runAt(drawn, drawn.findIndex((one) => one.id === task.id), several.picked)
   }
   // Under the day each was written, or changed; in A to Z, one run without days.
   const days: [string, TagRead[]][] = []
@@ -417,10 +456,8 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
       <TagBand>
       <TagHead tag={tag} color={color ?? null}
         meta={<>
-          <span data-tag-held className="font-semibold text-foreground">{`${plural(counted.length, unit[0], unit[1])} with #${tag}`}</span>
-          {later > 0 && <><Dot /><button type="button" data-later onClick={() => (chime(laterShown ? 'fold' : 'open'), setLaterShown(!laterShown))} className="cursor-pointer whitespace-nowrap text-foreground underline decoration-foreground/25 underline-offset-4 transition-colors hover:decoration-foreground/60">
-            {laterShown ? `hide the ${num(later)} done` : `and ${num(later)} done`}
-          </button></>}
+          {/* What it holds, each part said only where there is some: notes, tasks to do, those in Maybe, those done. */}
+          <span data-tag-held className="flex flex-wrap items-center">{heldParts.map((part, n) => <span key={part.key} className="whitespace-nowrap">{n > 0 && <Dot />}{part.said}</span>)}</span>
           <Dot /><span className="whitespace-nowrap">last added {ago(last)}</span>
           <Dot /><span className="whitespace-nowrap">first in {dayjs(first).format('MMMM YYYY')}</span>
         </>}
@@ -436,7 +473,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
             at 520 wide the chips were cut to a sliver). */}
         <FilterChips view={display} onChange={setDisplay} facets={facets} className="min-w-[min(100%,14rem)] flex-1" />
         {/* How many a filter leaves, in the toolbar's own line: a line of its own pushed every row down as you typed. */}
-        {narrowed && shown.length > 0 && <span data-tag-narrowed className="text-control whitespace-nowrap text-muted-foreground tabular-nums">{`${num(shown.length)} of ${num(all.length)} shown`}</span>}
+        {narrowed && found.length > 0 && <span data-tag-narrowed className="text-control whitespace-nowrap text-muted-foreground tabular-nums">{`${num(found.length)} of ${num(all.length)} shown`}</span>}
         {/* On a narrow window the field gives way first, so the order and List or Stream stay on the line. */}
         <span className="ml-auto flex min-w-0 items-center gap-1 [&>label]:w-44 [&>label]:min-w-24 [&>label]:shrink">
           {items.length > 1 && <ListSearch value={query} onChange={setQuery} onDone={() => undefined} placeholder={[...tag].length > FILTER_ROOM ? 'Filter this tag' : `Filter #${tag}`} />}
@@ -454,24 +491,25 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
       </div>
       </TagBand>
       {/* Narrowed, only the pictures of what is still listed under them. */}
-      <PictureTiles pictures={(narrowed ? facts.pictures.filter((one) => shown.some((item) => item.id === one.id)) : facts.pictures).map((one) => ({ key: one.id, src: one.src, caption: one.title }))} onOpen={(key) => byId(key) && open(byId(key)!)} />
+      <PictureTiles pictures={(narrowed ? facts.pictures.filter((one) => found.some((item) => item.id === one.id)) : facts.pictures).map((one) => ({ key: one.id, src: one.src, caption: one.title }))} onOpen={(key) => { const one = found.find((item) => item.id === key); if (one) open(one) }} />
       {/* What is picked, and what can be done with it all: held at the top while you scroll, opaque. */}
-      {several.bar && (
+      {pickBar && (
         <div data-pick-bar className="sticky top-(--tag-band) z-10 mt-1 w-full border-y bg-background">
-          <div className="list-words flex min-h-11 items-center py-1.5">{several.bar}</div>
+          <div className="list-words flex min-h-11 items-center py-1.5">{pickBar}</div>
         </div>
       )}
       {!all.length ? (
+        // Said only when nothing with it is open anywhere, Maybe included (the owner, 23 Dec).
         <Empty title={`Everything with #${tag} is done`} action={<button type="button" data-later onClick={() => (chime('open'), setLaterShown(true))} className="cursor-pointer text-control font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">Show {later === 1 ? 'it' : `the ${num(later)}`}</button>}>
           Nothing with it is waiting on you.
         </Empty>
-      ) : !shown.length ? (
+      ) : !found.length ? (
         <Empty found title="Nothing matches" action={<button type="button" onClick={() => (chime('undo'), setQuery(''), setDisplay({ ...display, filter: {} }))} className="cursor-pointer text-control font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">Clear the filter</button>}>
-          {`No note with #${tag} is of that kind${words.length ? ' or has those words' : ''}.`}
+          {`Nothing with #${tag} is of that kind${words.length ? ' or has those words' : ''}.`}
         </Empty>
-      ) : view === 'list' ? (
+      ) : !shown.length ? null : view === 'list' ? (
         <div data-tag-list>
-          <NoteList groups={groupsShown} density="list" table="nuggets" cursor={cursor} onCursor={setCursor} chosen={chosenIds}
+          <NoteList groups={groupsShown} density="list" table="nuggets" cursor={cursor < shown.length ? cursor : -1} onCursor={setCursor} chosen={chosenIds}
             picking={picking} onPick={(id) => byId(id) && open(byId(id)!)} className="list-edge my-2" />
         </div>
       ) : (
@@ -488,10 +526,31 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
           <div ref={end} className="h-px" />
         </div>
       )}
-      {facts.often.length > 0 && (view === 'list' || count >= shown.length) && (
+      {/* Its tasks, in Tasks' own rows and tree, under its notes; those in Maybe folded under them, as on Tasks (the owner,
+          23 Dec: "how do i view tasks with this tag as well?"). */}
+      {whole && taskRows.length > 0 && (
+        <section data-tag-tasks>
+          {shown.length > 0 && <div className="list-edge"><SectionHead head={['Tasks', doing.length]} first={false} /></div>}
+          <TaskTree page rows={taskRows} cursor={taskAt} keepsDone={laterShown} {...tree} />
+        </section>
+      )}
+      {whole && maybes.length > 0 && (
+        <section data-tag-maybe>
+          {/* Nothing else to do here: said, with the way to what waits, never "done" over it. */}
+          {!live.length && !narrowed && !laterShown && (
+            <div data-tag-nothing className="list-words flex flex-wrap items-center gap-x-4 gap-y-2 pt-6">
+              <p className="text-body text-foreground">Nothing to do now, <span className="font-medium">{maybes.length === 1 ? '1 waits' : `${num(maybes.length)} wait`} in Maybe</span></p>
+              <Button size="sm" variant="secondary" data-show-maybe onClick={() => (chime(maybeOpen ? 'off' : 'tap'), setMaybeOpen(!maybeOpen))}>{maybeOpen ? 'Hide' : 'Show'} {maybes.length === 1 ? 'it' : 'them'}</Button>
+            </div>
+          )}
+          <div className="list-edge"><MaybeHeading held={maybes} count={num(maybes.length)} open={maybeOpen} hint="Left out of the count" onTurn={() => setMaybeOpen(!maybeOpen)} /></div>
+          {maybeOpen && <TaskTree page rows={maybeRows} cursor={taskAt} arrives {...tree} />}
+        </section>
+      )}
+      {facts.often.length > 0 && whole && (
         <section data-often className="list-words mt-10">
           <h2 className="font-heading text-lead font-semibold text-foreground">Often with #{tag}</h2>
-          <p className="mt-0.5 mb-3 text-control text-muted-foreground">Other tags on these notes, and how many notes carry both.</p>
+          <p className="mt-0.5 mb-3 text-control text-muted-foreground">Other tags written beside it, and how many notes and tasks carry both.</p>
           <div className="flex flex-wrap gap-2">
             {facts.often.map(([other, both]) => (
               <button
@@ -499,7 +558,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
                 type="button"
                 data-often-tag={other}
                 // The whole name and what the number counts, for a name cut short and for a screen reader.
-                title={`#${other}: ${plural(both, 'note carries', 'notes carry')} both`}
+                title={`#${other}: ${num(both)} ${both === 1 ? 'carries' : 'carry'} both`}
                 onClick={() => (chime('open'), onTag(other))}
                 onPointerEnter={() => prefetchTag(other)}
                 className="flex h-8 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-full border border-foreground/15 px-3 text-control text-foreground transition-[background-color,scale] duration-150 ease-in-out hover:bg-foreground/[0.06] active:scale-[0.97]"

@@ -2,7 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { LIGHT } from './light-subtask.ts'
 
-const ARCHIVED = "select id from note_groups where list = 'projects' and archived_at is not null"
+/** The archived projects. */
+export const ARCHIVED = "select id from note_groups where list = 'projects' and archived_at is not null"
 
 /**
  * An archived project's open tasks go out of sight with it, on hold from the moment it was archived. Left as they were,
