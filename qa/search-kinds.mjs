@@ -132,7 +132,7 @@ try {
     // The preview calls it what its group does: a passage stood under “Passages” and was “Note” beside it (22 Dec).
     if (what === 'passage') {
       await row.first().hover(); await h.waitForTimeout(700)
-      const called = await h.evaluate(() => [...document.querySelectorAll('div[aria-label="Search"] p')].map((one) => one.textContent.trim()).find((one) => / · now$/.test(one)) ?? '')
+      const called = await h.evaluate(() => [...document.querySelectorAll('div[aria-label="Search"] p')].map((one) => one.textContent.trim()).find((one) => / · (now|\d+m)$/.test(one)) ?? '')
       check("⌘K's preview calls a passage a passage, as its group does", /^Passage\b/.test(called), called)
     }
     if (preview) {
