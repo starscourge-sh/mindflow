@@ -144,13 +144,24 @@ export function TimerShell(props: ShellProps): React.JSX.Element {
   return <Shell {...props} />
 }
 
+/** The Mac's notch is black in every theme, so what stands in it wears the night's colours. */
+const useLook = (where: string): string => {
+  const surface = useSurface()
+  return where === 'notch' ? 'dark' : surface
+}
+
 /** What every shell's own element carries. */
-const useShared = ({ tone, open, onMenu, onOver, onFile, marks }: ShellProps, lift?: (() => void) | null): Record<string, unknown> => ({
-  'data-look': useSurface(), 'data-tone': tone, 'data-open': open ? '' : undefined, 'data-flat': wornStyle() === 'paper' ? '' : undefined,
+const useShared = ({ place, tone, open, onMenu, onOver, onFile, marks }: ShellProps, lift?: (() => void) | null): Record<string, unknown> => ({
+  'data-look': useLook(place.where), 'data-tone': tone, 'data-open': open ? '' : undefined, 'data-flat': wornStyle() === 'paper' ? '' : undefined,
   ...marks, ...useHands(lift), ...fileHands(onFile),
   onPointerEnter: () => onOver?.(true), onPointerLeave: () => onOver?.(false),
   onContextMenu: (event: React.MouseEvent) => onMenu && (event.preventDefault(), onMenu(event))
 })
+
+/** The open card is seen only within its glass while that grows and goes back: its words stood on the desktop for a moment. */
+const Within = ({ cut, children }: { cut: string; children: ReactNode }): React.JSX.Element => (
+  <div data-timer-within className="pointer-events-none absolute inset-0" style={{ clipPath: cut }}>{children}</div>
+)
 
 /** The press itself: a button as large as what it opens, under what is drawn on it, so a key on top is still its own. */
 const Press = ({ label, open, onPress, className = 'absolute inset-0', style }: { label: string; open: boolean; onPress: () => void; className?: string; style?: CSSProperties }): React.JSX.Element => (
@@ -243,7 +254,7 @@ function InNotch(props: ShellProps): React.JSX.Element {
             </div>
           </div>
         )}
-        {card && <div data-timer-card data-gone={open ? undefined : ''} inert={!open} className="pointer-events-auto absolute" style={{ left: middle - CARD / 2, width: CARD, top: notch + 14 }}><div ref={inner}>{card}</div></div>}
+        {card && <Within cut={path}><div data-timer-card data-gone={open ? undefined : ''} inert={!open} className="pointer-events-auto absolute" style={{ left: middle - CARD / 2, width: CARD, top: notch + 14 }}><div ref={inner}>{card}</div></div></Within>}
       </div>
     </TipPlace.Provider>
   )
@@ -284,7 +295,7 @@ function OnStrip(props: ShellProps): React.JSX.Element | null {
           </span>
         )}
         {aside && open && <span className="pointer-events-auto absolute" style={{ [edge]: (NOTCH.wide - 26) / 2, top: top + 15 }}>{aside}</span>}
-        {card && <div data-timer-card data-gone={open ? undefined : ''} inert={!open} className="pointer-events-auto absolute" style={{ [edge]: NOTCH.wide + 8, width: CARD, top: top + 14 }}><div ref={inner}>{card}</div></div>}
+        {card && <Within cut="var(--strip-shape)"><div data-timer-card data-gone={open ? undefined : ''} inert={!open} className="pointer-events-auto absolute" style={{ [edge]: NOTCH.wide + 8, width: CARD, top: top + 14 }}><div ref={inner}>{card}</div></div></Within>}
       </div>
     </TipPlace.Provider>
   )

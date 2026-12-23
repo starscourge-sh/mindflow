@@ -66,7 +66,7 @@ import { runAt } from '@/lib/picked-run'
 import { clip } from '../../../main/clip'
 import { APP_NAME } from '../../../main/name'
 import { hoverNote } from './haligtree/note-preview'
-import { forgives, rank } from '@/lib/slash-rank'
+import { forgives, rank, spelt } from '@/lib/slash-rank'
 import { goalLook } from '@/lib/goal-kind'
 import { quoted } from '../../../main/clip'
 import { frecency, typedKey, type Frecency, type Pick } from '../../../main/picks'
@@ -350,6 +350,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // A place is ranked by its own name too, not only by "Go to …": "goals" ↵ went to “Goals on Home…”, whose name starts
   // with the word, instead of the Goals page (week-walk, 13 Dec).
   const named = (one: Action): number => Math.min(...[one.label, one.label.replace(/^Go to /, '')].map((title) => rank({ title, group: '', hint: one.hint, keywords: one.words?.split(' ') }, settledWords.join(' ')) ?? 8))
+  const saysOf = (one: Action): string => `${one.label} ${one.hint ?? ''} ${one.words ?? ''}`
   // How much each action is picked, and picked after these words (main/picks.ts).
   const learnedNow = weighed?.learned(settled) ?? {}
   const usedOf = (one: Action): number => weighed?.used[`action:${one.label}`] ?? 0
@@ -362,7 +363,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     ...(asked ? [{ label: `What ${APP_NAME} means by ${asked.forms[0]}`, hint: asked.line, cue: null, run: () => openWord(asked.id) }] : []),
     ...heard,
     ...[...actions, { label: `${APP_NAME}’s words`, hint: 'What its own names mean', typed: true, cue: null, run: () => openWord(ALL_WORDS) }]
-      .filter((one) => !(heard.length && one.heard) && (!one.typed || settled.trim()) && (!settled.trim() || meant.length > 0) && forgives(meant.join(' '), `${one.label} ${one.hint ?? ''} ${one.words ?? ''}`))
+      .filter((one) => !(heard.length && one.heard) && (!one.typed || settled.trim()) && (!settled.trim() || meant.length > 0) && forgives(meant.join(' '), saysOf(one)))
       // Then the best answer first, as the / menu ranks (lib/slash-rank.ts): the words as its name before the words only
       // in another's hint ("Add many cards at once" before "New deck", whose hint says "add many at once").
       // Picked after these words before, first; then the best answer; then the one picked most and most lately.
@@ -379,7 +380,11 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     // there is anything else for it to do (`offered` below).
     ...(menus && !scoped ? begun(settled, narrows) : []).map((one): Action => ({ label: one.write.endsWith(':') ? `Search by ${one.write.split(/\s/).pop()!.slice(0, -1).replace(/-/g, ' ')}, like ${one.example}` : one.example, hint: one.says, icon: MagnifierIcon, write: one.write, run: () => {} }))
   ]
-  const offered = acting.every((one) => one.write !== undefined)
+  // An action found only by a slip of the keys is a guess: a note holding the words as typed is what Enter opens. “Mnemo”
+  // is one letter from “memo”, so ↵ began a voice note instead of opening “Mnemosyne's problem” (23 Dec).
+  const asTyped = results.some((one) => one.match !== 'near')
+  const guess = (one: Action): boolean => asTyped && actions.includes(one) && !spelt(meant.join(' '), saysOf(one))
+  const offered = acting.every((one) => one.write !== undefined || guess(one))
   // An action the words name ("What's new") is what Enter does; keeping the words as a note comes after it.
   const keepFirst = offered
   // Each its own island, folded or open as last left: a folded one's rows are out of the arrows' way.

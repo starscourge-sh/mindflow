@@ -10,6 +10,7 @@ import { APP_NAME } from '../../../main/name'
  */
 type Release = { id: string; day: string; title: string; /** The beta it shipped in (0.4.0-beta.N), as package.json said that day; left out when not known, and no chip shows. */ version?: string }
 export const RELEASES: Release[] = [
+  { id: 'timer', day: '2026-12-23', title: 'A timer that sits where you want it' },
   { id: 'remembered', day: '2026-12-02', title: 'Search that remembers, and a calmer Feed' },
   { id: 'citations', day: '2026-11-27', title: 'Citations, columns and the writing desk' },
   { id: 'planning', day: '2026-10-10', title: 'Planning and sessions' },
@@ -33,6 +34,10 @@ export type News = {
 const ROW = '[data-row]'
 
 export const NEWS: News[] = [
+  { id: 'timer-places', release: 'timer', day: '2026-12-23', lead: 'The timer where you want it.', text: 'Drag the session timer onto the strip at the screen’s edge, up into the Mac’s notch, or leave it floating. It stays small, its ring closing as the time goes, and opens when you press it.',
+    show: { view: 'today', at: ROW, text: 'Open a task, choose “Start a focus session”, then “Start”, and drag the timer.' } },
+  { id: 'timer-bar', release: 'timer', day: '2026-12-23', lead: 'Your own bar on it.', text: 'The timer is drawn as your progress bar: a lightsaber, a line or a dinosaur, bent into a circle while it is small. Settings can make it a ring of ticks instead.',
+    show: { view: 'settings', settings: 'Appearance', find: 'Session timer is drawn as', at: '[data-setting]', text: 'Choose the ring of ticks or your own bar.' } },
   // Since 10 October, from the work list's done items and the commits that shipped them, newest first (3 Dec pass:
   // the page's newest entry was two months old).
   { id: 'suggested', release: 'remembered', day: '2026-12-02', lead: 'Search remembers.', text: 'Before you type, ⌘K offers what you open most, under “Suggested”, and what you picked after the same words before comes first.', keys: ['⌘K'],
@@ -75,8 +80,6 @@ export const NEWS: News[] = [
     show: { view: 'settings', settings: 'Tasks', find: 'Day progress and planning hints', at: '[data-setting]', text: 'Turn it on, then write ~30m on a task to plan it.' } },
   { id: 'month-calendar', release: 'planning', day: '2026-10-10', lead: 'A month at a glance.', text: 'Month’s page marks each day with its page, its reviews, its marked days, its exams and the cards still to come, with a key to read them by.', keys: ['G M'],
     show: { view: 'monthpage', at: '[data-month-legend]', text: 'What each mark means. Click a day to open it.' } },
-  { id: 'notch', release: 'planning', day: '2026-10-10', lead: 'The timer in the notch.', text: 'On a Mac with a notch, the session timer can sit in it: drag it up there, and press it to open it.',
-    show: { view: 'today', text: 'Open a task, choose “Start a focus session”, then “Start”.' } },
   { id: 'map', release: 'map-and-gems', day: '2026-10-10', lead: 'The Map, redrawn.', text: 'Every linked note is a small chip coloured by its tag, the busiest named, and the links grow thicker the more two notes share.', keys: ['G X'],
     show: { view: 'map', text: 'Drag to move around. Click a dot to open it.' } },
   { id: 'gems', release: 'map-and-gems', day: '2026-10-10', lead: 'Gems.', text: 'A thought kept in your own words is now called a gem, and every gem can come back to you in Review.', keys: ['G N'],

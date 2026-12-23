@@ -63,13 +63,15 @@ export function findItems<T extends Findable>(items: T[], query: string): T[] {
     .map(({ item }) => item)
 }
 
+/** Whether every word typed stands in this text as it was typed. */
+export const spelt = (query: string, text: string): boolean => {
+  const own = plain(text)
+  return words(query).every((word) => own.includes(word))
+}
+
 /**
  * Whether what was typed finds this text, forgiving one slip a word: every word
  * typed is inside it, or starts or is one slip from one of its words. The test
  * every search by name shares (⌘K's actions, Settings, the note pickers).
  */
-export function forgives(query: string, text: string): boolean {
-  const typed = words(query)
-  const own = plain(text)
-  return typed.every((word) => own.includes(word)) || nearWords(typed, text)
-}
+export const forgives = (query: string, text: string): boolean => spelt(query, text) || nearWords(words(query), text)

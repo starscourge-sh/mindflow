@@ -410,7 +410,7 @@ Pictures 6509 to 6515 in ~/Documents/haligtree/Studio/research/asks-22dec/. Thei
 Pictures 6517 to 6522 in the same folder.
 
 1. "since the kind is techincally a property in the note, why not show it as such? as maybe a controlled select? and consistent with out tags ui". **Built** on worktree-agent-aebdd757c1eeb7077, to be checked (row 223 of found-22dec).
-2. "dog shit, and doesnt even look like it belongs in the app" (the timer mock-ups). **New mock-ups with the owner**, cut from the goal rings' own strip: a ring in it, a tab from the top edge, a piece you can carry. claude.ai/artifact/9BTa4ux3d5L2UbeYRpVzvF. My pick: the ring.
+2. "dog shit, and doesnt even look like it belongs in the app" (the timer mock-ups). **New mock-ups with the owner**, cut from the goal rings' own strip: a ring in it, a tab from the top edge, a piece you can carry. claude.ai/artifact/9BTa4ux3d5L2UbeYRpVzvF. **Their yes, 23 Dec, 01:36**; built on `timer-23dec`.
 3. "why do goals just appear here if i did not explicitly put them on desk top?". **Built** there too (row 222).
 4. "the problem with t he way you work is that once you get going i can never tell what you are on ... what if we create a standard where per session we have an arficat that always shows the current work list and the progress and whats currently happening ?", "as well as what branch things are in", "i want a single place with very minimal yet sleek and dia-like way of showing everythign , and progressively too, dont just dumpe information", "if you got some images too or screenshots , references ou can include them". **Done**: claude.ai/artifact/Ls3PXjqpY1cWy6vXC3HD9C, one entry for each session; the rule is in ~/.claude/CLAUDE.md and playbook/tools/progress/README.md.
 5. "what are the dots and underlines, and why are they suddenly appearing?". **Answered**: “Mark mistakes as I write”, on in their dev app for a long time (row 212).
@@ -447,10 +447,10 @@ The owner, at 20:30:
 1. "i have that you just say 77 changes or 14 bugs and i dont know what you are talking about. keep the the status artifact up to date". Rule since: finds and changes are named, never only counted. **standing**
 2. "Both come from settings that are switched on in your book ... turn them off now. and yes update my book if you need to" (“Goals on screen”, “Mark mistakes as I write”). **Done 22 Dec**, read back.
 3. "i thnk the fully oval buttons are part of the reason, i keep feeling thing look a bit a.i generated". **Done 22 Dec** (2de2c75cc), every button with words; not on main yet.
-4. "what you are missing here is the handle pill, also how do these new components work with the custom progress bars?" In the timer drawing (v4): their own bar takes the ring's place. **Needs their yes**
+4. "what you are missing here is the handle pill, also how do these new components work with the custom progress bars?" In the timer drawing (v4): their own bar takes the ring's place. **The owner's yes, 23 Dec, 01:36** (“im happy with this, take the wheel and get it done”): built on `timer-23dec`, being tested.
 5. "will [the strip] replace [the tab under the notch]? and if so, how will name appear through notch". Answered in the drawing: the name comes out beside the ring. **Needs their yes**
 6. "bug this works, but if i have 'test' in the name, the guess disables and its not read as a timer". **Done 22 Dec** (d5b8ff268), not on main yet.
-7. "using this [the ring] for so many uses feels overloaded ... what if for the timer, we always make sure its the top most and the is a suble faint line dividing it from the rest". In the drawing. **Needs their yes**
+7. "using this [the ring] for so many uses feels overloaded ... what if for the timer, we always make sure its the top most and the is a suble faint line dividing it from the rest". **The owner's yes, 23 Dec, 01:36** (“im happy with this, take the wheel and get it done”): built on `timer-23dec`, being tested.
 8. "please stop overcomplicating things, can just have a simple concide description and associated arfact mokcup what makes it very clear how tasks, practices and goals can be made to really maximise the synergy between them". The goal says why, the practice says when, the task says what (https://claude.ai/artifact/HWjXziMfkCLK5N9ogxq94k). Nothing of it is built until they agree. **Needs their yes**
 9. "remove anymention of" tests to sit "please there wil be nore". Gone from the drawings, the planning pages, the progress page and this list. The app's own test date for students stays.
 10. The gems chart: "i llike this but we could be more transparend, for example i dont know what became a gem means, the whole note or parts of the note? also ... record where they came from e.g pdf? and even deeper which pdfs/sources". Redrawn: https://claude.ai/artifact/KRLUc5hnXP84ciCmCaBv3f. **Needs their yes**
@@ -467,7 +467,7 @@ At 20:54, on the drawings:
 6. "are you sure this was a comprehensive hunt for all the common ways software is badly hard coded?" It was not: a second hunt by a list of the usual kinds is finished. What it found, and what it did not look at, is in `found-22dec.md` (345 on) and `hardcoded-audit.md`.
 
 At 21:57 to 22:01, on the drawings again:
-1. "shouldnt in situations like thise fill the actions humans will reach for the most?" One filled button in each state. In the timer drawing. **Needs their yes** (the timer)
+1. "shouldnt in situations like thise fill the actions humans will reach for the most?" One filled button in each state. In the timer drawing. **The owner's yes, 23 Dec, 01:36** (“im happy with this, take the wheel and get it done”): built on `timer-23dec`, being tested.
 2. "no, dont color the text, its tacky". Words are never coloured for a state; only the ring is. **standing**
 3. "love all of it, but where is the pill version, surely its not always this large?" The drawing opens on the small pill.
 4. "what have i said about text caeds with associated icons before? and why do you keep ignoring it?" A mark beside words that wrap stands on their first line; drawings are checked against it too. **standing**

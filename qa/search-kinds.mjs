@@ -397,6 +397,14 @@ try {
   const added = await h.evaluate(async (b) => window.api.haligtree('media:add', [{ name: 'Quiet Sentences.pdf', bytes: Uint8Array.from(b) }]), bytes)
   const file = added.added[0]
   const mark = await v('pdf:highlight', file.src, { page: 1, quote: 'The xylophone harvest is worth keeping.', start: 0, end: 39, gemId: null, color: null })
+  // Half a name and ↵ opens the note called that. “Mnemo” is one letter from “memo”, so “Record a voice note” stood
+  // first and ↵ began a recording (23 Dec, seen on a sheet of windows-walk).
+  await go('home')
+  await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
+  await h.keyboard.type('Mnemo', { delay: 60 }); await h.waitForTimeout(900)
+  await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
+  const reached = await h.evaluate(() => [...document.querySelectorAll('[data-pane] .tiptap, [data-pane] h1, [data-pane] [data-title]')].filter((one) => one.getBoundingClientRect().width).map((one) => one.textContent.trim()).join(' ').slice(0, 160))
+  check('⌘K, half a name and ↵ opens the note called that, never an action one letter away from it', /Pieria|Mnemosyne/.test(reached), reached || 'nothing open')
   // A first-timer types words nothing is called, a letter at a time: once "Keep … as a note" is offered it stays, each
   // letter only changing its words; it went at every letter and came back a moment later, and the pane beside it and
   // Enter's word under the list flickered with it (the owner, 16 Dec: "not a big fan of this").
