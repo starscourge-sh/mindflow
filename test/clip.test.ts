@@ -51,3 +51,11 @@ test('every name shown short is cut by the one shared cut', () => {
     .flatMap((file) => readFileSync(file, 'utf8').split('\n').flatMap((line, n) => (/\.slice\(0, [^()]*\)(\.trim(End)?\(\))?\}…/.test(line) ? [`${file}:${n + 1}`] : [])))
   assert.deepEqual(byHand, [])
 })
+
+// "Garden of Loo…" at the sidebar's foot (19 Dec), then "Garden of…" cut a second time by its box (23 Dec): the browser
+// says a face's shorthand is empty once its figures are set to one width, and the pen measured with its own 10px letters.
+test('words are measured, and copied, in their own face, never by the shorthand that can come back empty', () => {
+  const byShorthand = globSync('src/renderer/src/**/*.{ts,tsx}').filter((file) => !file.endsWith('lib/face-of.ts'))
+    .flatMap((file) => readFileSync(file, 'utf8').split('\n').flatMap((line, n) => (/getComputedStyle\(.*\)\.font\b|\bstyle\.font\b(?! =)/.test(line) ? [`${file}:${n + 1}`] : [])))
+  assert.deepEqual(byShorthand, [])
+})

@@ -4,6 +4,7 @@ import { CellSelection, TableMap } from '@tiptap/pm/tables'
 import { TextSelection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 
+import { faceOf } from '@/lib/face-of'
 import { grow, moveColumn, moveRow } from '@/lib/table'
 import { useEditorDom } from '@/lib/editor-dom'
 import { EASING, still } from '@/lib/motion'
@@ -134,7 +135,7 @@ function carry(table: HTMLTableElement, axis: 'row' | 'column', index: number): 
   const look = getComputedStyle(table)
   // In the words' own face and size: the note sets its reading face on its lines, not on the table, so the copy in
   // the hand came in the system's face, smaller than the row it was taken from.
-  copy.style.font = getComputedStyle(table.querySelector('td p') ?? table.querySelector('th p') ?? table).font
+  copy.style.font = faceOf(table.querySelector('td p') ?? table.querySelector('th p') ?? table)
   copy.style.color = look.color
   const body = document.createElement('tbody')
   if (axis === 'row') {

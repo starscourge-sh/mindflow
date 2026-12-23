@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { faceOf } from '@/lib/face-of'
 import { useSideEnds } from '@/lib/side-ends'
 import { animate, motion, useMotionValue, useFollowValue, useTransform, useVelocity, type MotionValue } from 'motion/react'
 import { still } from '@/lib/motion'
@@ -282,7 +283,7 @@ export function BookName({ fixed }: { /** A name that is not the shelf's (the sa
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
-    const fit = (): void => setShown(wordsThatFit(full, el.clientWidth, getComputedStyle(el).font))
+    const fit = (): void => setShown(wordsThatFit(full, el.clientWidth, faceOf(el)))
     fit()
     const watch = new ResizeObserver(fit)
     watch.observe(el)

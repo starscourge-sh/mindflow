@@ -4,6 +4,7 @@ import { NoteList } from '@/components/note-link/note-link-menu'
 import { FieldOffers } from '@/components/suggestion/field-offers'
 import type { SuggestionListHandle } from '@/components/suggestion/suggestion-renderer'
 import type { NoteSuggestion } from '@/extensions/note-link'
+import { faceOf } from '@/lib/face-of'
 import { asFolders, useProjects } from '@/lib/projects'
 import type { Folder } from '@/lib/folders'
 import { FOLDER_MARK } from '@/lib/box-tokens'
@@ -334,7 +335,7 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
     const el = own.current
     if (!el || caret === null || part === null) return 0
     const paint = (measure ??= document.createElement('canvas').getContext('2d')!)
-    paint.font = getComputedStyle(el).font
+    paint.font = faceOf(el)
     return Math.max(0, Math.min(el.clientWidth - 240, paint.measureText(value.slice(0, caret - part.length - 1)).width - el.scrollLeft - 8))
   })()
   const take = (tag: string, whole = false): void => {

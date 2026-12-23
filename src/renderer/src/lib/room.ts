@@ -23,6 +23,7 @@
  * Animations only: no style or node of the list's is written, so React, the
  * virtual list and the drag helper never see it.
  */
+import { faceOf } from './face-of'
 import { EASE, still } from './motion'
 import { scrollerOf } from './note-place'
 import { ROWS_MOVING } from './row-folds'
@@ -743,7 +744,7 @@ function copyOf(row: HTMLElement): HTMLElement {
   for (const one of [copy, ...copy.querySelectorAll<HTMLElement>('*')])
     for (const name of [...one.getAttributeNames()]) if (name === 'id' || name.startsWith('data-') || name.startsWith('aria-')) one.removeAttribute(name)
   const style = getComputedStyle(row)
-  Object.assign(copy.style, { color: style.color, font: style.font, letterSpacing: style.letterSpacing, margin: '0', transform: 'none', translate: 'none', transition: 'none' })
+  Object.assign(copy.style, { color: style.color, font: faceOf(row), letterSpacing: style.letterSpacing, margin: '0', transform: 'none', translate: 'none', transition: 'none' })
   copy.setAttribute('data-crumple', '')
   copy.setAttribute('aria-hidden', 'true')
   copy.inert = true

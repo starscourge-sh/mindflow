@@ -1,4 +1,5 @@
 import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { faceOf } from '@/lib/face-of'
 import { afterLayout } from '@/lib/after-layout'
 import { scrollerOf } from '@/lib/note-place'
 import { useToolKeys } from '@/lib/tool-keys'
@@ -1766,7 +1767,7 @@ function RenameHere(): React.JSX.Element | null {
         ? { left: box.left - 4, top: box.top + box.height / 2 - 14, width: Math.min(window.innerWidth - box.left - 8, Math.max(180, room.right - box.left)) }
         : { left: window.innerWidth / 2 - 170, top: Math.round(window.innerHeight * 0.18), width: 340 }
       chime('open')
-      setNow({ title, label, answer, place, font: words ? getComputedStyle(words).font : '' })
+      setNow({ title, label, answer, place, font: words ? faceOf(words) : '' })
     }
     window.addEventListener('haligtree:rename-here', on)
     return () => window.removeEventListener('haligtree:rename-here', on)
