@@ -936,8 +936,9 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
       </div>
       {/* The days ahead along the page's foot, today to a little past the day it lands: the plane flies along them to
           that day's point, and a pin goes in there. */}
-      {/* Over the card, so the plane in its loop passes above the leaf, never under it. */}
-      <div className="relative z-20 mt-[1.4em] h-[4.4em] shrink-0">
+      {/* Over the card, so the plane in its loop passes above the leaf, never under it. As tall as its lowest words: they
+          stood 2px past its foot, which is the page's own, so each picture that came in set the whole page smaller (useFitted). */}
+      <div className="relative z-20 mt-[1.2em] h-[4.6em] shrink-0">
         <div ref={days} data-wrap-letter-line className="absolute inset-x-0 top-[2.9em] h-0">
           <div aria-hidden className="absolute left-0 h-px" style={{ width: atDay(ahead), background: 'color-mix(in srgb, var(--wp-ink) 34%, transparent)' }} />
           <div aria-hidden className="absolute right-0 h-px" style={{ left: atDay(ahead), background: 'color-mix(in srgb, var(--wp-ink) 14%, transparent)' }} />
@@ -1815,16 +1816,20 @@ function useFitted(paper: React.RefObject<HTMLDivElement | null>, stage: React.R
           if (one.matches('[aria-hidden="true"], [aria-hidden=""], [data-wrap-tab], [data-print-cover]')) continue
           const r = one.getBoundingClientRect()
           const [x, y] = [dx + slide(one, 'X'), dy + slide(one, 'Y')]
+          const worn = getComputedStyle(one)
           // A piece laid at a tilt (a ticket, a cassette, the postcard) is counted level, as the box it is: it comes in more
           // tilted than it lies, and a tilted box is drawn taller. The year's cassette, as tall as its page whatever the
           // words are set in, ran 9px past the foot for its first moments, and the page's words went to their smallest.
-          if (one instanceof HTMLElement && /rotate\(/.test(one.style.transform)) {
-            bottom = Math.max(bottom, (r.top + r.bottom + one.offsetHeight) / 2 - y)
-            right = Math.max(right, (r.left + r.right + one.offsetWidth) / 2 - x)
+          // The paper's own shudder (main.css paper-boil) is a tilt and a push too: a tag's tile in the last column stood
+          // 2px past the edge at some of its steps, and a picture that loaded on one set the whole page smaller.
+          if (one instanceof HTMLElement && (/rotate\(/.test(one.style.transform) || worn.rotate !== 'none')) {
+            const [pushX = 0, pushY = 0] = worn.translate === 'none' ? [] : worn.translate.split(' ').map(parseFloat)
+            bottom = Math.max(bottom, (r.top + r.bottom + one.offsetHeight) / 2 - y - pushY)
+            right = Math.max(right, (r.left + r.right + one.offsetWidth) / 2 - x - pushX)
             continue
           }
           if (r.height && r.width) (bottom = Math.max(bottom, r.bottom - y), right = Math.max(right, r.right - x))
-          if (getComputedStyle(one).overflow === 'visible') walk(one, x, y)
+          if (worn.overflow === 'visible') walk(one, x, y)
         }
       }
       walk(room)
