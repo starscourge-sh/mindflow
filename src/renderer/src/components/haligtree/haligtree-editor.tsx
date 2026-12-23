@@ -875,7 +875,7 @@ const bareDoc = (doc: ProseMirrorNode): boolean => doc.childCount === 1 && !!doc
  * never remounts, so nobody who never had an id is caught by this.
  */
 /** Where the caret starts in a note: the first place words can be typed, never a picture picked whole. */
-const openingCaret = (doc: ProseMirrorNode): PMSelection => PMSelection.findFrom(doc.resolve(0), 1, true) ?? PMSelection.atStart(doc)
+export const openingCaret = (doc: ProseMirrorNode): PMSelection => PMSelection.findFrom(doc.resolve(0), 1, true) ?? PMSelection.atStart(doc)
 
 export function HaligtreeEditor({
   documentId,

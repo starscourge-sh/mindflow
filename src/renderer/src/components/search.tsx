@@ -17,10 +17,14 @@ import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/li
 import { Swatch } from './theme/theme-picker'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { FindAndReplacePluginKey } from '@tiptap/extension-find-and-replace'
+import { NodeSelection } from '@tiptap/pm/state'
+import { flushSync } from 'react-dom'
+import { showIn } from '@/lib/same-words'
 
 import { CAPTURE_TYPES, KINDS, kindOf, signOf } from './capture-kinds/capture-kind-picker'
 import { whereFrom } from '@/lib/note-facts'
 import { HaligtreeEditor } from './haligtree'
+import { openingCaret } from './haligtree/haligtree-editor'
 import { AskWho, Kbd, Rolling, Tags, Typed, Pressed } from './haligtree/ui'
 import { Marked } from './haligtree/shortcut-sheet'
 import { useWorking } from './haligtree/beam'
@@ -353,7 +357,15 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const meant = settledWords.filter((word) => !SMALL_WORDS.has(word))
   // A place is ranked by its own name too, not only by "Go to …": "goals" ↵ went to “Goals on Home…”, whose name starts
   // with the word, instead of the Goals page (week-walk, 13 Dec).
-  const named = (one: Action): number => Math.min(...[one.label, one.label.replace(/^Go to /, '')].map((title) => rank({ title, group: '', hint: one.hint, keywords: one.words?.split(' ') }, settledWords.join(' ')) ?? 8))
+  // Worked out once each, not at every comparison of the sort below: that took 26 ms of each letter typed (23 Dec).
+  const ranks = new Map<Action, number>()
+  const named = (one: Action): number => {
+    const known = ranks.get(one)
+    if (known !== undefined) return known
+    const at = Math.min(...[one.label, one.label.replace(/^Go to /, '')].map((title) => rank({ title, group: '', hint: one.hint, keywords: one.words?.split(' ') }, settledWords.join(' ')) ?? 8))
+    ranks.set(one, at)
+    return at
+  }
   const saysOf = (one: Action): string => `${one.label} ${one.hint ?? ''} ${one.words ?? ''}`
   // How much each action is picked, and picked after these words (main/picks.ts).
   const learnedNow = weighed?.learned(settled) ?? {}
@@ -1343,21 +1355,36 @@ function NotePreview({ capture, words: typed }: { capture: Capture; /** The word
   const [shown, setShown] = useState<{ id: string; body: unknown; capture: Capture } | null>(null)
   useEffect(() => {
     let old = false
-    void window.api.captures.peek(type, id, words).then((body) => !old && setShown({ id, body, capture }))
+    void window.api.captures.peek(type, id, words).then((body) => {
+      if (old) return
+      const one = editor.current
+      if (!one || one.isDestroyed) return setShown({ id, body, capture })
+      // One editor for every row, given each row's words as it is lit. Made anew for each, every arrow and every letter
+      // typed held the window 35 to 60 ms while the light was still gliding to its row (the owner, 23 Dec: “hunt down all
+      // other areas of the app that stutter”). Its head and its words change in the one frame.
+      flushSync(() => setShown({ id, body, capture }))
+      const was = one.state.doc
+      showIn(one, body ?? '')
+      // A preview that starts with a picture is never shown with it picked, as when it is made (haligtree-editor.tsx onMount).
+      if (one.state.selection instanceof NodeSelection) one.view.dispatch(one.state.tr.setSelection(openingCaret(one.state.doc)).setMeta('addToHistory', false))
+      if (one.state.doc !== was) lit(one)
+    })
     return () => void (old = true)
   }, [type, id, words.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!shown) return null
   // The lit row's own head at once: a slow book left the last row's whole preview up under a newly lit row, another
   // item's name and words beside it. Its words follow as they arrive.
-  if (shown.id !== id) return <div key={id}><PreviewHead capture={capture} named /></div>
+  const arrived = shown.id === id
   const name = taskName(shown.capture.label ?? '').text.trim()
   const opens = firstWords(shown.body)
   return (
-    <div key={shown.id}>
-      <PreviewHead capture={shown.capture} named={!!name && !(opens && (opens.startsWith(name) || name.startsWith(opens)))} />
+    <div>
+      {arrived ? <PreviewHead capture={shown.capture} named={!!name && !(opens && (opens.startsWith(name) || name.startsWith(opens)))} /> : <PreviewHead capture={capture} named />}
       {/* A goal says where it stands before its words: its day, the days left and the time gone, as a task's says its dates. */}
-      {type === 'goal' && <GoalFacts id={id} className="px-5 pt-2 text-body" />}
-      <HaligtreeEditor defaultContent={(shown.body as JSONContent | string | null) ?? ''} kind="preview" onReady={(one) => ((editor.current = one), lit(one))} onGone={(gone) => void (editor.current === gone && (editor.current = null))} />
+      {arrived && type === 'goal' && <GoalFacts id={id} className="px-5 pt-2 text-body" />}
+      <div hidden={!arrived} data-preview-words>
+        <HaligtreeEditor defaultContent={(shown.body as JSONContent | string | null) ?? ''} kind="preview" onReady={(one) => ((editor.current = one), lit(one))} onGone={(gone) => void (editor.current === gone && (editor.current = null))} />
+      </div>
     </div>
   )
 }
