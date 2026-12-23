@@ -913,11 +913,12 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
       <div className="mt-2.5 flex items-center gap-1.5">{answers}</div>
     </div>
   )
-  // Nearly up, or up: the answer most wanted sits right on the pill, no need to open it.
+  // In its last minute the answer most wanted sits right on the pill, no need to open it. Up, the card has opened with it by
+  // itself, and the small one keeps to the name and “Time's up”, as drawn: with the key too, three words were cut.
   const chip = `${KEY} timer-small pointer-events-auto`
   const onPill = count !== null ? null : over && backTo ? (
     <Tip label={backTo.tip}><button type="button" data-again-chip={rounds ? undefined : ''} data-rounds-on-chip={rounds ? '' : undefined} onClick={backTo.on} className={chip}>Back to work</button></Tip>
-  ) : (last || over) && focus.plannedMs !== null && !onBreak ? (
+  ) : last && focus.plannedMs !== null && !onBreak ? (
     <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more-chip onClick={() => extend()} className={chip}>+10 min</button></Tip>
   ) : null
   // A break that is over says so in the place of its name: “Break” beside “Break’s over” said it twice.

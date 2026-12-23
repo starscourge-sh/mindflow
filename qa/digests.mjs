@@ -1221,6 +1221,9 @@ try {
       const one = await pinned()
       await shot(`${period}-letter-pinned`)
       check(`${said}: sent, the plane flew along the days to next week's point and went into the pin there, and is gone`, writing && !!one.em && one.sunday && one.offMark <= 2 && one.offLine <= 2 && one.planes === 0 && into !== null && into <= 8 * one.em, JSON.stringify({ writing, into, ...one }))
+      // “Today” stood on the line of days, struck through by it (23 Dec frames): it stands under it, level with the day it lands.
+      const words = await h.evaluate(() => { const line = document.querySelector('[data-wrap-letter-line]').getBoundingClientRect().top; return [...document.querySelector('[data-wrap-letter-line]').parentElement.querySelectorAll('p')].map((one) => ({ said: one.textContent, under: Math.round(one.getBoundingClientRect().top - line) })) })
+      check(`${said}: “Today” and the day it lands stand under the line of days, level with each other`, words.length === 2 && words[0].said === 'Today' && words.every((one) => one.under >= 2) && Math.abs(words[0].under - words[1].under) <= 1, JSON.stringify(words))
       check(`${said}: the pin is a real map pin's size, its head as large as the words beside it`, !!one.head && one.head >= 1.2 * one.em, JSON.stringify(one))
       // Someone writes a second: “Write another” leaves the first one's pin in, and the second gets its own beside it
       // (the owner, 18 Dec: "dont like the fact that pin disppaers when i choose 'write another'").

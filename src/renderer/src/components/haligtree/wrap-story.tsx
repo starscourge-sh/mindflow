@@ -966,7 +966,8 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
             ))}
           </AnimatePresence>
         </div>
-        <Label className="absolute top-[3.65em] left-0">Today</Label>
+        {/* Held by a box in the page's own size, as the day it lands is: by its own small type it stood on the line, struck through. */}
+        <div className="absolute top-[3.65em] left-0"><Label>Today</Label></div>
         <div className="absolute top-[3.65em]" style={{ left: atDay(ahead) }}>
           <Label className="-translate-x-1/2 whitespace-nowrap">{dayjs(arrives).format(dayjs(arrives).isSame(dayjs(), 'year') ? 'ddd D MMM' : 'ddd D MMM YYYY')}</Label>
         </div>
@@ -1814,6 +1815,14 @@ function useFitted(paper: React.RefObject<HTMLDivElement | null>, stage: React.R
           if (one.matches('[aria-hidden="true"], [aria-hidden=""], [data-wrap-tab], [data-print-cover]')) continue
           const r = one.getBoundingClientRect()
           const [x, y] = [dx + slide(one, 'X'), dy + slide(one, 'Y')]
+          // A piece laid at a tilt (a ticket, a cassette, the postcard) is counted level, as the box it is: it comes in more
+          // tilted than it lies, and a tilted box is drawn taller. The year's cassette, as tall as its page whatever the
+          // words are set in, ran 9px past the foot for its first moments, and the page's words went to their smallest.
+          if (one instanceof HTMLElement && /rotate\(/.test(one.style.transform)) {
+            bottom = Math.max(bottom, (r.top + r.bottom + one.offsetHeight) / 2 - y)
+            right = Math.max(right, (r.left + r.right + one.offsetWidth) / 2 - x)
+            continue
+          }
           if (r.height && r.width) (bottom = Math.max(bottom, r.bottom - y), right = Math.max(right, r.right - x))
           if (getComputedStyle(one).overflow === 'visible') walk(one, x, y)
         }

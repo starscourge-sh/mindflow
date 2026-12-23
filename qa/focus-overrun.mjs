@@ -1,8 +1,8 @@
 // Time's up, and you kept working without seeing it (owner, 3 Dec). An everyday user turns the focus timer on in
 // Settings, types a task where Today's tasks are typed, and starts a one-minute session from the task's own page,
 // double-clicking “Start” as many people do: one session. Time runs out; they keep "working" (made-up activity through
-// main's QA hook, qa:over-active: never real input), and the timer turns to lime paper, “Time’s up” on it, and once
-// pressed open counts the minutes past the end quietly. On the Journal, open beside it, the Now line moves under the session and the session says it ran past its
+// main's QA hook, qa:over-active: never real input), and the timer turns to lime paper, opens with “Time’s up”
+// on it, and counts the minutes past the end quietly. On the Journal, open beside it, the Now line moves under the session and the session says it ran past its
 // time.
 // They press “Done”: the pill asks once, “You kept going 23 min past time. Count it?”. They press “Leave it out” by
 // mistake, take it back with Undo, and close the question to decide later. The minutes wait as a dashed draft in Today
@@ -136,6 +136,20 @@ try {
   check('“Start” double-clicked starts one session, not one ended at once and a second', rows.length === 1 && !rows[0].endedAt, JSON.stringify(rows.map((one) => ({ id: one.id.slice(0, 8), ended: one.endedAt }))))
   const first = (await v('focus:now'))?.id
 
+  // In its last minute, shut, “+10 min” is on the pill itself, and a name of three words still has its room beside it and the
+  // clock (22 Dec: larger words beside it cut “Hang the washing”). A longer one ends in “…”, as a name does anywhere.
+  const roomFor = (words) => pill.evaluate((said) => {
+    const one = document.querySelector('[data-timer-name]')
+    if (!one) return null
+    const copy = Object.assign(one.cloneNode(), { textContent: said }); copy.style.cssText = 'position:fixed;width:max-content'
+    one.parentElement.append(copy); const needs = copy.getBoundingClientRect().width; copy.remove()
+    return { needs: Math.round(needs), has: one.clientWidth, key: !!document.querySelector('[data-more-chip]') }
+  }, words)
+  await until(() => pill.evaluate(() => !!document.querySelector('[data-more-chip]')))
+  const lastMinute = await roomFor('Hang the washing')
+  check('in its last minute the shut pill has “+10 min” on it, and room for “Hang the washing” beside it', !!lastMinute && lastMinute.key && lastMinute.needs > 60 && lastMinute.needs <= lastMinute.has, JSON.stringify(lastMinute))
+  if (SHOTS) await pill.screenshot({ path: `${SHOTS}/0-last-minute.png` })
+
   // A power user who tiles windows (AeroSpace): the main window fills the screen's work area, so its tab row sits right
   // under the pill hanging at the top middle (the owner, 14 Dec: the pill covered tabs). Tiled from outside the app, as
   // the tiling manager does it; tabs opened with “+” until the row runs past the pill. With the session running and the
@@ -151,7 +165,10 @@ try {
   await c.size(area.width, area.height, area)
   await wait(600)
   const { pill: hung, home: tiled, seen: pillSeen } = await places()
-  const over = { left: hung.x - tiled.x, right: hung.x + hung.width - tiled.x, top: hung.y - tiled.y, bottom: hung.y + hung.height - tiled.y }
+  // What is drawn of it, not the clear room its window keeps round it for its shadow.
+  const drawn = await pill.evaluate(() => { const one = document.querySelector('[data-timer]').getBoundingClientRect(); return { left: one.left, right: one.right, bottom: one.bottom } })
+  const [across, down] = [hung.x - tiled.x, hung.y - tiled.y]
+  const over = { left: across + drawn.left, right: across + drawn.right, top: down, bottom: down + drawn.bottom }
   const tabKeys = () => h.evaluate(() => [...document.querySelectorAll('[data-tabs] [data-tab]')].map((one) => one.getAttribute('data-tab')))
   const had = await tabKeys()
   const wasOn = await h.evaluate(() => document.querySelector('[data-tabs] [data-tab-on]')?.getAttribute('data-tab'))
@@ -185,13 +202,14 @@ try {
   await until(() => pill.evaluate(() => !!document.querySelector('[data-timeup]')))
   const counted = await v('qa:over-active', 23 * MIN)
   check('only the minutes the Mac was in use count past the end', Math.round(counted / MIN) === 23, `${counted / MIN} min`)
-  // Small still: “Time’s up” on lime paper, the one look for it wherever the timer sits (the owner, 23 Dec: "greenish limeish").
-  const up = await pill.evaluate(() => { const one = document.querySelector('[data-timer]'); const sheet = document.querySelector('[data-timer-sheet]'); return { tone: one?.getAttribute('data-tone'), paper: sheet ? getComputedStyle(sheet).opacity : null, small: one?.hasAttribute('data-open') === false } })
-  check('time up, the small timer turns to lime paper', up.tone === 'up' && up.paper === '1' && up.small, JSON.stringify(up))
-  await both('1-pill-small', (path) => pill.screenshot({ path }))
-  await press(pill)
+  // It opens by itself as the time ends, on lime paper: the one look for it wherever the timer sits (the owner, 23 Dec:
+  // "greenish limeish").
+  const looks = () => pill.evaluate(() => { const one = document.querySelector('[data-timer]'); const sheet = document.querySelector('[data-timer-sheet]'); return { tone: one?.getAttribute('data-tone'), paper: sheet ? getComputedStyle(sheet).opacity : null, open: one?.getAttribute('data-island') === 'open' } })
+  await until(async () => { const seen = await looks(); return seen.open && seen.paper === '1' })
+  const up = await looks()
+  check('time up, the timer opens by itself, on lime paper', up.tone === 'up' && up.paper === '1' && up.open, JSON.stringify(up))
   const said = await until(() => pill.evaluate(() => /\+23 min over/.test(document.querySelector('[data-over-counting]')?.textContent ?? '')), 120)
-  check('pressed open, it says it quietly under Time’s up: “+23 min over”', said, await pill.evaluate(() => document.querySelector('[data-over-counting]')?.textContent ?? 'none'))
+  check('it says it quietly under Time’s up: “+23 min over”', said, await pill.evaluate(() => document.querySelector('[data-over-counting]')?.textContent ?? 'none'))
   // In its own look: the small muted line under Time's up, never larger or in the accent.
   const ink = await pill.evaluate(() => { const one = document.querySelector('[data-over-counting]'); const s = getComputedStyle(one); return { size: Math.round(parseFloat(s.fontSize)), muted: !!one.closest('.text-muted-foreground') || one.classList.contains('text-muted-foreground') } })
   check('in the timer’s own small, muted words', ink.size === 13 && ink.muted, JSON.stringify(ink))
@@ -204,17 +222,11 @@ try {
   check('at time up no button is in the accent', filledLoud.length === 0, filledLoud.join(' | '))
   await both('1-pill-over', (path) => pill.screenshot({ path }))
 
-  // Looked at and left, it shuts, and a name of three words still has its room beside “+10 min” and “Time's up” (22 Dec:
-  // larger words beside it cut “Hang the washing”). A longer one ends in “…”, as a name does anywhere.
+  // Looked at and left, it shuts: small, still on lime paper, the name of three words whole beside “Time’s up”.
   await pill.keyboard.press('Escape'); await wait(900)
-  const room = await pill.evaluate(() => {
-    const one = document.querySelector('[data-timer-name]')
-    if (!one || !document.querySelector('[data-more-chip]')) return null
-    const copy = Object.assign(one.cloneNode(), { textContent: 'Hang the washing' }); copy.style.cssText = 'position:fixed;width:max-content'
-    one.parentElement.append(copy); const needs = copy.getBoundingClientRect().width; copy.remove()
-    return { needs: Math.round(needs), has: one.clientWidth }
-  })
-  check('shut, at Time’s up, the pill has room for “Hang the washing” beside “+10 min”', !!room && room.needs > 60 && room.needs <= room.has, JSON.stringify(room))
+  const shut = { ...(await looks()), ...(await roomFor('Hang the washing')) }
+  check('shut, it is small on lime paper, with room for “Hang the washing” beside “Time’s up”', !shut.open && shut.paper === '1' && shut.needs > 60 && shut.needs <= shut.has, JSON.stringify(shut))
+  await both('1-pill-small', (path) => pill.screenshot({ path }))
 
   // Done, from the open pill.
   await press(pill)
