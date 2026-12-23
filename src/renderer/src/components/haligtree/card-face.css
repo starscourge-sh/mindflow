@@ -149,8 +149,8 @@
 
 /* --- the card being studied --- */
 .mf-stage { position: relative; z-index: 1; }
-/* In a short window the card and what is under it draw in together, so its answers stay in sight: its height and 23rem, no more. */
-[data-review-sheet] { margin-inline: auto; max-width: max(38rem, (100vh - 23rem) * 40 / 24 + 2.5rem); }
+/* In a short window the card and what is under it draw in together, so its answers stay in sight: its height and 24.5rem, no more. */
+[data-review-sheet] { margin-inline: auto; max-width: max(38rem, (100vh - 24.5rem) * 40 / 24 + 2.5rem); }
 /* The next cards lie under it, each in its own deck's stock. */
 .mf-card-pile { position: absolute; inset: 0; z-index: -1; }
 .mf-card-pile > i { position: absolute; inset: 0; transition: transform 300ms var(--mf-ease); box-shadow: 0 1px 2px rgb(var(--mf-cast) / calc(0.5 * var(--mf-cast-k))); }
