@@ -1655,9 +1655,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const foot = rows.findIndex((row) => 'key' in row && (row.key === 'held' || row.key === 'blocked' || row.key === 'Waiting on someone'))
     rows.splice(above >= 0 ? above : after >= 0 ? pastKids(after, writing.after!) + 1 : foot >= 0 ? foot : rows.length, 0, { writer: true })
   }
-  // The day's three: the first three of today's tasks as the list shows them, numbered in the margin.
-  // Numbered in the order the list shows them. Today's three wherever today's tasks stand under "Today": the All tab's "Today" too, so the same part never looks two ways (23 Nov).
-  const three = mode === 'today' ? threeTasks.map((task) => task.id) : shown.map((task) => task.id).filter((id) => allThree.includes(id))
+  // Today's three wherever today's tasks stand under "Today": the All tab's "Today" too, so the same part never looks two
+  // ways (23 Nov). Each wears its own place's number on both, never its turn in the list: with the first one done and
+  // down in Done, All numbered the second 1 while Today went on saying 2.
+  const three = mode === 'today' ? threeTasks.map((task) => task.id) : allThree
   // Only the last pick lands: a late answer for the task before is dropped.
   const asked = useLastAsked()
   // The one asked for while it is read: its pane and name at once, never the task before (note-coming.tsx).

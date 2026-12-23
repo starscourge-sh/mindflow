@@ -1143,12 +1143,18 @@ try {
     const countedOnce = await countedToday() || await onHome()
     // Gone from Home once done, or struck there: opened again from “Done” at the foot of Tasks' All, by its circle, as a
     // person looks for it. The matrix turned on above goes back to the list first: its four boxes hold only open tasks.
-    await side('Tasks'); await h.getByRole('tab', { name: 'All' }).first().click(); await h.waitForTimeout(900)
+    const placed = () => h.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-task-row]')].map((row) => [row.dataset.id, row.querySelector('[data-three]')?.dataset.three]).filter(([, n]) => n)))
+    await side('Tasks'); await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
+    const placesToday = await placed()
+    await h.getByRole('tab', { name: 'All' }).first().click(); await h.waitForTimeout(900)
     if (await h.locator('[data-matrix-list]').count()) {
       await h.getByRole('button', { name: 'More', exact: true }).first().click(); await h.waitForTimeout(500)
       await h.locator('[role="menu"] [role^="menuitem"]', { hasText: 'Eisenhower matrix' }).first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(900)
       await h.keyboard.press('Escape'); await h.waitForTimeout(300)
     }
+    // The first of the day's three is done by now: the other two keep the numbers they wear on Today.
+    const placesAll = await placed(); const both = Object.keys(placesAll).filter((id) => placesToday[id])
+    check('one of the day\'s three wears the same number on All as on Today', both.length > 1 && both.every((id) => placesAll[id] === placesToday[id]), JSON.stringify({ placesToday, placesAll }))
     for (let n = 0; n < 12 && !await h.locator('[data-done-fold]').count(); n++) { await h.mouse.move(700, 500); await h.mouse.wheel(0, 900); await h.waitForTimeout(200) }
     const doneRow = h.locator('[data-task-row][data-done-today]', { hasText: 'Oil the bike chain' }).first()
     if (!await doneRow.count()) { await h.locator('[data-done-fold][aria-expanded=false]').first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(700) }
