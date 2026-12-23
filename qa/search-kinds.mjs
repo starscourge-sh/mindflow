@@ -25,6 +25,13 @@ const { h, v, go } = c
 const para = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
 const doc = (...lines) => ({ type: 'doc', content: lines.map(para) })
 try {
+  // A copy of someone's own book is from before a page and a gem became notes: opened by the update, each is one now. A
+  // step of the opening had taken the move's number, so 86 pages were in no list and 16 stood in the Bin as “article”
+  // (24 Dec, read on this walk's own picture of the Bin).
+  if (process.env.OWNER_SETUP) {
+    const left = (await v('bin:list')).filter((one) => !['capture', 'task', 'goal', 'card', 'event', 'calendar', 'practice', 'media'].includes(one.type))
+    check('an older book opens with every page and gem a note, none left behind', left.length === 0, `${left.length} left: ${[...new Set(left.map((one) => one.type))].join(', ')}`)
+  }
   const made = []
   for (const kind of ['note', 'todo', 'quote', 'word', 'link']) {
     const id = await h.evaluate(([k, d]) => window.api.captures.create({ kind: k, body: d }), [kind, doc(`Zephyr${kind}name`, `Quillon${kind}body`)])
