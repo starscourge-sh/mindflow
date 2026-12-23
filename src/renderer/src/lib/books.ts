@@ -3,7 +3,7 @@ import { Book as BookIcon, Check, Plus } from 'lucide-react'
 
 import { SANDBOX, barsOf, enterSandbox, gatherCarry, leaveSandbox, momentOn } from './sandbox'
 import { haligtree } from './haligtree'
-import { refuse } from '@/components/haligtree/ui'
+import { refuse, whyFailed } from '@/components/haligtree/ui'
 import { moveToBin } from './to-bin'
 import { EASING, byKeys, still } from '@/lib/motion'
 import { dayKey, num } from '../../../main/dates'
@@ -304,8 +304,9 @@ export type MovedKind = { type: string; id: string; status?: string }
  */
 export const moveToBook = async (refs: BookRef[], kinds: MovedKind[], book: { id: string; name: string }): Promise<boolean> => {
   if (SANDBOX) return (refuse('The sandbox never writes into your own books. Leave it first, then move notes between books'), false)
-  const parcel = await window.api.haligtree<string | null>('books:move', refs, book.id).catch(() => null)
-  if (!parcel) return (refuse(`Not moved to ${book.name}: its copy could not be written`, 'error'), false)
+  let why = 'its folder could not be found'
+  const parcel = await window.api.haligtree<string | null>('books:move', refs, book.id).catch((error: unknown) => ((why = whyFailed(error)), null))
+  if (!parcel) return (refuse(`Not moved to ${book.name}: ${why}`, 'error'), false)
   const n = refs.length > 1 ? `${num(refs.length)} ` : ''
   await moveToBin(kinds, () => void window.api.haligtree('books:unmove', book.id, parcel), `Moved ${n}to ${book.name}. It is there when you open it`)
   return true

@@ -5,7 +5,7 @@ import { linesIn } from './line-tasks'
 import { guessKind } from '../../../main/import'
 import { takeTyped } from '@/extensions/typed-words'
 import { num } from '../../../main/dates'
-import { refuse, toast } from '@/components/haligtree/ui'
+import { refuse, toast, whyFailed } from '@/components/haligtree/ui'
 
 /**
  * Dump mode: many lines, pasted or typed, each its own capture. A line keeps
@@ -25,17 +25,19 @@ export async function makeLineCaptures(editor: Editor, from: number, to: number,
   const start = editor.state.doc
   const made: string[] = []
   const kept: typeof lines = []
+  let failed: unknown
   // The words typed in a line that leaves go with it; those of a line that stays are the note's still.
   const typed = lines.map((line) => (takeOut ? takeTyped(editor, true, { from: line.pos, to: line.pos + start.nodeAt(line.pos)!.nodeSize }) : ''))
   for (const [at, line] of lines.entries()) {
     try {
       made.push(await window.api.captures.create({ kind: dumpKind(line.text) as never, body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: line.text }] }] }, markdown: line.text, typed: typed[at], ...(origin ? { origin } : {}) }))
       kept.push(line)
-    } catch {
+    } catch (error) {
       // A line that could not be kept is left where it is.
+      failed = error
     }
   }
-  if (!made.length) return refuse('Could not keep those lines', 'error'), 0
+  if (!made.length) return refuse(`Could not keep those lines: ${whyFailed(failed)}`, 'error'), 0
   const before = editor.state.doc
   // Only the lines kept leave, found again if anything was written while they were saved.
   const gone: JSONContent[] = []

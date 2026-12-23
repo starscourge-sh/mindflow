@@ -45,10 +45,11 @@ export function useKeyChanges(): KeyChanges {
   return changes
 }
 
-export const saveKeys = (next: KeyChanges): void => {
+/** Resolves once the Mac has been asked for the new keys, so what it said of them can be read. */
+export const saveKeys = (next: KeyChanges): Promise<unknown> => {
   changes = next
   told.forEach((tell) => tell())
-  void window.api.haligtree('settings:set', { keys: next })
+  return window.api.haligtree('settings:set', { keys: next })
 }
 
 /**

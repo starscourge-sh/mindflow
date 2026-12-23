@@ -4,7 +4,7 @@ import { lookStep } from "@/lib/picture-step"
 import { closeHistory } from "@tiptap/pm/history"
 
 import { chime } from "@/lib/sound"
-import { refuse, toast } from "@/components/haligtree/ui"
+import { refuse, toast, whyFailed } from "@/components/haligtree/ui"
 import { host } from "@/lib/host"
 import { startCaption } from "@/extensions/caption"
 import { keepPicture } from "@/extensions/image-drop"
@@ -88,9 +88,7 @@ export async function cutoutAt(editor: Editor, at: number): Promise<void> {
   const kept = await busyOver(editor, pictureAt(editor, at), "Cutting out…", async () => {
     const made = await keepPicture(editor, src).then((kept) => window.api.haligtree<{ bytes: Uint8Array } | { error: string }>("picture:cutout", (src = kept))).catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }))
     if ("error" in made) return void refuse(`Could not cut out the subject: ${made.error}`, "error")
-    const saved = await host().saveImage?.("image/png", made.bytes).catch(() => null)
-    if (!saved) refuse("Could not keep the cut-out", "error")
-    return saved ?? undefined
+    return host().saveImage?.("image/png", made.bytes).catch((error: unknown) => void refuse(`Could not keep the cut-out: ${whyFailed(error)}`, "error"))
   }).finally(place.stop)
   if (!kept) return
   // Only onto the same picture: it may have been removed while it was cut.

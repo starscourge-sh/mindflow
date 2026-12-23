@@ -11,7 +11,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { BLOCK_TYPES } from "@/extensions/block-ids"
 import { keepPicture, keptPicture } from "@/extensions/image-drop"
 import { RowMenu, type RowItem } from "@/components/haligtree/row-menu"
-import { Island, Tip, refuse, toast } from "@/components/haligtree/ui"
+import { Island, Tip, refuse, toast, whyFailed } from "@/components/haligtree/ui"
 import { ImagePlus, RotateCw, X } from "lucide-react"
 import { tipped } from "@/lib/lazy-root"
 import { busyOver, pictureAt } from "@/components/image/picture-busy"
@@ -508,8 +508,8 @@ function Cut({ src, imgProps }: { src: string; imgProps?: React.ImgHTMLAttribute
 /** A picture file kept in the book, lifted from its background when it has one, then stuck on. */
 async function bring(editor: Editor, file: File): Promise<void> {
   if (!/^image\/(png|svg\+xml|webp|jpeg|gif|heic)$/.test(file.type)) return refuse("A sticker is a picture: a PNG, SVG, WEBP or JPG")
-  const kept = await host().saveImage?.(file.type, new Uint8Array(await file.arrayBuffer())).catch(() => null)
-  if (!kept) return refuse("Could not keep the picture in your book", "error")
+  const kept = await host().saveImage?.(file.type, new Uint8Array(await file.arrayBuffer())).catch((error: unknown) => void refuse(`Could not keep the picture in your book: ${whyFailed(error)}`, "error"))
+  if (!kept) return
   let src = kept
   // Read from the file itself: a picture kept in the book comes from another origin, which a canvas may not read.
   const local = URL.createObjectURL(file)

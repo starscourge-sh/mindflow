@@ -7,7 +7,7 @@ import { chime } from '@/lib/sound'
 import { saveAttachment } from '@/extensions/image-drop'
 import { speakOrStop, talkInto, useTalkingInto } from './talk'
 import { Chips } from './display'
-import { Tip, toast } from './ui'
+import { Tip, refuse, toast, whyFailed } from './ui'
 import { clockInName, num } from '../../../../main/dates'
 
 /**
@@ -73,7 +73,9 @@ async function keepRecording(): Promise<((editor: Editor) => Promise<void>) | nu
   let stream: MediaStream
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-  } catch {
+  } catch (error) {
+    // The microphone not allowed is said by the speaking itself; anything else would leave the words with no recording, unsaid.
+    if ((error as DOMException).name !== 'NotAllowedError') refuse(`Your words are kept without their recording: ${whyFailed(error)}`)
     return null
   }
   const type = MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm'

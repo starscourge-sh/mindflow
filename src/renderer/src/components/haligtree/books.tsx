@@ -204,8 +204,8 @@ export function BookAsker(): React.JSX.Element | null {
     const name = typed.trim()
     if (!name) return (chime('tap'), setNaming(true))
     close()
-    const id = await window.api.haligtree<string>('books:create', name).catch(() => null)
-    if (!id) return refuse(`Could not make ${quoted(name, 80)}`, 'error')
+    const id = await window.api.haligtree<string>('books:create', name).catch((error: unknown) => void refuse(`Could not make ${quoted(name, 80)}: ${whyFailed(error)}`, 'error'))
+    if (!id) return
     // Made, but what was to go into it did not: said, never dropped.
     await pick(id, name).catch((cause: unknown) => refuse(`Made ${quoted(name, 80)}, but ${asked.mode === 'import' ? 'the import' : asked.mode === 'move' ? 'the move' : 'the copy'} did not work: ${whyFailed(cause)}`, 'error'))
   }

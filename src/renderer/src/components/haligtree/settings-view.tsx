@@ -3090,10 +3090,10 @@ function SavedPagePictures(): React.JSX.Element {
   const mb = (bytes: number): string => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`)
   const clear = async (): Promise<void> => {
     setClearing(true)
-    const done = await call<{ pages: number; pictures: number; bytes: number }>('web:pictures:clear').catch(() => null)
+    const done = await call<{ pages: number; pictures: number; bytes: number }>('web:pictures:clear').catch((error: unknown) => void refuse(`The pictures could not be cleared: ${whyFailed(error)}`, 'error'))
     setClearing(false)
     read()
-    if (!done) return toast('The pictures could not be cleared', undefined, 'error')
+    if (!done) return
     chime('away')
     toast(done.pictures ? `${plural(done.pictures, 'picture')} moved to the Bin, ${mb(done.bytes)} freed. Each page brings its pictures back when read again online` : 'Cleared from the pages. The pictures are still used by your notes, so they stay')
   }

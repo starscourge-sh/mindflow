@@ -10,7 +10,7 @@ import { AliveIcon } from "@/components/ui/alive-icon"
 import TrashIcon from "@/components/ui/trash-icon"
 import { crumpleAway } from "@/lib/fly-home"
 import { chime } from "@/lib/sound"
-import { toast } from "@/components/haligtree/ui"
+import { toast, whyFailed } from "@/components/haligtree/ui"
 import { startCaption } from "@/extensions/caption"
 import { canKeep, keepPicture } from "@/extensions/image-drop"
 import { host } from "@/lib/host"
@@ -427,7 +427,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
                       // (crumpleAway lifts it once this returns), picked with its toolbar as before, and said.
                       console.error("The picture could not be removed", error)
                       editor.chain().focus().setNodeSelection(at).run()
-                      toast("Could not remove the picture", undefined, "error")
+                      toast(`Could not remove the picture: ${whyFailed(error)}`, undefined, "error")
                       return
                     }
                     // A stored picture is said by the editor itself, its file to the Bin when no other note holds it

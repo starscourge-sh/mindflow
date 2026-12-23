@@ -5,7 +5,7 @@ import { Command, CommandItem, CommandList } from '@/components/ui/command'
 import { chime } from '@/lib/sound'
 import { switchBook } from '@/lib/books'
 import { TabChips } from './feed-view'
-import { refuse } from './ui'
+import { refuse, whyFailed } from './ui'
 import { num } from '../../../../main/dates'
 import type { VaultChoice } from '../../../../main/obsidian'
 import { Gem as Library } from '@/components/ui/icons'
@@ -48,8 +48,8 @@ export function VaultPicker(): React.JSX.Element | null {
     const root = from ?? (await window.api.haligtree<string | null>('books:pick-vault').catch(() => null)) ?? null
     if (!root) return
     const named = name ?? root.split('/').filter(Boolean).pop() ?? 'Vault'
-    const id = await window.api.haligtree<string | null>('books:create', `${named} (trying it)`).catch(() => null)
-    if (!id) return refuse(`Could not make a book for ${named}`, 'error')
+    const id = await window.api.haligtree<string>('books:create', `${named} (trying it)`).catch((error: unknown) => void refuse(`Could not make a book for ${named}: ${whyFailed(error)}`, 'error'))
+    if (!id) return
     await switchBook(id, { root })
   }
   const title = asked.into ? `Import into ${asked.into}` : 'Import a vault'

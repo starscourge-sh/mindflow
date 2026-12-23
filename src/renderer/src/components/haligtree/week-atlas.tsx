@@ -5,7 +5,7 @@ import { host } from '@/lib/host'
 import { pickFiles } from '@/lib/pick-files'
 import { chime } from '@/lib/sound'
 import { whenTaken } from '@/lib/field-left'
-import { refuse, toast } from './ui'
+import { refuse, toast, whyFailed } from './ui'
 import './week-atlas.css'
 
 /**
@@ -70,8 +70,8 @@ export function WeekAtlas({ monday, atlas, save }: { monday: string; atlas: Atla
 function AtlasDay({ number, weekday, day, onChange }: { number: number; weekday: string; day: Day; onChange: (patch: Day) => void }): React.JSX.Element {
   const take = async (picked: File | null | undefined): Promise<void> => {
     if (!picked || !picked.type.startsWith('image/')) return
-    const src = await host().saveImage?.(picked.type, new Uint8Array(await picked.arrayBuffer())).catch(() => null)
-    if (!src) return refuse('The picture could not be kept')
+    const src = await host().saveImage?.(picked.type, new Uint8Array(await picked.arrayBuffer())).catch((error: unknown) => void refuse(`The picture could not be kept: ${whyFailed(error)}`))
+    if (!src) return
     chime('noted')
     onChange({ picture: src })
   }

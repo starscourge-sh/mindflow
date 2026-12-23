@@ -20,7 +20,7 @@ import { BarMore } from './bar-choice'
 import { BarMenu } from './sub-menu'
 import { useHas } from '@/lib/needs'
 import { chime } from '@/lib/sound'
-import { Island, POP_ISLANDS, toast } from './ui'
+import { Island, POP_ISLANDS, toast, whyFailed } from './ui'
 import { Switch } from '@/components/ui/switch'
 import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
 import { REMEMBER_HINT } from '@/lib/one-or-many'
@@ -316,9 +316,9 @@ async function moveOut(editor: Editor): Promise<string | null> {
   try {
     id = await haligtree.newPage()
     await window.api.captures.save(id, { title, body: { type: 'doc', content: content.length ? content : [{ type: 'paragraph', content: [{ type: 'text', text }] }] } })
-  } catch {
+  } catch (error) {
     chime('nope')
-    toast('Could not make the note', undefined, 'error')
+    toast(`Could not make the note: ${whyFailed(error)}`, undefined, 'error')
     return null
   }
   // Written in while the note was made: the words picked may have moved, so they stay and the note is only made.

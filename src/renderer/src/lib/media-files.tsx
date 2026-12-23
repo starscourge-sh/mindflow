@@ -2,7 +2,7 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import { AudioLines } from 'lucide-react'
 import { FileText } from '@/components/ui/icons'
 import { readBytes } from '@/extensions/image-drop'
-import { refuse, toast, waiting } from '@/components/haligtree/ui'
+import { refuse, toast, waiting, whyFailed } from '@/components/haligtree/ui'
 import { call, haligtree } from './haligtree'
 import { readingActions } from './reading-shelf'
 import { notes, smallPicture } from './notes'
@@ -138,8 +138,8 @@ export async function putAtEnd(type: string, id: string, blocks: JSONContent[], 
   const after = typeof before === 'string' ? [before, markdown].join('\n\n') : { type: 'doc', content: [...kept, ...blocks] }
   try {
     await writeBody(type, id, after, before)
-  } catch {
-    return refuse('Could not put it there', 'error'), null
+  } catch (error) {
+    return refuse(`Could not put it there: ${whyFailed(error)}`, 'error'), null
   }
   return () => writeBody(type, id, before, after)
 }

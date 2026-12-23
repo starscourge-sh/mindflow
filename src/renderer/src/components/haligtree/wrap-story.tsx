@@ -22,7 +22,7 @@ import { Orb } from './orb'
 import { finale, WrapMusic } from './wrap-music'
 import { curiousOf } from './wrap-curious'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
-import { Kbd, refuse, Tip, toast } from './ui'
+import { Kbd, refuse, Tip, toast, whyFailed } from './ui'
 import { GoalMenu, useGoalsUnderWay } from './task-goal'
 import { GIVE_UP, settle } from './goals-view'
 import { HoldButton } from './hold-button'
@@ -1364,9 +1364,9 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const keep = async (save: boolean): Promise<void> => {
     if (!card.current || !facts || keeping) return
     setKeeping(true)
-    const png = await pictured(card.current, 'spread').catch(() => null)
+    const png = await pictured(card.current, 'spread').catch((error: unknown) => void refuse(`Could not make the picture: ${whyFailed(error)}`, 'error'))
     setKeeping(false)
-    if (!png) return refuse('Could not make the picture', 'error')
+    if (!png) return
     const name = pictureName(`${APP_NAME} Digest`, spanSaid(facts), LABEL[kind])
     if (save) return void ((await window.api.savePicture(name, png)) && (chime('saved'), toast('Saved as a picture')))
     if (!(await window.api.copyPicture(png))) return refuse('Could not put the picture on the clipboard', 'error')
@@ -2908,7 +2908,7 @@ function DraftWeeks({ f }: { f: Facts }): React.JSX.Element {
       mark(one.monday, true)
       toast(`Kept as the summary of the week of ${dayjs(one.monday).format('D MMMM')}`, () =>
         void haligtree.savePeriod(page, { fields: { summary: null } }).then(() => mark(one.monday, false)))
-    }, () => refuse('The summary could not be kept. Try again from the Week page.'))
+    }, (error: unknown) => refuse(`The summary could not be kept: ${whyFailed(error)}`))
   }
   return (
     <ol data-wrap-drafts className={`m-0 list-none p-0 ${week ? '' : 'grid gap-[0.9em] @2xl:grid-cols-2'}`}>

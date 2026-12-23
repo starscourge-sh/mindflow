@@ -2398,10 +2398,9 @@ function KeyPicker({ taken, onState }: { taken: boolean; onState: (now: Onboardi
       const next = { ...changes }
       if (combo === '⌘.') delete next['⌘.']
       else next['⌘.'] = combo
-      saveKeys(next)
       setAsked(null)
       // Asked again once the key has been taken, or not.
-      setTimeout(() => void onboarding.state().then((now) => {
+      void saveKeys(next).then(onboarding.state).then((now) => {
         onState(now)
         if (now.boxTaken) {
           chime('nope')
@@ -2411,7 +2410,7 @@ function KeyPicker({ taken, onState }: { taken: boolean; onState: (now: Onboardi
           chime('settled')
           setSaid(null)
         }
-      }), 250)
+      })
   }
   return (
     <motion.div className="flex flex-col items-start gap-3" initial={false} exit={{ opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}>

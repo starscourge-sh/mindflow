@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { moveToBin } from './to-bin'
 import { askVersions } from './versions-asked'
 
-import { refuse, toast, waiting, quietly } from '@/components/haligtree/ui'
+import { refuse, toast, waiting, quietly, whyFailed } from '@/components/haligtree/ui'
 import type { Action } from '@/components/search'
 import { chime } from '@/lib/sound'
 import { detailsShown, fullWidth, setFullWidth, showDetails } from '@/lib/reading'
@@ -252,7 +252,7 @@ export function setNoteLock(table: NoteTable, id: string, on: boolean, { sound =
   if (sound) chime(on ? 'on' : 'off')
   heardLock(table, id, on)
   const write = (to: boolean): Promise<unknown> => notes.setField(table, id, LOOK_FIELD.locked, to || null)
-  return write(on).then(() => void (said && toast(on ? 'Note locked: read only' : 'Note unlocked', () => void write(!on).then(() => (heardLock(table, id, !on), chime('undo')))))).catch(() => refuse(on ? 'Could not lock the note' : 'Could not unlock the note'))
+  return write(on).then(() => void (said && toast(on ? 'Note locked: read only' : 'Note unlocked', () => void write(!on).then(() => (heardLock(table, id, !on), chime('undo')))))).catch((error: unknown) => (heardLock(table, id, !on), refuse(`Could not ${on ? 'lock' : 'unlock'} the note: ${whyFailed(error)}`)))
 }
 /** Several notes locked or unlocked at once, from a list's right-click: one notice for all, with one Undo. */
 export async function lockMany(table: NoteTable, ids: string[], on: boolean): Promise<void> {
