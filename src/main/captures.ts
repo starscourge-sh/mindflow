@@ -313,7 +313,8 @@ let versions = 0
 let reading: { at: number; rows: Promise<Record<string, unknown>[]> } | null = null
 // The list as the windows see it: without what is hidden until a later day.
 let sighted: { key: string; rows: Record<string, unknown>[]; version: number } | null = null
-const writes = (): number => (db.prepare('select total_changes() as n').get() as { n: number }).n
+/** How many rows this connection has written: while it stands still, nothing read before has changed. */
+export const writes = (): number => (db.prepare('select total_changes() as n').get() as { n: number }).n
 /**
  * How many rows were written that no list and no search reads: a note marked as opened, a setting kept, a window
  * shown. Counted apart, so they leave the book's stamp where it was. Anything not written through `quietly` moves

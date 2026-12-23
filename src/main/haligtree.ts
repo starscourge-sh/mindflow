@@ -24,7 +24,7 @@ import { StrategyMode, createEmptyCard, default_w, forgetting_curve, fsrs, gener
 
 import { rollOver } from './held'
 import type { TimerWhere } from './timer-place'
-import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, keptNote, movedOn, owedNoMore, quietly, rememberedNote, saveNote, whenAnyChanged, type Change } from './captures'
+import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, keptNote, movedOn, owedNoMore, quietly, rememberedNote, saveNote, whenAnyChanged, writes, type Change } from './captures'
 import { LOOKUP, MEANING } from './book-words'
 import { fileThings } from './folders'
 import { deleteNoteForGood, forgetBeforeBin, freeOrphan, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
@@ -999,7 +999,23 @@ export const startLook = (): { startPage: string; sidebarShown: string[]; sideba
     return null
   }
 }
+/**
+ * As they were last read, until anything at all is written: they are asked for by every timer, gate and list, dozens of
+ * times a second, and each asking read and parsed the whole table, one row of it 86 KB (the notes' words kept for an
+ * Undo): a quarter of what held main on the owner's book (23 Dec).
+ */
+let settled: { of: ReturnType<typeof database>; writes: number; all: Settings } | null = null
 function settings(): Settings {
+  // In the middle of a write that may yet be taken back whole, they are read as they stand and not kept.
+  if (database().isTransaction) return readSettings()
+  if (settled?.of !== database() || settled.writes !== writes()) {
+    const all = readSettings()
+    // Counted after: reading them the first time writes down what was never asked.
+    settled = { of: database(), writes: writes(), all }
+  }
+  return { ...settled.all }
+}
+function readSettings(): Settings {
   const rows = database().prepare('select key, value from settings').all() as { key: string; value: string }[]
   // A row that no longer reads (a damaged file) falls back to its default,
   // rather than every window failing to start.
@@ -2638,7 +2654,7 @@ export function registerHaligtree(): void {
   // it draws; each ask read the whole table past every note's words: 60 to 116 ms of main on a big book).
   const listsKept = new Map<string, { changes: number; rows: unknown }>()
   const keptList = (name: string, read: () => unknown): unknown => {
-    const changes = (db.prepare('select total_changes() as n').get() as { n: number }).n
+    const changes = writes()
     const kept = listsKept.get(name)
     if (kept?.changes === changes) return kept.rows
     const rows = read()
