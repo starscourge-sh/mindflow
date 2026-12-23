@@ -46,6 +46,8 @@ export const NEWS: News[] = [
     show: { view: 'tags', at: ROW, text: 'Open a tag: its tasks stand under its notes, and “Maybe” opens at the foot.' } },
   { id: 'came-from', release: 'timer', day: '2026-12-23', lead: 'Where your gems came from.', text: 'Over your gems, a ring shows what you made them from. Press a part and it opens, down to one book and the gems you made from it.',
     show: { view: 'nuggets', at: '[data-kept-ring]', text: 'Press a part to open it, and the words over the ring to go back.' } },
+  { id: 'tilt', release: 'timer', day: '2026-12-23', lead: 'Pictures you can tilt.', text: 'Pull just outside a picture’s corner to tilt it, pull a side through to mirror it, or choose “Taped print” in its bar; stickers take the same handles.', keys: ['⌥[', '⌥H'],
+    show: { view: 'articles', at: ROW, text: 'Open a note with a picture, click the picture and pull from just outside a corner.' } },
   // Since 10 October, from the work list's done items and the commits that shipped them, newest first (3 Dec pass:
   // the page's newest entry was two months old).
   { id: 'suggested', release: 'remembered', day: '2026-12-02', lead: 'Search remembers.', text: 'Before you type, ⌘K offers what you open most, under “Suggested”, and what you picked after the same words before comes first.', keys: ['⌘K'],

@@ -1,0 +1,118 @@
+/* The handles a note's picture and a sticker are taken by (picture-hands.ts). How the picture itself is drawn is
+   picture-turned.css. */
+
+/* --- The handles ---------------------------------------------------------------------------------------------------
+   One part, laid over what it holds, turned with it: a corner sizes it, just outside a corner turns it, a side pulled
+   through to the other side mirrors it. The page's colour with a thin ring of the accent. */
+.mf-hands {
+  --in: 0px;
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* The frame's rounded corners stand in from its box's: the squares sit on them. */
+.mf-hands[data-frame='round'] { --in: 3.7px; }
+.mf-hands > * { position: absolute; touch-action: none; pointer-events: none; }
+.mf-hands[data-near] > :is(.mf-hand-corner, .mf-hand-side, .mf-hand-turn) { pointer-events: auto; }
+/* The thin edge a picture under the pointer shows; picked, the picture wears the same one itself (image-node.scss). */
+.mf-hand-edge {
+  inset: 0;
+  border-radius: var(--round, 0);
+  box-shadow: 0 0 0 1.5px var(--tt-brand-color-500);
+  opacity: 0;
+  transition: opacity 150ms var(--mf-ease);
+}
+.mf-hands[data-near]:not([data-picked]) .mf-hand-edge { opacity: 0.55; }
+.mf-hands[data-shaped] .mf-hand-edge { display: none; }
+.mf-hand-corner { z-index: 3; display: grid; width: 21px; height: 21px; margin: -10.5px; place-items: center; }
+.mf-hand-corner::after, .mf-hand-side::after {
+  content: '';
+  border-radius: 2px;
+  background: var(--background);
+  box-shadow: 0 0 0 1.5px var(--tt-brand-color-500), 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.mf-hand-corner::after { width: 9px; height: 9px; }
+.mf-hand-side::after { position: absolute; border-radius: 3px; corner-shape: round; }
+.mf-hand-corner::after, .mf-hand-side::after, .mf-hand-knob { opacity: 0; scale: 0.6; transition: opacity 160ms var(--mf-ease), scale 160ms var(--mf-ease); }
+.mf-hands[data-near] .mf-hand-corner::after { opacity: 0.75; scale: 1; }
+.mf-hands[data-picked] > :is(.mf-hand-corner, .mf-hand-side)::after { opacity: 1; scale: 1; }
+.mf-hands:is([data-held], [data-over]) > *::after, .mf-hands:is([data-held], [data-over]) .mf-hand-knob { opacity: 0 !important; scale: 0.6 !important; }
+.mf-hands:is([data-held], [data-over]) .mf-hand-edge { opacity: 0 !important; }
+/* One whose size is not its own to set (across the margin, or a small sticker among the words): turned and mirrored only. */
+.mf-hands[data-fixed] .mf-hand-corner { display: none; }
+.mf-hand-side { z-index: 2; }
+.mf-hand-side:is([data-at='e'], [data-at='w']) { top: 12px; bottom: 12px; width: 13px; margin: 0 -6.5px; }
+.mf-hand-side:is([data-at='n'], [data-at='s']) { left: 12px; right: 12px; height: 13px; margin: -6.5px 0; }
+.mf-hand-side[data-at='e'] { right: 0; }
+.mf-hand-side[data-at='w'] { left: 0; }
+.mf-hand-side[data-at='n'] { top: 0; }
+.mf-hand-side[data-at='s'] { bottom: 0; }
+.mf-hand-side:is([data-at='e'], [data-at='w'])::after { left: calc(50% - 2px); top: calc(50% - 9px); width: 4px; height: 18px; }
+.mf-hand-side:is([data-at='n'], [data-at='s'])::after { top: calc(50% - 2px); left: calc(50% - 9px); width: 18px; height: 4px; }
+/* Too small for bars on its sides: the corners alone, and the sides still pull. */
+.mf-hands[data-small] .mf-hand-side::after { display: none; }
+.mf-hand-corner[data-at='nw'] { left: var(--in); top: var(--in); }
+.mf-hand-corner[data-at='ne'] { right: var(--in); top: var(--in); }
+.mf-hand-corner[data-at='se'] { right: var(--in); bottom: var(--in); }
+.mf-hand-corner[data-at='sw'] { left: var(--in); bottom: var(--in); }
+.mf-hand-turn { z-index: 1; width: 34px; height: 34px; }
+.mf-hand-turn[data-at='nw'] { left: -30px; top: -30px; }
+.mf-hand-turn[data-at='ne'] { right: -30px; top: -30px; }
+.mf-hand-turn[data-at='se'] { right: -30px; bottom: -30px; }
+.mf-hand-turn[data-at='sw'] { left: -30px; bottom: -30px; }
+/* A finger has no pointer to change shape: there, a round knob on a stem over the top turns it, and the rest is as
+   large as a fingertip. */
+.mf-hand-knob { left: calc(50% - 22px); top: -46px; z-index: 3; display: none; width: 44px; height: 44px; place-items: center; color: var(--mf-accent-words); }
+.mf-hand-knob > i { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 999px; corner-shape: round; background: var(--background); box-shadow: 0 0 0 1.5px var(--tt-brand-color-500), 0 1px 3px rgb(0 0 0 / 0.25); }
+.mf-hand-knob svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.mf-hand-knob::before { content: ''; position: absolute; top: 34px; left: calc(50% - 0.75px); width: 1.5px; height: 12px; background: color-mix(in oklab, var(--tt-brand-color-500) 70%, transparent); }
+@media (pointer: coarse) {
+  .mf-hand-knob { display: grid; }
+  .mf-hands[data-picked] .mf-hand-knob { opacity: 1; scale: 1; pointer-events: auto; }
+  .mf-hands .mf-hand-turn { display: none; }
+  .mf-hand-corner { width: 44px; height: 44px; margin: -22px; }
+  .mf-hand-side:is([data-at='e'], [data-at='w']) { top: 22px; bottom: 22px; width: 36px; margin: 0 -18px; }
+  .mf-hand-side:is([data-at='n'], [data-at='s']) { left: 22px; right: 22px; height: 36px; margin: -18px 0; }
+}
+html[data-motion='off'] .mf-hands > *::after, html[data-motion='off'] .mf-hand-knob { scale: 1 !important; }
+@media (prefers-reduced-motion: reduce) { .mf-hands > *::after, .mf-hand-knob { scale: 1 !important; } }
+
+/* While something is in the hand: the hand's own pointer everywhere, no words picked, and the bar over a picture out of
+   the way (it comes back over where the picture stands then). */
+html[data-in-hand], html[data-in-hand] * { cursor: var(--mf-hand-pointer) !important; user-select: none !important; -webkit-user-select: none !important; }
+html:is([data-in-hand], [data-picture-moving]) .tiptap-toolbar[data-variant='floating'] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* The line's own grip waits too: beside a picture being sized, it stood still at a place the picture had left. */
+html[data-in-hand] .tiptap-drag-handle { opacity: 0 !important; }
+.tiptap-toolbar[data-variant='floating'] { transition: opacity 140ms var(--mf-ease); }
+/* A block carried, or its landing: no handles over it. */
+html:is([data-block-carry], [data-block-landing]) .mf-hands { display: none; }
+
+/* What the hand is doing, said beside it, on the surface of the app's tips. */
+.mf-hand-says {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  padding: 0.3rem 0.55rem;
+  border-radius: var(--mf-tip-radius);
+  background: var(--popover);
+  box-shadow: 0 0 0 1px var(--mf-float-ring), var(--mf-panel-shadow);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  color: var(--popover-foreground);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms var(--mf-ease);
+}
+.mf-hand-says[data-on] { opacity: 1; }
+.mf-hand-says > div { transition: opacity 100ms var(--mf-ease); }
+.mf-hand-says[data-swap] > div { opacity: 0; }
+.mf-hand-says b { display: block; min-width: 1.6rem; font-weight: 600; text-align: center; }
+.mf-hand-says b[data-words] { text-align: left; }
+.mf-hand-says p { max-width: 14rem; margin: 0; color: var(--mf-muted-strong); }

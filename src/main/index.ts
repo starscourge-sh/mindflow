@@ -7390,8 +7390,10 @@ app.whenReady().then(() => {
       [data-callout]{margin:1em 0;padding:.7em 1em;background:#f4f1ea;border-radius:6px;break-inside:avoid}
       [data-callout]>:last-child,blockquote>:last-child{margin-bottom:0}
       hr{border:0;border-top:1px solid #d6d0c4;margin:1.8em 25%}
+      html{--mf-paper-gap:1em}
       img,video{display:block;max-width:100%;max-height:220mm;height:auto;margin:1em auto;border-radius:4px;break-inside:avoid}
-      figure{margin:1em 0;break-inside:avoid}figcaption,[data-caption]{font:9pt/1.4 -apple-system,system-ui,sans-serif;color:#6b665d;text-align:center;margin-top:.4em}
+      img[data-mono]{filter:grayscale(1)}
+      figure{margin:1em 0;break-inside:avoid}figure>img{margin-bottom:.5em}figcaption{font:9pt/1.4 -apple-system,system-ui,sans-serif;color:#6b665d;text-align:center;margin-top:.4em}
       code{font:.88em ui-monospace,"SF Mono",Menlo,monospace;background:#f4f1ea;padding:.05em .3em;border-radius:3px}
       pre{font:9pt/1.5 ui-monospace,"SF Mono",Menlo,monospace;background:#f4f1ea;padding:.8em 1em;border-radius:6px;white-space:pre-wrap;break-inside:avoid}
       pre code{background:none;padding:0;font-size:inherit}

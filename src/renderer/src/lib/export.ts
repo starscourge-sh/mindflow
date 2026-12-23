@@ -7,6 +7,8 @@ import { blocksOf } from "@/extensions/long-document"
 import { haligtree } from "@/lib/haligtree"
 import { citeLook } from "@/lib/cite"
 import { noteToDocx } from "@/lib/docx"
+import { paperSheet } from "../../../main/picture-paper"
+import turnedSheet from "@/components/image/picture-turned.css?raw"
 
 /** A document as Markdown, written by an editor's own serializer: its own document, or any other of the same kind
  * (a note whose editor is not open). Through the manager: `getMarkdown` is a command on the editor, but the
@@ -47,7 +49,7 @@ export function withPictures(editor: Editor): string {
   // Asked of every block, on the page or not: a long note keeps its far blocks off the page (extensions/long-document.ts).
   const shown = (selector: string): Element[] => blocksOf(editor.view).flatMap((block) => [...(block.matches(selector) ? [block] : []), ...block.querySelectorAll(selector)])
   const graphs = shown(".mf-graph-frame canvas") as HTMLCanvasElement[]
-  page.content.querySelectorAll("div[data-graph]").forEach((box, at) => {
+  page.content.querySelectorAll<HTMLElement>("div[data-graph]").forEach((box, at) => {
     const canvas = graphs[at]
     if (!canvas?.width) return
     const formulas = (() => { try { return (JSON.parse(box.getAttribute("data-expressions") ?? "[]") as Array<{ text?: string }>).map((one) => one.text ?? "").filter(Boolean) } catch { return [] } })()
@@ -56,18 +58,61 @@ export function withPictures(editor: Editor): string {
     figure.querySelector("img")!.src = canvas.toDataURL("image/png")
     const caption = figure.querySelector("figcaption")
     if (caption) caption.textContent = formulas.join("   ")
+    if (box.dataset.caption) figure.dataset.caption = box.dataset.caption
     box.replaceWith(figure)
   })
   const drawings = shown(".tiptap-excalidraw-preview svg")
-  page.content.querySelectorAll("div[data-excalidraw]").forEach((box, at) => {
+  page.content.querySelectorAll<HTMLElement>("div[data-excalidraw]").forEach((box, at) => {
     const svg = drawings[at]
     if (!svg) return
     const figure = document.createElement("figure")
     figure.innerHTML = `<img alt="A drawing"${turn}>`
     figure.querySelector("img")!.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.outerHTML)}`
+    if (box.dataset.caption) figure.dataset.caption = box.dataset.caption
     box.replaceWith(figure)
   })
-  return page.innerHTML
+  // A caption is a line the page draws under its picture, film, graph or drawing (extensions/caption.ts), so it is written under it here.
+  page.content.querySelectorAll<HTMLElement>("[data-caption]").forEach((picture) => {
+    const line = document.createElement("figcaption")
+    line.textContent = picture.dataset.caption ?? ""
+    delete picture.dataset.caption
+    if (picture.matches("figure")) return picture.append(line)
+    const figure = document.createElement("figure")
+    picture.replaceWith(figure)
+    figure.append(picture, line)
+  })
+  // First, as it writes on the pictures themselves.
+  const sheet = turnedOnPaper(page.content, shown("img"))
+  return page.innerHTML + sheet
+}
+
+/**
+ * Pictures turned, mirrored or shown as a taped print are drawn on paper by the note's own sheet
+ * (image/picture-turned.css), so the two never differ: each carries its shape, for the room it takes, and the sheet
+ * comes with them only when a picture needs it.
+ */
+function turnedOnPaper(page: DocumentFragment, shown: Element[]): string {
+  const pictures = [...page.querySelectorAll<HTMLImageElement>("img:is([data-turn], [data-mirror], [data-print])")]
+  if (!pictures.length) return ""
+  for (const one of pictures) {
+    const src = one.getAttribute("src") ?? ""
+    const drawn = shown.find((img): img is HTMLImageElement => img instanceof HTMLImageElement && [src, one.dataset.painted, one.dataset.cutout].includes(img.getAttribute("src") ?? undefined))
+    for (const name of ["--mf-turn-shape", "--mf-pic-w"]) {
+      const value = drawn?.style.getPropertyValue(name)
+      if (value) one.style.setProperty(name, value)
+    }
+    if (one.dataset.print !== undefined) one.style.setProperty("--mf-print-face", `url(${JSON.stringify(src)})`)
+    // Its file goes out whole, its own subject never cut from it: on its card, if it is a print.
+    delete one.dataset.cutoutOn
+    delete one.dataset.sticker
+    delete one.dataset.paintedOn
+    // The room it takes turned is kept at the top of a sheet too, where a margin is dropped and it hung off the one before.
+    const room = document.createElement("div")
+    room.dataset.pictureRoom = ""
+    one.replaceWith(room)
+    room.append(one)
+  }
+  return `<style>${paperSheet(turnedSheet)}</style>`
 }
 
 /** A filename that will not upset a file manager. */

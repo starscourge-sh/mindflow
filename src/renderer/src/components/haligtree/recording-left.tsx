@@ -70,17 +70,17 @@ export function RecordingLeftLine({ left }: { left: Asked }): React.JSX.Element 
           animate={{ opacity: 1, transform: shift('translateY(0px)') }}
           exit={{ opacity: 0, transform: shift('translateY(8px)'), transition: { duration: 0.16, ease: EASE } }}
           transition={spring.slow}
-          className="pointer-events-auto mx-4 flex w-[min(36rem,calc(100%-2rem))] min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-md border border-border bg-popover py-1.5 pr-3.5 pl-3.5 text-sm font-medium shadow-(--mf-panel-shadow)"
+          className="mf-notice pointer-events-auto mx-4 flex w-[min(36rem,calc(100%-2rem))] min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 font-medium"
         >
           {keeping ? <Orb label="Keeping the recording…" /> : <>
             <span className="min-w-[min(13rem,100%)] flex-1 text-pretty">
               {one.said}{more > 0 && <span data-recording-left-more>{` (${more.toLocaleString()} more after this)`}</span>}
               {trouble && <span data-recording-left-trouble className="mt-0.5 block font-medium text-[var(--tt-color-text-orange)]">{trouble}</span>}
             </span>
-            <button type="button" data-recording-left-keep onClick={(event) => event.detail < 2 && keep()} className="min-h-8 shrink-0 self-end cursor-pointer font-medium whitespace-nowrap text-(--mf-accent-words) hover:underline">Keep</button>
-            <button type="button" data-recording-left-discard onClick={(event) => event.detail < 2 && discard()} className="group/act min-h-8 shrink-0 self-end cursor-pointer font-medium whitespace-nowrap text-foreground">
-              <span className="underline decoration-muted-foreground/50 underline-offset-2 group-hover/act:decoration-foreground">Discard</span>
-            </button>
+            <span className="mf-notice-acts">
+              <button type="button" data-recording-left-keep onClick={(event) => event.detail < 2 && keep()} className="mf-notice-act text-(--mf-accent-words)">Keep</button>
+              <button type="button" data-recording-left-discard onClick={(event) => event.detail < 2 && discard()} className="mf-notice-act">Discard</button>
+            </span>
           </>}
         </motion.div>
       )}

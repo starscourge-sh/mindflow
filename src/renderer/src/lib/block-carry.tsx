@@ -1363,7 +1363,9 @@ function selfOf(one: Held, x: number, y: number): Self | null {
     look: {
       borderRadius: look.borderRadius, objectFit: look.objectFit as React.CSSProperties['objectFit'], objectPosition: look.objectPosition,
       padding: look.padding, backgroundColor: look.backgroundColor, boxSizing: 'border-box',
-      filter: look.filter === 'none' ? undefined : look.filter, rotate: look.rotate === 'none' ? undefined : look.rotate
+      filter: look.filter === 'none' ? undefined : look.filter, rotate: look.rotate === 'none' ? undefined : look.rotate, scale: look.scale === 'none' ? undefined : look.scale,
+      // A taped print's card and tape (image/picture-turned.css).
+      ...(img.dataset.print === undefined ? {} : { background: look.background, border: look.border, borderImage: look.borderImage })
     }
   }
 }

@@ -65,8 +65,6 @@ import { chooseBackupFolder } from '@/lib/backups'
 import { useSaveTrouble } from '@/lib/save-trouble'
 import { Beam, beam, startWorking } from './beam'
 import type { AnimatedIconHandle, AnimatedIconProps } from '@/components/ui/types'
-import CheckedIcon from '@/components/ui/checked-icon'
-import InfoCircleIcon from '@/components/ui/info-circle-icon'
 import TriangleAlertIcon from '@/components/ui/triangle-alert-icon'
 import { GHOST } from './ghost'
 import { Avatar, PersonMenu } from './avatar'
@@ -2486,23 +2484,18 @@ export function Toaster({ page }: {
       variants={{ gone: (next: boolean) => ({ opacity: 0, transform: shift(next ? 'translateY(0px)' : 'translateY(8px)'), transition: { duration: next ? 0.06 : 0.15, ease: [0.42, 0, 0.58, 1] as const } }) }}
       onPointerEnter={() => hold('pointer')}
       onPointerLeave={() => release('pointer')}
-      // An edge and a mark, with the buttons' corners: it has to be seen
-      // from the corner of the eye, on any theme.
-      className="pointer-events-auto mx-4 flex max-w-[min(36rem,calc(100%-2rem))] min-w-0 flex-wrap items-start gap-x-2 gap-y-1 rounded-md border border-border bg-popover py-1.5 pr-3.5 pl-2.5 text-sm font-medium shadow-(--mf-panel-shadow)"
+      // The bars' own material (main.css .mf-notice): it has to be seen from the corner of the eye, on any theme.
+      className="mf-notice pointer-events-auto mx-4 flex max-w-[min(36rem,calc(100%-2rem))] min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 font-medium"
     >
-      {/* The mark says what kind of news it is: a tick only for something done. It
-          moves once as it lands; an error's cross keeps still. */}
-      {/* On the words' first line, which may be one of three: everything in the row is one line tall, so a short notice
-          stands as it did and a long one keeps its mark at its start (design language, Lists and rows). */}
-      <span className="flex h-[1lh] shrink-0 items-center">
-        {shown.tone === 'error'
-          ? <CircleX className="size-4 shrink-0 text-[var(--tt-color-text-red)]" />
-          : shown.tone === 'warning'
-            ? <AliveIcon play icon={TriangleAlertIcon} size={16} className="text-[var(--tt-color-text-orange)]" />
-            : shown.tone === 'info'
-              ? <AliveIcon play icon={InfoCircleIcon} size={16} className="text-[var(--tt-color-text-blue)]" />
-              : <AliveIcon play icon={CheckedIcon} size={16} className="text-[var(--tt-color-text-green)]" />}
-      </span>
+      {/* Plain news is its words alone. Only what needs a second look has a mark, on the words' first line, which may be
+          one of three; a warning's moves once as it lands, an error's cross keeps still. */}
+      {(shown.tone === 'error' || shown.tone === 'warning') && (
+        <span className="-mr-1 flex h-[1lh] shrink-0 items-center self-start mt-[calc((1.875rem-1lh)/2)]">
+          {shown.tone === 'error'
+            ? <CircleX className="size-4 shrink-0 text-[var(--tt-color-text-red)]" />
+            : <AliveIcon play icon={TriangleAlertIcon} size={16} className="text-[var(--tt-color-text-orange)]" />}
+        </span>
+      )}
       {/* With a button beside it, the words keep room to be read: in a narrow place (the box's foot) the
           buttons go under them rather than squeezing them to a word a line, and a long one ends in an
           ellipsis on its third line, so what it says (where things went) is never cut to "Made ...". */}
@@ -2523,34 +2516,35 @@ export function Toaster({ page }: {
           </RowMenu>
         )
       })() : <span className={`${shown.text.length > 40 ? 'min-w-[min(13rem,100%)] flex-1' : 'min-w-0'} ${shown.undo || (shown.action && shown.tone !== 'error') ? 'line-clamp-3 text-pretty wrap-break-word' : 'text-pretty wrap-break-word'}`} title={shown.undo || shown.action ? shown.text : undefined}>{shown.text}</span>}
-      {shown.action && (
-        <button
-          type="button"
-          className="group/act shrink-0 font-medium whitespace-nowrap text-foreground"
-          onClick={() => {
-            putAway()
-            shown.action?.run()
-          }}
-        >
-          {/* The words underlined, not the key beside them. */}
-          <span className="underline decoration-muted-foreground/50 underline-offset-2 group-hover/act:decoration-foreground">{shown.action.label}</span> <kbd className="ml-0.5 font-sans text-key text-muted-foreground">{shown.action.key}</kbd>
-        </button>
-      )}
-      {shown.undo && (
-        <button
-          type="button"
-          className="shrink-0 font-medium whitespace-nowrap text-(--mf-accent-words) hover:underline"
-          onClick={() => {
-            chime('undo')
-            quietFor(UNDO_HUSH)
-            shown.undo?.()
-            undone()
-            void setShown(null)
-          }}
-        >
-          Undo <kbd className="ml-0.5 font-sans text-key text-muted-foreground">⌘Z</kbd>
-        </button>
-      )}
+      {(shown.action || shown.undo) && <span className="mf-notice-acts">
+        {shown.action && (
+          <button
+            type="button"
+            className="mf-notice-act"
+            onClick={() => {
+              putAway()
+              shown.action?.run()
+            }}
+          >
+            {shown.action.label} <kbd>{shown.action.key}</kbd>
+          </button>
+        )}
+        {shown.undo && (
+          <button
+            type="button"
+            className="mf-notice-act"
+            onClick={() => {
+              chime('undo')
+              quietFor(UNDO_HUSH)
+              shown.undo?.()
+              undone()
+              void setShown(null)
+            }}
+          >
+            Undo <kbd>⌘Z</kbd>
+          </button>
+        )}
+      </span>}
     </motion.div>}
     </AnimatePresence>
     {/* Last, at the lane's foot: a toast comes above it, so “Keep” and “Discard” never move under the hand. */}

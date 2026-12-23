@@ -816,7 +816,7 @@ try {
     return bar ? { size: !!bar.querySelector('[aria-label="Size"]'), align: !!bar.querySelector('[aria-label="Align"]'), save: !!bar.querySelector('[aria-label="Save a copy"]'), loose: bar.querySelectorAll(':scope > [role="group"] > button, :scope > [role="group"] > span > button').length } : null
   })
   const was = await barNow()
-  check('a picture\'s bar has one “Size” and one “Align”, no “Save a copy”, and at most 8 buttons', !!was && was.size && was.align && !was.save && was.loose <= 8, JSON.stringify(was))
+  check('a picture\'s bar has one “Size” and one “Align”, no “Save a copy”, and at most 11 buttons (two of them mirror it, one tapes it to the page)', !!was && was.size && was.align && !was.save && was.loose <= 11, JSON.stringify(was))
   const imgWidth = () => h.evaluate((sel) => Math.round(document.querySelector(`${sel} .mf-column img`).getBoundingClientRect().width), sel)
   const wide = await imgWidth()
   await h.locator('[aria-label="Size"]').first().click(); await wait(300)
@@ -901,6 +901,64 @@ try {
     }, sel)
     await shot('picture-bar')
     check('a pasted picture picked with a click: its bar covers no words and stands inside the page', !!bar && !bar.over.length && bar.inside, JSON.stringify(bar))
+    // The same person makes the page their own (the owner, 23 Dec: "ability to grab a handle ‘figma-style’ and
+    // tilt/reflect the image"): pulls just outside a corner and the picture turns, the words under it making way for its
+    // corner; pulls a side through to the other side and it is mirrored; mirrors it again by ⌥H. ⌘Z takes back one at a
+    // time. The turn is still there when the note is opened again, and a double press outside a corner sets it straight.
+    {
+      const seen = () => h.evaluate(([sel, pic]) => {
+        const img = document.querySelector(pic)
+        if (!img) return null
+        const box = img.getBoundingClientRect()
+        const under = [...document.querySelectorAll(`${sel} p`)].find((one) => one.textContent.startsWith('Words that run')).getBoundingClientRect()
+        return { turn: parseFloat(getComputedStyle(img).rotate) || 0, mirror: img.dataset.mirror ?? '', gap: Math.round(under.top - box.bottom), width: img.offsetWidth,
+          bar: Math.round((document.querySelector('[data-image-choice="size"]')?.getBoundingClientRect().left ?? 0) - box.left) }
+      }, [sel, pic])
+      /** One handle's middle on the screen, the pointer brought onto the picture first, as a hand comes to it. */
+      const handleAt = async (which) => {
+        const box = await h.locator(pic).first().boundingBox()
+        await h.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 }); await wait(250)
+        const at = await h.locator(`.mf-hands[data-near] ${which}`).first().boundingBox()
+        return { x: at.x + at.width / 2, y: at.y + at.height / 2, box }
+      }
+      const pull = async (which, to) => {
+        const from = await handleAt(which)
+        await h.mouse.move(from.x, from.y, { steps: 4 }); await h.mouse.down()
+        const [x, y] = to(from)
+        await h.mouse.move(x, y, { steps: 14 }); await wait(250)
+        const held = await seen()
+        await shot(`picture-in-hand${which.replace(/\W+/g, '-')}`)
+        await h.mouse.up(); await wait(700)
+        return { held, let: await seen() }
+      }
+      await h.keyboard.press('Escape'); await wait(200)
+      const flat = await seen()
+      const turned = await pull('.mf-hand-turn[data-at="se"]', ({ x, y }) => [x - 40, y + 70])
+      await shot('picture-turned')
+      check('a picture pulled just outside its corner turns with the hand and stays turned; the words under it keep the same room from its lowest corner',
+        !!flat && Math.abs(turned.held.turn) > 3 && Math.abs(turned.let.turn - turned.held.turn) < 0.5 && Math.abs(turned.let.gap - flat.gap) <= 2, JSON.stringify({ flat, turned }))
+      const through = await pull('.mf-hand-side[data-at="e"]', ({ box, y }) => [box.x - box.width * 0.4, y])
+      await h.keyboard.press('Alt+h'); await wait(900)
+      const again = await seen()
+      await h.keyboard.press('Meta+z'); await wait(900)
+      const backOne = await seen()
+      await h.keyboard.press('Meta+z'); await wait(900)
+      const backTwo = await seen()
+      await shot('picture-mirror-undone')
+      check('a side pulled through to the other side mirrors it, its bar back over it as before; ⌥H turns it back, and each ⌘Z takes back one of them, the turn staying',
+        through.let.mirror === 'x' && Math.abs(through.let.bar - turned.let.bar) <= 2 && again.mirror === '' && backOne.mirror === 'x' && backTwo.mirror === '' && Math.abs(backTwo.turn - turned.let.turn) < 0.2, JSON.stringify({ through, again, backOne, backTwo }))
+      // To another note and back.
+      await h.locator(`[data-side-row][data-side-thing="${target}"]`).first().click(); await wait(1500)
+      await h.locator(`[data-side-row][data-side-thing="${id}"]`).first().click(); await wait(1800)
+      const reopened = await seen()
+      const corner = await handleAt('.mf-hand-turn[data-at="ne"]')
+      await h.mouse.dblclick(corner.x, corner.y); await wait(700)
+      const straight = await seen()
+      await shot('picture-straight')
+      check('opened again the picture is as it was turned, and a double press just outside a corner sets it straight, as it first stood',
+        !!reopened && Math.abs(reopened.turn - turned.let.turn) < 0.2 && straight.turn === 0 && straight.width === flat.width && Math.abs(straight.gap - flat.gap) <= 1, JSON.stringify({ reopened, straight }))
+      await h.mouse.move(5, 5)
+    }
     const rightClickPicture = async () => {
       await h.keyboard.press('Escape'); await wait(200)
       const box = await h.locator(pic).first().boundingBox()

@@ -482,6 +482,8 @@
      drawn over Canvas by each surface so it is always opaque. */
   --mf-float: var(--popover);
   --mf-float-ring: color-mix(in oklab, var(--foreground) 10%, transparent);
+  /* The thin light along the top of what floats on its own grain (a bar over a page, a notice), as an island has. */
+  --mf-float-light: inset 0 1px 1px color-mix(in oklab, white 5%, transparent);
   /* Practice gold: a practice's first five minutes, its tick and its glow. */
   --mf-gold: oklch(0.8 0.15 82);
   --mf-gold-ink: oklch(0.25 0.05 80);
@@ -1710,6 +1712,8 @@ html[data-width='full'] .note-pane {
 :is(.note-pane, .mf-read, .web-reader) .tiptap.ProseMirror.haligtree-editor:not(.is-line, .is-plain) {
   /* How a picture with no alignment of its own stands here (the pictures' rule below), for its bar to say (image-menu.tsx). */
   --mf-picture-align: center;
+  /* The same, as a number a turned one's place is worked out with (image/picture-turned.css): neither side. */
+  --mf-turn-side: 0;
   > p {
     line-height: 1.7;
   }
@@ -1752,7 +1756,7 @@ html[data-width='full'] .note-pane {
      note shows at once stayed narrow under "Full width" (the owner, 20 Dec: "despite settings saying full width is the
      default, when i drop an image its not"). One sized by hand keeps its size. */
   > img:not([data-type='emoji'] img) {
-    margin-block: 1.75em;
+    margin-block: calc(1.75em + var(--mf-turn-room, 0px)) calc(1.75em + var(--mf-turn-room, 0px) + var(--mf-turn-under, 0px));
     border-radius: 0.5rem;
   }
   > img:not([data-type='emoji'] img):not([style*='width']) {
@@ -2566,6 +2570,37 @@ input[type='number']::-webkit-outer-spin-button {
    inside edge, as on a machined part. Every theme wears `dark`, so the light
    pages are named: there the hair is brighter and a faint lift sits under the
    island, so it rests on the page instead of being drawn on it. */
+/* What the app says at its foot (ui.tsx `toast` and the lines beside it), and the buttons in it: the bars' own material
+   (toolbar.scss), one line 42px tall, a button standing 5px in from its end (the owner, 23 Dec: "this almost looks
+   better then the current undo on the app"). */
+.mf-notice {
+  min-height: 2.5rem;
+  padding: 0.25rem 0.875rem;
+  border: 1px solid color-mix(in srgb, var(--foreground) 11%, transparent);
+  border-radius: 0.765rem;
+  background: var(--popover) var(--mf-card-grain) 0 0 / 160px;
+  box-shadow: var(--mf-float-light), var(--mf-panel-shadow);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.mf-notice:has(> .mf-notice-acts) { padding-right: 0.294rem; }
+.mf-notice-acts { display: flex; flex-shrink: 0; gap: 0.25rem; margin-left: auto; }
+.mf-notice-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.875rem;
+  padding: 0 0.647rem;
+  border-radius: 0.53rem;
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms var(--mf-ease), transform 120ms var(--mf-ease);
+}
+.mf-notice-act:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--foreground) 15%, transparent); }
+.mf-notice-act kbd { font-family: inherit; font-size: 0.6875rem; color: var(--mf-muted-strong); }
+
 .mf-island {
   box-shadow: inset 0 1px 1px color-mix(in oklab, white 5%, transparent);
   /* The page's paper grain, the Calendar's own at the same scale (dark specks on a light page, light on a dark one):
@@ -2574,6 +2609,7 @@ input[type='number']::-webkit-outer-spin-button {
   background-image: var(--mf-card-grain);
   background-size: 160px;
 }
+:root:is(.light, .paper, [data-light]) { --mf-float-light: inset 0 1px 1px color-mix(in oklab, white 60%, transparent); }
 :root:is(.light, .paper) .mf-island {
   box-shadow:
     inset 0 1px 1px color-mix(in oklab, white 60%, transparent),

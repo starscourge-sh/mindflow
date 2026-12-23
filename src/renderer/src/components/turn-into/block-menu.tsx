@@ -28,6 +28,7 @@ import { dockRoom } from "@/lib/dock-room"
 import { lookAtSelected } from "@/components/image/image-look"
 import { lookUpPicture } from "@/lib/picture-look-up"
 import { monoAt, paintAt } from "@/components/image/image-menu"
+import { mirrorAt, printAt, straightenAt } from "@/components/image/picture-turned"
 import { startCaption } from "@/extensions/caption"
 import { canKeep, keepPicture } from "@/extensions/image-drop"
 import { marginTarget, startMarginNote, takesMarginNotes } from "@/extensions/margin-notes"
@@ -631,10 +632,25 @@ export function BlockMenu({
   ) : null
   const posOf = (): number | undefined => resolve()?.pos
   const ownPicture = canKeep(imageSrc)
+  /** A row that does its one thing at once, with its key. */
+  const actRow = (label: string, data: string, keys: string, run: () => void): React.ReactNode => matches(label) ? (
+    <DropdownMenuItem key={label} asChild>
+      <button type="button" {...{ [data]: "" }} onClick={run}>
+        <MenuGlyph label={label} />
+        <span className="tiptap-slash-menu-title">{label}</span>
+        {keys ? <span className="tiptap-slash-menu-hint">{keys}</span> : null}
+      </button>
+    </DropdownMenuItem>
+  ) : null
   const effectRows: React.ReactNode[] = !imageSrc || !editor.isEditable ? [] : [
+    // Turned and mirrored, as its handles do by hand (image/picture-turned.ts).
+    actRow("Mirror left to right", "data-mirror-line", "⌥H", () => { const at = posOf(); if (at != null) mirrorAt(editor, at, "x") }),
+    actRow("Mirror top to bottom", "data-mirror-line", "⌥V", () => { const at = posOf(); if (at != null) mirrorAt(editor, at, "y") }),
+    !!thing?.attrs.turn && actRow("Set straight", "data-straight-line", "", () => { const at = posOf(); if (at != null) straightenAt(editor, at) }),
     // Painted, as the picture's brush has it: on or off, with a plain edge (lib/painted.ts; no tear choices, cut list #44).
     ownPicture && toggleRow("Painted", "data-painted-line", !!thing?.attrs.paintedOn, () => { const at = posOf(); if (at != null) void paintAt(editor, at, thing?.attrs.paintedOn ? null : "none") }),
     toggleRow("Black and white", "data-mono-line", !!thing?.attrs.mono, () => { const at = posOf(); if (at != null) monoAt(editor, at) }),
+    toggleRow("Taped print", "data-print-line", !!thing?.attrs.print && !thing?.attrs.cutoutOn, () => { const at = posOf(); if (at != null) printAt(editor, at) }),
     // Lifted from its background by the Mac's Vision, kept as a copy (picture-looks.ts); it says "Cutting out…" while it works.
     ownPicture && isMac() && toggleRow("Cut out the subject", "data-cutout-line", !!thing?.attrs.cutoutOn, () => { const at = posOf(); if (at != null) void cutoutAt(editor, at) }),
   ]

@@ -23,6 +23,7 @@ import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
 import { readTask } from '../../../../main/task-words'
 import { when } from '@/lib/clock'
+import janeAusten from '@/assets/sandbox/jane-austen.webp'
 
 
 /**
@@ -133,6 +134,30 @@ function Pointer({ x, y, press = false }: { x: number | string; y: number | stri
       initial={false} animate={{ transform: `translate(${typeof x === 'number' ? `${x}px` : x}, ${typeof y === 'number' ? `${y}px` : y}) scale(${press ? 0.88 : 1})` }} transition={{ duration: 0.6, ease: EASE }}>
       <path d="M1 1v14l3.6-3.4 2.6 5.6 2.2-1-2.6-5.4H12z" fill="var(--foreground)" stroke="var(--background)" strokeWidth="1.2" strokeLinejoin="round" />
     </motion.svg>
+  )
+}
+
+// ---------------------------------------------------------------- Writing
+
+/** A print taped to the page, turned from just outside its corner, then its side pulled through to mirror it. */
+const TiltDemo: Demo = ({ live }) => {
+  const at = useSteps([700, 800, 1100, 900, 700, 1000], live)
+  const turned = at >= 2
+  const pulled = at >= 4
+  const [x, y] = at === 0 ? [168, 132] : at === 1 ? [119, 125] : at === 2 ? [128, 114] : at === 3 ? [-2, 62] : at === 4 ? [112, 50] : [150, 126]
+  return (
+    <div className="relative h-32 w-[7.5rem]">
+      <motion.div className="absolute inset-x-2.5 top-1.5 bottom-0" initial={false} animate={{ rotate: turned ? -7 : 0 }} transition={{ duration: 0.8, ease: EASE }}>
+        <div className="size-full rounded-[1.5px] bg-(--mf-print-paper) p-1.5 pb-2 shadow-[0_1px_2px_rgb(0_0_0/0.16),0_10px_22px_-10px_rgb(0_0_0/0.45)]">
+          <motion.img src={janeAusten} alt="" className="size-full object-cover" initial={false} animate={{ scaleX: pulled ? -1 : 1 }} transition={{ duration: 0.7, ease: EASE }} />
+        </div>
+        <Tape />
+      </motion.div>
+      <AnimatePresence>
+        {at === 2 && <motion.span key="angle" className="absolute left-[8.75rem] top-[7.25rem] rounded-tip bg-popover px-1.5 py-0.5 text-xs font-semibold tabular-nums shadow-(--mf-panel-shadow) ring-1 ring-foreground/10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>−7°</motion.span>}
+      </AnimatePresence>
+      <Pointer x={x} y={y} press={at === 2 || at === 4} />
+    </div>
   )
 }
 
@@ -2783,7 +2808,7 @@ const CreditDemo = typedIn(null, [['“So it goes.” - Kurt Vonnegut, Slaughter
 
 export const DEMOS: Record<string, Demo> = {
   proofread: ProofreadDemo, searchwords: SearchWordsDemo, typedmarks: TypedMarksDemo, askk: AskKDemo, tellit: TellItDemo, eventwords: EventWordsDemo, credit: CreditDemo,
-  ribbon: RibbonDemo,
+  ribbon: RibbonDemo, tilt: TiltDemo,
   taskwords: TaskWordsDemo, pdfcard: PdfCardDemo, feed: FeedDemo, lookitup: LookItUpDemo,
   calls: CallsDemo, untitled: UntitledDemo, writinghelp: WritingHelpDemo, faces: FacesDemo, reminders: RemindersDemo, away: AwayDemo,
   hint: HintDemo, chaptercards: ChapterCardsDemo, anotherway: AnotherWayDemo, weekparagraph: WeekParagraphDemo, sun: SunDemo, split: SplitDemo, finder: FinderDemo, share: ShareDemo,

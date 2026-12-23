@@ -2,12 +2,13 @@ import { BubbleMenu, type BubbleMenuProps } from "@tiptap/react/menus"
 import { NodeSelection } from "@tiptap/pm/state"
 import { EditorContext, useEditorState, type Editor } from "@tiptap/react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { AlignCenter, AlignLeft, AlignRight, Brush, Captions, ChevronDown, Contrast, Scissors } from "lucide-react"
+import { AlignCenter, AlignLeft, AlignRight, Brush, Captions, ChevronDown, Contrast, FlipHorizontal2, FlipVertical2, Scissors } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { EASE, still } from "@/lib/motion"
 import { useGiveWay } from "@/lib/give-way"
 import { AliveIcon } from "@/components/ui/alive-icon"
 import TrashIcon from "@/components/ui/trash-icon"
+import { TapedPrint } from "@/components/ui/taped-print"
 import { crumpleAway } from "@/lib/fly-home"
 import { chime } from "@/lib/sound"
 import { toast, whyFailed } from "@/components/haligtree/ui"
@@ -19,6 +20,7 @@ import { lookAtSelected } from "@/components/image/image-look"
 import { paintPicture, type Tear } from "@/lib/painted"
 import { cutoutAt, followPicture, setLook } from "@/components/image/picture-looks"
 import { busyOver, pictureAt } from "@/components/image/picture-busy"
+import { mirrorAt, printAt } from "@/components/image/picture-turned"
 import { leaveLookUp, lookUpPicture } from "@/lib/picture-look-up"
 import { PICTURE_SIZES } from "@/lib/picture-size"
 
@@ -105,7 +107,8 @@ function clearOfWords(el: HTMLElement, dom: HTMLElement, editor: Editor): void {
   // narrow to hold the bar, and the bar stayed over the line above, taking its clicks (editor-walk, 18 Dec).
   const lines = [...root.querySelectorAll<HTMLElement>("p, h1, h2, h3, h4, h5, h6, figcaption")].map((el) => el.getBoundingClientRect()).filter((r) => r.bottom > bar.top && r.top < bar.bottom && r.right > bar.left && r.left < bar.right)
   const clear = lines.length ? Math.min(...lines.map((r) => r.top)) - 8 - bar.height : undefined
-  const top = [pic.bottom + 14, ...(tall ? [pic.top + 12] : []), ...(clear !== undefined ? [clear] : [])].find(fits)
+  // Inside, it stands clear of a print's tape (15px down its face) and of the handle in the middle of its top side.
+  const top = [pic.bottom + 14, ...(tall ? [pic.top + 24] : []), ...(clear !== undefined ? [clear] : [])].find(fits)
   if (top !== undefined) el.style.top = `${parseFloat(el.style.top || "0") + top - bar.top}px`
 }
 
@@ -169,6 +172,8 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       paintedOn: Boolean(instance?.getAttributes("image").paintedOn),
       mono: Boolean(instance?.getAttributes("image").mono),
       cutoutOn: Boolean(instance?.getAttributes("image").cutoutOn),
+      mirror: String(instance?.getAttributes("image").mirror ?? ""),
+      print: Boolean(instance?.getAttributes("image").print),
       tear: (instance?.getAttributes("image").tear ?? "auto") as Tear,
       // Read with the rest, so a change in Settings shows the next time a picture is picked.
       pictureSize: document.documentElement.dataset.pictureSize ?? "full",
@@ -211,7 +216,8 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       // or cut off by the box's edge (the owner, 5 Dec). With no room above the picture there, it goes beneath it.
       flip: () => ({ fallbackPlacements: ["bottom" as const], padding: 12, boundary: paneOf(editor) }),
       shift: () => ({ padding: 12, boundary: paneOf(editor) }),
-      offset: 14,
+      // Clear of a print's tape too, which stands 15px over its top edge.
+      offset: 20,
       onHide: () => void (held = null),
       // Apple's Look Up badge on the picture while it is picked (Mac only, lib/picture-look-up.ts): asked as the bar shows
       // and as it moves to another picture; it goes with the picture's pick, not with the bar (which hides on a blur).
@@ -227,6 +233,11 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
         const view = dom.getBoundingClientRect().top
         const room = el.offsetParent
         const pic = room ? view - room.getBoundingClientRect().top + room.scrollTop : view
+        // Where tiptap worked out it goes, for when it is placed afresh: across as well as up (a picture pulled through to
+        // its other side left the bar where the picture had been in the hand, half off it, 23 Dec).
+        const asked = { top: el.style.top, left: el.style.left }
+        // In the hand, or on its way out of it, no place is held: the last one is asked for as it rests (picture-turned.ts).
+        if (document.documentElement.dataset.pictureMoving !== undefined) held = null
         // Held only above the picture: one set beneath it (no room above) follows its foot, or a picture made larger
         // would grow under the bar.
         if (held?.above && held.pos === pos) {
@@ -239,6 +250,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
           held = { ...held, pic, top }
           // Unless that now covers words (the picture grew as it loaded, or words came above it): then placed afresh.
           if (!overWords(editor.view.dom, el.getBoundingClientRect())) return
+          Object.assign(el.style, asked)
         }
         clearOfWords(el, dom, editor)
         held = { pos, pic, top: el.style.top, left: el.style.left, above: el.getBoundingClientRect().bottom <= view + 1 }
@@ -347,6 +359,20 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
 
           <ToolbarSeparator />
 
+          {/* Mirrored: the same as pulling a side through to the other side (picture-turned.ts). */}
+          <ToolbarGroup>
+            <Button data-style="ghost" tooltip="Mirror left to right" shortcutKeys="alt+h" aria-label="Mirror left to right" aria-pressed={attrs.mirror.includes("x")}
+              data-active-state={attrs.mirror.includes("x") ? "on" : "off"} onClick={() => mirrorAt(editor, editor.state.selection.from, "x")}>
+              <FlipHorizontal2 className="tiptap-button-icon" />
+            </Button>
+            <Button data-style="ghost" tooltip="Mirror top to bottom" shortcutKeys="alt+v" aria-label="Mirror top to bottom" aria-pressed={attrs.mirror.includes("y")}
+              data-active-state={attrs.mirror.includes("y") ? "on" : "off"} onClick={() => mirrorAt(editor, editor.state.selection.from, "y")}>
+              <FlipVertical2 className="tiptap-button-icon" />
+            </Button>
+          </ToolbarGroup>
+
+          <ToolbarSeparator />
+
           <ToolbarGroup>
             <Button
               data-style="ghost"
@@ -380,6 +406,16 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
               onClick={() => monoAt(editor, editor.state.selection.from)}
             >
               <Contrast className="tiptap-button-icon" />
+            </Button>
+            {/* Taped print: on paper, held by a strip of tape, in place of the black frame. */}
+            <Button
+              data-style="ghost"
+              tooltip={attrs.print && !attrs.cutoutOn ? "Back in its black frame" : "Taped print"}
+              aria-label="Taped print"
+              data-active-state={attrs.print && !attrs.cutoutOn ? "on" : "off"}
+              onClick={() => printAt(editor, editor.state.selection.from)}
+            >
+              <TapedPrint className="tiptap-button-icon" />
             </Button>
             {/* Cut out the subject: lifted from its background by the Mac's Vision, kept as a copy (picture-looks.ts). */}
             {canKeep(attrs.src) && navigator.platform.startsWith("Mac") && (

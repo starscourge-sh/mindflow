@@ -1,4 +1,4 @@
-import { forwardRef, Fragment, useMemo } from "react"
+import { forwardRef, useMemo } from "react"
 
 // --- Tiptap UI Primitive ---
 import {
@@ -7,7 +7,7 @@ import {
   TooltipTrigger,
 } from "@/components/tiptap-ui-primitive/tooltip"
 
-import { TipText } from "@/components/ui/kbd"
+import { Kbd, TipText } from "@/components/ui/kbd"
 
 // --- Icons ---
 import { CheckIcon } from "@/components/tiptap-icons/check-icon"
@@ -49,21 +49,23 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   size?: ButtonSize
 }
 
+/** ⌃⌥⇧⌘, then the key; words (“Ctrl”, off a Mac) with a plus between. */
+const chordOf = (keys: string[]): string => {
+  const said = keys.map((key) => (key.length > 1 && /^[A-Z]+$/.test(key) ? key[0] + key.slice(1).toLowerCase() : key))
+  const at = (key: string): number => ("⌃⌥⇧⌘".includes(key) ? "⌃⌥⇧⌘".indexOf(key) : 4)
+  return keys.some((key) => key.length > 1 && /^(ctrl|alt|shift)$/i.test(key)) ? said.join("+") : said.sort((a, b) => at(a) - at(b)).join("")
+}
+
 export const ShortcutDisplay: React.FC<{ shortcuts: string[] }> = ({
   shortcuts,
 }) => {
   if (shortcuts.length === 0) return null
 
   return (
-    // Beside the name, on its line, as every other tooltip has its keys; a
-    // word key reads as a word ("Space"), not shouted.
+    // Beside the name, on its line, in the one keycap every other tip has its keys in (ui/kbd.tsx), written as the Mac
+    // writes them: ⌥⌘M. A word key reads as a word ("Space"), not shouted.
     <span className="tiptap-tooltip-keys">
-      {shortcuts.map((key, index) => (
-        <Fragment key={index}>
-          {index > 0 && <kbd>+</kbd>}
-          <kbd>{key.length > 1 && /^[A-Z]+$/.test(key) ? key[0] + key.slice(1).toLowerCase() : key}</kbd>
-        </Fragment>
-      ))}
+      <Kbd className="bg-foreground/10 text-popover-foreground">{chordOf(shortcuts)}</Kbd>
     </span>
   )
 }
