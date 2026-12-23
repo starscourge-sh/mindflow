@@ -49,7 +49,7 @@ export function withPictures(editor: Editor): string {
   // Asked of every block, on the page or not: a long note keeps its far blocks off the page (extensions/long-document.ts).
   const shown = (selector: string): Element[] => blocksOf(editor.view).flatMap((block) => [...(block.matches(selector) ? [block] : []), ...block.querySelectorAll(selector)])
   const graphs = shown(".mf-graph-frame canvas") as HTMLCanvasElement[]
-  page.content.querySelectorAll("div[data-graph]").forEach((box, at) => {
+  page.content.querySelectorAll<HTMLElement>("div[data-graph]").forEach((box, at) => {
     const canvas = graphs[at]
     if (!canvas?.width) return
     const formulas = (() => { try { return (JSON.parse(box.getAttribute("data-expressions") ?? "[]") as Array<{ text?: string }>).map((one) => one.text ?? "").filter(Boolean) } catch { return [] } })()
@@ -58,18 +58,32 @@ export function withPictures(editor: Editor): string {
     figure.querySelector("img")!.src = canvas.toDataURL("image/png")
     const caption = figure.querySelector("figcaption")
     if (caption) caption.textContent = formulas.join("   ")
+    if (box.dataset.caption) figure.dataset.caption = box.dataset.caption
     box.replaceWith(figure)
   })
   const drawings = shown(".tiptap-excalidraw-preview svg")
-  page.content.querySelectorAll("div[data-excalidraw]").forEach((box, at) => {
+  page.content.querySelectorAll<HTMLElement>("div[data-excalidraw]").forEach((box, at) => {
     const svg = drawings[at]
     if (!svg) return
     const figure = document.createElement("figure")
     figure.innerHTML = `<img alt="A drawing"${turn}>`
     figure.querySelector("img")!.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.outerHTML)}`
+    if (box.dataset.caption) figure.dataset.caption = box.dataset.caption
     box.replaceWith(figure)
   })
-  return page.innerHTML + turnedOnPaper(page.content, shown("img"))
+  // A caption is a line the page draws under its picture, film, graph or drawing (extensions/caption.ts), so it is written under it here.
+  page.content.querySelectorAll<HTMLElement>("[data-caption]").forEach((picture) => {
+    const line = document.createElement("figcaption")
+    line.textContent = picture.dataset.caption ?? ""
+    delete picture.dataset.caption
+    if (picture.matches("figure")) return picture.append(line)
+    const figure = document.createElement("figure")
+    picture.replaceWith(figure)
+    figure.append(picture, line)
+  })
+  // First, as it writes on the pictures themselves.
+  const sheet = turnedOnPaper(page.content, shown("img"))
+  return page.innerHTML + sheet
 }
 
 /**
@@ -92,6 +106,11 @@ function turnedOnPaper(page: DocumentFragment, shown: Element[]): string {
     delete one.dataset.cutoutOn
     delete one.dataset.sticker
     delete one.dataset.paintedOn
+    // The room it takes turned is kept at the top of a sheet too, where a margin is dropped and it hung off the one before.
+    const room = document.createElement("div")
+    room.dataset.pictureRoom = ""
+    one.replaceWith(room)
+    room.append(one)
   }
   return `<style>${paperSheet(turnedSheet)}</style>`
 }
