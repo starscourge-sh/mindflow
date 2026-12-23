@@ -393,7 +393,7 @@ pages, the book as set moved to the end). Nothing is built in the app until the 
    pages, a shader of our own in the theme's colours; on page 5 it follows the picked theme and colour. React Bits is
    MIT with the Commons Clause, which allows it inside a sold app. In the app it goes behind every welcome page.
 4. "Should I cut the theme dial from the welcome, with its 14 themes becoming the tiles on page 5?" "yes". **Decided**:
-   the dial goes; its 14 themes are page 5's pictures.
+   the dial goes; page 5 offers five of its themes (item 12).
 5. "should we have one for the person who feels overwelmed by having ot maintian things that are connect , but in
    multiple apps , inclujding tasks" (a sixth kind of person on page 4's “You are”). "yes" to “Too many apps”, with
    "Notes in one app, tasks in another, cards in a third, and you are the glue holding them together." **Done in the
@@ -403,13 +403,25 @@ pages, the book as set moved to the end). Nothing is built in the app until the 
    meanwhile keeps its name, and finding unused files in Settings no longer holds the window either.
 7. "liked your previous styling" (page 4's “Before, you used” chips). **Done in the mock-up**: the filled chips are back.
 8. "i liked the previous layout, its its the graphics of the contents that felt tacky, i like the at a glance
-   everytihhing" (page 1). **Done in the mock-up**: the four columns are back; every part in them is now a picture of
-   look 3 (the page, the PDF, the gem, Mary Shelley, book club) or drawn as look 3 draws it (capture, the card, the
-   Feed, Home, the letter).
+   everytihhing" (page 1). **Done, then replaced by item 14**: everything still at a glance, now round the thesis in
+   the middle; every part a picture of look 3 or drawn as look 3 draws it.
 9. "try again, the website has better customization options and ui especilly when it comes ot sidebar . website sitll
    looks better" (page 5). **Done in the mock-up**: the site's own theme card and its window with the sidebar's six
    switches (look, side, style, dark frame, grain, icons), all changing the window in place; covers, torn edges and bars
    beside them.
+10. "duplication" (page 1 showed the same card twice). **Done in the mock-up**: each thing is shown once.
+11. "that you remember what you wrote about". **Done in the mock-up**: the line reads "It cares that you remember what you
+    wrote about".
+12. "only offer 'paper, gruvebox, everforest , midnight, catpuccin'" (page 5's theme card). **Done in the mock-up**: five
+    rows, each a bigger picture with its name and a few words ("Warm paper, brown ink"), under "One book. Five looks."
+13. "your examples here are low effort" (page 5's covers and bars). **Done in the mock-up**: three note cards as the
+    Writing grid draws them (the app's cover pictures, its tints, its torn edge), and a goal, "Read twelve books this
+    year", whose bar fills in each of the app's four styles (line, bar, saber, dino) with the app's own drawing and timing.
+14. "main thing centered, e.g like your very first version, also like template 3, i want the examples animated" (page 1).
+    **Done in the mock-up**: the thesis in the middle under Turner's painting, as look 3's hero sits, with eight examples
+    round it; each plays in turn on one 24-second loop (keys pressed, the box typing, the pen line drawn, the gem
+    marked, the links coming in, the card answered, the post liked, the letter typed), and all rest finished with motion
+    off.
 
 ## 22 Dec, 10:59: thirteen points from the owner
 
