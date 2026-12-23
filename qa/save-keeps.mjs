@@ -300,7 +300,7 @@ try {
     check('“Behind the answer”, then ⌘[ with the caret in it: the words are kept', how.caret && how.left && behind === 'keeps-behind', JSON.stringify({ how, behind }))
     await go('stats')
     await send('task', step.parent)
-    how = await write(h.locator('[data-pane]:visible [data-subtask-row]').filter({ has: h.locator(`[data-task-tick][aria-label=${JSON.stringify(step.title)}]`) }).locator('input[data-task-input]').first(), ' keeps-step')
+    how = await write(h.locator('[data-pane]:visible [data-subtask-row]').filter({ has: h.locator(`[data-task-tick][aria-label=${JSON.stringify(step.title)}]`) }).locator('[data-task-input]').first(), ' keeps-step')
     const named = book('select title from tasks where id = ?', step.id)[0].title
     check('a step’s name, then ⌘[ with the caret in it: the name is kept', how.caret && how.left && named === `${step.title} keeps-step`, JSON.stringify({ how, was: step.title, named }))
     await go('stats')

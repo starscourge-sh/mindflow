@@ -1,4 +1,5 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { useState } from 'react'
+import { motion } from 'motion/react'
 import Ferrofluid from '@/components/ui/ferrofluid-rb'
 import Grainient from '@/components/ui/grainient-rb'
 import Iridescence from '@/components/ui/iridescence-rb'
@@ -89,12 +90,37 @@ export function WrapBackdrop({ first, kind, last, span, colour }: { /** The page
   // breath of the chapter's wash (or the page's red), so the light still turns with the story. Wash over brown, it
   // read as grey and black steel round a cream page.
   const tint: string = colour ?? (chapter ? CHAPTER_TINT[chapter] : PAGES[surface].red)
-  const paper = PAGES[surface]
-  // The page's colour in the shade beside it: its own hue, only darker (mixed toward brown, a green page's light turned
-  // olive), never mostly grey.
-  const cloth = mix(rgbOf(tint), [0, 0, 0], surface === 'light' ? 0.25 : 0.45)
-  const sheen = rgbOf(surface === 'light' ? paper.page : paper.quiet)
   const look = lookOf(span)
+  // A new colour is laid over the last and fades in; the last stays whole under it until it is covered. With both
+  // fading at once the dark room showed through the card at every turn.
+  const [laid, setLaid] = useState([{ n: 0, tint }])
+  const top = laid[laid.length - 1]
+  if (top.tint !== tint) setLaid([...laid, { n: top.n + 1, tint }])
+  return (
+    <div aria-hidden data-wrap-backdrop={look} data-wrap-backdrop-tint={chapter ?? 'span'} data-wrap-backdrop-cloth={hexOf(clothOf(tint, surface))} data-wrap-backdrop-colour={colour ?? undefined} className="pointer-events-none absolute inset-0">
+      {laid.map((one) => (
+        <motion.div key={one.n} data-wrap-light className="absolute inset-0" initial={one.n ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.6, ease: 'easeInOut' }}
+          onAnimationComplete={() => setLaid((was) => was.filter((under) => under.n >= one.n))}>
+          <Light tint={one.tint} look={look} calm={calm} />
+        </motion.div>
+      ))}
+      {/* Its name, so the owner can tell which it is (13 Dec: "show a label from now on, so i can tell you"). It sits in the
+          band above the page, never on the page's corner. */}
+      <span data-wrap-backdrop-name className="absolute top-[7px] left-4 rounded-full bg-neutral-900 px-2 font-mono text-[11px] leading-[14px] text-neutral-200">Background: {look}</span>
+    </div>
+  )
+}
+
+/** The page's colour in the shade beside it: its own hue, only darker (mixed toward brown, a green page's light turned
+ *  olive), never mostly grey. */
+const clothOf = (tint: string, surface: 'light' | 'dark'): ReturnType<typeof mix> => mix(rgbOf(tint), [0, 0, 0], surface === 'light' ? 0.25 : 0.45)
+
+/** One issue's background in one page's colour. */
+function Light({ tint, look, calm }: { tint: string; look: ReturnType<typeof lookOf>; calm: boolean }): React.JSX.Element {
+  const surface = useSurface()
+  const paper = PAGES[surface]
+  const cloth = clothOf(tint, surface)
+  const sheen = rgbOf(surface === 'light' ? paper.page : paper.quiet)
   const deep = mix(cloth, [0, 0, 0], 0.55)
   const mid = mix(cloth, sheen, 0.45)
   const drawn = look === 'Grainient'
@@ -106,18 +132,7 @@ export function WrapBackdrop({ first, kind, last, span, colour }: { /** The page
         : look === 'Ferrofluid'
           ? <Ferrofluid colors={[hexOf(cloth), hexOf(sheen), hexOf(mid)]} speed={calm ? 0 : 0.3} clickPulse={false} intro={false} dpr={1} />
           : <Silk color={hexOf(cloth)} sheenColor={hexOf(sheen)} speed={calm ? 0 : 3} noiseIntensity={1.4} sheen={0.4} glow={0.25} clickRipple={false} intro={false} paused={calm} dpr={1} />
-  return (
-    <div aria-hidden data-wrap-backdrop={look} data-wrap-backdrop-tint={chapter ?? 'span'} data-wrap-backdrop-cloth={hexOf(cloth)} data-wrap-backdrop-colour={colour ?? undefined} className="pointer-events-none absolute inset-0">
-      <AnimatePresence initial={false}>
-        {/* Edge to edge and whole, as React Bits draws it; a new colour fades in over the last. */}
-        {/* Laid on the page's colour in deep shade, so what the drawing leaves open is the page's too, never the dark room. */}
-        <motion.div key={tint} className="absolute inset-0" style={{ background: hexOf(deep) }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}>
-          {drawn}
-        </motion.div>
-      </AnimatePresence>
-      {/* Its name, so the owner can tell which it is (13 Dec: "show a label from now on, so i can tell you"). It sits in the
-          band above the page, never on the page's corner. */}
-      <span data-wrap-backdrop-name className="absolute top-[7px] left-4 rounded-full bg-neutral-900 px-2 font-mono text-[11px] leading-[14px] text-neutral-200">Background: {look}</span>
-    </div>
-  )
+  // Edge to edge and whole, as React Bits draws it; laid on the page's colour in deep shade, so what the drawing leaves
+  // open is the page's too, never the dark room.
+  return <div className="absolute inset-0" style={{ background: hexOf(deep) }}>{drawn}</div>
 }
