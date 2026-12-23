@@ -549,9 +549,13 @@ export function useTickOff(ms: number, listed: Task[]): TickOff {
   }
   const latest = useRef(tasks)
   latest.current = tasks
-  const settle = (): void => {
-    for (const [id, due] of saved.current) if (!latest.current.some((task) => task.id === id && task.status === 'open' && task.dueAt === due)) drop(id)
-  }
+  /** The ones saved that the list says are done with: gone from it, done, or moved on to their next day. */
+  const through = (): string[] => [...saved.current].filter(([id, due]) => !latest.current.some((task) => task.id === id && task.status === 'open' && task.dueAt === due)).map(([id]) => id)
+  // Let go of in the very draw that has the list without them: let go of after it, every tick had the whole list drawn
+  // a second time straight after the first, as the rows under the one that left were still closing up (23 Dec).
+  const over = ids.size ? through().filter((id) => ids.has(id)) : []
+  if (over.length) setIds(new Set([...ids].filter((id) => !over.includes(id))))
+  const settle = (): void => drop(...through())
   useEffect(settle, [tasks]) // eslint-disable-line react-hooks/exhaustive-deps
   const tickLot = (lot: Task[], write: () => Promise<unknown>): void => {
     if (lot.every((task) => ids.has(task.id))) return
