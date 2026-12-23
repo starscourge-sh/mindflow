@@ -1434,6 +1434,11 @@ const stampsOf = (things: Stamped[]): Promise<string> => call<(string | null)[]>
 export const quietly = (undo?: () => void): void => {
   if (undo) window.dispatchEvent(new CustomEvent('haligtree:undoable', { detail: { undo } }))
 }
+/**
+ * A change still being saved, its undo there for ⌘Z at once: the undo waits for the save itself, and is told what it
+ * gave. Offered only once the save had answered, a ⌘Z pressed before that took back the change before this one.
+ */
+export const undoably = <T,>(saving: Promise<T>, undo: (gave: T) => void): Promise<T> => (quietly(() => void saving.then(undo)), saving)
 
 // What the editor says it did (a copy, from its own menus), said the app's way.
 addEventListener('haligtree:said', (event) => {

@@ -404,12 +404,12 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     const at = cursor >= 0 && order[cursor]?.startsWith('t:') ? group.things.findIndex((one) => thingKey(one) === order[cursor]) : -1
     return (
       <section key={group.key} data-archive-section={group.key} className="flex flex-col">
-        <div className={cn('group/arch relative rounded-md', index >= 0 ? lit(group.key, index) : '')} data-cursor={index >= 0 && index === cursor ? '' : undefined}>
+        <div className={cn('group/arch relative rounded-md', index >= 0 && index === cursor && !isChosen(group.key) ? 'bg-accent/50' : '')} data-cursor={index >= 0 && index === cursor ? '' : undefined}>
           <FolderRow page folder={asFolder(group)} all={[]} here={false} n={group.count || null} naming={false} open={open && holds}
             onNamed={() => undefined} onRename={() => undefined} onAdd={() => undefined}
             // The row's own press already sounds ("page"): the fold it opens or shuts says nothing more.
             onOpen={() => (setCursor(index), holds && setUnfolded(open ? unfolded.filter((one) => one !== group.key) : [...unfolded, group.key]))} onFold={holds ? (event?: { altKey?: boolean }) => (event?.altKey ? foldAll() : toggle(group.key)) : undefined}
-            picked={isChosen(group.key)} onPick={group.kind === 'loose' ? undefined : (event) => (setCursor(index), picking.click(event, group.key))}
+            picked={isChosen(group.key)} run={runOfKey(index)} onPick={group.kind === 'loose' ? undefined : (event) => (setCursor(index), picking.click(event, group.key))}
             kind={{ set: () => Promise.resolve(), menu: () => menuFor(group.key, own), held, add: null, tile,
               marks: { 'data-folder-open': group.key, 'data-archive-group': group.kind, 'data-name': group.name } }} />
           {group.kind !== 'loose' && !opened && backButton([group.key])}

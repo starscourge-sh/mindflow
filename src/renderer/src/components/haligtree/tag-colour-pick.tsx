@@ -4,7 +4,7 @@ import { haligtree } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { TagIcon } from './tag-icon'
 import { Swatch } from './dot'
-import { Island, POP_ISLANDS, Tip, quietly } from './ui'
+import { Island, POP_ISLANDS, Tip, undoably } from './ui'
 
 const TAG_COLOURS = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'] as const
 
@@ -20,7 +20,7 @@ export function TagColourPick({ tag, color, className }: { tag: string; color?: 
     const was = color ?? null
     const next = was === one ? null : one
     setOpen(false)
-    void haligtree.setTag(tag, { color: next }).then(() => (chime('settled'), quietly(() => void haligtree.setTag(tag, { color: was }))))
+    void undoably(haligtree.setTag(tag, { color: next }), () => void haligtree.setTag(tag, { color: was })).then(() => chime('settled'))
   }
   return (
     <Popover open={open} onOpenChange={setOpen}>

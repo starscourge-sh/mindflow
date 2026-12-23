@@ -205,13 +205,14 @@ const SHORT_M = new Intl.NumberFormat('en', { notation: 'compact', maximumFracti
  * Sentences and headlines say the whole number (`num`).
  */
 export const brief = (n: number): string => (Math.abs(n) < 10_000 ? num(n) : (Math.abs(n) < 1_000_000 ? SHORT : SHORT_M).format(n).replace('K', 'k'))
-/** "45 min", "11 h 20 min", "2,300 h": a length said plainly, never "680:00". Past a day, whole hours. */
-export function howLong(minutes: number): string {
+/** "45 min", "11 h 20 min", "2,300 h": a length said plainly, never "680:00". Past a hundred hours, whole hours,
+ *  but never on a printed sum (`full`): a receipt's four rows came to 41 h 30 min over a total of "42 h" (24 Dec). */
+export function howLong(minutes: number, full = false): string {
   const m = Math.max(0, Math.round(minutes))
   const [h, rest] = [Math.floor(m / 60), m % 60]
   if (!h) return `${rest} min`
-  if (h >= 24) return `${num(Math.round(m / 60))} h`
-  return rest ? `${h} h ${rest} min` : `${h} h`
+  if (h >= 100 && !full) return `${num(Math.round(m / 60))} h`
+  return rest ? `${num(h)} h ${rest} min` : `${num(h)} h`
 }
 
 /**

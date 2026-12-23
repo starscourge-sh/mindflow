@@ -101,8 +101,8 @@ export type Choice = { label: string; note?: string; mark?: ReactNode; run: () =
 /** What main says back for a site's search (free-sites.ts): its answers, or why there are none. */
 type FreeAnswer = { hits?: FreeHit[]; suggest?: string; offline?: true; failed?: true; resting?: number; gaveWay?: true }
 /** A site that asked Haligtree to stop for a while (Wikimedia's "too many requests"), said as that, with when to try again. */
-// When first: in a row of the list the end is cut, and "try again in ..." lost the time it was there to say.
-const resting = (site: FreeSite, seconds: number): string => `${site.word} again in ${seconds <= 90 ? plural(seconds, 'second') : plural(Math.ceil(seconds / 60), 'minute')}: it asked for a pause after many searches`
+// When first, and short: a row of the list shows some 45 letters, and “…a pause after many searches” was cut mid-word there.
+const resting = (site: FreeSite, seconds: number): string => `${site.word} again in ${seconds <= 90 ? plural(seconds, 'second') : plural(Math.ceil(seconds / 60), 'minute')}: it asked for a pause`
 type Look = { site: FreeSite; hit?: FreeHit; said?: string; asking?: boolean; count?: number; under?: boolean; suggest?: string; waiting?: boolean }
 /** A look row's own name among its section's, the same from one keystroke to the next, so a row that stays is never drawn afresh. */
 const lookKey = (one: Look): string => one.waiting ? 'look:waiting' : `${one.site.id}:${one.hit?.href ?? (one.count !== undefined ? 'count' : one.suggest !== undefined ? 'suggest' : one.said ? 'said' : one.asking || one.waiting ? 'asking' : 'line')}`
@@ -1356,7 +1356,9 @@ function NotePreview({ capture, words: typed }: { capture: Capture | null; /** T
     if (!words.length) return
     one.commands.goToNextResult()
     // Brought into view as the note's own find brings it (search-bar.tsx `centre`): at once, or once a long note has drawn it.
+    // The next row lit before that, its editor is gone, and asking it for its page threw (24 Dec).
     const centre = (): boolean => {
+      if (one.isDestroyed) return false
       const match = one.view.dom.querySelector('.find-and-replace-result-current')
       match?.scrollIntoView({ block: 'center', behavior: 'instant' })
       return !!match

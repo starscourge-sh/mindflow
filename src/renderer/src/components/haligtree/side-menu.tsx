@@ -4,7 +4,7 @@ import { type CaptureMeta } from '../capture-list'
 import { noteMenu, useKept } from './inside-folders'
 import { taskMenu, type TaskNow } from './tasks-view'
 import { copyLinkItem, type RowItem } from './row-menu'
-import { pin, quietly, renameHere } from './ui'
+import { pin, renameHere, undoably } from './ui'
 import { openItems } from '@/lib/open-ways'
 import { exit } from '@/lib/capture-links'
 import { makeTask } from '@/lib/tasks'
@@ -71,7 +71,7 @@ export function sideMenu(type: string, id: string, title: string, { onOpen, pinn
         run: () => void renameHere(title, 'New name').then((name) => {
           const next = name?.trim()
           if (!next || next === title) return
-          void haligtree.saveItem(id, { title: next }).then(() => (chime('noted'), quietly(() => void haligtree.saveItem(id, { title }))))
+          void undoably(haligtree.saveItem(id, { title: next }), () => void haligtree.saveItem(id, { title })).then(() => chime('noted'))
         })
       },
       pinned

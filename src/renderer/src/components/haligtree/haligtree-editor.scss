@@ -2447,13 +2447,16 @@ html[data-motion="off"] .tiptap-drag-handle.is-shown {
 // beneath it. Kept while the count could show ([data-count-room], word-count.tsx),
 // not only while it does: Vim's word shows only while the note has the keys.
 .haligtree-editor-wrapper:has(> :is(.tiptap-word-count, [data-count-room])) > .haligtree-editor-content {
-  padding-bottom: var(--mf-count-room, 2.5rem);
+  // Named, for a note's foot band to run on through it (main.css [data-note-foot]).
+  --mf-band-room: var(--mf-count-room, 2.5rem);
+  padding-bottom: var(--mf-band-room);
 }
 
 // The focus session's footer, in the word count's place: room under the last
 // line for it too.
 .haligtree-editor-wrapper:has(> .mf-session-foot) > .haligtree-editor-content {
-  padding-bottom: 2.75rem;
+  --mf-band-room: 2.75rem;
+  padding-bottom: var(--mf-band-room);
 }
 
 // Find has the bottom while it is open: the count would sit on top of it.

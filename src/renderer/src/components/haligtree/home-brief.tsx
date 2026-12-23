@@ -107,11 +107,13 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
             sits top right beside the heading and the greeting under it, in the room the art leaves beside them (kept
             clear of the × that shows there on pointing, the owner, 29 Nov). Wide, the art sits under the heading and the
             greeting on the heading's line, over the day's one thing: the greeting costs the page no height either way. */}
-        <SectionHead chip="Today" title="Start here" className="col-start-1 row-start-1" />
+        <SectionHead chip="Today" title="Start here" className={cn('col-start-1 row-start-1', digest && 'col-span-2 @[31rem]/page:col-span-1')} />
         {/* Narrow with the digest's ticket, the greeting goes under the ticket, across the card: beside a ticket some
-            150px wide it was squeezed to a column of one or two words a line (13 Dec, read in a test's frames). */}
-        <HomeGreeting className={cn(digest ? 'col-span-2 col-start-1 row-start-2' : 'col-start-1 row-start-2', 'self-start @[44rem]/page:col-span-1 @[44rem]/page:col-start-2 @[44rem]/page:row-start-1 @[44rem]/page:self-center')} />
-        <span className={cn('col-start-2 row-start-1 pr-9 @[44rem]/page:col-start-1 @[44rem]/page:row-start-2 @[44rem]/page:pr-0', digest ? 'row-span-1 @[44rem]/page:row-span-2' : 'row-span-2')}>
+            150px wide it was squeezed to a column of one or two words a line (13 Dec, read in a test's frames). Narrower
+            still, the ticket goes under the heading: beside it the heading had 68px, and its chip read “TO…” (24 Dec). */}
+        <HomeGreeting className={cn(digest ? 'col-span-2 col-start-1 row-start-3 @[31rem]/page:row-start-2' : 'col-start-1 row-start-2', 'self-start @[44rem]/page:col-span-1 @[44rem]/page:col-start-2 @[44rem]/page:row-start-1 @[44rem]/page:self-center')} />
+        <span className={cn('@[44rem]/page:col-start-1 @[44rem]/page:row-start-2 @[44rem]/page:pr-0',
+          digest ? 'col-span-2 col-start-1 row-start-2 @[31rem]/page:col-span-1 @[31rem]/page:col-start-2 @[31rem]/page:row-start-1 @[31rem]/page:pr-9 @[44rem]/page:row-span-2' : 'col-start-2 row-span-2 row-start-1 pr-9')}>
           {digest
             ? <span data-brief-ticket className="block @[44rem]/page:mt-1">{digest.ticket}</span>
             : <span className="block @[44rem]/page:-mb-9 @[44rem]/page:-ml-2"><Sticker label={call.go} onClick={() => (chime('open'), call.run())} /></span>}

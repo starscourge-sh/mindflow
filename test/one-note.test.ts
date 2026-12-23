@@ -5,9 +5,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { KEPT_THINGS_VERSION } from '../src/main/kept-things.ts'
 import { oneNote, ONE_NOTE_VERSION } from '../src/main/one-note.ts'
 import { versionTriggers } from '../src/main/version-rule.ts'
 
@@ -194,4 +195,15 @@ test('a book whose pages hold something a note has no place for is left exactly 
   assert.match(told.moved ? '' : told.why, /spoken_by \(1\)/)
   assert.equal(whole(db), was, 'every row, trigger and the version as they were')
   db.close()
+})
+
+// 24 Dec: a step added to the book's opening took the number 8 for itself. An older book was marked as moved before the
+// move ran, so its pages were in no list at all, only the binned ones showed, as "article".
+test('no step of a book’s opening takes the number of a move that runs after it', () => {
+  const main = join(import.meta.dirname, '../src/main')
+  const steps = readdirSync(main).filter((name) => name.endsWith('.ts'))
+    .flatMap((name) => [...readFileSync(join(main, name), 'utf8').matchAll(/pragma user_version = (\d+)/g)].map((hit) => Number(hit[1])))
+  assert.ok(steps.length > 0)
+  assert.equal(new Set(steps).size, steps.length, `one number, one step: ${steps.join(', ')}`)
+  assert.ok(Math.max(...steps) < ONE_NOTE_VERSION && ONE_NOTE_VERSION < KEPT_THINGS_VERSION, `the numbered steps (${steps.join(', ')}) come before the moves (${ONE_NOTE_VERSION}, ${KEPT_THINGS_VERSION})`)
 })

@@ -1,6 +1,6 @@
 import { archiveFolders } from '@/lib/archive'
 import { isKey } from '@/lib/keys'
-import { runAt } from '@/lib/picked-run'
+import { runAt, runOf, type Run } from '@/lib/picked-run'
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { RoundRowsContext, SearchedContext, idsIn, named, onShowIn, useOwnRows, type Grouped, type Kept, type RoundRows } from './inside-folders'
 import { useFullMenu } from './side-menu'
@@ -14,13 +14,13 @@ import { glideInto } from '@/lib/fold-glide'
 import { NameInPlace } from './name-in-place'
 import { FolderMark, GroupBlock, GroupIcon, GroupTile, IconChoice } from './kept-groups'
 import type { Part } from './kept-groups'
-import { ROW_PAD, ROW_SHAPE, ROW_TILE, tileTint } from './row-shape'
+import { PICKED, ROW_PAD, ROW_SHAPE, ROW_TILE, tileTint } from './row-shape'
 import { cn } from '@/lib/cn'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Unfold, Weighted } from './glide'
 import { useTreeFolds } from '@/lib/side-folds'
 import { RowMenu, copyLinkItem, openFromGrip, type RowItem } from './row-menu'
-import { Count, Tip, askSure, quietly, refuse, showRow, toast, typing } from './ui'
+import { Count, Tip, askSure, quietly, refuse, showRow, toast, typing, undoably } from './ui'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
 import { SortableList, SortableRow, type NestCheck } from './sortable'
 import { age, num, plural } from '../../../../main/dates'
@@ -327,7 +327,7 @@ export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, o
       const was = these.map((one) => [one.id, one.color ?? null] as const)
       const next = these.every((one) => one.color === color) ? null : color
       chime('tap')
-      void Promise.all(these.map((one) => folders.set(one.id, { color: next }))).then(() => quietly(() => void Promise.all(was.map(([id, color]) => folders.set(id, { color })))))
+      void undoably(Promise.all(these.map((one) => folders.set(one.id, { color: next }))), () => void Promise.all(was.map(([id, color]) => folders.set(id, { color }))))
     } })) },
     // Then in islands by what the person is doing (item 183), as a note's menu has them: where else it opens, arranging
     // it, working from it; deleting it last, alone. No plain “Open”: a click opens it (the owner, 19 Dec). Where a click
@@ -444,11 +444,11 @@ export type TreeKind = {
 /** How long a carried thing rests on a folded row before it springs open, as Finder's folders do. */
 const SPRING_MS = 600
 
-export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen, onNamed, onRename, onOpen, onFold, onAdd, foldsOnClick = false, page = false, picked = false, onPick, acts, after, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; /** Something shows under it, unfolded or not: its drawing is the open folder. */ looksOpen?: boolean; /** It holds something, said apart from `n`, which is blank when the sidebar hides its numbers. */ holds?: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; /** `board`: “New board inside”, a page already a board. */ onAdd: (board?: boolean) => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
+export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen, onNamed, onRename, onOpen, onFold, onAdd, foldsOnClick = false, page = false, picked = false, run, onPick, acts, after, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; /** Something shows under it, unfolded or not: its drawing is the open folder. */ looksOpen?: boolean; /** It holds something, said apart from `n`, which is blank when the sidebar hides its numbers. */ holds?: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; /** `board`: “New board inside”, a page already a board. */ onAdd: (board?: boolean) => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
   /** In the sidebar's notes tree, a press on the row folds it open or shut, as a file tree's does, and opens nothing in the window; ⌘-click, or "Show as a list" in its menu, opens the folder's own page. */
   foldsOnClick?: boolean
   /** Picked with others (⌘-click, ⇧-click, ⌘A), and what a press with ⌘ or ⇧ does: true when it picked rather than opened. */
-  picked?: boolean; onPick?: (event: React.MouseEvent) => boolean
+  picked?: boolean; /** Its place among the picked rows over and under it. */ run?: Run; onPick?: (event: React.MouseEvent) => boolean
   /** What its menu acts on: it, or every folder picked with it (lib/one-or-many.ts `actsOn`); `after` lets the picks go. */
   acts?: Folder[]; after?: () => void
   /** Another kind of thing in a tree drawn the same way: a project (side-projects.tsx). */
@@ -465,7 +465,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
     const next = words?.trim()
     if (!next || next === folder.name) return
     const was = folder.name
-    void store.set(folder.id, { name: next }).then(() => quietly(() => void store.set(folder.id, { name: was })))
+    void undoably(store.set(folder.id, { name: next }), () => void store.set(folder.id, { name: was }))
   }
   if (naming)
     return (
@@ -507,12 +507,12 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
         onPointerEnter={() => kind?.spring && carrying() && (spring.current = setTimeout(kind.spring, SPRING_MS))}
         onPointerLeave={() => clearTimeout(spring.current)}>
         <button type="button" data-side-row={page ? undefined : ''} data-side-folder={page || kind ? undefined : folder.id} data-folder-open={page && !kind ? folder.id : undefined} data-keep-drop={kind ? undefined : folder.id} {...kind?.marks} data-folder-name={folder.name} data-app-kept={appKept ? '' : undefined} title={appKept ? `${folder.name}: the lines you kept, kept by ${APP_NAME}` : folder.name} aria-label={folder.name} aria-current={here ? 'page' : undefined} aria-expanded={foldsOnClick && onFold ? open : undefined}
-          data-folder-picked={picked ? '' : undefined} aria-selected={onPick ? picked : undefined}
+          data-folder-picked={picked ? '' : undefined} data-run={run} aria-selected={onPick ? picked : undefined}
           onClick={(event) => onPick?.(event) || (foldsOnClick && !event.metaKey && !event.ctrlKey ? onFold?.() : (chime('page'), onOpen()))}
           style={appKept ? { opacity: 0.6 } : undefined}
           className={page
-            ? cn(ROW_SHAPE, ROW_PAD, roomy, 'mf-drop-place cursor-pointer hover:bg-accent/60 data-[folder-picked]:bg-accent')
-            : `flex w-full min-w-0 items-baseline gap-2 rounded-md pr-2 pl-2 py-1 ${roomy} ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} mf-drop-place data-[queue-hot]:text-foreground`}>
+            ? cn(ROW_SHAPE, ROW_PAD, roomy, 'mf-drop-place cursor-pointer', picked ? PICKED : 'hover:bg-accent/60')
+            : `flex w-full min-w-0 items-baseline gap-2 rounded-md pr-2 pl-2 py-1 ${roomy} ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${picked ? PICKED : ''} mf-drop-place data-[queue-hot]:text-foreground`}>
           {page ? (
             // On a folder's page, Writing's folder row from before Folders (kept-groups.tsx `GroupTile`): the drawn folder
             // with its icon in a page thumbnail's box, the name on the titles' line, what it holds in words on the right.
@@ -575,7 +575,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
         </div>
       </PopoverAnchor>
       <PopoverContent align="start" className="w-auto gap-0 overflow-hidden p-0" onFocusOutside={(event) => event.preventDefault()}>
-        <IconChoice group={folder} onPick={pick} onColor={(color) => { const was = folder.color ?? null; void store.set(folder.id, { color }).then(() => quietly(() => void store.set(folder.id, { color: was }))) }} />
+        <IconChoice group={folder} onPick={pick} onColor={(color) => { const was = folder.color ?? null; void undoably(store.set(folder.id, { color }), () => void store.set(folder.id, { color: was })) }} />
       </PopoverContent>
     </Popover>
   )
@@ -664,7 +664,7 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit, noteIn }:
       <FolderRow key={one.id} page folder={one} all={live} here={false} n={n || null} naming={naming === one.id} onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)}
         // Unfolded, what it holds glides from under it into its own page (fold-glide.ts); folded, it simply opens.
         onOpen={() => (open ? glideInto(one.id, () => onPlace(one.id)) : onPlace(one.id))} open={open} onFold={holds ? () => fold(one.id) : undefined} onAdd={(board) => void addPageIn(one, onOpenItem, board)}
-        picked={top && picked.includes(one.id)} onPick={top ? (event) => pick(one.id, event) : undefined} acts={top ? actsOn(one.id, picked).flatMap((id) => live.find((each) => each.id === id) ?? []) : undefined} after={() => setPicked([])} />,
+        picked={top && picked.includes(one.id)} run={top ? runHere(one) : undefined} onPick={top ? (event) => pick(one.id, event) : undefined} acts={top ? actsOn(one.id, picked).flatMap((id) => live.find((each) => each.id === id) ?? []) : undefined} after={() => setPicked([])} />,
       // Unfolded, what it holds hangs under it on the tree's lines: its folders (carried as these are), then its pages
       // and notes, each the very row a loose page has (note-list.tsx EntryRow), one step in. The trunk drops from under
       // the folder's tile and each twig runs on to its row's tile, meeting its middle. Its own presses (lib/own-press.ts):
@@ -729,6 +729,11 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit, noteIn }:
     return true
   }
   const removeAll = (ids: string[]): void => void removeFolders(ids, live, () => setPicked([]))
+  // Picked folders one under another are one run, as a list's rows are; what hangs open under one stands between them.
+  const runHere = (one: Folder): Run | undefined => {
+    const at = here.indexOf(one), on = (each?: Folder): boolean => !!each && picked.includes(each.id)
+    return runOf(on(one), on(here[at - 1]) && !isOpen(here[at - 1], round), on(here[at + 1]) && !isOpen(one, round))
+  }
   // Keys on the rows, as on every list: ⌘A picks them all, ⌫ deletes what is picked (or the row with the keys), Esc lets go.
   const keys = (event: React.KeyboardEvent): void => {
     if (typing()) return

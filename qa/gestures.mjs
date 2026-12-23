@@ -88,6 +88,14 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   row.push(`⌘A:${all ? `${all} picked` : 'nothing'}${/selected/.test(s.toast) ? ' +notice' : ''}`)
   const picks = s.toast
   check(`${name}: ⌘A picks the rows on show and says how many`, all >= Math.min(s.rows.length, 1) && /\d+ selected/.test(s.toast), `${all} picked; notice “${s.toast}”`)
+  // A picked folder among the picked rows (Archive) wears their one fill: it stood grey, as if only pointed at, while
+  // every row under it was tinted (24 Dec, read on a sheet of the owner's book).
+  const fills = await w.evaluate((root) => {
+    const fill = (one) => getComputedStyle(one).backgroundColor
+    const folders = [...document.querySelectorAll(`${root} [data-folder-picked]`)].map(fill)
+    return folders.length ? { folders: [...new Set(folders)], rows: [...new Set([...document.querySelectorAll(`${root} .mf-picked:not([data-folder-picked])`)].map(fill))] } : null
+  }, root)
+  if (fills) check(`${name}: a picked folder wears the same fill as the picked rows under it`, fills.folders.length === 1 && fills.rows.length === 1 && fills.folders[0] === fills.rows[0], JSON.stringify(fills))
   // Right-click on a picked row.
   await rowAt(w, root, first).click({ button: 'right', position: { x: 30, y: 10 } }).catch(() => {})
   // The menu is waited for, and Escape below waits for it to go: pressed before
@@ -326,6 +334,10 @@ try {
   const leftHome = await leaving
   if (!digestOut) console.log(`SKIP  The digest in the sidebar's corner is never drawn over the foot row as it goes and comes back  (no digest out today, Home holds no ticket: ${JSON.stringify({ goingHome, leftHome })})`)
   else check('The digest in the sidebar\'s corner is never drawn over the foot row as it goes and comes back', goingHome.card + leftHome.card > 0 && !goingHome.over && !leftHome.over, JSON.stringify({ goingHome, leftHome }))
+  // A copy of someone's own book may hold no goal yet: its page then shows the faded example, with nothing to pick.
+  // With a day each: one without a day is under Someday, and the list still shows its example.
+  const inSixty = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10)
+  if (process.env.OWNER_SETUP) for (const name of ['Learn the names of the stars', 'Read twelve classics']) await v('goal:new', name, inSixty)
   for (const [name, id] of MAIN) {
     // An everyday user, a goal open beside the Goals list, clicks Tasks in the sidebar: Tasks comes. On the owner's book
     // (their Tasks tab pinned) a move to Tasks from an open goal once left the goal on show (14 Dec, "Full electric package").
@@ -374,8 +386,8 @@ try {
     // brown box closed across its foot (22 Dec pictures; the owner: never an outline round a shaped object).
     await h.locator('[data-tab-row] [data-tab][data-tab-on] [role="tab"]').first().click(); await h.waitForTimeout(200)
     const walked = []
-    for (let i = 0; i < 2; i++) {
-      await h.keyboard.press('ArrowRight'); await h.waitForTimeout(250)
+    for (const key of ['ArrowRight', 'ArrowLeft']) {
+      await h.keyboard.press(key); await h.waitForTimeout(250)
       walked.push(await h.evaluate(() => {
         const one = document.activeElement, look = getComputedStyle(one)
         return { tab: one.closest('[data-tab]')?.getAttribute('data-tab') ?? null, open: !!one.closest('[data-tab-on]'), boxed: look.outlineStyle !== 'none' || / 1\.5px/.test(look.boxShadow), filled: !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(look.backgroundColor) }

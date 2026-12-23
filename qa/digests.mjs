@@ -151,10 +151,10 @@ const read = () => h.evaluate(() => {
   const cut = [...document.querySelectorAll('[data-wrap-contents] li span')].filter((one) => getComputedStyle(one).textOverflow === 'ellipsis' && one.scrollWidth > one.clientWidth + 1).map((one) => one.textContent)
     // Your own lines on a ruled page (What went well, Learned) whole, never cut mid-word with "…" (the owner, 14 Dec: "organi…").
     .concat([...document.querySelectorAll('[data-wrap-ruled] li')].map((one) => one.textContent).filter((words) => /\w…/.test(words)))
-  const minutes = (said) => { const m = /(?:(\d+) h)?\s*(?:(\d+) min)?/.exec(said ?? ''); return m ? Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0) : NaN }
+  const minutes = (said) => { const m = /(?:(\d+) h)?\s*(?:(\d+) min)?/.exec((said ?? '').replace(/,/g, '')); return m ? Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0) : NaN }
   const receipt = [...document.querySelectorAll('[data-series-receipt]')].find((one) => /· focus/i.test(one.innerText)) ?? null
   const rows = [...(receipt?.querySelectorAll('[data-series-receipt-row]') ?? [])].map((one) => minutes(one.lastElementChild?.textContent))
-  const totalSaid = receipt?.querySelector('.tabular-nums[style*="2.4em"]')?.textContent ?? null
+  const totalSaid = receipt?.querySelector('[data-series-receipt-total]')?.textContent ?? null
   const sums = receipt && !/ more$/.test(receipt.innerText.split('\n').find((line) => /^and \d+ more/.test(line)) ?? '') ? { rows: rows.reduce((a, b) => a + b, 0), total: minutes(totalSaid), n: rows.length } : null
   const bars = [...document.querySelectorAll('[data-series-word-bars] li')].map((one) => [one.lastElementChild?.textContent, getComputedStyle(one.querySelector('span span')).backgroundColor])
   const inks = {}
@@ -653,6 +653,17 @@ const objectPages = async (kind, said) => {
   // brings out its own print, lit and the only one lit.
   if (['goals', 'moods', 'about'].includes(kind) && await h.locator('[data-wrap-room] [data-tall-pile] [data-tall-print]').count()) {
     const pile = h.locator('[data-wrap-room] [data-tall-print]')
+    // The clip holds the top print by its picture: it lay on the first words of the painting's credit ("[The Ri]ver of Light").
+    const clipped = await h.evaluate(() => {
+      const wire = document.querySelector('[data-wrap-room] [data-tall-clip] path')?.getBoundingClientRect()
+      const foot = [...document.querySelectorAll('[data-wrap-room] [data-tall-print]')][0]?.querySelector('.truncate')
+      if (!wire || !foot?.textContent) return null
+      const range = document.createRange()
+      range.selectNodeContents(foot)
+      const words = range.getBoundingClientRect()
+      return { over: Math.round(wire.bottom - words.top), beside: wire.right <= words.left }
+    })
+    check(`${said}: the paperclip lies on the top print's picture, never on the words under it`, !clipped || clipped.beside || clipped.over <= 0, JSON.stringify(clipped))
     const line = h.locator('[data-wrap-room] .dp-line').first()
     let lit = null
     if (await line.count()) {

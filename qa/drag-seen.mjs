@@ -338,7 +338,13 @@ export async function carryWalk(h, go, check) {
   }
   let t = await tree()
   // A loose page with another loose page above it, so a hand moving about on its row never meets a folder's row.
-  const loose = t.rows.find((one, i) => !one.folder && inView(one) && i > 0 && !t.rows[i - 1].folder && t.rows[i - 1].open)
+  const looseOf = () => t.rows.find((one, i) => !one.folder && inView(one) && i > 0 && !t.rows[i - 1].folder && t.rows[i - 1].open)
+  // Folders left open hold the loose pages out of sight under them: folded with a click each, as a person does.
+  for (const folder of looseOf() ? [] : t.folders.filter((one) => t.rows.some((row) => row.folder === one.id))) {
+    await h.locator(`[data-side-tab-tree] [data-side-folder="${folder.id}"]`).first().click(); await h.waitForTimeout(600)
+  }
+  t = await tree()
+  const loose = looseOf()
   const carried = loose && `[data-side-tab-tree] [data-drag-open="${loose.open}"]`
   if (!loose) check('Everyday user: Writing\'s tree in the sidebar has a loose page to carry', false, JSON.stringify(t.rows.slice(0, 4)))
   else {
@@ -347,12 +353,17 @@ export async function carryWalk(h, go, check) {
       onHand(r) && r.words === '', said(r))
     await h.waitForTimeout(700)
     // A folder opened as a person opens it (a click on its row), then the page held over a row inside it.
+    // The folder nearest the loose pages first, and one short enough that a page outside it stays in sight beside its own:
+    // the first folder of the owner's book holds a screenful (24 Dec). One that will not do is folded again.
     let held = null
-    for (const folder of t.folders.filter(inView).slice(0, 5)) {
-      await h.locator(`[data-side-tab-tree] [data-side-folder="${folder.id}"]`).first().click(); await h.waitForTimeout(800)
+    for (const folder of t.folders.filter(inView).reverse()) {
+      const row = h.locator(`[data-side-tab-tree] [data-side-folder="${folder.id}"]`).first()
+      await row.click(); await h.waitForTimeout(800)
       t = await tree()
       held = t.rows.find((one) => one.folder === folder.id && inView(one))
-      if (held) { held.name = folder.name; break }
+      if (held && t.rows.some((one) => one.open && inView(one) && one.folder !== folder.id && !one.within.includes(folder.name))) { held.name = folder.name; break }
+      if (t.rows.some((one) => one.folder === folder.id)) { await row.click(); await h.waitForTimeout(600) }
+      held = null
     }
     // The page to carry brought into sight with the wheel, then read where everything lies.
     await h.locator(carried).first().scrollIntoViewIfNeeded().catch(() => {}); await h.waitForTimeout(400)

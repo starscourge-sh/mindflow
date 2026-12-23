@@ -25,6 +25,13 @@ const { h, v, go } = c
 const para = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
 const doc = (...lines) => ({ type: 'doc', content: lines.map(para) })
 try {
+  // A copy of someone's own book is from before a page and a gem became notes: opened by the update, each is one now. A
+  // step of the opening had taken the move's number, so 86 pages were in no list and 16 stood in the Bin as “article”
+  // (24 Dec, read on this walk's own picture of the Bin).
+  if (process.env.OWNER_SETUP) {
+    const left = (await v('bin:list')).filter((one) => !['capture', 'task', 'goal', 'card', 'event', 'calendar', 'practice', 'media'].includes(one.type))
+    check('an older book opens with every page and gem a note, none left behind', left.length === 0, `${left.length} left: ${[...new Set(left.map((one) => one.type))].join(', ')}`)
+  }
   const made = []
   for (const kind of ['note', 'todo', 'quote', 'word', 'link']) {
     const id = await h.evaluate(([k, d]) => window.api.captures.create({ kind: k, body: d }), [kind, doc(`Zephyr${kind}name`, `Quillon${kind}body`)])
@@ -276,6 +283,8 @@ try {
     dye.remove()
     return [...document.querySelectorAll('[data-page] button')].filter((one) => one.checkVisibility() && getComputedStyle(one).backgroundColor === fill && one.getBoundingClientRect().width > 20).map((one) => one.textContent.trim())
   })
+  // A part's own chip, whole: beside the digest's ticket Home's “Today” read “TO…” at this width (24 Dec).
+  const chips = []
   const mains = {}
   for (const tall of [800, 600]) {
     await c.size(820, tall)
@@ -294,6 +303,8 @@ try {
       const gap = await cutAbove()
       if (gap) cut.push(`${name}: ${gap}px`)
       if (tall === 600) feet.push(`${name}: ${await footNow()}`)
+      const short = await h.evaluate(() => [...document.querySelectorAll('[data-section-chip] .truncate')].filter((one) => one.checkVisibility() && one.scrollWidth > one.clientWidth + 1).map((one) => one.textContent))
+      if (short.length) chips.push(`${name}: ${short.join(', ')}`)
       const top = tall === 600 && (await topGap(h))
       if (top) tops.push({ name, ...top })
       if (tall === 600) mains[name] = await filledNow()
@@ -315,6 +326,7 @@ try {
     check(`at 820 by ${tall}, on ${which}, scrolled to the end, the last line ends above "New"`, endOn.length === 0, endOn.join(' | '))
     check(`at 820 by ${tall}, on ${which}, scrolled to the end, no line of the page is left under the foot's blur`, endBlurred.length === 0, endBlurred.join(' | '))
   }
+  check('at 820, no part’s chip is cut short', !chips.length, chips.join(' | '))
   const lead = { Writing: 'New note', Gems: 'New gem', Questions: 'New question', Projects: 'New project', Sources: 'New', Goals: 'New goal', Media: 'Add' }
   const wrong = Object.entries(mains).filter(([name, acts]) => acts.length > 1 || (lead[name] && acts[0] !== lead[name]))
   check('on every page the main button is the one filled button, and Gems, Goals, Questions and the rest have it', !wrong.length, wrong.map(([name, acts]) => `${name}: ${acts.join(', ') || 'none'}`).join(' | '))
@@ -409,6 +421,9 @@ try {
   // Half a name and ↵ opens the note called that. “Mnemo” is one letter from “memo”, so “Record a voice note” stood
   // first and ↵ began a recording (23 Dec, seen on a sheet of windows-walk).
   // “Ze” stands in the middle of “Customize sidebar…”, which took ↵ from every note whose name begins with it.
+  // The sandbox has its Mnemosyne; a copy of someone's own book is given one. With nothing called that, “Record a voice
+  // note” is rightly first, and the recorder it opened then held every key of the steps after it.
+  if (process.env.OWNER_SETUP) await h.evaluate(([id, body]) => window.api.captures.save(id, { title: 'Mnemosyne', body }), [await v('article:new'), doc('Mnemosyne', 'Mother of the Muses.')])
   for (const [half, name] of [['Mnemo', /Pieria|Mnemosyne/], ['Ze', /Zephyr/]]) {
     await go('home')
     await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)

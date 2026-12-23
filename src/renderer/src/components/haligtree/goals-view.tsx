@@ -44,7 +44,7 @@ import { calendarsNow, events, useCalendars } from '@/lib/events'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { usePickLines } from '@/lib/pick-lines'
-import { askSure, AskKey, NewButton, Grows, Island, Kbd, OpenHead, OpenWords, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, SectionHead, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
+import { askSure, AskKey, NewButton, Grows, Island, Kbd, OpenHead, OpenWords, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, SectionHead, Stepper, Tip, refuse, toast, typing, useListKeys, quietly, undoably } from './ui'
 import { HoldButton } from './hold-button'
 import { TABLE_CURSOR, TABLE_ROW, TableHead, sortColumn } from './table-look'
 import { pickFiles } from '@/lib/pick-files'
@@ -1499,7 +1499,7 @@ function GoalColor({ item, named = true }: { item: Pick<Item, 'id' | 'goalColor'
   const pick = (color: string): void => {
     if (color === now) return
     chime('tap')
-    void haligtree.setGoalColor(item.id, color).then(() => quietly(() => void haligtree.setGoalColor(item.id, now)))
+    void undoably(haligtree.setGoalColor(item.id, color), () => void haligtree.setGoalColor(item.id, now))
   }
   return (
     <div data-goal-color className="flex flex-col gap-1.5 px-2 py-1.5">
