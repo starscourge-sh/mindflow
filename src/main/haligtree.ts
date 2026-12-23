@@ -1772,11 +1772,11 @@ export function registerHaligtree(): void {
     db.exec('pragma user_version = 7')
   }
   // Notes kept while a page of x.com was named by that address, or by what it calls itself: Twitter, as everywhere
-  // (site-hosts.ts siteSaid; the owner, 22 Dec: "global rule, x.com is twitter").
-  if (version < 8) {
-    const old = "set medium = case lower(trim(medium)) when 'x.com' then 'twitter.com' else 'Twitter' end where lower(trim(medium)) in ('x.com', 'x (formerly twitter)')"
-    db.exec(`update captures ${old}; update nuggets ${old}; pragma user_version = 8`)
-  }
+  // (site-hosts.ts siteSaid; the owner, 22 Dec: "global rule, x.com is twitter"). Reads only rows of the old shape, so
+  // every start is safe. Never a numbered step: 8 and 9 are the two moves' (one-note.ts, kept-things.ts), which run after
+  // these; a step here that took 8 marked an older book as moved, and its pages were never brought into Writing (24 Dec).
+  const twitter = "set medium = case lower(trim(medium)) when 'x.com' then 'twitter.com' else 'Twitter' end where lower(trim(medium)) in ('x.com', 'x (formerly twitter)')"
+  db.exec(`update captures ${twitter}; update nuggets ${twitter}`)
   // Properties on any note (properties.ts): fields a change of kind hid come
   // back, decisions, experiments and Check backs are notes with a reminder and its question, and a goal is made from
   // Goals only. Each reads only rows of the old shape, so every start is safe.
