@@ -2316,7 +2316,7 @@ Paths are under `src/renderer/src/components/` (`haligtree/…` or `pdf/…`). "
 - Rewrite the question in place: E, or click the question (Enter keeps, Esc drops). :609, :787
 - Undo the last grade: ⌘Z. :516
 - Type the answer first: field “Type the answer first, if you like: ⌘↵ checks it”; checked word for word or by meaning (Apple Intelligence). :984
-- Say why: “Because…” field after a grade, and “Click to change it”. :1417, :1435
+- What is behind the answer, shown under it when something is written there, and “Click to change it”. Written on the card's own page; nothing asks for it on a card (the empty “Why is it so? Because…” line left on 23 Dec 2026).
 - Read the answer aloud again: P. :623
 - A thought on the card: ; once the answer shows. :634
 - Open the line a line-card came from: R; or the source page for a missed card: R. :572, :576

@@ -514,6 +514,22 @@ try {
       { type: 'paragraph', content: [{ type: 'text', text: 'Which river runs through Vienna? :: The Danube' }] }
     ] } }), note)
     check('the note\'s two lines are cards', await waitFor(async () => (await v('items', 'card')).filter((one) => one.lineOf === `capture:${note}`).length === 2))
+    // One of the two has words behind its answer, the other nothing.
+    const rises = 'It rises in the Black Forest'
+    const vienna = (await v('items', 'card')).find((one) => one.lineOf === `capture:${note}` && /Vienna/.test(JSON.stringify(one))).id
+    await v('item:save', vienna, { context: rises })
+    /** The card in front turned over: what its answer side says is behind the answer, and any field left empty there. */
+    const behindIt = async () => {
+      const told = () => h.evaluate(() => ({ said: document.querySelector('[data-card-context]')?.innerText ?? '', empty: [...document.querySelectorAll('[data-review-sheet] input, [data-review-sheet] textarea')].filter((one) => one.checkVisibility() && !one.value).map((one) => one.placeholder || one.getAttribute('aria-label') || one.tagName) }))
+      const now = await told()
+      if (!/Vienna/.test(await asked())) return check('a card with nothing behind its answer leaves nothing there, no empty line to fill in', !now.said && !now.empty.length, JSON.stringify(now))
+      check('a card with words behind its answer shows them', now.said.includes(rises) && !now.empty.length, JSON.stringify(now))
+      await h.locator('[data-why-saved]').click({ force: !!process.env.QA_HIDE })
+      await h.keyboard.type(' and ends in the Black Sea')
+      await h.keyboard.press('Enter')
+      const kept = await waitFor(async () => (await v('item', vienna)).context === `${rises} and ends in the Black Sea`)
+      check('clicked, those words are changed where they stand', kept && (await told()).said.includes('Black Sea'), JSON.stringify(await told()))
+    }
     await go('review', ':today')
     check('Review asks a card written in the note', await waitFor(async () => /Which river/.test(await asked())))
     // QA_HIDE=1: the main window hidden for the rest of the walk, as a locked screen leaves it (no frame drawn).
@@ -543,6 +559,7 @@ try {
     await h.evaluate(() => document.activeElement?.blur())
     await h.keyboard.press('Space')
     await waitFor(shown)
+    await behindIt()
     await h.keyboard.press('1')
     await frames('frames-missed', 14, { x: 260, y: 140, width: 1040, height: 260 })
     const reread = await waitFor(() => h.evaluate(() => /Missed that one/.test(document.querySelector('[data-review-page], main, body')?.textContent ?? '')))
@@ -581,6 +598,10 @@ try {
       console.log(`  Esc trace: active ${esc.active}`)
       for (const one of esc.path) console.log(`  Esc trace: ${one.what} at ${one.at ?? ''} phase ${one.phase ?? ''}${one.taken !== undefined ? ` taken ${one.taken}` : ''}${one.stack ? `\n      ${one.stack.join('\n      ')}\n      code: ${around(one.stack[0])}` : ''}`)
       check('Esc: back on the card', await waitFor(async () => /Which river/.test(await asked())))
+      await h.evaluate(() => document.activeElement?.blur())
+      await h.keyboard.press('Space')
+      await waitFor(shown)
+      await behindIt()
     }
   }
   check('no page errors', c.errors.length === 0, c.errors.slice(0, 3).join(' | '))
