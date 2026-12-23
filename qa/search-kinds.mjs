@@ -132,7 +132,7 @@ try {
     // The preview calls it what its group does: a passage stood under “Passages” and was “Note” beside it (22 Dec).
     if (what === 'passage') {
       await row.first().hover(); await h.waitForTimeout(700)
-      const called = await h.evaluate(() => [...document.querySelectorAll('div[aria-label="Search"] p')].map((one) => one.textContent.trim()).find((one) => / · now$/.test(one)) ?? '')
+      const called = await h.evaluate(() => [...document.querySelectorAll('div[aria-label="Search"] p')].map((one) => one.textContent.trim()).find((one) => / · (now|\d+m)$/.test(one)) ?? '')
       check("⌘K's preview calls a passage a passage, as its group does", /^Passage\b/.test(called), called)
     }
     if (preview) {
@@ -352,6 +352,16 @@ try {
   }))
   check('standing still on the Inbox for 2 s, its foot never changes: no fade or blur comes or goes', still.length === 1, still.join(' | '))
   await c.size(1200, 800)
+  // One thing wears one sign: a passage with no source stood under “Passages” in Gems with the gem's sign, and with its
+  // own in Recent (24 Dec, seen on a sheet).
+  const signs = {}
+  for (const id of ['nuggets', 'recent']) {
+    await go(id)
+    const row = h.locator('[data-pane]:visible button[data-row]', { hasText: 'Zephyrgemname' }).first()
+    await row.waitFor({ timeout: 4000 }).catch(() => {})
+    signs[id] = await row.locator('svg').first().getAttribute('class', { timeout: 2000 }).then((all) => all.match(/lucide-[\w-]+/)?.[0], () => 'no row')
+  }
+  check('a passage wears the same sign in Gems as in Recent', signs.nuggets === signs.recent && signs.recent !== 'no row', JSON.stringify(signs))
   // One of each opened beside its list ends its head in the same ✕, and the ✕ puts it away (the owner, 20 Dec, of a goal
   // beside Goals: "does not have an x for close like" a task).
   const unclosed = []
