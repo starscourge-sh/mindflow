@@ -72,10 +72,10 @@
 .mf-side[data-lay='wide'] .mf-asked { padding-bottom: 1.2cqw; font-size: max(0.8125rem, 1.85cqw); }
 /* The editor's own words, set as the card sets them: named as the editor's own rules name them, so the card's win. */
 .mf-answer :is(.haligtree-editor-wrapper, .haligtree-editor-content) { height: auto; min-height: 0; max-height: none; margin: 0; padding: 0; overflow: visible; background: none; font: inherit; letter-spacing: inherit; color: inherit; }
-.mf-answer .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor { min-height: 0; margin: 0; padding: 0; background: none; font: inherit; letter-spacing: inherit; line-height: inherit; color: inherit; }
-.mf-answer .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > * { margin-block: 0; }
+.mf-answer .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor { --between: calc(var(--said) * 0.4); min-height: 0; margin: calc(var(--between) * -1) 0 0; padding: 0; background: none; font: inherit; letter-spacing: inherit; line-height: inherit; color: inherit; }
+/* Each block keeps its own room over it, and the editor starts that much higher, so the first stands at the top. */
+.mf-answer .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > * { margin-block: var(--between) 0; }
 .mf-answer .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > :is(p, ul, ol, blockquote) { font-size: inherit; line-height: inherit; letter-spacing: inherit; color: inherit; }
-.mf-answer .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > * + * { margin-top: 0.4em; }
 .mf-answer .tiptap-word-count { display: none; }
 /* A tag kept in the answer is small print in the card's ink, never a chip in a colour of its own. */
 .mf-answer .haligtree-editor-content .tiptap-token { padding: 0; background: none; color: var(--soft); font-size: min(1em, max(0.75rem, 1.8cqw)); letter-spacing: 0; }
@@ -135,7 +135,7 @@
 .mf-side[data-small]:is([data-lay='wide'], [data-lay='cover']) > .mf-side-foot { display: flex; padding: 0 0 0 0.55rem; }
 .mf-side[data-small]:is([data-lay='wide'], [data-lay='cover']) .mf-ask { font-size: 0.875rem; line-height: 1.14; letter-spacing: -0.026em; text-wrap: pretty; }
 /* How well it is known, in the card's ink: an empty ring filling as it is learnt. */
-.mf-known { width: 0.6em; height: 0.6em; flex: none; border-radius: 999px; border: 1.5px solid currentColor; background: conic-gradient(currentColor calc(var(--known) * 1turn), transparent 0); }
+.mf-known { width: 0.6em; height: 0.6em; flex: none; border-radius: 999px; corner-shape: round; border: 1.5px solid currentColor; background: conic-gradient(currentColor calc(var(--known) * 1turn), transparent 0); }
 /* Picked: a corner of the card printed over in its ink, with a tick. */
 .mf-card-tick { position: absolute; z-index: 4; top: 0; right: 0; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; background: var(--in); color: var(--st); }
 .mf-small[aria-selected='true'] { translate: 0 -3px; }
@@ -194,16 +194,15 @@
 :root:is(.light, .paper, [data-light]) .mf-grades { --lift: 0.48; --mf-again: oklch(from var(--tt-color-text-red) min(l, var(--lift)) c h); --mf-hard: oklch(from var(--tt-color-text-orange) min(l, var(--lift)) c h); --mf-good: oklch(from var(--tt-color-text-green) min(l, var(--lift)) c h); --mf-easy: oklch(from var(--tt-color-text-blue) min(l, var(--lift)) c h); --mf-deep: 1; }
 .mf-grade { --word: var(--foreground); --fill: var(--foreground); --on: var(--background); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 100%; min-width: 0; min-height: 3.5rem; padding: 0 0.5rem; border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent); border-radius: 10px; text-align: center; transition: background-color 150ms var(--mf-ease), border-color 150ms var(--mf-ease), scale 120ms var(--mf-ease); }
 .mf-grade > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 150ms var(--mf-ease); }
-.mf-grade > b { font-size: 0.9375rem; font-weight: 600; line-height: 1.35; color: var(--word); }
-.mf-grade > span { font-size: 0.8125rem; line-height: 1.35; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.mf-grade > b { font-size: 0.9375rem; font-weight: 600; line-height: 1.35; color: var(--name, var(--word)); }
+.mf-grade > span { font-size: 0.8125rem; line-height: 1.35; color: var(--when, var(--muted-foreground)); font-variant-numeric: tabular-nums; }
 .mf-grade[data-tone='1'] { --word: var(--mf-again); }
 .mf-grade[data-tone='2'] { --word: var(--mf-hard); }
 .mf-grade[data-tone='3'] { --word: var(--mf-good); }
 .mf-grade[data-tone='4'] { --word: var(--mf-easy); }
 .mf-grade[data-tone] { --fill: oklch(from var(--word) min(l, 0.47) calc(c * var(--mf-deep)) h); --on: var(--mf-print-pale); }
 /* One is filled at a time: pointing at another moves the fill to it. */
-.mf-grade:is(:hover, :focus-visible), .mf-grades:not(:has(.mf-grade:is(:hover, :focus-visible))) .mf-grade[data-lean] { background: var(--fill); border-color: var(--fill); }
-.mf-grade:is(:hover, :focus-visible) > *, .mf-grades:not(:has(.mf-grade:is(:hover, :focus-visible))) .mf-grade[data-lean] > * { color: var(--on); }
+.mf-grade:is(:hover, :focus-visible), .mf-grades:not(:has(.mf-grade:is(:hover, :focus-visible))) .mf-grade[data-lean] { --name: var(--on); --when: var(--on); background: var(--fill); border-color: var(--fill); }
 .mf-grade:active { scale: 0.975; }
 @media (prefers-reduced-motion: reduce) { .mf-small, .mf-card-pile > i { transition: none; } }
 :root[data-motion='off'] :is(.mf-small, .mf-card-pile > i) { transition: none; }

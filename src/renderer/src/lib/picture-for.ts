@@ -1,5 +1,5 @@
 import type { Box, Framing, Mood, Scene } from '../../../main/scenery'
-import { area, cutOf, faces, SPECK, union, type Framed } from '../../../main/picture-cut'
+import { area, cutOf, faces, SPECK, union, type Framed } from '../../../main/picture-cut.ts'
 
 export { cutOf, type Framed }
 
