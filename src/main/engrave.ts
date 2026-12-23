@@ -91,6 +91,23 @@ export function onPaper(pixels: Pixels): boolean {
   return bare > 112
 }
 
+/** The least step between one place and the next, of all that a picture's strongest edges make, that lines can show. */
+const EDGE = 0.04
+/**
+ * Whether there is nothing in a picture for lines to show: no edge anywhere, only one tone going slowly into another (a
+ * night sky, fog, a plain ground), which comes out as mud. The Pale Blue Dot's strongest edges are a step of 0.016 and
+ * the faintest other picture's, a pencil title page, 0.075.
+ */
+export function faint(pixels: Pixels): boolean {
+  const l = brightness({ ...pixels, box: { x: 0, y: 0, w: 1, h: 1 } }, 60, 60)
+  const steps: number[] = []
+  for (let q = 0; q < l.length; q++) {
+    if (q % 60 < 59) steps.push(Math.abs(l[q] - l[q + 1]))
+    if (q < 59 * 60) steps.push(Math.abs(l[q] - l[q + 60]))
+  }
+  return steps.sort((a, b) => a - b)[Math.floor(steps.length * 0.98)] < EDGE
+}
+
 /** How much ink each place takes, 0 to 1: the picture's own light and shade, evened out, its fine shapes brought up. */
 function tones(pixels: Pixels, w: number, h: number, light: boolean): Float32Array {
   const paper = onPaper(pixels)

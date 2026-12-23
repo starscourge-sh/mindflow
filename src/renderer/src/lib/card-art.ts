@@ -48,7 +48,7 @@ export function useCardArt(): CardArt | null {
 export type Worn = { id: string; tags: string[]; /** The shared deck it came in, by its own name. */ shared?: string | null; /** Its own picture. */ picture?: string | null; source?: string | null }
 
 /** The name a card's pattern is drawn from: its deck's, else its book's. */
-export const patternOf = ({ tags, shared, source }: Worn): Print => ({ name: shared || tags[0] || source || 'Haligtree' })
+export const patternOf = ({ tags, shared, source }: Worn): { name: string } => ({ name: shared || tags[0] || source || 'Haligtree' })
 
 /** The print on each side of a card that shows no picture of its own there; null until known. */
 export function printsOf(card: Worn, from: CardArt | null): { front: Print | null; back: Print | null } {
@@ -60,11 +60,12 @@ export function printsOf(card: Worn, from: CardArt | null): { front: Print | nul
     return { front: one, back: one }
   }
   const decks = (card.shared ? [card.shared] : card.tags).flatMap(deckAndUp)
-  const src = [...card.tags.flatMap(deckAndUp), ...decks].map((one) => from.chosen[one]).find(Boolean) ?? decks.map((one) => from.decks[one]).find(Boolean)
+  const chosen = [...card.tags.flatMap(deckAndUp), ...decks].map((one) => from.chosen[one]).find(Boolean)
+  const src = chosen ?? decks.map((one) => from.decks[one]).find(Boolean)
   // The card's own picture, when it is its answer, is never engraved on its question.
-  const front: Print = src && src !== '~' && src !== card.picture ? { src } : pattern
+  const front: Print = src && src !== '~' && src !== card.picture ? { src, or: chosen ? undefined : pattern.name } : pattern
   const note = from.notes[card.id]
-  return { front, back: note && !from.chosen[card.tags[0]] ? { src: note } : front }
+  return { front, back: note && !from.chosen[card.tags[0]] ? { src: note, or: pattern.name } : front }
 }
 
 /** Whether a picture lies across the top of its card. One not measured yet stands on the right, as most do. */

@@ -6267,7 +6267,7 @@ app.whenReady().then(() => {
     // a picture card's own picture with its covers on.
     if (host === 'engraved' || host === 'covered') {
       const asked = new URL(request.url).searchParams
-      const file = await (host === 'covered' ? coveredPicture(name, asked.has('shown'), asked.has('large')) : engraving(decodeURIComponent(name), asked.get('as') ?? '', asked.get('ink') ?? 'dark')).catch(() => null)
+      const file = await (host === 'covered' ? coveredPicture(name, asked.has('shown'), asked.has('large')) : engraving(decodeURIComponent(name), asked.get('as') ?? '', asked.get('ink') ?? 'dark', asked.get('or'))).catch(() => null)
       if (!file) return new Response('not found', { status: 404 })
       const drawn = await servedFile(file, request)
       // Not read again while the app runs: what is kept under an address never changes.

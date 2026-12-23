@@ -16,12 +16,12 @@ import './print.css'
 /** The stock of a deck, a tag or a source: its colour's name. */
 export const stockOf = (name: string): BlockColor => tagHue(name.replace(/^#/, '').split('-')[0] || name)
 
-/** What a print shows: a stored picture's address, or a name, whose crest is drawn. */
-export type Print = { src: string } | { name: string }
+/** What a print shows: a stored picture's address (`or`: the name whose crest stands in when lines would show nothing of it), or a name, whose crest is drawn. */
+export type Print = { src: string; or?: string } | { name: string }
 const ASSET = /^(?:haligtree|mindflow):\/\/assets\/([a-f0-9]{64}\.[a-z0-9]+)/i
 export const engravedSrc = (of: Print, as: EngravedShape, pale: boolean): string => {
   const name = 'src' in of ? ASSET.exec(of.src)?.[1] : undefined
-  return `haligtree://engraved/${name ?? encodeURIComponent(`~${'name' in of ? of.name : of.src}`)}?as=${as}${name && pale ? '&ink=light' : ''}`
+  return `haligtree://engraved/${name ?? encodeURIComponent(`~${'name' in of ? of.name : of.src}`)}?as=${as}${name && pale ? '&ink=light' : ''}${name && 'or' in of && of.or ? `&or=${encodeURIComponent(of.or)}` : ''}`
 }
 /** Engravings drawn once already: on show in the frame their card lands in. One never seen fades in as it comes. */
 const seen = new Set<string>()

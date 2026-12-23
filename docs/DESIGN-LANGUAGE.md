@@ -273,7 +273,8 @@ now, and tickets, the digest and the daily gem take them from here.
   bumps lit from the top left, pressed fibres), the deck's colour as its ink (lightness 0.37). Meaning: the plain side is
   asked, the paper side is told.
 - **An engraved picture** (`<Engraved>`, `main/engrave.ts`): any picture as lines of one ink, or, for a deck with none, a
-  crest drawn from its name (`{ name }`). Cut on a worker once, kept as a file, coloured by the card: never drawn in the page.
+  crest drawn from its name (`{ name }`). Cut on a worker once, kept as a file, coloured by the card: never drawn in the page. A deck's
+  picture that lines would show nothing of (a night sky, fog: `faint()`) gives way to the crest, `{ src, or: name }`; one chosen by hand never does.
 - **The stamp** (`.mf-stamp` round a `.mf-cut`): the same card with its holes bitten out, `--nx` by `--ny` of them (41 by
   25 on a card, 15 by 9 on a small one; odd counts read as cut), no border. For a card that says something: “That is
   today’s cards finished”, “Nothing due right now”. `<MiniStamp>` is 60 by 36: a deck in a table, a card of a sheet, with no

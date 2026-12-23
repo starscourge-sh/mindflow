@@ -2,7 +2,7 @@ import { nativeImage } from 'electron'
 import { Worker } from 'node:worker_threads'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, rename, writeFile } from 'node:fs/promises'
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import threadFile from './engrave-worker?modulePath'
 import { database } from './captures'
@@ -12,6 +12,7 @@ import { pictureFrame } from './labels'
 import { occlusionOf } from './occlusion'
 import { cutOf } from './picture-cut'
 import { assetsDir, smallCopy } from './pictures'
+import { readerBusy } from './vision'
 
 /**
  * The pictures study cards are printed with, each made once, on a thread of its own, from the picture's small copy, and
@@ -47,8 +48,8 @@ function cut(asked: Asked): Promise<Uint8Array | null> {
   return new Promise((done) => (waiting.set(id, done), thread!.postMessage({ id, asked })))
 }
 
-/** A stored picture's pixels, small, and the part of it a panel of this shape shows: round its faces, or what the eye goes to first. */
-async function pixelsOf(name: string, shape: EngravedShape): Promise<Pixels | null> {
+/** A stored picture's pixels, small, and the part of it a panel of this shape shows: round its faces, or what the eye goes to first; `plain`: its middle, not knowing either. */
+async function pixelsOf(name: string, shape: EngravedShape, plain: boolean): Promise<Pixels | null> {
   const small = await smallCopy(name, 640)
   if (!small) return null
   const image = nativeImage.createFromPath(small)
@@ -57,15 +58,16 @@ async function pixelsOf(name: string, shape: EngravedShape): Promise<Pixels | nu
   const fit = Math.min(1, 480 / Math.max(width, height))
   const copy = fit < 1 ? image.resize({ width: Math.max(1, Math.round(width * fit)), height: Math.max(1, Math.round(height * fit)) }) : image
   const size = copy.getSize()
-  const frame = await pictureFrame(name)
+  const frame = plain ? null : await pictureFrame(name)
   return { data: copy.toBitmap(), ...size, box: cutOf({ frame: frame ?? undefined, ...size }, SHAPES[shape].w / SHAPES[shape].h) }
 }
 
 /** Those being made now, so a picture asked for by twenty cards at once is made once. */
 const making = new Map<string, Promise<string | null>>()
+const thumb = (key: string): string => join(assetsDir(), '..', 'thumbs', key)
 /** The file kept under `key`, made by `make` if it never was. Null when it cannot be. */
 function kept(key: string, make: () => Promise<Uint8Array | null>): Promise<string | null> {
-  const file = join(assetsDir(), '..', 'thumbs', key)
+  const file = thumb(key)
   if (existsSync(file)) return Promise.resolve(file)
   let one = making.get(file)
   if (!one) {
@@ -85,16 +87,28 @@ function kept(key: string, make: () => Promise<Uint8Array | null>): Promise<stri
 const named = (words: string): string => createHash('sha256').update(words).digest('hex').slice(0, 32)
 const STORED = /^[a-f0-9]{64}\.(png|jpe?g|webp|heic|tiff?|gif|bmp|avif)$/i
 
-/** One engraving's file: `name` a stored picture's, or `~` and a name for its crest. */
-export function engraving(name: string, shape: string, ink: string): Promise<string | null> {
-  if (!isShape(shape)) return Promise.resolve(null)
+/**
+ * One engraving's file: `name` a stored picture's, or `~` and a name for its crest. `or`: the name whose crest stands in
+ * for a picture that lines would show nothing of, or that cannot be read; none for one chosen by hand.
+ */
+export async function engraving(name: string, shape: string, ink: string, or?: string | null): Promise<string | null> {
+  if (!isShape(shape)) return null
   if (name.startsWith('~')) return kept(`crest-${named(name.slice(0, 200))}-e${CUT}${shape}.png`, () => cut({ of: name.slice(1, 200), shape, light: false }))
-  if (!STORED.test(name)) return Promise.resolve(null)
+  if (!STORED.test(name)) return null
   const light = ink === 'light'
-  return kept(`${name.replace(/\.[a-z0-9]+$/i, '')}-e${CUT}${shape}${light ? '-light' : ''}.png`, async () => {
-    const of = await pixelsOf(name, shape)
-    return of && cut({ of, shape, light })
+  const stem = `${name.replace(/\.[a-z0-9]+$/i, '')}-e${CUT}${shape}${light ? '-light' : ''}`
+  const made = (plain: boolean) => async (): Promise<Uint8Array | null> => {
+    const of = await pixelsOf(name, shape, plain)
+    return of && cut({ of, shape, light, unlessFaint: !!or })
+  }
+  // Its framing would be minutes coming, and the card stood with an empty frame (23 Dec): cut plainly for this time the
+  // app is open, one file as the other, and by its framing the next.
+  const drawn = readerBusy() && !existsSync(thumb(`${stem}.png`)) ? await kept(`${stem}-plain.png`, made(true)) : await kept(`${stem}.png`, async () => {
+    const bytes = await made(false)()
+    void rm(thumb(`${stem}-plain.png`), { force: true })
+    return bytes
   })
+  return drawn ?? (or ? engraving(`~${or}`, shape, ink) : null)
 }
 
 /** A picture card's own picture, 640 across for a small card and 1,280 (`large`) for the one being studied: its covers in loose ink, less, once `shown`, the one it asks. */
