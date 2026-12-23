@@ -829,6 +829,11 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
   useEffect(() => {
     if (isPicked) outer.current?.focus({ preventScroll: true })
   }, [isPicked])
+  // Every change to it draws its line again, which lifts it out of the page and back and drops the keys on the way:
+  // it takes them up again, so the next key is still its own. Only when nothing else has them.
+  useEffect(() => {
+    if (isPicked && (document.activeElement ?? document.body) === document.body) outer.current?.focus({ preventScroll: true })
+  }, [isPicked, sticker])
   // Picked, a press anywhere else lets it go.
   useEffect(() => {
     if (!isPicked) return

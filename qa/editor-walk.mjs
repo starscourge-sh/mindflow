@@ -904,7 +904,8 @@ try {
         if (!img) return null
         const box = img.getBoundingClientRect()
         const under = [...document.querySelectorAll(`${sel} p`)].find((one) => one.textContent.startsWith('Words that run')).getBoundingClientRect()
-        return { turn: parseFloat(getComputedStyle(img).rotate) || 0, mirror: img.dataset.mirror ?? '', gap: Math.round(under.top - box.bottom), width: img.offsetWidth }
+        return { turn: parseFloat(getComputedStyle(img).rotate) || 0, mirror: img.dataset.mirror ?? '', gap: Math.round(under.top - box.bottom), width: img.offsetWidth,
+          bar: Math.round((document.querySelector('[data-image-choice="size"]')?.getBoundingClientRect().left ?? 0) - box.left) }
       }, [sel, pic])
       /** One handle's middle on the screen, the pointer brought onto the picture first, as a hand comes to it. */
       const handleAt = async (which) => {
@@ -937,8 +938,8 @@ try {
       await h.keyboard.press('Meta+z'); await wait(900)
       const backTwo = await seen()
       await shot('picture-mirror-undone')
-      check('a side pulled through to the other side mirrors it, ⌥H turns it back, and each ⌘Z takes back one of them, the turn staying',
-        through.let.mirror === 'x' && again.mirror === '' && backOne.mirror === 'x' && backTwo.mirror === '' && Math.abs(backTwo.turn - turned.let.turn) < 0.2, JSON.stringify({ through, again, backOne, backTwo }))
+      check('a side pulled through to the other side mirrors it, its bar back over it as before; ⌥H turns it back, and each ⌘Z takes back one of them, the turn staying',
+        through.let.mirror === 'x' && Math.abs(through.let.bar - turned.let.bar) <= 2 && again.mirror === '' && backOne.mirror === 'x' && backTwo.mirror === '' && Math.abs(backTwo.turn - turned.let.turn) < 0.2, JSON.stringify({ through, again, backOne, backTwo }))
       // To another note and back.
       await h.locator(`[data-side-row][data-side-thing="${target}"]`).first().click(); await wait(1500)
       await h.locator(`[data-side-row][data-side-thing="${id}"]`).first().click(); await wait(1800)

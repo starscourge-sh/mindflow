@@ -16,7 +16,8 @@
 //   ⌘\ splits the main window; the right side's only tab dragged onto the left side's tabs: the split closes at once and
 //   the side left glides out to the whole page, no room left standing empty (the owner, 13 Dec).
 //   A sticker carried from the note on one side to the note on the other lands there and leaves the first; ⌘Z takes
-//   the whole move back; with ⌥ held it is copied, the first staying (the owner, 16 Dec).
+//   the whole move back; with ⌥ held it is copied, the first staying (the owner, 16 Dec). The copy, picked, turned twice
+//   and mirrored by its keys, one after another, and put back by ⌘Z (23 Dec).
 //   A goal opened "in a new window" and in a small one from its card's right-click, and a task in a new window from its
 //   row's: each window shows its own page (the owner, 17 Dec), its "…" the goal's own; open there, "Open over the
 //   page" says it is open in its own window. ⌘K previews a goal with its day and days left.
@@ -651,6 +652,13 @@ try {
     check('…carried with ⌥ held: a copy lands on the right, and the one on the left stays',
       !!copied.to && afterCopy.left.length === before.left.length && afterCopy.right.length === before.right.length + 1 && near(afterCopy.right, copied.to, copied.src),
       JSON.stringify({ afterCopy, copied }))
+    // The copy is still picked, so its keys are its own, one after another: a change let them go to the page before (23 Dec).
+    const look = () => h.evaluate(() => { const one = document.querySelector('.hg-sticker[data-picked]'); return one && { r: Math.round(parseFloat(one.querySelector('.hg-sticker-body').style.getPropertyValue('--r'))), mirror: one.querySelector('.hg-sticker-face').dataset.mirror ?? '' } })
+    const looks = [await look()]
+    for (const key of ['Alt+]', 'Alt+]', 'Alt+h', 'Meta+z', 'Meta+z', 'Meta+z']) (await h.keyboard.press(key), await wait(700), looks.push(await look()))
+    const [first, one, two, flipped, , , last] = looks
+    check('…and picked, ⌥] twice turns it twice, ⌥H mirrors it, and ⌘Z three times puts it back as it was',
+      !!first && one?.r > first.r && two?.r === one.r + 5 && flipped?.mirror !== two.mirror && last?.r === first.r && last.mirror === first.mirror, JSON.stringify(looks))
   }
 
   // ── A person in a note carried to the right, as a page link is ──
