@@ -1008,7 +1008,7 @@ try {
         inside: [...row.children].every((one) => { const at = one.getBoundingClientRect(); return at.left >= box.left && at.right <= box.right }) }
     })
     check('in a narrow pane the row over an old version says which it is and fits: its slider, “Restore” and the way back all in sight, the page not slid sideways',
-      !!bar && bar.inside && bar.slid === 0 && bar.whole && /saved/.test(bar.words), JSON.stringify(bar))
+      !!bar && bar.inside && bar.slid === 0 && bar.whole && /^(Latest|Older), .*\d:\d\d/.test(bar.words), JSON.stringify(bar))
     if (opened) { await h.locator('[aria-label="Back to now"]').first().click(); await wait(1500) }
     const backed = opened && (await working())
     if (backed) { await history(); await h.getByRole('button', { name: 'Restore', exact: true }).first().click(); await wait(1500) }

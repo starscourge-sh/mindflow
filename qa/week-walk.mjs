@@ -387,10 +387,8 @@ try {
     // Ended as a person ends it, with the focus pill's "Stop"; read back that it is over.
     const pill = electron.windows().find((one) => one.url().includes('view=focus'))
     if (pill) {
-      await pill.hover('[data-island]').catch(() => {}); await pill.waitForTimeout(500)
+      await pill.click('[data-timer-small] [data-timer-press]', { position: { x: 14, y: 14 }, timeout: 5000 }).catch(() => {}); await pill.waitForTimeout(700)
       await pill.click('[data-island] button:has-text("Stop")', { timeout: 5000 }).catch(() => {}); await pill.waitForTimeout(900)
-      // Stop may ask how to end it: finished, the time counted.
-      await pill.click('[data-island] button:has-text("Finish")', { timeout: 1500 }).catch(() => {}); await pill.waitForTimeout(900)
     }
     const still = await s.v('focus:now')
     check('Practices: the pill\'s "Stop" ends the practice', !!pill && !still, JSON.stringify({ pill: !!pill, still: still?.id ?? null }))
@@ -1059,11 +1057,19 @@ try {
   await chapter('The year\'s strokes', async () => {
     await cmdk("year's page", "year's page")
     // Where captures go: its parts add up to the whole said under them. 39, 3, 4 and 122 of 177 left the 9 questions unsaid (22 Dec).
-    const split = await h.evaluate(() => {
+    // Its figures roll up to their value as they come into sight: read once the whole has stopped.
+    const exits = () => h.evaluate(() => {
       const chart = document.querySelector('[data-chart="exits"]')
       const whole = chart?.parentElement?.innerText.match(/Captures made in \d{4}[^\d]*([\d,]+)/)?.[1]
       return { parts: [...(chart?.querySelectorAll('p strong') ?? [])].map((one) => Number(one.textContent.replace(/,/g, ''))), whole: Number((whole ?? '').replace(/,/g, '')) }
     })
+    let split = await exits()
+    for (let i = 0; i < 12; i++) {
+      await wait(250)
+      const next = await exits()
+      if (next.whole && next.whole === split.whole) break
+      split = next
+    }
     check("Journal › Year: “Where captures go” adds up to every capture made in the year", split.parts.length > 2 && split.parts.reduce((sum, n) => sum + n, 0) === split.whole, JSON.stringify(split))
     check("Journal › Year strokes: the year's page is open", (await pageId()) === 'yearpage' && (await h.locator('[data-year-marks] svg[data-strokes] rect[data-stroke]').count()) > 300, await pageId())
     // The month's story now two lines: its name under the strokes is the first line only, never both run together over

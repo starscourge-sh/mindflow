@@ -71,7 +71,7 @@ export function Tiles({ still, wait }: { still: boolean; /** How long the step's
                 sight at 800px) but never too low for a demo to stand whole: left to give way to the rows, it cut “Forgot” and
                 “Got it” in half (22 Dec). */}
             {/* Played again from its start: the run under way fades out as the new one fades in, in the same place, never a cut. */}
-            <span aria-hidden className="pointer-events-none grid h-[clamp(7.5rem,15dvh,9.5rem)] shrink-0 place-items-center overflow-hidden bg-[color-mix(in_oklab,var(--foreground)_3%,var(--popover))] px-3">
+            <span aria-hidden className="pointer-events-none grid h-[clamp(7.0625rem,15dvh,9.5rem)] shrink-0 place-items-center overflow-hidden bg-[color-mix(in_oklab,var(--foreground)_3%,var(--popover))] px-3">
               <AnimatePresence initial={false}>
                 <motion.span key={started.current[i] ?? -1} className="flex w-full justify-center [grid-area:1/1]"
                   initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: EASE }}>
@@ -79,7 +79,7 @@ export function Tiles({ still, wait }: { still: boolean; /** How long the step's
                 </motion.span>
               </AnimatePresence>
             </span>
-            <span className="flex items-start gap-2 px-3 pt-2.5 pb-3">
+            <span className="flex items-start gap-2 px-3 pt-2.5 pb-2.5">
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-[0.9375rem] leading-snug font-semibold text-foreground">{tile.name}</span>
                 <span className="text-[0.875rem] leading-snug text-pretty text-(--mf-wl-body)">{tile.line}</span>

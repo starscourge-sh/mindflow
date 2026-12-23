@@ -243,8 +243,8 @@ const shared = new Map<string, Shared>()
  * Whether an offer's button goes under its words. Beside the button the words need a column to read in: 12rem at the
  * least, and wide enough that they run to three lines at the most (a long offer beside its button stood five lines
  * tall in a column a third of the card, 16 Dec). With less, the button goes under them, on their own left edge. The
- * words' length is each of their lines' run of ink added up, so it is the same however they are wrapped now and the
- * answer never flips back and forth. The offer measures itself, since buttons differ in width
+ * words are set for a moment, unseen, as wide as they would be beside the button, and their lines counted: added up from
+ * the lines as they stood, one that wraps early read as shorter than it is and stood four lines tall (23 Dec). The offer measures itself, since buttons differ in width
  * and so do the places a note is shown in: by one fixed width for all, a short offer in a middling pane stood two rows
  * tall, its button alone at the far end of the second (the owner, 16 Dec: "no real seperate between the prompt and
  * its button secction. it looks taller that it needs to be"). `of` is what the offer shows, or null while it shows none.
@@ -261,20 +261,13 @@ function useStacked(card: React.RefObject<HTMLElement | null>, of: unknown): boo
       const taken = [...el.querySelectorAll<HTMLElement>(':scope > :not(.mf-note-offer-words, [data-offer-ticks])')].reduce((sum, one) => sum + one.offsetWidth + 0.75 * rem, 1.25 * rem)
       const room = el.clientWidth - taken
       const words = el.querySelector<HTMLElement>(':scope > .mf-note-offer-words')
-      const lines = new Map<number, [number, number]>()
-      if (words) {
-        const range = document.createRange()
-        range.selectNodeContents(words)
-        // By line (rows of words stand some 18px apart): a link's own box and the words in it are one stretch of ink.
-        for (const one of range.getClientRects()) {
-          if (!one.width) continue
-          const row = Math.round((one.top + one.bottom) / 2 / 8)
-          const was = lines.get(row)
-          lines.set(row, was ? [Math.min(was[0], one.left), Math.max(was[1], one.right)] : [one.left, one.right])
-        }
+      let lines = 0
+      if (words && room >= 12 * rem) {
+        words.style.cssText = `flex: none; width: ${room}px`
+        lines = Math.round(words.offsetHeight / parseFloat(getComputedStyle(words).lineHeight))
+        words.style.cssText = ''
       }
-      const long = [...lines.values()].reduce((sum, [from, to]) => sum + to - from, 0)
-      setStacked(room < 12 * rem || long > 3 * room)
+      setStacked(room < 12 * rem || lines > 3)
     }
     fit()
     const watch = new ResizeObserver(fit)

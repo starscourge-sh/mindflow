@@ -441,7 +441,14 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
     if (!words && left) onLeave?.()
     if (words === (folder.front ?? null)) return
     const was = folder.front
-    void folders.set(folder.id, { front: words }).then(() => quietly(() => void folders.set(folder.id, { front: was })))
+    void folders.set(folder.id, { front: words }).then(() => quietly(() => void folders.set(folder.id, { front: was }).then(() => show(was))))
+  }
+  // Shown here as they are kept now, unless they are being written in.
+  const show = (front: string | null | undefined): void => {
+    const one = editor.current
+    if (!one || one.isDestroyed || one.isFocused) return
+    latest.current = wordsIn(front)
+    showIn(one, latest.current)
   }
   // Left once, however it is left: Esc blurs the words, and that blur is a way out too. Both ran the leaving, so an
   // empty field told its page twice that it was gone while the note under it was still handling the key. Written in
@@ -456,15 +463,10 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
   const saveRef = useRef(save)
   saveRef.current = save
   useEffect(() => () => saveRef.current(), [])
-  // The words changed from outside their field (⌘Z after leaving it, the other window): shown. Left as they were, the
-  // page went on showing what had been undone, and wrote it back as it was left.
-  useEffect(() => {
-    const one = editor.current
-    if (!one || one.isDestroyed || one.isFocused) return
-    const now = wordsIn(folder.front)
-    showIn(one, now)
-    latest.current = now
-  }, [folder.front])
+  // The words changed from outside their field (the other window): shown. Left as they were, the page went on showing
+  // what had been undone, and wrote it back as it was left. ⌘Z shows them itself (`save`): pressed at once after
+  // leaving the field, both changes reach this page as one, and nothing here has changed (23 Dec).
+  useEffect(() => show(folder.front), [folder.front]) // eslint-disable-line react-hooks/exhaustive-deps
   // Where its cover shows, as "Reposition" left it: kept by the folder, as a day's banner keeps its own.
   const coverPage = `folder:${folder.id}`
   const y = useCoverY(coverPage)

@@ -9,7 +9,7 @@ import type { Media } from '../../../../main/media'
 import { plural } from '../../../../main/dates'
 import { moveToProject } from '@/lib/projects'
 import { createPortal, flushSync } from 'react-dom'
-import { AnimatePresence, animate, cancelFrame, frame as motionFrame, motion, useMotionValue, useFollowValue, useTransform, type MotionStyle, type MotionValue } from 'motion/react'
+import { motionValue, AnimatePresence, animate, cancelFrame, frame as motionFrame, motion, useMotionValue, useFollowValue, useTransform, type MotionStyle, type MotionValue } from 'motion/react'
 import { AppWindow, Columns2 } from 'lucide-react'
 
 import { chime, click, crumple as crumpleSound } from '@/lib/sound'
@@ -512,6 +512,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     // The row's own width (inside the window), the width it is gliding to, and the sidebar's box while it shows.
     let rowW = 0
     let wantW = 0
+    // How far its far end has come in to where the hand lets it stand in the sidebar (`fitFace`): 1, it answers the hand.
+    let ends = { fits: 0, room: 0 }
+    const tuck = motionValue(1)
     // Lying flat on a place (0) or lifted on the hand (1), as `lie` is gliding to.
     let lieTo = 1
     // The sidebar the words are said in, as last set.
@@ -548,9 +551,15 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const room = !fromPage && overSide && !folded ? Math.max(GRIP_IN * 4, Math.round(sideBox!.right - 8 - onHand)) : Infinity
       const fits = folded ? sideWidth(rowW, sideBox!) : overSide ? Math.round(Math.min(rowW, place?.width ?? Infinity, sideBox!.width - 16)) : rowW
       const want = Math.min(fits, room)
+      // Come from the ring or the page, where nothing cuts it short, its end glides in first, then answers the hand: it
+      // was 120px shorter from one frame to the next as the paper opened out of the ring (gestures, 23 Dec).
+      ends = { fits, room }
+      const cut = (): number => Math.round(ends.fits + Math.min(0, ends.room - ends.fits) * tuck.get())
+      if (room === Infinity) tuck.jump(quiet ? 1 : 0)
+      else if (tuck.get() < 1 && !tuck.isAnimating()) animate(tuck, 1, { duration: 0.2, ease: EASE, onUpdate: () => void (ends.room < ends.fits && faceW.jump(cut())) })
       if (Math.abs(want - wantW) >= 1) {
         wantW = want
-        if (quiet || room < fits) faceW.jump(want)
+        if (quiet || room < fits) faceW.jump(cut())
         else animate(faceW, want, { duration: 0.2, ease: EASE })
       }
       // Over the sidebar the words stay said under the row, in the ring and while the paper opens out too: switched beside
@@ -781,6 +790,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const how = { duration: GLIDE_MS / 1000, ease: [0.22, 1, 0.36, 1] as const }
       // Balled up in the ring, it opens out again on its way home: never a ball sent back to the list. Flat, it widens back
       // to its own row's width on the way; balled up, it keeps the width its paper opens out into (`fitFace`).
+      tuck.jump(1)
       const run = [animate(card.x, at.left, how), animate(card.y, at.top + at.height / 2, how), animate(crumple, 0, CRUMPLE), ...(rowW && !crumple.get() ? [animate(faceW, rowW, how)] : [])]
       backing = { stop: () => run.forEach((one) => one.stop()) }
       void run[1].then(() => {
@@ -1358,6 +1368,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       sideBox = taken ? sideNow() : null
       rowW = wantW = taken ? Math.min(taken.getBoundingClientRect().width, window.innerWidth - 32) : 0
       faceW.jump(rowW)
+      tuck.jump(1)
       lieTo = 1
       lie.jump(1)
       sayIn(null)

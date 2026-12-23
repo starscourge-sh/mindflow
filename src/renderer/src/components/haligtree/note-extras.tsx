@@ -548,7 +548,7 @@ export function Versions({ table, id, onShow, onRestored, trigger }: {
       <span data-version-said className="truncate tabular-nums"><strong className="font-semibold text-foreground">
         <span className="@max-[34rem]/head:hidden">{at === 0 ? 'The latest version' : 'An older version, to read'}</span>
         <span className="hidden @max-[34rem]/head:inline">{at === 0 ? 'Latest' : 'Older'}</span>
-      </strong>, saved <Rolling text={whenSaved(version.savedAt)} by="word" /></span>
+      </strong>,<span className="@max-[34rem]/head:hidden"> saved</span> <Rolling text={whenSaved(version.savedAt)} by="word" /></span>
       <Button variant="ghost" size="sm" onClick={() => void notes.restore(table, id, version.id).then((undo) => {
         if (undo === null) return
         chime('rewind')
