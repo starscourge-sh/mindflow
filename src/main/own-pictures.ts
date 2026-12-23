@@ -22,12 +22,8 @@ export type OwnPicture = { src: string; type: string; id: string; title: string;
 
 /** What Vision calls a picture of words, a page or a screen. */
 const WORDY = new Set(['document', 'screenshot', 'text', 'receipt', 'chart', 'diagram', 'table', 'spreadsheet', 'printed_page', 'handwriting', 'paper', 'letter', 'invoice', 'menu', 'whiteboard', 'blackboard', 'computer', 'monitor', 'screen', 'display', 'website', 'map', 'calendar', 'book', 'magazine', 'poster', 'sign', 'card', 'qr_code', 'barcode', 'logo', 'icon', 'symbol', 'emblem', 'trademark', 'brand', 'graphics', 'font', 'typography', 'web_page'])
-/** Read together, each a program of its own on the Mac: fewer while a digest is made ahead, with nobody waiting on it. */
-const AT_ONCE = 4
-const UNHURRIED = 2
-/** A digest opened before it was made ahead: enough for its pile, or this many read, and it waits for no more. */
-const PILE = 7
-const MOST_READ = 12
+/** Read together, each a program of its own on the Mac: few, as nobody waits on them. */
+const AT_ONCE = 2
 
 const SHOTS = 'create table if not exists picture_shots (name text primary key)'
 /** Kept as a screenshot whose own mark is not in the stored copy (a WebP carries none), or that Haligtree took itself. */
@@ -54,8 +50,8 @@ const anyWord = (text: string): boolean => /[\p{L}\d]/u.test(text)
 
 /**
  * The span's own pictures, oldest first, and how many (`left`) the Mac has still to look at. `whole`: every one is read
- * first, for a digest being made before it is said to be ready; else it answers with what is known, reading only until
- * the pile is full, and the rest are read in the background.
+ * first, for a digest made ahead; else, for one being opened, it answers at once with what is known, never waiting on
+ * the Mac's Vision, and the rest are read in the background.
  */
 async function ownPictures(from: string, to: string, whole: boolean): Promise<{ pictures: OwnPicture[]; left: number }> {
   const db = database()
@@ -72,15 +68,10 @@ async function ownPictures(from: string, to: string, whole: boolean): Promise<{ 
   const own = new Set(maybe.filter((one) => known.has(nameOf(one)) && !anyWord(known.get(nameOf(one))!)))
   const unread = maybe.filter((one) => !known.has(nameOf(one)))
   let left = unread.length
-  const each = whole ? UNHURRIED : AT_ONCE
-  let unanswered = 0
-  for (let at = 0; at < unread.length && (whole || (own.size < PILE && at < MOST_READ)); at += each) {
-    const some = unread.slice(at, at + each)
+  for (let at = 0; whole && at < unread.length; at += AT_ONCE) {
+    const some = unread.slice(at, at + AT_ONCE)
     const read = await Promise.all(some.map((one) => readPicture(nameOf(one))))
     read.forEach((text, n) => text !== null && (left--, !anyWord(text) && own.add(some[n])))
-    // None of the last few could be read: the Mac's Vision is busy or stuck, and each more would be a minute's wait for nothing.
-    unanswered = read.every((text) => text === null) ? unanswered + read.length : 0
-    if (unanswered >= AT_ONCE) break
   }
   if (left) readSoon(unread.map(nameOf))
   return {

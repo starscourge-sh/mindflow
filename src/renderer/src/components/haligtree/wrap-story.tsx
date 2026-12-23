@@ -3006,7 +3006,7 @@ export const dueWraps = (now = dayjs()): string[] => [
   ...(now.date() >= now.daysInMonth() - 1 ? [`month:${now.format('YYYY-MM')}`] : []),
   ...(now.day() === 0 ? [`week:${dayKey(now.startOf('week'))}`] : [])
 ]
-/** The digests out now and not yet opened, each whole before it is said to be ready (tellOut). */
+/** The digests out now and not yet opened, each made before it is said to be ready (tellOut). */
 const made = new Map<string, Whole>()
 type Ready = { id: string; title: string; headline: string; period: Period; /** Opened: it is one of what you opened lately until its window closes. */ seen: boolean }
 /** Digests whose stamp was sent off the sidebar's corner with its ×, on this Mac: Home still has it. */
@@ -3055,6 +3055,7 @@ let lastWrapSettings: { on: boolean; seen: string[] } | null = null
 // Started fresh: what was read of the old book's digests is let go. Kept for the session, the sidebar went on saying
 // "You wrote on 107 days" of a book whose every number had begun again (start-fresh's frames, 22 Dec).
 window.addEventListener('haligtree:fresh', () => (made.clear(), toldFor.clear(), toldNow.clear()))
+const unseen = (id: string): boolean => !(lastWrapSettings?.seen ?? []).includes(id)
 const tellOut = (due: string[]): Promise<Ready[]> => {
   const key = due.join(' ')
   if (!toldFor.has(key)) toldFor.set(key, (async () => {
@@ -3062,14 +3063,23 @@ const tellOut = (due: string[]): Promise<Ready[]> => {
     for (const id of due) {
       const f = await factsOf(spanOf(id)).catch(() => null)
       if (!f || !enough(f)) continue
-      // Made whole before it is said to be ready (the owner, 22 Dec: "i htought the current digest is created by the time i
-      // open it...?"): every picture looked at, so it opens on its pages and never on “Gathering your pages…”.
-      if (!(lastWrapSettings?.seen ?? []).includes(id)) made.set(id, { ...f, ...(await picturesOf(spanOf(id), true)) })
+      // Made before it is said to be ready (the owner, 22 Dec: "i htought the current digest is created by the time i
+      // open it...?"): it opens on its pages and never on “Gathering your pages…”.
+      if (unseen(id)) made.set(id, { ...f, pictures: [], saw: { n: 0, left: 0 } })
       const week = f.period === 'week' ? await window.api.haligtree<{ kept: number; pages?: number; lifted?: { passages: number } }>('digest:week', id.slice(5)).catch(() => null) : null
       told.push({ id, title: titleOf(f as Facts), headline: headlineOf(f, week), period: f.period, seen: false })
     }
-    for (const one of told) if (!(lastWrapSettings?.seen ?? []).includes(one.id)) void draftsFor(one.id).catch(() => undefined)
+    for (const one of told) if (unseen(one.id)) void draftsFor(one.id).catch(() => undefined)
     toldNow.set(key, told)
+    // Its pictures join it as the Mac has looked at them: that can take minutes (macOS making its reader ready again),
+    // and waited for, no digest was said to be out at all (week-walk, 23 Dec).
+    void (async () => {
+      for (const { id } of told) {
+        const seen = unseen(id) ? await picturesOf(spanOf(id), true) : null
+        const one = made.get(id)
+        if (seen && one) made.set(id, { ...one, ...seen })
+      }
+    })()
     return told
   })())
   return toldFor.get(key)!
