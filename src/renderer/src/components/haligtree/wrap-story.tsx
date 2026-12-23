@@ -1974,8 +1974,10 @@ function Thread({ at, of, chapters, play, ink: color, rest, clock, seconds }: { 
       </span>
       {/* Inset by half the gull (wrap-art.tsx Gull, 32 wide), so at either end it stays on its line. */}
       <span className="absolute inset-y-0 right-[16px] left-[16px]">
-        <motion.span className="absolute top-0 block h-full w-0" initial={false} animate={{ left: `${to * 100}%` }} transition={play ? { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0 }}>
-          <Gull beat={at} play={play} color={color} rest={rest} />
+        {/* As wide as the line, and moved along it by its own width: moved by its left, the whole digest was laid out in every
+            frame of every page turned (23 Dec). */}
+        <motion.span className="absolute inset-0 block" initial={false} animate={{ transform: `translateX(${to * 100}%)` }} transition={play ? { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0 }}>
+          <span className="block h-full w-0"><Gull beat={at} play={play} color={color} rest={rest} /></span>
         </motion.span>
       </span>
     </span>
