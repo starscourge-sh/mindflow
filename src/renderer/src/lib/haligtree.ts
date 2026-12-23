@@ -330,7 +330,6 @@ export type Stats = {
   gemsHeld: number
   recall: number
   days: string[]
-  opens: { day: string; n: number }[]
   hints: number
   stopped: number
   firstUse: number | null
@@ -645,6 +644,8 @@ export const haligtree = {
   /** Imported notes kept as they are (sorted), or put back to sort again. */
   sorted: (ids: string[], sorted: boolean) => call<boolean>('imports:sorted', ids, sorted),
   stats: () => call<Stats>('stats'),
+  /** A year of opens, a count a day: the marks on the month's days. */
+  opens: () => call<{ day: string; n: number }[]>('opens'),
   /** The one count of a span (main/counts.ts): 'today', 'week', 'month', 'year', or between two times. */
   counts: (span: SpanName | { from: string; to: string }) => call<Counts>('counts', span),
   /** The folder written to; with `pictures: false` when the notes went but their pictures and files could not be copied. */

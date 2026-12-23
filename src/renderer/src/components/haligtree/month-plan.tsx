@@ -37,7 +37,7 @@ import { monthHere } from '@/lib/calendar-scope'
 import { useHere } from '@/lib/split'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { calendarInk, useCalendars } from '@/lib/events'
-import { call, unloaded, useLive, haligtree, type Settings, type Stats, type Task } from '@/lib/haligtree'
+import { call, unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
 import { dayjs, type Dayjs, dayKey, num, plural, weekNumber } from '../../../../main/dates'
@@ -191,13 +191,13 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
   const [from, to] = bare ? [dayKey(quarter.subtract(3, 'month').startOf('week')), dayKey(quarter.add(5, 'month').endOf('month'))] : [dayKey(days[0]), dayKey(days[days.length - 1])]
   // The days you opened Haligtree, and what was captured each day: shown when picked in the Show menu.
   const settings = useLive(haligtree.settings, null as Settings | null)
-  const stats = useLive(haligtree.stats, null as Stats | null)
+  const opened = useLive(haligtree.opens, null as { day: string; n: number }[] | null)
   const back = useLive(haligtree.snoozedBack, [] as Back[])
   const marks = useMilestones(from, to)
   // Its page waits for these too: the marked days, the days opened and those coming back, never a day at a time.
-  useReading(!settings || !stats || unloaded(back) || unloaded(marks))
+  useReading(!settings || !opened || unloaded(back) || unloaded(marks))
   const marking = settings?.monthOpened === true
-  const opens = useMemo(() => new Map((stats?.opens ?? []).map((one) => [one.day, one.n])), [stats])
+  const opens = useMemo(() => new Map((opened ?? []).map((one) => [one.day, one.n])), [opened])
   const counting = settings?.monthCaptures === true
   const caught = useCaptureMarks(from, to, counting)
   // Each day's weather (main/day-sky.ts), drawn small in the day's corner: yours, else the first a capture kept; a day with none shows none.

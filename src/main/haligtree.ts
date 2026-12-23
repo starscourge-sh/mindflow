@@ -6193,6 +6193,9 @@ export function registerHaligtree(): void {
   // --- the numbers: observations with a comparison, never a score to keep up. Every count of things in a span comes
   // from counts.ts, so Stats, the digest and Home never disagree (work list 303). Each tab reads one span: At a glance
   // today and this week (from Monday), Your month this calendar month, Your year this calendar year.
+  // A year of opens, a count a day, for the marks on the month's days: asked for alone. The Calendar asked for every
+  // figure Stats shows to have them, which held main 40 to 217 ms each time it opened (23 Dec).
+  handle('opens', () => db.prepare("select date(opened_at, 'localtime') day, count(*) n from app_opens where opened_at >= ? group by day").all(ago(400)))
   handle('stats', () => {
     const one = <T>(sql: string, ...args: (string | number)[]): T => db.prepare(sql).get(...args) as T
     const all = <T>(sql: string, ...args: (string | number)[]): T[] => db.prepare(sql).all(...args) as T[]
@@ -6209,8 +6212,6 @@ export function registerHaligtree(): void {
       gemsHeld: one<{ n: number }>(`select count(*) n from captures where ${GEM_NOTE} and kind != 'word' and archived_at is null`).n,
       recall: one<{ n: number }>(`select count(*) n from captures where ${GEM_NOTE} and kind != 'word' and archived_at is null and exists (select 1 from nuggets k where k.tier = 'card' and k.capture_id = captures.id and coalesce(k.prompt, '') != '')`).n,
       days: all<{ day: string }>("select distinct date(opened_at, 'localtime') day from app_opens where opened_at >= ?", ago(84)).map((row) => row.day),
-      // A year of opens, a count a day, for the month calendar's marks on Home.
-      opens: all<{ day: string; n: number }>("select date(opened_at, 'localtime') day, count(*) n from app_opens where opened_at >= ? group by day", ago(400)),
       hints: one<{ shown: number }>('select count(*) shown from hint_events where shown_at >= ?', month).shown,
       // A hint "stopped you" if you voted it up, or it stayed on screen four seconds or more.
       stopped: one<{ n: number }>("select count(*) n from hint_events where shown_at >= ? and (reaction = 'up' or dwell_ms >= 4000)", month).n,
