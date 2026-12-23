@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { bookCharts } from '../src/main/book-charts.ts'
 import { countSpan } from '../src/main/counts.ts'
 import { GEM_NOTE } from '../src/main/kept-things.ts'
+import { addWords, makeWordDays } from '../src/main/word-count.ts'
 
 test('notes caught are the ones you added here: no import, no task, nothing in the Bin', () => {
   const db = new DatabaseSync(':memory:')
@@ -61,13 +62,25 @@ test('the week by the hour and where notes went add up to the counts beside them
   // A note opened on the day it was made is not an older one.
   db.prepare('insert into note_open_days (id, day, at) values (?, ?, ?)').run('kept', '2026-11-03', at(3, 10))
 
+  // The journal: a Tuesday evening, last Sunday's page filled in and then today's, twice within the hour; the week's page
+  // the morning after. A note written then is no journaling.
+  makeWordDays(db)
+  const wrote = (day: number, hour: number, minute: number, id: string, kind: string): void => addWords(db, { at: new Date(2026, 10, day, hour, minute), id, kind, typed: 'A quiet day' })
+  wrote(10, 21, 5, '2026-11-08', 'day')
+  wrote(10, 21, 40, '2026-11-10', 'day')
+  wrote(11, 7, 15, 'week:2026-11-09', 'period')
+  wrote(12, 21, 0, 'a thought', 'capture')
+
   const total = (list: number[]): number => Math.round(list.reduce((sum, n) => sum + n, 0))
   const month = countSpan(db, new Date(2026, 10, 1).toISOString(), new Date(2026, 10, 30, 23, 59).toISOString())
   const charts = bookCharts(db, (body) => body)
-  const { added, focus, opened } = charts.week({ from: '2026-11-01', to: '2026-11-30' }, { from: '2026-10-01', to: '2026-10-31' })
+  const { added, focus, opened, journal } = charts.week({ from: '2026-11-01', to: '2026-11-30' }, { from: '2026-10-01', to: '2026-10-31' })
   assert.deepEqual([total(added.now), total(focus.now), total(opened.now)], [month.captures, month.focusMinutes, 1])
   // 9:50 to 11:30 on a Wednesday: ten minutes of nine o'clock, all of ten, half of eleven.
   assert.deepEqual([9, 10, 11].map((hour) => Math.round(focus.now[2 * 24 + hour])), [10, 60, 30])
+  // Tuesday's hour once, by when it was written and not the page's Sunday; Wednesday's once.
+  assert.deepEqual(journal.now.flatMap((n, i) => (n ? [[Math.floor(i / 24), i % 24, n]] : [])), [[1, 21, 1], [2, 7, 1]])
+  assert.equal(journal.since, '2026-11-10')
   // Nothing in October, so there is no "than in October" to say.
   assert.equal(added.before, null)
 

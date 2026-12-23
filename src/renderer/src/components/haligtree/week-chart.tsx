@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDownRight, ArrowUpRight, Clock, History, RotateCcw, type LucideIcon } from 'lucide-react'
 
-import { Quill } from '@/components/ui/icons'
+import { Quill, Sun } from '@/components/ui/icons'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { ISLAND } from '@/lib/float'
@@ -28,7 +28,8 @@ export type WeekChoice = {
 const COUNTED: (Omit<WeekChoice, 'hours'> & { id: keyof WeekHours })[] = [
   { id: 'added', tab: 'Notes you added', short: 'Added', icon: Quill as LucideIcon, one: 'note you added', many: 'notes you added', say: 'the more notes you added then', none: 'No notes added', extra: 'Every kind counts: notes, quotes, questions, links and saved words.', least: 4 },
   { id: 'focus', tab: 'Focus time', short: 'Focus', icon: Clock, one: 'of focus time', many: 'of focus time', say: 'the longer you focused then', none: 'No focus time', extra: 'Pauses and breaks don’t count.', least: 60, minutes: true },
-  { id: 'opened', tab: 'Older notes you opened', short: 'Opened', icon: History, one: 'older note you opened', many: 'older notes you opened', say: 'the more older notes you opened then', none: 'No older notes opened', extra: 'A note counts once a day, after 10 seconds open.', least: 4 }
+  { id: 'opened', tab: 'Older notes you opened', short: 'Opened', icon: History, one: 'older note you opened', many: 'older notes you opened', say: 'the more older notes you opened then', none: 'No older notes opened', extra: 'A note counts once a day, after 10 seconds open.', least: 4 },
+  { id: 'journal', tab: 'Journaling', short: 'Journaling', icon: Sun as LucideIcon, one: 'time you journaled', many: 'times you journaled', say: 'the more often you journaled then', none: 'No journaling', extra: 'An hour counts once, however much you wrote in it.', least: 4 }
 ]
 /** A span's hours (`haligtree.weekHours`) as the chart's choices. */
 export const weekChoices = (data: WeekHours): WeekChoice[] => COUNTED.map((one) => ({ ...one, hours: data[one.id] }))

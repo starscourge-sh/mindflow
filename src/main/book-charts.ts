@@ -24,7 +24,7 @@ export type HoursOf = {
   /** The first day there is any of it, when that is after the span's first day. */
   since: string | null
 }
-export type WeekHours = Record<'added' | 'focus' | 'opened', HoursOf>
+export type WeekHours = Record<'added' | 'focus' | 'opened' | 'journal', HoursOf>
 /** Two days ("2026-12-01"), both counted. */
 export type Days = { from: string; to: string }
 type Put = (at: Date, n: number) => void
@@ -67,6 +67,10 @@ function weekHours(db: DatabaseSync, span: Days, prior: Days): WeekHours {
     }),
     opened: hours(`select min(o.at) as at ${OPENED}`, (from, to, put) => {
       for (const { at } of rows<{ at: string }>(`select o.at as at ${OPENED} and o.at <= ?`, from, to)) put(new Date(at), 1)
+    }),
+    // Each hour written in is one, however much was written (word-count.ts), kept by the day and hour on the clock then.
+    journal: hours("select min(day) as at from journal_hours where day >= coalesce(date(?, 'localtime'), '')", (from, to, put) => {
+      for (const { day, hour } of rows<{ day: string; hour: number }>("select day, hour from journal_hours where day >= date(?, 'localtime') and day <= date(?, 'localtime')", from, to)) put(dayjs(day).hour(hour).toDate(), 1)
     })
   }
 }

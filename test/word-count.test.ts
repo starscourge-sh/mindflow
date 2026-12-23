@@ -69,6 +69,7 @@ test('a word half typed at a pause waits, one typed and taken out was never writ
 
 test('Stats, the digest and Today add up one record, which knows which words and where', () => {
   const db = new DatabaseSync(':memory:')
+  const noon = (day: number): Date => new Date(2026, 11, day, 12)
   db.exec(`create table captures (id text primary key, title text, body text, private integer not null default 0, status text not null default 'open', archived_at text);
     create table day_pages (day text primary key, body text);
     insert into captures (id, title, status) values ('sea', 'The sea', 'open'), ('gone', 'Gone', 'discarded')`)
@@ -76,11 +77,11 @@ test('Stats, the digest and Today add up one record, which knows which words and
   db.exec('create table word_days (day text not null, id text not null, kind text not null, words integer not null default 0, primary key (day, id))')
   makeWordDays(db)
   makeWordDays(db)
-  addWords(db, { day: '2026-12-22', id: 'sea', kind: 'capture', typed: 'The sea is quiet', seconds: 20 })
-  addWords(db, { day: '2026-12-22', id: 'sea', kind: 'capture', typed: 'and quiet again' })
-  addWords(db, { day: '2026-12-22', id: 'gone', kind: 'capture', typed: 'let go' })
-  addWords(db, { day: '2026-12-22', id: '2026-12-22', kind: 'day', typed: 'Ὁ βίος βραχύς' })
-  addWords(db, { day: '2026-12-21', id: 'sea', kind: 'capture', typed: 'yesterday' })
+  addWords(db, { at: noon(22), id: 'sea', kind: 'capture', typed: 'The sea is quiet', seconds: 20 })
+  addWords(db, { at: noon(22), id: 'sea', kind: 'capture', typed: 'and quiet again' })
+  addWords(db, { at: noon(22), id: 'gone', kind: 'capture', typed: 'let go' })
+  addWords(db, { at: noon(22), id: '2026-12-22', kind: 'day', typed: 'Ὁ βίος βραχύς' })
+  addWords(db, { at: noon(21), id: 'sea', kind: 'capture', typed: 'yesterday' })
   assert.equal(wordsBetween(db, '2026-12-22', '2026-12-22'), 12)
   assert.equal(wordsBetween(db, '2026-12-21', '2026-12-22'), 13)
   assert.deepEqual(writtenBetween(db, '2026-12-22', '2026-12-22').map((one) => [one.id, one.words, one.typed]),
