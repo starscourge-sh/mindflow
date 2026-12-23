@@ -538,6 +538,14 @@ Drawings:
 15. "create mockups for what will be the final version of the goals screes". **Drawn 23 Dec**, waits for the owner.
 16. "the cards screen (looks like dogshit right now)", "cards on the review screen, it looks tacky", "no this is ugly and plain looking, also i was also talking about the cards view ... use references from the ui references folder. dont gloss". The first drawing was refused. **Next.**
 
+After 08:49:
+17. "i care more about gems than 'older notes' but gems added might feel too shallow" (the report's third ring). My view given: “Gems you went back to” (opened for 10 seconds, answered in Review, or a thought written on it, on a later day; once a day). **Waits for the owner's word on the meaning.**
+18. "where is the 3d graph?" (they looked for it in the report, under “When your ideas come”). Asked: the month's and year's report in the clock's place, or the Month and Year pages. **Waits for the owner.**
+19. "when done we will have to also cleanup the month and year page under the journal because it seems to display simiilar stats for some reason , and we need to make sure there are no contradictions or redundancies". **Queued, after the digest is made from the report.** Read in code 23 Dec, the figures at the foot of both (`SpanFigures`, `periods-view.tsx:683,739`):
+   - said in the report too: Month: Remembering, People and sources, Focus, Sites it kept you off, Goals, Gems kept, the month's tags. Year: the year so far, When you capture, What you capture, People and sources, By tag.
+   - on the Month page but not of that month: Focus (last four weeks), When you focus (last 12 weeks), Kept up (last 7 days), Goals (all time).
+   - other words for one thing: “Notes caught” / “Notes you added”, “Reviews” / “Cards you answered”, “Gems kept” / “Gems you made”.
+
 Asked and not answered by the owner: should every lightsaber, line and dinosaur take the colour of what it shows? **Ask first.**
 
 ## 22 Dec, afternoon: two things worth taking from Woday's roadmap
