@@ -195,7 +195,8 @@ try {
   const homeSays = JSON.stringify(await v('home'))
   const drawn = (await v('archive:list')).things.map((one) => (one.title ?? one.name ?? '').trim()).filter((one) => one.length > 8 && homeWords.includes(one) && !homeSays.includes(one))
   await check('Home, as drawn, names nothing put away', homeWords.length > 40 && drawn.length === 0, JSON.stringify({ words: homeWords.length, drawn: drawn.slice(0, 6) }))
-  // Tags: the held task's tag counts nothing live; its one task is there as waiting in Maybe, as it is on Tasks.
+  // Tags: the held task's tag counts nothing live; its one task is there as waiting in Maybe. (Tasks' own Maybe leaves out
+  // what an archived project holds; a tag's page has no other place to say it is still open.)
   {
     const listed = (await v('tags')).find((one) => one.tag === 'framing-shop')
     const page = await v('tag', 'framing-shop')

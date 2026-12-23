@@ -1237,14 +1237,16 @@ try {
       shut.head === '2 tasks in Maybe · 1 done' && shut.nothing === 'Nothing to do now, 2 wait in Maybe' && !shut.done && shut.rows === 0 && opened.rows === 2 && ticked.head === '1 task in Maybe · 2 done' && ticked.rows === 1,
       JSON.stringify({ shut, opened, ticked }))
     await s.go('alltasks')
-    await h.locator('[data-display]:visible').first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(600)
-    await h.locator('[data-panel-row]:visible', { hasText: /^Tag/ }).locator('button').first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(400)
-    await h.getByRole('menuitemcheckbox', { name: '#luthier' }).first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(500)
-    await h.keyboard.press('Escape'); await h.waitForTimeout(300); await h.keyboard.press('Escape'); await h.waitForTimeout(700)
-    const left = await h.evaluate(() => ({ rows: [...document.querySelectorAll('[data-task-row]')].filter((one) => one.checkVisibility()).length, maybe: document.querySelector('[data-on-hold]')?.innerText.match(/Maybe\s*(\d+)/)?.[1] ?? null, chip: [...document.querySelectorAll('[data-display]')].some((one) => one.checkVisibility()) }))
-    check('Tasks filtered by a tag worn only in Maybe: the filter offers it, and “Maybe 1” is all that is left', left.rows === 0 && left.maybe === '1', JSON.stringify(left))
-    await h.locator('[data-display]:visible').first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(500)
-    await h.getByRole('button', { name: 'Reset all' }).first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(400); await h.keyboard.press('Escape'); await h.waitForTimeout(500)
+    // Picked in “Tag”, and pressed again to take it off: the rest of the walk's tasks come back.
+    const byTag = async () => {
+      await h.locator('[data-display]:visible').first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(600)
+      await h.locator('[data-panel-row]:visible', { hasText: /^Tag/ }).locator('button').first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(400)
+      await h.getByRole('menuitemcheckbox', { name: '#luthier' }).first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(500)
+      await h.keyboard.press('Escape'); await h.waitForTimeout(300); await h.keyboard.press('Escape'); await h.waitForTimeout(700)
+      return await h.evaluate(() => ({ rows: [...document.querySelectorAll('[data-task-row]')].filter((one) => one.checkVisibility()).length, maybe: document.querySelector('[data-on-hold]')?.innerText.match(/Maybe\s*(\d+)/)?.[1] ?? null }))
+    }
+    const tagged = await byTag(), back = await byTag()
+    check('Tasks filtered by a tag worn only in Maybe: the filter offers it, and “Maybe 1” is all that is left', tagged.rows === 0 && tagged.maybe === '1' && back.rows > 0, JSON.stringify({ tagged, back }))
     const { id: trip } = await s.v('task:add', 'Pack for Lisbon !1', null, true)
     const [, later] = [await s.v('task:light', trip, 'Find the passport'), await s.v('task:light', trip, 'Learn some Portuguese')]
     await s.v('task:hold', later, new Date().toISOString())

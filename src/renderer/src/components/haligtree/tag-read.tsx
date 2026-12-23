@@ -473,7 +473,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
             at 520 wide the chips were cut to a sliver). */}
         <FilterChips view={display} onChange={setDisplay} facets={facets} className="min-w-[min(100%,14rem)] flex-1" />
         {/* How many a filter leaves, in the toolbar's own line: a line of its own pushed every row down as you typed. */}
-        {narrowed && shown.length > 0 && <span data-tag-narrowed className="text-control whitespace-nowrap text-muted-foreground tabular-nums">{`${num(shown.length)} of ${num(all.length)} shown`}</span>}
+        {narrowed && found.length > 0 && <span data-tag-narrowed className="text-control whitespace-nowrap text-muted-foreground tabular-nums">{`${num(found.length)} of ${num(all.length)} shown`}</span>}
         {/* On a narrow window the field gives way first, so the order and List or Stream stay on the line. */}
         <span className="ml-auto flex min-w-0 items-center gap-1 [&>label]:w-44 [&>label]:min-w-24 [&>label]:shrink">
           {items.length > 1 && <ListSearch value={query} onChange={setQuery} onDone={() => undefined} placeholder={[...tag].length > FILTER_ROOM ? 'Filter this tag' : `Filter #${tag}`} />}
@@ -550,7 +550,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
       {facts.often.length > 0 && whole && (
         <section data-often className="list-words mt-10">
           <h2 className="font-heading text-lead font-semibold text-foreground">Often with #{tag}</h2>
-          <p className="mt-0.5 mb-3 text-control text-muted-foreground">Other tags on these notes, and how many notes carry both.</p>
+          <p className="mt-0.5 mb-3 text-control text-muted-foreground">Other tags written beside it, and how many notes and tasks carry both.</p>
           <div className="flex flex-wrap gap-2">
             {facts.often.map(([other, both]) => (
               <button
@@ -558,7 +558,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
                 type="button"
                 data-often-tag={other}
                 // The whole name and what the number counts, for a name cut short and for a screen reader.
-                title={`#${other}: ${plural(both, 'note carries', 'notes carry')} both`}
+                title={`#${other}: ${num(both)} ${both === 1 ? 'carries' : 'carry'} both`}
                 onClick={() => (chime('open'), onTag(other))}
                 onPointerEnter={() => prefetchTag(other)}
                 className="flex h-8 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-full border border-foreground/15 px-3 text-control text-foreground transition-[background-color,scale] duration-150 ease-in-out hover:bg-foreground/[0.06] active:scale-[0.97]"
