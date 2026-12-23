@@ -1205,6 +1205,17 @@ try {
     await s.v('task:done', (await named('Ring the dentist'))?.id)
     await homeTasks(); counts.Home = await says('[data-page] [data-index]')
     check('a task with one of its two subtasks in Maybe counts both on Home as in Tasks', counts.Tasks === '0/2' && counts.Home === counts.Tasks, JSON.stringify(counts))
+    // Later cleared out in one go: a tag's heading goes with its last row. The light subtasks of tasks on other tabs are
+    // never rows here, yet they kept “No tag yet 0” standing over nothing, and “Maybe” from saying it is all that is left.
+    await s.send('view', 'alltasks'); await h.waitForTimeout(900)
+    await h.getByRole('tab', { name: 'Later' }).first().click(); await h.waitForTimeout(1200)
+    const parts = () => h.evaluate(() => [...document.querySelectorAll('[data-row-part], [data-tag-fold]')].filter((one) => one.getClientRects().length).map((one) => one.innerText.replace(/\s+/g, ' ').trim()))
+    const before = await parts()
+    await h.locator('[data-task-row]').first().hover(); await h.keyboard.press('Meta+a'); await h.waitForTimeout(400)
+    await h.keyboard.press('Backspace'); await h.waitForTimeout(2500)
+    const after = await parts()
+    check('Later with every task of it in the Bin: no tag’s heading stands over nothing, and “Maybe” says nothing else is here',
+      before.some((one) => /No tag yet [1-9]/.test(one)) && after.length === 1 && /^Maybe .*Nothing else here/.test(after[0]), JSON.stringify({ before, after }))
   }
 } catch (error) { if (!error.skip) check('ran', false, error.stack) } finally { await close() }
 done()

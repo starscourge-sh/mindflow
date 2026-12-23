@@ -1432,7 +1432,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // a tab with nothing else, folded at the foot on the others, it read as a different list on each). With nothing else
   // on the tab its heading says so.
   const heldShown = heldOpen
-  const onlyHeld = !open_.some((task) => !task.heldAt && (mode === 'alltasks' || homeOf(task) === home))
+  // A light subtask is never a row of its own, so one left of a task elsewhere is not something here.
+  const onlyHeld = !open_.some((task) => !task.heldAt && !task.light && (mode === 'alltasks' || homeOf(task) === home))
   // Maybe, found by the same typed words as every other row: a search that matches none of it leaves no "Maybe 1" folded
   // under "Nothing matches" (the owner, 9 Dec: hunt down every list that shows something a search should have hidden).
   const heldHere = held.filter(found)
@@ -1536,7 +1537,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // A full subtask is a task to do and counts, folded under its task or not, as Today and quick capture's chips count it
   // (item 113: All's "No date" said 7 beside the box's 8, a folded subtask left out): folding never changes a number.
   const ownTasks = (list: Task[]): number => list.filter((task) => !task.light).length
-  if (view.group === 'tag') for (const group of groups) if (group[2] === undefined && group[1].length) (tagCounts.set(group[0], ownTasks(group[1])), (group[2] = `fold:${group[0]}`), folds.includes(group[0]) && (group[1] = []))
+  // A part of nothing but light subtasks (their task is on another tab) has no row to draw, so no heading: “No tag yet 0” stood over nothing.
+  if (view.group === 'tag') for (const group of groups) if (group[2] === undefined && ownTasks(group[1])) (tagCounts.set(group[0], ownTasks(group[1])), (group[2] = `fold:${group[0]}`), folds.includes(group[0]) && (group[1] = []))
   // A project's groups head its list, each folding on its own (kept on the group), what is in none by day under them.
   const groupCounts = new Map<string, number>()
   if (project) {
