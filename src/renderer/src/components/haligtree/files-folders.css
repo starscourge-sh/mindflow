@@ -1,0 +1,181 @@
+/* Files' folders (files-folders.tsx): one a row, a hairline between. Their colour is the one picked in Settings, Folders
+   (the owner, 23 Dec): the theme's, at the lights and shades of the Mac's folder, or the Mac's blue. */
+.files-folders {
+  container-type: inline-size;
+  --folder: oklch(from var(--mf-folder-ink) 0.8 c h);
+  --folder-foot: oklch(from var(--mf-folder-ink) 0.775 c h);
+  --folder-back: oklch(from var(--mf-folder-ink) 0.6 c h);
+  --folder-rim: 0.5;
+  --folder-through: 0.72;
+  --folder-cast: 74 52 22;
+  --folder-deep: 0.26;
+}
+:root[data-folder-tint='neutral'] .files-folders {
+  --folder: #70d3fb;
+  --folder-foot: #67c7f1;
+  --folder-back: #2097d7;
+}
+.dark:not(.light, .paper, [data-light]) .files-folders {
+  --folder-through: 0.8;
+  --folder-cast: 0 0 0;
+  --folder-deep: 0.55;
+}
+.files-folder {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  height: 124px;
+  padding-inline: 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+.files-folder:first-child {
+  border-top: 1px solid var(--border);
+}
+.files-folder-art {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  width: 122px;
+  height: 92px;
+  transition: transform 120ms var(--mf-ease);
+}
+.files-folder:active .files-folder-art {
+  transform: scale(0.97);
+}
+.files-folder-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--folder-back);
+  stroke: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+/* A thing stands at its own size, brought down whole, leaning from its top left corner. */
+.files-folder-thing {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
+  display: block;
+  rotate: var(--lean);
+  scale: 0.68;
+  transform-origin: 0 0;
+  will-change: translate;
+  transition: translate 300ms var(--mf-ease) var(--after), opacity 180ms var(--mf-ease);
+}
+.files-folder-art > .files-folder-thing:not([data-shaped]) {
+  opacity: 0;
+}
+.files-folder-print,
+.files-folder-sheet {
+  overflow: hidden;
+  border-radius: 2px;
+  background: #fbf3e2;
+  box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.28), 0 1px 2px rgb(40 30 20 / 0.12), 0 8px 16px -8px rgb(40 30 20 / 0.45);
+}
+.files-folder-print {
+  padding: 5px;
+}
+.files-folder-print img {
+  border-radius: 1px;
+}
+.files-folder-sheet {
+  padding: 5% 5% 0;
+}
+.files-folder-sheet :is([data-cover], img) {
+  background: transparent !important;
+}
+.files-folder-sheet img {
+  mix-blend-mode: multiply;
+}
+.dark:not(.light, .paper, [data-light]) :is(.files-folder-print, .files-folder-sheet) {
+  filter: brightness(0.92) saturate(0.94);
+}
+/* Its front: over everything in it, a little wider than its back, throwing a soft shade on what stands behind it. */
+.files-folder-front {
+  position: absolute;
+  inset: 23px -1px 0;
+  z-index: 9;
+}
+.files-folder-shade {
+  position: absolute;
+  inset: 2px 3px -1px;
+  border-radius: 12px;
+  box-shadow: 0 -1px 4px rgb(var(--folder-cast) / calc(var(--folder-deep) * 0.7)), 0 9px 16px -7px rgb(var(--folder-cast) / calc(var(--folder-deep) * 1.4));
+}
+.files-folder-stuff,
+.files-folder-haze,
+.files-folder-wash {
+  position: absolute;
+  inset: 0;
+}
+.files-folder-stuff {
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(var(--folder), var(--folder-foot));
+}
+.files-folder-haze {
+  opacity: var(--folder-through);
+}
+/* The same places, seen from the front's own corner; each blurred by itself, so the move carries a finished picture. */
+.files-folder-haze .files-folder-thing {
+  left: calc(var(--x) + 1px);
+  top: calc(var(--y) - 23px);
+  width: calc(var(--w) * 0.68);
+  height: calc(var(--h) * 0.68);
+  scale: 1;
+  transform-origin: 50% 50%;
+  overflow: hidden;
+  border-radius: 12px;
+  filter: blur(9px) saturate(1.6) brightness(1.35);
+}
+.files-folder-haze i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0.6;
+  background: #efe5d0;
+}
+/* A page and a tape are one flat colour: lit up as a picture is, it glowed. */
+.files-folder-haze :is([data-haze='audio'], [data-haze='document']) {
+  filter: blur(8px);
+}
+.files-folder-haze [data-haze='audio'] i {
+  background: oklch(from var(--mf-theme-accent, var(--tt-brand-color-400)) 0.7 min(c, 0.12) h);
+}
+/* The card itself over those colours: clearer at its top, whole at its foot, with the app's grain and a hair of light on its edge. */
+.files-folder-wash {
+  border-radius: inherit;
+  background: var(--mf-card-grain) 0 0 / 160px, linear-gradient(180deg, color-mix(in srgb, var(--folder) 22%, transparent), color-mix(in srgb, var(--folder) 38%, transparent) 38%, var(--folder-foot) 88%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent), inset 0 1px 1px rgb(255 255 255 / var(--folder-rim));
+}
+/* Pointed at (never a touch that would stick), or reached by the keys: what is inside comes up a little, in place. */
+.files-folder:is(:focus-visible, [data-cursor]) .files-folder-thing {
+  translate: 0 var(--up);
+}
+@media (hover: hover) and (pointer: fine) {
+  .files-folder:hover .files-folder-thing {
+    translate: 0 var(--up);
+  }
+}
+@container (max-width: 560px) {
+  .files-folder {
+    gap: 18px;
+    height: 108px;
+  }
+  .files-folder-art {
+    zoom: 0.86;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .files-folder-art,
+  .files-folder-thing {
+    transition: none;
+  }
+}

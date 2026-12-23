@@ -160,6 +160,8 @@
 [data-folder-look='mac'] { display: block; }
 /* A folder with no colour of its own wears the theme's colour (kept-groups.tsx FolderMark): its picture's light and shade
    over the tint. Settings' "Neutral" keeps the Mac's blue as drawn (:root's data-folder-tint, lib/haligtree.ts). */
+/* The one colour of such a folder, for its small mark (kept-groups.tsx) and for Files' big ones (files-folders.css). */
+:root { --mf-folder-ink: color-mix(in oklab, var(--primary) 72%, var(--muted-foreground)); }
 [data-folder-theme-ink] { display: none; }
 :root:not([data-folder-tint='neutral']) [data-folder-theme-ink] { display: block; }
 :root:not([data-folder-tint='neutral']) img[data-folder-tinted] { mix-blend-mode: luminosity; }

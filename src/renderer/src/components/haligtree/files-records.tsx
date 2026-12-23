@@ -44,7 +44,7 @@ export function Tape({ one, playing = false, played, size = 'large', className =
   playing?: boolean
   /** Where its player is, 0 to 1: the tape moves from one spool to the other with it. */
   played?: MotionValue<number>
-  /** Large: a Recent tile's tape, its name printed on it; small: a row's or a pile's, its label without type. */
+  /** Large: a Recent tile's tape, its name printed on it; small: a row's or a folder's, its label without type. */
   size?: 'large' | 'small'
   className?: string
   style?: React.CSSProperties

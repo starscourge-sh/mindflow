@@ -521,32 +521,50 @@ On the report's drawing (all in the page now; the app's digest is made from it l
 2. "autotype and cycle here", "i think we can make the card take more of the width", "how would one clear, remove messages? easily". **Done in the drawing 23 Dec.**
 3. "paper plane flight should be ease-in-out", "increase fidelity and reduce the skewed distortion look", "swtich calendar rip to ease-in-out, and make sure there is no stuttering", "plain seems to stutter, at the end". **Done in the drawing 23 Dec**; the plane's words and shadow in the app too (found 520).
 4. "if this sections stuff is resolved, remove it". **Done 23 Dec**: the notes about the drawing are out.
-5. "this is what Dia's daily briefs look like" (four pictures, `asks-23dec/6657` to `6660`). A reference; nothing taken from it yet. **Owed: my view on it.**
+5. "this is what Dia's daily briefs look like" (four pictures, `asks-23dec/6657` to `6660`). It is how the daily gem should arrive (their word, 10:43), not the digest: see 27.
 
 In the app:
 6. "why are the axes poping in instead of faiding in, you make the same mistae with your other graphs". Fades in the drawings; the app's own charts: **working** (charts-23dec).
-7. "Should I build both charts into the app ...?" "yes". **Working** (charts-23dec): the 3D week on the Year and Month pages, where gems came from on Gems and the Year page.
+7. "Should I build both charts into the app ...?" "yes". **Built** (charts-23dec), to be joined: where gems came from above the Gems list and on the Year page. The 3D week goes into the month and year digest instead (their yes, 09:06).
 8. "use [the tag] icon". **Done 23 Dec** (775f18f39), in the update after the timer's.
-9. "why is completing a task so stuttery". **Done 23 Dec** (4ed9af895). Then "hunt down all other areas of the app that stutter ... a comprehensive search and fix". **Working** (smooth-23dec).
-10. "how do i view tasks with this tag as well?", then "fix". **Working** (tagpage-23dec).
-11. "grab a handle 'figma-style' and tilt/reflect the image", "i love it, its a go, take the wheel and complete it"; "this almost looks better than my current toolbar", "this almost looks better then the current undo on the app". **Working** (tilt-23dec).
+9. "why is completing a task so stuttery". **Done 23 Dec** (4ed9af895). Then "hunt down all other areas of the app that stutter ... a comprehensive search and fix". **Built** (smooth-23dec, 30 causes), to be joined and measured again.
+10. "how do i view tasks with this tag as well?", then "fix". **Done 23 Dec** (bfb5dc58f), waiting for its run.
+11. "grab a handle 'figma-style' and tilt/reflect the image", "i love it, its a go, take the wheel and complete it"; "this almost looks better than my current toolbar", "this almost looks better then the current undo on the app". **Built** (tilt-23dec), to be joined.
 12. "why does it open so far from the notch and why is there such a delay in opening" (a note from the strip's +). **Done 23 Dec** (d39e6df7e, 28388eae7), waiting for its run.
 13. The goal's card opened at the screen's edge: a tip over its calendar is cut at the window's left (picture 6692). **Queued, next.**
 14. "finish" (the timer, and the update). **Working**: being tested.
 
 Drawings:
 15. "create mockups for what will be the final version of the goals screes". **Drawn 23 Dec**, waits for the owner.
-16. "the cards screen (looks like dogshit right now)", "cards on the review screen, it looks tacky", "no this is ugly and plain looking, also i was also talking about the cards view ... use references from the ui references folder. dont gloss". The first drawing was refused. **Next.**
+16. "the cards screen (looks like dogshit right now)", "cards on the review screen, it looks tacky", "no this is ugly and plain looking, also i was also talking about the cards view ... use references from the ui references folder. dont gloss". Drawn again from the references: see 26.
 
 After 08:49:
-17. "i care more about gems than 'older notes' but gems added might feel too shallow" (the report's third ring). My view given: “Gems you went back to” (opened for 10 seconds, answered in Review, or a thought written on it, on a later day; once a day). **Waits for the owner's word on the meaning.**
-18. "where is the 3d graph?" (they looked for it in the report, under “When your ideas come”). Asked: the month's and year's report in the clock's place, or the Month and Year pages. **Waits for the owner.**
+17. "i care more about gems than 'older notes' but gems added might feel too shallow" (the report's third ring). My view given: “Gems you went back to” (opened for 10 seconds, answered in Review, or a thought written on it, on a later day; once a day). **Done in the drawing 23 Dec** (likes count too: "yes", 09:26).
+18. "where is the 3d graph?" (they looked for it in the report, under “When your ideas come”). Asked: the month's and year's report in the clock's place, or the Month and Year pages. "yes" to the reports (09:06). **Done in the drawing 23 Dec.**
 19. "when done we will have to also cleanup the month and year page under the journal because it seems to display simiilar stats for some reason , and we need to make sure there are no contradictions or redundancies". **Queued, after the digest is made from the report.** Read in code 23 Dec, the figures at the foot of both (`SpanFigures`, `periods-view.tsx:683,739`):
    - said in the report too: Month: Remembering, People and sources, Focus, Sites it kept you off, Goals, Gems kept, the month's tags. Year: the year so far, When you capture, What you capture, People and sources, By tag.
    - on the Month page but not of that month: Focus (last four weeks), When you focus (last 12 weeks), Kept up (last 7 days), Goals (all time).
    - other words for one thing: “Notes caught” / “Notes you added”, “Reviews” / “Cards you answered”, “Gems kept” / “Gems you made”.
 
-Asked and not answered by the owner: should every lightsaber, line and dinosaur take the colour of what it shows? **Ask first.**
+After 09:06:
+20. "should we (if used by the user) include times user tends to journal?", then "yes" to one count for every hour written in, from the update on (10:46). **Built** (charts-23dec); a choice in the report's 3D graph.
+21. "the digest is meant to be a spoify wrapped kind of feature (ive just decided to tone it down ... we now focus on locking down the actual data before making a fancy slide show)"; "when this [the stamp in the sidebar and on Home] is clicked, we open a the plain digest as it is , a readonly page". **Queued**: the app's digest made from the report; the slideshow later, on the same numbers.
+22. "i remember asking if lightsabers abide by the theme?" **Done 23 Dec** (35deb0eca, found 522), waiting for its run.
+23. "shoulldnt the tasks be made to be more native like the way you did goals here. we can still have stickies for when i want to keep them on screen" (the strip's Today ring). **Queued, next**: the ring opens today's list out of the strip in the goal card's panel; the yellow sticky by “Keep open”.
+24. "what is this?" (the empty “Why is it so?” on a study card's answer), then "yes" to taking the empty line away (10:46). Then, at 12:26, "Why is it so?" with its sentence is one of the "parts i liked": **it stays**; the change on charts-23dec is taken back when that branch is joined.
+25. Files: "the the folders still look tacky / lets try a list view, basically , one over the other", "just this view is what i need. and when hover, items should slightly lift up", then "approved, implement" (11:05). The drawing: https://claude.ai/artifact/Ahe8Pkp4rHjg1z5ad3QQGQ. **Done 23 Dec** in the app (found 524).
+26. The Review cards, https://claude.ai/artifact/GgfjMpwwfhsGGoHQWc9i87: "how are long answers handed here?", "add a minimal version of the shiny efffect", "how are you deciding where and what image to put", "i hope the images will not be disroted", "give the answer sides a paper texture", "lets try blurring it ... instead of looking like something is being covered", "surely theres a fancier, cooler way of obstructing the words", "border raidus 0", "simple border", "add texture to the words and numbers"; the answer buttons: "go back to the original please. this is not working", then "add thee accent color to just the number buttons"; "why do only some of the images have border?", "maybe use text color as also border and image color"; "can you explain what controls , the position of the image and what image is shown on a card". **All in the drawing 23 Dec.** The hidden word: loose ink unless they say otherwise. Asked: a “Choose picture…” of their own for a card or a deck. **Build into the app once they say so.**
+27. The daily gem: "i braught it up so you know how i want you to display the daily gem, instead of displaying it on the home page", then "this is all i needed, wtf is this ... why you displaying it within a page". Drawn as the stamp alone: https://claude.ai/artifact/CXyPtyuzuXRkfGaaw6KVsK. **Waits for the owner's yes.**
+28. The report's tickets: "border radius 0", and the year's after the Louvre and Altento tickets ("use"). **Done in the drawing 23 Dec.**
+29. The Review cards again (11:52 to 11:59): "im happy with this" to the rules for which picture a card shows and where, and to “Choose picture…” in a card’s and a deck’s right-click menu (**agreed: build with the cards**); "how will you display images that have blocked areas?" (a covered part stays covered on every small copy, and clears when the card is turned; today All cards in the app lifts every cover of a “hide all” picture, `card-shelves.tsx:127`: **mend it then**); "add texture ... or depth" to the number keys; "use the same color and texture you are using on the text to be the border, i no longer want the accented color". **Drawn 23 Dec; waits for the owner’s yes to the whole.**
+30. The daily gem again (11:52): "instead of sliding in, maybe dissolve inplace", "after the gem has been opened + closes it , it does not need to live in [the strip]". **Drawn 23 Dec.** One never opened still waits in the strip until midnight.
+31. The report’s tickets again (12:01): "are you making good use of the available space here?" (the first week’s, with two numbers). The band is full whatever it holds, two numbers to six; the week’s and the month’s. **Done in the drawing 23 Dec.**
+32. The report’s tickets, as a set (12:18): "im happy with designs differing because i want a different ticket design for each cadence. but do they loook consistent to you". They did not. One paper, one ink, one typeface, the same words in the same places; only the layout and what is large differ. **Done in the drawing 23 Dec.**
+33. The daily gem (12:26): "what does it look like when its a long gem, and is this the only daily gem design". Three lengths are drawn: big words, the whole passage in the green, and for a whole note its beginning fading out with how many words are left. Two designs today: words and a picture. **More designs, one a kind of gem: asked, waiting for the owner.**
+34. The Review cards: **approved** (12:26, "i am now happy with the review re-design"), to be built into the app. These stay as they are, in their words "parts i liked": the new card form, “Add many at once”, “More” (from a picture, import from Anki or CSV), Sort by / Grouping / View as / Filter, the year of study with its four numbers, “How it decides”, “Why is it so?” with “Because…”, “Edit this card beside”, and the head over a deck studied on its own (“Studying …”, “Back to today’s cards”, the bar). The page must stay as quick with 30,000 cards as it is now: `qa/review-scale.mjs` before and after.
+35. "also can we use the 3d graph instead of the plain" year of study (12:26): a column a day, with “From above” for the squares. **Drawn 23 Dec**, to be built with 34.
+36. The daily gem again (12:34): "how does it become never opened, because on the actual gem when it appears, there is only an x to dismisss". By doing nothing for 20 seconds. It now says so when pointed at, and its right-click menu has “Later today”. **Drawn 23 Dec.**
+37. Files’ folders (12:35): "we should probably match the coloring the user would have picked for the riflders in the settings". **Built** (helpers-23dec), and in the drawing.
 
 ## 22 Dec, afternoon: two things worth taking from Woday's roadmap
 
@@ -558,9 +576,10 @@ The owner: "add the tag table and daily gem to the work list". Every Woday card 
    bring a starting page for its new notes, so there is no separate templates feature. Today a tag's page filters only by
    “Kind” and “Is” (tag-read.tsx). Reuse the table Goals and Review's cards already have; never a second one. **queued**
 2. **Daily gem**: one gem of your own brought back each day. The owner: "yes, corner first then home, mock it up". It comes
-   to the screen's corner the first time the Mac is opened that day, then stays on Home's large card until midnight.
+   to the screen's corner the first time the Mac is opened that day, as the gem's stamp and nothing else; put away, it waits on
+   the strip until midnight. Not on Home (their word, 23 Dec, 10:43 and 11:22).
    The mock-up, with when it comes, when it leaves and which gem: https://claude.ai/artifact/CXyPtyuzuXRkfGaaw6KVsK.
-   It would take the large card from “A year ago today”. Nothing is built. **waits for the owner's yes on the mock-up**
+   Nothing is built. **waits for the owner's yes on the mock-up**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
 

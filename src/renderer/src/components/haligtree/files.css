@@ -1,65 +1,5 @@
-/* Files: the stacks on "All", the Recent line, Pictures' squares and Audio's lines. */
+/* Files: the Recent line, Pictures' squares and Audio's lines. */
 
-/* The piles (files-shelves.tsx, Pile): each kind's newest few fanned out of a frosted pocket with four studs. */
-.files-pile-box {
-  transition: transform 220ms var(--mf-ease);
-}
-/* A thing stands in the pocket, leans out from its foot, and leans a little further when the pile is pointed at. */
-.files-pile-thing {
-  position: absolute;
-  left: calc(50% + var(--x));
-  display: block;
-  transform-origin: 50% 100%;
-  transform: translateX(-50%) translateY(var(--y)) rotate(var(--r));
-  transition: transform 260ms var(--mf-ease);
-}
-/* Pointed at with a mouse or trackpad (never a touch that would stick), the pile lifts and its things lean further out. */
-@media (hover: hover) and (pointer: fine) {
-  .files-pile:hover .files-pile-box { transform: translateY(-3px); }
-  .files-pile:hover .files-pile-thing { transform: translateX(-50%) translateY(calc(var(--y) - 7%)) rotate(calc(var(--r) * 1.35)); }
-}
-/* Pressed: 0.97, quicker than the lift, after the hover so it wins while the pointer is on it. */
-.files-pile:active .files-pile-box {
-  transform: scale(0.97);
-  transition-duration: 120ms;
-}
-/*
- * The pocket: painted frost, opaque. Its own paint, over a blurred copy of the things' colours (a filter on its own
- * pictures, never a backdrop blur), a light catching its top edge, a hairline round it and a soft shadow under it.
- */
-.files-pile-front {
-  /* Frosted, not solid: what stands in the pocket comes through it, blurred (files-pile-through, under it). */
-  background: color-mix(in oklab, var(--card) 62%, transparent);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 45%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
-    0 -1px 4px rgb(0 0 0 / 0.18),
-    0 10px 24px -14px rgb(0 0 0 / 0.45);
-}
-.dark .files-pile-front {
-  background: color-mix(in oklab, var(--card) 58%, transparent);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 14%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent),
-    0 -1px 5px rgb(0 0 0 / 0.4),
-    0 10px 24px -14px rgb(0 0 0 / 0.7);
-}
-/* The things sharp only above the pocket's top edge; below it they are seen only through the frost, blurred, so no
-   sharp edge ever shows as a ghost through the pane (16 Dec: "what the fuck?"). */
-.files-pile-above { clip-path: inset(-40% -40% 30% -40%); }
-.files-pile-through { clip-path: inset(70% 0 0 0 round 8px); filter: blur(5px) saturate(1.15); opacity: 0.75; }
-/* Its focus shows on the pocket itself. */
-.files-pile:focus-visible .files-pile-front { box-shadow: inset 0 0 0 2px var(--ring), 0 10px 24px -14px rgb(0 0 0 / 0.45); }
-/* A small domed stud, lit from the upper left, with the shade it throws on the pane. */
-.files-pile-stud {
-  z-index: 1;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  corner-shape: round;
-  background: radial-gradient(circle at 35% 28%, #f4f1ec 0%, #aaa59d 38%, #5d5851 92%);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.45), 0 0 0 0.5px rgb(0 0 0 / 0.35);
-}
 .files-square:active {
   transform: scale(0.97);
   transition: transform 120ms var(--mf-ease);
@@ -111,16 +51,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .files-pile-box,
-  .files-pile-thing,
   .files-square {
     transition: none;
-  }
-  .files-pile:hover .files-pile-box {
-    transform: none;
-  }
-  .files-pile:hover .files-pile-thing {
-    transform: translateX(-50%) translateY(var(--y)) rotate(var(--r));
   }
 }
 

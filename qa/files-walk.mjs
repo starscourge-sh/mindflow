@@ -1,6 +1,6 @@
 // Files, walked as a person (an Anki and Obsidian user with taste) on a copy of a real book: in from the sidebar,
 // every tab the book has, its count against the files it holds (a PDF or EPUB is a book and is on the Books page, never
-// here: no tab, no pile, no tile for one), the hand over everything a click does something to, Home's "Continue
+// here: no tab, no folder, no tile for one), the hand over everything a click does something to, Home's "Continue
 // reading" saying where you are and when you mean to finish as two parts, never run together, its book menu the same
 // full one as the Books page's, Table, and on Pictures: a right-click, ⌘A and the menu on what is picked, Esc, search with nothing found.
 //   QA_DATA=<a copy of a book> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/files-walk.mjs [shots]
@@ -100,39 +100,51 @@ try {
   console.log(`  All: "${await countSaid()}", chips ${JSON.stringify(await chips())}`)
   check(`All's count says every file the book holds (${total})`, (await countSaid()).replace(/,/g, '').startsWith(String(total)), await countSaid())
   const pileCounts = await h.$$eval('[data-pile]', (all) => all.map((one) => [one.dataset.pile, Number(one.dataset.count), one.textContent.replace(/\s+/g, ' ').trim()]))
-  for (const [shelf, n, said] of pileCounts) check(`the ${shelf} pile counts what the book holds (${by[shelf]})`, n === by[shelf], said)
+  for (const [shelf, n, said] of pileCounts) check(`the ${shelf} folder counts what the book holds (${by[shelf]})`, n === by[shelf], said)
   const hands = await noHand('[data-media-grid]')
   check('All: the hand over everything a click does something to', hands.length === 0, hands.join(' | '))
-  // Each pile's newest few stand level and large in a frosted pocket, their lower part coming through it blurred, never
-  // sharp (the owner, 18 Dec: "try a version where contents a level and larger, and i want some of it to come through
-  // the container ... this layout feel cartoonish"; and 16 Dec, a sharp ghost through clear glass: "what the fuck?"),
-  // its four studs on it, the kind's name on the pocket's left edge.
-  const pockets = await h.$$eval('[data-pile]', (all) => all.map((pile) => {
-    const front = pile.querySelector('[data-pile-pocket]'), box = front?.getBoundingClientRect(), stack = pile.querySelector('[data-stack]').getBoundingClientRect()
-    const c = document.createElement('canvas').getContext('2d'); if (front) { c.fillStyle = getComputedStyle(front).backgroundColor; c.fillRect(0, 0, 1, 1) }
-    const alpha = c.getImageData(0, 0, 1, 1).data[3]
-    const things = [...pile.querySelectorAll('[data-pile-thing]')]
-    const through = pile.querySelector('[data-pile-through]'), seen = through ? getComputedStyle(through) : null
-    return { kind: pile.dataset.pile, frosted: alpha > 100 && alpha < 230, through: !!seen && seen.filter.includes('blur') && seen.clipPath.includes('inset'),
-      level: things.every((one) => { const m = getComputedStyle(one).transform; return m === 'none' || Math.abs(new DOMMatrix(m).b) < 0.01 }),
-      large: Math.min(...things.map((one) => one.getBoundingClientRect().width / stack.width)), studs: pile.querySelectorAll('.files-pile-stud').length,
-      above: Math.min(...things.map((one) => Math.round(box.top - one.getBoundingClientRect().top))),
-      // Each stands on the pocket's floor, never hanging inside it, and the pocket is a short one (19 Dec: "almost look like they are hovering", "make the shelves shorter").
-      seated: Math.max(...things.map((one) => (box.bottom - one.getBoundingClientRect().bottom) / box.height)), short: box.height / stack.height, name: Math.round(pile.querySelector('.files-pile-name').getBoundingClientRect().left - box.left) }
+  // Each kind is a folder on a row of its own, one under the other, its newest things standing behind its front (the
+  // owner, 23 Dec: "just this view is what i need. and when hover, items should slightly lift up"): pointed at, or
+  // reached by the keys, they come up a little in place; the folder and its row stay still, and nothing leaves the row.
+  const folders = () => h.$$eval('[data-pile]', (all) => all.map((row) => {
+    const at = (el) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { left, right, top, bottom } }
+    return { kind: row.dataset.pile, row: at(row), folder: at(row.querySelector('[data-stack]')), front: at(row.querySelector('[data-pile-pocket]')), lit: row.hasAttribute('data-cursor'), things: [...row.querySelectorAll('[data-pile-thing]')].map(at) }
   }))
-  check('every pile\'s things stand level and large on the floor of a short frosted pocket that shows their lower part blurred, four studs on it, its name on its left edge', pockets.length > 0 && pockets.every((one) => one.frosted && one.through && one.level && one.large >= 0.4 && one.studs === 4 && one.above >= 24 && one.seated <= 0.25 && one.short <= 0.32 && one.name >= 0 && one.name <= 6), JSON.stringify(pockets))
-  // A picture in the Pictures pocket keeps its own shape, as it has in Recent: cut to a square, a wide screenshot read as
-  // a thin slice of itself once in the pocket (the owner, 18 Dec: "dont like how thin images get suddenly just because
-  // its now in the slits"). Each still's box is its picture's proportions, held between a portrait print's and a postcard's.
-  await h.waitForFunction(() => [...document.querySelectorAll('[data-pile="picture"] [data-pile-still] img')].every((one) => one.complete && one.naturalWidth), null, { timeout: 5000 }).catch(() => {})
-  const stills = await h.$$eval('[data-pile="picture"] [data-pile-still]', (all) => all.map((one) => {
-    const img = one.querySelector('img'), own = img?.naturalWidth ? img.naturalWidth / img.naturalHeight : 0
-    return { box: +(one.offsetWidth / one.offsetHeight).toFixed(2), own: +Math.min(1.42, Math.max(0.72, own)).toFixed(2) }
-  }))
-  check('a picture in the Pictures pocket stands at its own shape, never cut to a square', stills.length > 0 && stills.every((one) => one.own > 0 && Math.abs(one.box - one.own) <= 0.04), JSON.stringify(stills))
-  // The first-timer who looks for their PDFs here finds no door to them: no tab, no pile, no tile, no word for one.
+  await h.mouse.move(5, 5); await wait(600)
+  const rest = await folders()
+  check('All draws a folder a kind, one row under the other, each holding something that shows above its front', rest.length > 0 && rest.every((one, i) => Math.abs(one.row.left - rest[0].row.left) < 1 && (!i || Math.abs(one.row.top - rest[i - 1].row.bottom) < 2) && one.things.length > 0 && one.things.every((thing) => thing.top < one.front.top && thing.left >= one.folder.left - 2 && thing.right <= one.folder.right + 12)), JSON.stringify(rest))
+  const rose = (was, now) => was.things.map((thing, i) => +(thing.top - now.things[i].top).toFixed(1))
+  const still = (was, now) => Math.abs(was.folder.top - now.folder.top) < 0.5 && Math.abs(was.row.top - now.row.top) < 0.5 && now.things.every((thing) => thing.top >= now.row.top - 1)
+  for (const [i, { kind }] of rest.entries()) {
+    await h.locator(`[data-pile="${kind}"]`).hover(); await wait(600)
+    const now = (await folders())[i], up = rose(rest[i], now)
+    if (!i) await shot('files-folder-pointed-at')
+    check(`the ${kind} folder pointed at: what is in it comes up 8 to 15 px, the folder and the row stay`, up.every((by) => by >= 8 && by <= 15) && still(rest[i], now), JSON.stringify(up))
+  }
+  await h.mouse.move(5, 5); await wait(600)
+  await h.keyboard.press('ArrowDown'); await wait(500)
+  if (rest.length > 1) { await h.keyboard.press('ArrowDown'); await wait(500) }
+  const reached = await folders(), on = Math.min(1, rest.length - 1)
+  check('↓ goes from folder to folder, and what is in the one reached comes up', reached[on].lit && reached.filter((one) => one.lit).length === 1 && rose(rest[on], reached[on]).every((by) => by >= 8), JSON.stringify(reached.map((one, i) => [one.kind, one.lit, rose(rest[i], one)])))
+  await h.keyboard.press('Enter'); await wait(1000)
+  check('Enter opens the folder the keys are on', (await h.$eval('[data-media-shelf]', (el) => el.dataset.mediaShelf)) === rest[on].kind, rest[on].kind)
+  await chip('All'); await wait(600)
+  // Their colour is the one picked in Settings, Folders, as every other folder's in the app (the owner, 23 Dec: "we should
+  // probably match the coloring the user would have picked for the folders in the settings").
+  const worn = () => h.$eval('[data-pile] .files-folder-back', (el) => getComputedStyle(el).fill)
+  const picked = async (id) => { await go('settings'); await h.locator('[data-section="Appearance"]').first().click(); await wait(700); await h.locator(`[data-choices="Folders"] [data-choice="${id}"]`).first().click(); await wait(400); await go('media'); return worn() }
+  const themed = await worn(), blue = await picked('neutral'), again = await picked('theme')
+  check('Files’ folders wear the colour picked in Settings: the Mac’s blue with “Neutral”, the theme’s with “Theme colour”', blue === 'rgb(32, 151, 215)' && themed !== blue && again === themed, JSON.stringify([themed, blue, again]))
+  // A picture in the Pictures folder keeps its own shape, as it has in Recent: cut to a square, a wide screenshot read as
+  // a thin slice of itself once in there (the owner, 18 Dec: "dont like how thin images get suddenly just because its now
+  // in the slits"). Each print's picture is its own proportions, held between a portrait print's and a postcard's.
+  const prints = '[data-pile="picture"] [data-pile-thing="picture"] img'
+  await h.waitForFunction((prints) => [...document.querySelectorAll(prints)].every((one) => one.complete && one.naturalWidth), prints, { timeout: 5000 }).catch(() => {})
+  const stills = await h.$$eval(prints, (all) => all.map((img) => ({ box: +(img.offsetWidth / img.offsetHeight).toFixed(2), own: +Math.min(1.42, Math.max(0.72, img.naturalWidth / img.naturalHeight || 0)).toFixed(2) })))
+  check('a picture in the Pictures folder stands at its own shape, never cut to a square', stills.length > 0 && stills.every((one) => Math.abs(one.box - one.own) <= 0.05), JSON.stringify(stills))
+  // The first-timer who looks for their PDFs here finds no door to them: no tab, no folder, no tile, no word for one.
   const doors = await chips()
-  check(`Files has no Books, Reading or PDFs tab, nor any pile or tile of a book (the shelf holds ${books.length})`, books.length > 0 && !doors.some((one) => /^(Books?|Reading|PDFs?)\b/.test(one)) && !(await h.$('[data-pile="pdf"], [data-media="pdf"]')), JSON.stringify(doors))
+  check(`Files has no Books, Reading or PDFs tab, nor any folder or tile of a book (the shelf holds ${books.length})`, books.length > 0 && !doors.some((one) => /^(Books?|Reading|PDFs?)\b/.test(one)) && !(await h.$('[data-pile="pdf"], [data-media="pdf"]')), JSON.stringify(doors))
 
   for (const [label, shelf] of [['Pictures', 'picture'], ['Documents', 'document'], ['Audio', 'audio']]) {
     if (!by[shelf]) continue
@@ -145,8 +157,8 @@ try {
     check(`${label}: the hand over everything a click does something to`, miss.length === 0, miss.join(' | '))
   }
 
-  // ── A recording's cassette (cassette.tsx): the pile, a card, a small row and one playing, each a named picture, dark and light ──
-  // Ways in covered: Files › All (the pile, Recent's cards), Files › Audio (rows, playing). One of the sidebar looks; Motion on, then off.
+  // ── A recording's cassette (cassette.tsx): the folder, a card, a small row and one playing, each a named picture, dark and light ──
+  // Ways in covered: Files › All (the folder, Recent's cards), Files › Audio (rows, playing). One of the sidebar looks; Motion on, then off.
   if (by.audio) {
     const tapes = (scope) => h.$$eval(`${scope} [data-tape] svg`, (all) => all.map((svg) => {
       const said = (name) => [...svg.querySelectorAll(`[data-cs-${name}]`)].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).join(' ')
@@ -172,7 +184,7 @@ try {
       check(`${look}: the label's words reach 4.5:1 against the label`, low.length === 0, low.map((one) => `${one.name} ${one.contrast.toFixed(2)}`).join(' | '))
     }
     const worn = new Set(pile.map((one) => one.art))
-    check(`recordings in the pile wear different drawings (${pile.length} tapes, ${worn.size} drawings)`, pile.length < 2 || worn.size > 1, [...worn].join(' | '))
+    check(`recordings in the folder wear different drawings (${pile.length} tapes, ${worn.size} drawings)`, pile.length < 2 || worn.size > 1, [...worn].join(' | '))
     await chip('Audio'); await wait(900)
     if (SHOTS) await shot('cassette-row')
     const rows = await h.$$eval('[data-media="audio"]', (all) => all.map((row) => ({ src: row.dataset.src, spool: Number(row.querySelector('[data-cs-spool="supply"]')?.getAttribute('r') ?? 0), seconds: Number(row.querySelector('[data-wave]')?.getAttribute('aria-valuemax') ?? 0), art: row.querySelector('[data-tape] svg')?.dataset.csArt ?? '' })))

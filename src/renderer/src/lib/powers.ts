@@ -63,7 +63,7 @@ const ROW = '[data-row]'
 /** The powers of the focus timer: left out while it is turned off (Settings, Tasks). */
 export const FOCUS_POWERS = new Set(['timer', 'rounds', 'focus', 'pickup', 'countin', 'notch'])
 
-/** Files opened on one shelf: on All its kinds sit in piles, and the tiles Try it points at are drawn on their own shelf. */
+/** Files opened on one shelf: on All its kinds sit in folders, and the tiles Try it points at are drawn on their own shelf. */
 const shelf = (kind: 'picture') => async (): Promise<undefined> => void (await import('@/components/haligtree/media-view')).showMediaKind(kind)
 
 export const POWERS: Power[] = [

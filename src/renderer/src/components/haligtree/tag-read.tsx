@@ -333,7 +333,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   const kindName = (item: TagRead): string => item.type === 'task' || (item.type === 'capture' && item.kind === 'todo') ? 'Task'
     : item.type === 'capture' ? kindOf(item.kind).label : NAME[item.type] ?? 'Gem'
   // A note still to be made a task of is no row of Tasks: headed apart from the tag's tasks.
-  const kindsName = (item: TagRead): string => (item.type === 'capture' ? (item.kind === 'todo' ? 'To-dos' : kindOf(item.kind).many) : `${kindName(item)}s`)
+  const kindsName = (item: TagRead): string => (item.type === 'capture' ? (item.kind === 'todo' ? 'Not tasks yet' : kindOf(item.kind).many) : `${kindName(item)}s`)
   // The list by kind (Display's "Group"), only where kinds are mixed: one kind alone is one run, in the order picked.
   const hasTasks = taskRows.length > 0 || maybes.length > 0
   const oneKind = new Set(shown.map(kindName)).size <= 1
@@ -558,7 +558,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
                 type="button"
                 data-often-tag={other}
                 // The whole name and what the number counts, for a name cut short and for a screen reader.
-                title={`#${other}: ${num(both)} ${both === 1 ? 'carries' : 'carry'} both`}
+                title={`#${other}: ${plural(both, 'thing')} with both tags`}
                 onClick={() => (chime('open'), onTag(other))}
                 onPointerEnter={() => prefetchTag(other)}
                 className="flex h-8 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-full border border-foreground/15 px-3 text-control text-foreground transition-[background-color,scale] duration-150 ease-in-out hover:bg-foreground/[0.06] active:scale-[0.97]"

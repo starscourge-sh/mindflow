@@ -4,9 +4,6 @@ import { PICKED } from './row-shape'
 import './files.css'
 import { smallPicture, useSmallPicture } from '@/lib/notes'
 import { useMade } from '@/lib/decoded'
-import { chime } from '@/lib/sound'
-import { heroOpen } from '@/lib/hero'
-import { realMove } from '@/lib/real-move'
 import { scrollerOf } from '@/lib/note-place'
 import { VirtualList } from './ui'
 import { BlurLayers } from './blur-edge'
@@ -130,88 +127,6 @@ export function Cover({ one, className = '', tiny = false }: { one: Media; class
   )
 }
 
-/** Where the things stand, back to front, by how many there are, as a share of the pile's width from its middle: level, one beside the next, each overlapping the one behind. */
-// Spread so the outermost thing's far edge stays inside the pocket: a picture at its widest (a postcard's shape) is
-// 57% of the pile, so its middle stands at most 21% out (the owner's 02.03 look: the first picture stood past the
-// pocket's left edge, the last tape past its right).
-const LEVEL: number[][] = [[], [0], [-10, 10], [-16, 0, 16], [-21, -7, 7, 21]]
-/** The four newest a stack shows, back to front; Pictures keeps its newest film among them when it holds one. */
-const stackOf = (shelf: Shelf, files: Media[]): Media[] => {
-  const film = shelf === 'picture' ? files.find((one) => one.kind === 'video') : undefined
-  const stills = film ? files.filter((one) => one.kind !== 'video').slice(0, 3) : files.slice(0, 4)
-  // The film second from the front: seen among the prints, never hiding them all.
-  const top = film && stills.length ? [...stills.slice(0, 1), film, ...stills.slice(1)] : film ? [film] : stills
-  return top.reverse()
-}
-
-/** A still picture in a pile, as against a film, a page or a tape. */
-const still = (one: Media): boolean => one.kind === 'picture' || one.kind === 'gif'
-
-/**
- * A picture standing in a pile's pocket at its own proportions, as it stands in Recent (RecentPrint): cut to a square,
- * a wide screenshot showed as a thin slice of itself the moment it went in the pocket (the owner, 18 Dec: "dont like how
- * thin images get suddenly just because its now in the slits"). It keeps a square's height, so as much of it shows above
- * the pocket, and is as wide as its shape asks, from a portrait print's to a postcard's.
- */
-function PileStill({ one }: { one: Media }): React.JSX.Element {
-  const [shape, setShape] = useState(() => shapes.get(one.src) ?? 0)
-  const ratio = Math.min(PRINT_MAX, Math.max(PRINT_MIN, shape || 1))
-  const made = useSmallPicture(one.gone ? null : one.src, true)
-  const image = made === '' ? one.src : made
-  return (
-    <span data-cover={one.kind} data-pile-still={ratio.toFixed(2)} className={`block bg-accent ${one.private ? 'private-text' : ''}`}
-      style={{ width: `calc(var(--pile-w) * ${Math.max(1, ratio)})`, aspectRatio: String(ratio) }}>
-      {image && <img src={image} alt="" draggable={false} decoding="async" className="size-full object-cover object-top"
-        onLoad={(event) => { const img = event.currentTarget; if (!img.naturalWidth) return; const own = img.naturalWidth / img.naturalHeight; shapes.set(one.src, own); setShape(own) }}
-        onError={() => setShape(1)} />}
-    </span>
-  )
-}
-
-/**
- * One kind as a pile: its newest few fanned out of a frosted pocket with a stud at each corner, the kind and its count
- * under it, on the column's left edge (as it was on 10 Nov; the owner, 16 Dec: "these shelves looked better"). The frost
- * is painted and opaque: the things' own colours, blurred, under the pocket's paint. See-through glass let the sharp
- * thing behind it show as a ghost through its own blur (the same day: "what the fuck?").
- * A tape shows its label's drawing with no words: four names cut short in a row said nothing.
- */
-export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]; files: Media[]; onOpen: () => void }): React.JSX.Element {
-  const top = stackOf(shelf.id, files)
-  const heard = useRef(false)
-  const face = shelf.id === 'document' ? 'aspect-[3/4]' : 'aspect-square'
-  // The things, level, side by side as files stand in a drawer: each larger than when they were fanned and leaning,
-  // which read as cartoonish, a picture or a page a thin sliver among them (the owner, 18 Dec: "try a version where
-  // contents a level and larger"). Drawn twice: sharp above the pocket's top edge, and again under the pocket's frosted
-  // pane, blurred, so their lower part comes through it ("i want some of it to come through the container"). They stand
-  // on the pocket's floor, a short pocket: standing high in a tall one with no shadow lifting them, they read as
-  // hovering in it (the owner, 19 Dec: "looks tacky because the items inside almost look like they are hovering",
-  // "make the shelves shorter").
-  const things = (through: boolean): React.ReactNode => top.map((one, at) => (
-    <span key={one.src} data-pile-thing={through ? undefined : ''} className={`files-pile-thing ${shelf.id === 'audio' ? 'bottom-[5%] w-[56%]' : `bottom-[4%] ${still(one) ? '' : shelf.id === 'document' ? 'w-[44%] ' : 'w-[46%] '}overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12)] ring-1 ring-foreground/10`}`}
-      style={{ '--x': `${LEVEL[top.length][at]}%`, '--r': '0deg', '--y': '0%' } as React.CSSProperties}>
-      {shelf.id === 'audio' ? <Tape one={one} size="small" /> : still(one) ? <PileStill one={one} /> : <Cover one={one} className={face} tiny={one.kind === 'video'} />}
-    </span>
-  ))
-  return (
-    <button type="button" data-pile={shelf.id} data-count={files.length} onClick={(event) => (chime('open'), heroOpen(event, onOpen))}
-      onPointerMove={(event) => { if (!heard.current && realMove(event)) (heard.current = true), chime('fan') }}
-      onPointerLeave={() => (heard.current = false)}
-      className="files-pile group/pile flex w-[82%] max-w-[280px] min-w-0 cursor-pointer flex-col gap-2.5 text-left outline-none">
-      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/30] w-full [container-type:inline-size] [--pile-w:40cqw]">
-        <span className="files-pile-above absolute inset-0 block">{things(false)}</span>
-        <span aria-hidden inert data-pile-through="" className="files-pile-through absolute inset-0 block">{things(true)}</span>
-        <span data-pile-pocket="" className="files-pile-front absolute inset-x-0 bottom-0 block h-[30%] overflow-hidden rounded-[8px]">
-          {['top-2 left-2', 'top-2 right-2', 'bottom-2 left-2', 'bottom-2 right-2'].map((at) => <span key={at} aria-hidden className={`files-pile-stud absolute ${at}`} />)}
-        </span>
-      </span>
-      <span className="flex min-w-0 items-baseline gap-1.5 px-0.5 text-body">
-        <span className="files-pile-name font-medium text-foreground">{shelf.label}</span>{' '}
-        <span role="img" aria-label={countWords(shelf, files)} className="text-muted-foreground tabular-nums">· {num(files.length)}</span>
-      </span>
-    </button>
-  )
-}
-
 /** How wide a Recent card is, and the room between. */
 export const RECENT_CARD = 136
 export const RECENT_GAP = 16
@@ -317,7 +232,9 @@ function masonry(files: Media[], across: number): { one: Media; at: number }[][]
 const PRINT_MIN = 0.72
 const PRINT_MAX = 1.42
 /** Proportions found so far, so a print scrolled away and back keeps its shape from its first frame. */
-const shapes = new Map<string, number>()
+export const shapes = new Map<string, number>()
+/** A picture's shape as a print: its own, never thinner than a portrait print or wider than a postcard; square until it is known. */
+export const shapeOf = (one: Media): number => Math.min(PRINT_MAX, Math.max(PRINT_MIN, shapes.get(one.src) || 1))
 
 /** A picture as a mounted print: its own proportions inside a margin of paper; a long screenshot cropped to a print's. */
 function RecentPrint({ one }: { one: Media }): React.JSX.Element {
