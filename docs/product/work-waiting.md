@@ -422,6 +422,15 @@ pages, the book as set moved to the end). Nothing is built in the app until the 
     round it; each plays in turn on one 24-second loop (keys pressed, the box typing, the pen line drawn, the gem
     marked, the links coming in, the card answered, the post liked, the letter typed), and all rest finished with motion
     off.
+15. "critique and fix" (page 1). **Done in the mock-up**: the painting behind the words is now the website's own (The
+    Triumph of Venice), faded to paper where the words stand and whole at the sides, its name moved to the footer; the
+    titles of the bottom row stand on one line (a one-line description had pushed one 17 px lower); the study card is cut
+    paper with square corners and no outlined tinted box; Mary Shelley's 7 px words are now real type; the letter lost
+    its blank line.
+16. "dont like the placement of the buttons too". **Done in the mock-up**, on every new page (1, 4, 5 and 8): the main
+    button stands in the middle under the main thing, Back 14 px beside it, the page marks under it, “Skip the welcome”
+    at the right. Page 8's “Open my book” moved there too. Pages 2, 3, 6 and 7 are pictures of today's app, so their
+    buttons change only when the welcome is built.
 
 ## 22 Dec, 10:59: thirteen points from the owner
 
