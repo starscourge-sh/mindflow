@@ -723,7 +723,7 @@ export function registerCaptures(): void {
     if (patch.markdown !== undefined || patch.body !== undefined) void writeMarkdown(number, patch.markdown ?? markdown(patch.body))
     if (patch.body !== undefined) syncLineCards(`capture:${id}`, patch.body, (db.prepare('select private from captures where id = ?').get(id) as { private: number }).private)
     // Made already named: links waiting for that name point at it now.
-    if (patch.body !== undefined || patch.title !== undefined || patch.markdown !== undefined) resolveWaiting(id)
+    if (patch.body !== undefined || patch.title !== undefined || patch.markdown !== undefined) void resolveWaiting(id)
     if (patch.typed) keepTyped('captures', id, patch.typed)
     changed()
     celebrateAfter('captures:create', event.sender, [raw], id)

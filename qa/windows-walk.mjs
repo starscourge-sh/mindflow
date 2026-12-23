@@ -191,7 +191,17 @@ try {
   // A picture copied in another app, pasted as ⌘V pastes it (qa/pasteboard.mjs: never the Mac's clipboard).
   await paste(box, { paths: [fileURLToPath(new URL('../resources/icon-bronze.png', import.meta.url))] })
   await box.waitForTimeout(1500)
+  // How often main itself goes through every note's words for links to a name, while it is sent (checked below).
+  await electron.evaluate(() => {
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
+    const looked = (globalThis.__looked = { through: 0, prepare: DatabaseSync.prototype.prepare })
+    DatabaseSync.prototype.prepare = function (sql) {
+      if (/^select '(captures|nuggets)' as tab, .* where \(?body like/.test(String(sql))) looked.through++
+      return looked.prepare.call(this, sql)
+    }
+  })
   await box.keyboard.press('Meta+Enter'); await box.waitForTimeout(1500)
+  const through = await electron.evaluate(() => { const { prepare, through } = globalThis.__looked; process.getBuiltinModule('node:sqlite').DatabaseSync.prototype.prepare = prepare; return through })
   const caught = await until(async () => (await h.evaluate(() => window.api.captures.list())).some((one) => (one.label ?? '').startsWith('Bronze leaves')), 6000)
   // Caught once: one note, in the Inbox. A second one hidden somewhere (a draft kept beside it, a copy marked or
   // filed) is what a person finds later as a stray; each is named here by its state if there is more than one.
@@ -199,6 +209,9 @@ try {
   const made = bronze.find((one) => one.status === 'open') ?? bronze[0]
   check('a picture pasted into quick capture under a line, ⌘↵: caught once, in the Inbox', caught && bronze.length === 1 && made?.status === 'open',
     JSON.stringify(bronze.map((one) => ({ id: one.id, status: one.status, kind: one.kind, remembered: !!one.rememberedAt, archived: !!one.archivedAt, at: one.capturedAt }))))
+  // A note made answers the links waiting for its name. Main went through every note's words for them at each thought
+  // sent, every window waiting: 20 to 390 ms on two real books, and nearly always nothing waited (23 Dec).
+  check('…sent, with main going through no note for links waiting for its name (the reading thread does)', caught && through === 0, `${through} times`)
   // Recent in quick capture's panel is what was made lately, newest first: the capture just made at its top.
   await boxUp(); await box.waitForTimeout(900)
   const recentTab = await tab('Control+5', 'recent')

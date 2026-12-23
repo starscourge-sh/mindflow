@@ -135,7 +135,7 @@ export function registerPeriods(): void {
     const clean = [...new Set(list.map((one) => String(one).trim()).filter(Boolean))]
     db.prepare(`update ${table(name)} set aliases = ? where id = ?`).run(clean.length ? JSON.stringify(clean) : null, id)
     // A new other name answers links already waiting for it.
-    resolveWaiting(table(name) === 'captures' ? id : linkOf('nuggets', id))
+    void resolveWaiting(table(name) === 'captures' ? id : linkOf('nuggets', id))
     changed()
     return parse<string[]>(row.aliases, [])
   })

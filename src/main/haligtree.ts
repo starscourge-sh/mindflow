@@ -3141,7 +3141,7 @@ export function registerHaligtree(): void {
     const shared = parts.length > 1 ? parts.slice(1).reduce((common, part) => common.filter((tag) => tagsOf(part).includes(tag)), tagsOf(parts[0]))[0] : undefined
     const title = parts.length > 1 ? (shared ? `On ${shared.replace(/[-_]/g, ' ')}` : `On ${parts[0].title}`) : (parts[0]?.title ?? 'Untitled')
     const { id } = keptNote({ title, body: text, origins: ids })
-    resolveWaiting(linkOf('captures', id))
+    void resolveWaiting(linkOf('captures', id))
     return write(id)
   })
   // Words picked out of a note, a PDF or a web page and remembered: a passage, a note of its own in the Passages
@@ -3169,11 +3169,11 @@ export function registerHaligtree(): void {
       db.prepare("insert into nuggets (id, tier, capture_id, origins, kind, title, body, attribution, medium, passage, page_url, page_name, created_at, updated_at) values (?, 'card', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         .run(id, note ?? origin.captureId ?? null, note ? JSON.stringify([note]) : from && !text.trim() ? JSON.stringify([from]) : null, origin.kind === 'quote' ? 'quote' : 'note', cut(text.split('\n')[0], 160), body, attribution?.trim() || null, medium?.trim() || null, origin.passage?.trim() || null, address || null, (address && nameInWords(text)) || null, now(), now())
       if (note && from) db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(from)
-      resolveWaiting(linkOf('nuggets', id))
+      void resolveWaiting(linkOf('nuggets', id))
       return write(id)
     }
     const id = passageOf()
-    resolveWaiting(id)
+    void resolveWaiting(id)
     // The note it was lifted from has done its job in the Inbox: it is kept in Writing, where its passage points.
     if (from) db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(from)
     return write(id)
@@ -3475,7 +3475,7 @@ export function registerHaligtree(): void {
     const { id } = keptNote({ title: asked, body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: asked }] }] } })
     // Named by its first line, as a note is: the question is the first line of its words, changed where it is written.
     db.prepare("update captures set kind = 'question', status = 'asked', named = 0 where id = ?").run(id)
-    resolveWaiting(id)
+    void resolveWaiting(id)
     return write(id)
   })
   // Notes moved to Writing: each note itself, kept ('filed'), in the folder named or at Writing's top with none, or in

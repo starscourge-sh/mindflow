@@ -1,13 +1,14 @@
 import { BrowserWindow, ipcMain, type WebContents } from 'electron'
 import { randomUUID } from 'crypto'
 
-import { KINDS, LABEL, atomically, changed, database, like } from './captures'
+import { KINDS, LABEL, atomically, changed, database } from './captures'
 import { NOTE_KEY } from './name'
 import { dropEmptyGroups } from './groups'
 import { writeMarkdown } from './backup'
 import { markdown } from './haligtree'
-import { renameLinks, resolveLinks, unresolveLinks } from './link-rename'
+import { changeLinks, resolveLinks, type LinkLook } from './link-rename'
 import { nameLineIn } from './blocks'
+import { ask } from './reader'
 
 /**
  * A note's name is its first line, so it changes as you type. Once it has
@@ -54,67 +55,70 @@ export function watchName(link: string, before: string, sender?: WebContents): v
   const was = pending.get(link)
   // Unchanged, but a note just made still answers links waiting for its name.
   if (!was && nameNow(link) === before.trim()) {
-    if (!before.trim()) resolveWaiting(link)
+    if (!before.trim()) void resolveWaiting(link)
     return
   }
   if (was) clearTimeout(was.timer)
-  pending.set(link, { from: was?.from ?? before.trim(), sender: sender ?? was?.sender, timer: setTimeout(() => settle(link), REST) })
+  pending.set(link, { from: was?.from ?? before.trim(), sender: sender ?? was?.sender, timer: setTimeout(() => void settle(link), REST) })
 }
 
-function settle(link: string): void {
+async function settle(link: string): Promise<void> {
   const was = pending.get(link)
   pending.delete(link)
   if (!was) return
   const to = nameNow(link)
   if (!to) return
   // Links typed to this name before the note had it now point at it.
-  resolveWaiting(link)
+  await resolveWaiting(link)
   if (!was.from || to === was.from) return
-  const { count, token } = rewrite(link, was.from, to)
+  const { count, token } = await rewrite(link, was.from, to)
   // Told to the window it was renamed in, or the one in front.
   const tell = was.sender && !was.sender.isDestroyed() ? was.sender : BrowserWindow.getFocusedWindow()?.webContents
   if (count) tell?.send('links:renamed', { token, count, from: was.from, to })
 }
 
-/** Every link to the note, in every note, renamed in one go. */
-export function rewrite(link: string, from: string, to: string): { count: number; token: string } {
+/** A note as it is kept now, with the links a look was after changed in it. */
+type Changed = { tab: 'captures' | 'nuggets'; id: string; number: number | null; was: string; body: unknown; count: number }
+/**
+ * Every note that holds the links a look is after, changed as it asks and saved: gives back those that were. Every
+ * note's words are gone through for them, so the reading thread looks, and only the notes it finds are read here: here,
+ * it held every window 20 to 360 ms each time a note was made, named or renamed, and nearly always no link was
+ * waiting (23 Dec).
+ */
+async function throughout(look: LinkLook, still: () => LinkLook = () => look): Promise<Changed[]> {
+  const found = await ask('links:in', [look])
+  if (!found.length) return []
   const db = database()
-  // Only bodies that could hold one are read: its id, or the old name (as JSON writes it, too).
-  const wanted = [link, from, JSON.stringify(from).slice(1, -1)].map((text) => `%${like(text)}%`)
-  const where = "(body like ? escape '\\' or body like ? escape '\\' or body like ? escape '\\')"
-  const rows = [
-    ...(db.prepare(`select 'captures' as tab, id, number, body from captures where ${where}`).all(...wanted) as { tab: 'captures'; id: string; number: number; body: string }[]),
-    ...(db.prepare(`select 'nuggets' as tab, id, null as number, body from nuggets where ${where}`).all(...wanted) as { tab: 'nuggets'; id: string; number: null; body: string }[])
-  ]
-  let count = 0
-  const done: Undo[] = []
-  // A link that calls it by another of its names (picked from @ by an alias) keeps it; one saying the old name follows.
-  const keep = namesOf(link).slice(1).filter((name) => name.toLowerCase() !== from.trim().toLowerCase())
+  // Asked for again: a note may be gone, or called something else, since it was looked for.
+  const now = still()
+  const done: Changed[] = []
   atomically(() => {
-    for (const row of rows) {
-      let body: unknown
-      try {
-        body = JSON.parse(row.body)
-      } catch {
-        body = row.body
-      }
-      const out = renameLinks(body, { ids: [link], from, to, keep })
-      if (!out.count) continue
-      const after = JSON.stringify(out.body)
-      db.prepare(`update ${row.tab} set body = ? where id = ?`).run(after, row.id)
-      done.push({ table: row.tab, id: row.id, before: row.body, after })
-      count += out.count
-      if (row.tab === 'captures') void writeMarkdown(row.number, typeof out.body === 'string' ? out.body : markdown(out.body))
+    for (const { tab, id } of found) {
+      const row = db.prepare(`select ${tab === 'captures' ? 'number' : 'null as number'}, body from ${tab} where id = ?`).get(id) as { number: number | null; body: string | null } | undefined
+      if (!row?.body) continue
+      const { body, count } = changeLinks(row.body, now, pointedAs)
+      if (!count) continue
+      db.prepare(`update ${tab} set body = ? where id = ?`).run(JSON.stringify(body), id)
+      done.push({ tab, id, number: row.number, was: row.body, body, count })
+      if (row.number) void writeMarkdown(row.number, typeof body === 'string' ? body : markdown(body))
     }
   })
+  if (done.length) changed()
+  return done
+}
+
+/** Every link to the note, in every note, renamed in one go. */
+export async function rewrite(link: string, from: string, to: string): Promise<{ count: number; token: string }> {
+  // A link that calls it by another of its names (picked from @ by an alias) keeps it; one saying the old name follows.
+  const keep = namesOf(link).slice(1).filter((name) => name.toLowerCase() !== from.trim().toLowerCase())
+  const done = await throughout({ renamed: { ids: [link], from, to, keep } })
   const token = randomUUID()
-  if (count) {
-    undos.set(token, done)
+  if (done.length) {
+    undos.set(token, done.map(({ tab, id, was, body }) => ({ table: tab, id, before: was, after: JSON.stringify(body) })))
     // A handful of Undos kept, the newest: a notice lasts seconds.
     for (const old of [...undos.keys()].slice(0, -20)) undos.delete(old)
-    changed()
   }
-  return { count, token }
+  return { count: done.reduce((sum, one) => sum + one.count, 0), token }
 }
 
 /**
@@ -158,66 +162,18 @@ function pointedAs(link: string): Record<string, string> {
  * given its note's id, so it turns solid and opens it. No Undo: nothing was
  * lost. The first note named wins, as the import's own links do.
  */
-export function resolveWaiting(...links: string[]): number {
-  const byName = new Map<string, string>()
-  for (const link of links) for (const name of namesOf(link)) if (!byName.has(name.toLowerCase())) byName.set(name.toLowerCase(), link)
-  if (!byName.size) return 0
-  const db = database()
-  // Only bodies that could hold one are read: a few names, by name (as Markdown
-  // or JSON writes it); many, as an import brings, any body with a link by name.
-  const names = [...new Set([...byName.keys()].flatMap((name) => [name, JSON.stringify(name).slice(1, -1)]))]
-  const wanted = names.length <= 20 ? names.map((text) => `%${like(text)}%`) : ['%[[%', '%"noteLink"%', '%"noteEmbed"%']
-  const where = `(${wanted.map(() => "body like ? escape '\\'").join(' or ')})`
-  const rows = [
-    ...(db.prepare(`select 'captures' as tab, id, number, body from captures where ${where}`).all(...wanted) as { tab: 'captures'; id: string; number: number; body: string }[]),
-    ...(db.prepare(`select 'nuggets' as tab, id, null as number, body from nuggets where ${where}`).all(...wanted) as { tab: 'nuggets'; id: string; number: null; body: string }[])
-  ]
-  let count = 0
-  atomically(() => {
-    for (const row of rows) {
-      let body: unknown
-      try {
-        body = JSON.parse(row.body)
-      } catch {
-        body = row.body
-      }
-      const out = resolveLinks(body, byName, pointedAs)
-      if (!out.count) continue
-      db.prepare(`update ${row.tab} set body = ? where id = ?`).run(JSON.stringify(out.body), row.id)
-      count += out.count
-      if (row.tab === 'captures') void writeMarkdown(row.number, typeof out.body === 'string' ? out.body : markdown(out.body))
-    }
-  })
-  if (count) changed()
-  return count
+export async function resolveWaiting(...links: string[]): Promise<void> {
+  const named = (): { waiting: [string, string][] } => {
+    const byName = new Map<string, string>()
+    for (const link of links) for (const name of namesOf(link)) if (!byName.has(name.toLowerCase())) byName.set(name.toLowerCase(), link)
+    return { waiting: [...byName] }
+  }
+  const look = named()
+  if (look.waiting.length) await throughout(look, named)
 }
 
 /** A note gone: every link pointed at it waits again for a note by its name (unresolveLinks). */
-function forget(link: string): number {
-  const db = database()
-  const wanted = `%${like(link)}%`
-  const rows = [
-    ...(db.prepare("select 'captures' as tab, id, number, body from captures where body like ? escape '\\'").all(wanted) as { tab: 'captures'; id: string; number: number; body: string }[]),
-    ...(db.prepare("select 'nuggets' as tab, id, null as number, body from nuggets where body like ? escape '\\'").all(wanted) as { tab: 'nuggets'; id: string; number: null; body: string }[])
-  ]
-  let count = 0
-  atomically(() => {
-    for (const row of rows) {
-      let body: unknown
-      try {
-        body = JSON.parse(row.body)
-      } catch {
-        body = row.body
-      }
-      const out = unresolveLinks(body, link)
-      if (!out.count) continue
-      db.prepare(`update ${row.tab} set body = ? where id = ?`).run(typeof out.body === 'string' ? out.body : JSON.stringify(out.body), row.id)
-      count += out.count
-      if (row.tab === 'captures') void writeMarkdown(row.number, typeof out.body === 'string' ? out.body : markdown(out.body))
-    }
-  })
-  return count
-}
+const forget = async (link: string): Promise<void> => void (await throughout({ gone: link }))
 
 /**
  * The other way round: links inside notes just brought in that wait for a note
@@ -307,7 +263,7 @@ export function registerRenames(): void {
     if (!bare) return false
     db.prepare('delete from captures where id = ?').run(String(id))
     // Its making pointed the links waiting for its name at it (resolveWaiting): they wait again, not point at nothing.
-    forget(String(id))
+    void forget(String(id))
     changed()
     return true
   })
@@ -320,7 +276,7 @@ export function registerRenames(): void {
     const db = database()
     if (!db.prepare(`select 1 from ${table} where id = ? and source != ''`).get(id)) return false
     db.prepare(`delete from ${table} where id = ?`).run(id)
-    forget(String(link))
+    void forget(String(link))
     if (Array.isArray(groups)) dropEmptyGroups(groups.filter((one): one is string => typeof one === 'string').reverse())
     changed()
     return true

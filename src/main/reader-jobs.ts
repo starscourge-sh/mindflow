@@ -12,10 +12,11 @@ import { bookMap } from './book-map'
 import { linesOf } from './kept-words'
 import { firstPictures } from './first-pictures'
 import { pdfIn } from './pdf-in'
-import { LIST } from './book-words'
+import { LIST, like } from './book-words'
 import { pdfsToFind } from './find-files'
 import { plain } from './card-words'
 import { mdWords } from './md-words'
+import { changeLinks, linkTexts, type LinkLook } from './link-rename'
 import { clip } from './clip'
 import { everyCardInParts, everyProof, rememberedByDay, studyReadInParts } from './book-cards'
 
@@ -169,6 +170,20 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
           }
         }
         return all
+      },
+      /** The notes that hold a link that is looked for (link-rename.ts `LinkLook`): every note's words are gone through, a part at a time. */
+      'links:in': async (_gone: Gone, look: LinkLook) => {
+        const found: { tab: 'captures' | 'nuggets'; id: string }[] = []
+        const texts = linkTexts(look).map((text) => `%${like(text)}%`)
+        for (const tab of ['captures', 'nuggets'] as const) {
+          const last = (db.prepare(`select max(rowid) as at from ${tab}`).get() as { at: number | null }).at ?? 0
+          const part = db.prepare(`select id, body from ${tab} where rowid > ? and rowid <= ? and (${texts.map(() => "body like ? escape '\\'").join(' or ')})`)
+          for (let at = 0; at < last; at += 200) {
+            for (const { id, body } of part.all(at, at + 200, ...texts) as { id: string; body: string }[]) if (changeLinks(body, look).count) found.push({ tab, id })
+            await breathe()
+          }
+        }
+        return found
       }
     },
     /** New words were read in a picture: search's list is read again. */
