@@ -448,7 +448,7 @@ The owner, at 20:30:
 2. "Both come from settings that are switched on in your book ... turn them off now. and yes update my book if you need to" (“Goals on screen”, “Mark mistakes as I write”). **Done 22 Dec**, read back.
 3. "i thnk the fully oval buttons are part of the reason, i keep feeling thing look a bit a.i generated". **Done 22 Dec** (2de2c75cc), every button with words; not on main yet.
 4. "what you are missing here is the handle pill, also how do these new components work with the custom progress bars?" In the timer drawing (v4): their own bar takes the ring's place. **The owner's yes, 23 Dec, 01:36** (“im happy with this, take the wheel and get it done”): built on `timer-23dec`, being tested.
-5. "will [the strip] replace [the tab under the notch]? and if so, how will name appear through notch". Answered in the drawing: the name comes out beside the ring. **Needs their yes**
+5. "will [the strip] replace [the tab under the notch]? and if so, how will name appear through notch". The name comes out beside the ring on the strip, and under the notch. **The owner's yes, 23 Dec, 01:36**: built on `timer-23dec`, being tested.
 6. "bug this works, but if i have 'test' in the name, the guess disables and its not read as a timer". **Done 22 Dec** (d5b8ff268), not on main yet.
 7. "using this [the ring] for so many uses feels overloaded ... what if for the timer, we always make sure its the top most and the is a suble faint line dividing it from the rest". **The owner's yes, 23 Dec, 01:36** (“im happy with this, take the wheel and get it done”): built on `timer-23dec`, being tested.
 8. "please stop overcomplicating things, can just have a simple concide description and associated arfact mokcup what makes it very clear how tasks, practices and goals can be made to really maximise the synergy between them". The goal says why, the practice says when, the task says what (https://claude.ai/artifact/HWjXziMfkCLK5N9ogxq94k). Nothing of it is built until they agree. **Needs their yes**
@@ -479,8 +479,40 @@ At 21:57 to 22:01, on the drawings again:
 10. "make it a standard that you include an explanation (that will be a part of the graphgic in the app too)". In `docs/DESIGN-LANGUAGE.md`. **standing**
 11. "what if i have more than 6 decks? ... what would be 'top'?" Every deck studied, the most answered first; never a “top”.
 12. "you havnet updated this? the issue was the double progress bar?" The old drawing is off that page.
-Then: "basically i want us to start with the plain report first. lets polish that, and then we can create visuals over that ... i want to first lockdown what information we are tracking and what it means". The plain report (week, month, year) with what each number means: https://claude.ai/artifact/8RZJaGKmi2uNdj7A7dcVnM. **Needs their word on the list**; no chart or digest design before it.
+Then: "basically i want us to start with the plain report first. lets polish that, and then we can create visuals over that ... i want to first lockdown what information we are tracking and what it means". The plain report (week, month, year) with what each number means: https://claude.ai/artifact/8RZJaGKmi2uNdj7A7dcVnM. Polished with them until 02:15 (below).
 And: "you can get rid of these" (the arrivals board, the slides, the star chart, the record, the gallery). Gone.
+
+At 22:31 to 00:21, on the plain report (https://claude.ai/artifact/8RZJaGKmi2uNdj7A7dcVnM). All of it is in the report; the app gets it when the digest is rebuilt from the report:
+1. "not sure what im lookin at in this sections. also not sure what is meant by 'kept', these are the kinds of things i need you flagging". Every heading names its own subject; the app's words are explained once, at the top. **standing**
+2. "what is a gem? what is a line? what is a note?" and "[a picked sentence is] not the only way to create a gem". Said at the top of the report, with every way a gem is made.
+3. "you can include the associated icons", "icons here too. e.g globe for website", "use for tags" (the tag icon), "wont we have their avatars?" The app's own icons and faces beside every name. **standing**
+4. "last row can be the percentage of the day?", "what if i did not touch it the week before", "what if i only journals some days or even none?" Percentages, “Not studied” in place of 0%, and each part checked for someone who uses it daily, some days and never. **standing**
+5. "look like numbers and not times, maybe include am / pm". Done.
+6. "show to lines if you have too, better chance of gem finishing. but still want it capped". Two lines, cut at a whole word.
+7. "i want to keep": the tags you used most, two tags that go together, your kind of curious, how the days felt (saying it is worked out from the journal's words), words that keep coming back, this time last year, sites kept away, what you still knew, people you quoted, pictures you saved, a note to yourself, a target for next week. "you can drop the stuff i did not keep".
+8. "[Goals] just realised did we lose this in the new report?" Goals are back. "where scroll up button?" “Top” is there.
+9. "similar could be a better representation of the hours", "line variant of input", "does not look premium, did not need to be full buttons", "you did not copy the grainy ness", "i should be able to peak the image". Done.
+10. "global rule, x.com is twitter". **Done 22 Dec** in the app (acb67993e), not on main yet. **standing**
+11. "make sure that there is agreemenet between [the charts page] and the new report", "actually the two can be combined". One page now; the same number has the same name everywhere. **standing**
+12. "give it up, should trigger the hold to confirm interface", then "deeper red, with particles". **Done 23 Dec** in the app everywhere it holds (9a12c07c0, 794f2489e), not on main yet.
+13. "Should I also give the goal label and the strip ... the stronger shadow and the clearer frosted glass?" "yes". **Done 23 Dec** (9a12c07c0), not on main yet.
+14. "i htought the current digest is created by the time i open it...?" **Done 23 Dec** (b24042eb8): made before it is announced, so it opens at once; not on main yet.
+15. "what is quick? ... if i open, look then leave, that cant count". **Done 23 Dec** (9cf2aef1f): a note counts after 10 seconds open in front of you, once a day; not on main yet.
+16. "when a question is answered, it is resolved right? ... what is the cleanup mechanism". A question back to them: move finished tasks and answered questions to Archived after a year, deleting nothing? **Needs their yes**
+17. "what of people mentioned in wnotes wherein i chose to kiip the person". A question back to them: people you mention in the same list as people you quoted? **Needs their word**
+
+At 00:24 to 00:45, on graphs and the timer:
+1. "meant seperate component, also is this not tacky? would bar graph not be better?" A chart stands in its own box beside its list. **standing**
+2. "what if graphs can use the current themes colors, lets see variants", then "keep: A. The theme's own colours, C. The accent on one thing, E. No colour" with a switch, the theme picked by itself in the app. In the report. The app gets it with the charts.
+3. "i like that i can drag it into and out of that side notch ... the macos notch?", "greenish limeish ... when complete", "the smoke looks tacky, rather a paper tipe of texture?", "lightsaber color should match state too", "a circlular version of the lighsaber". All in the timer the owner said yes to at 01:36: built on `timer-23dec`, being tested.
+
+At 01:50 to 02:15:
+1. "can we incorporate them back into the plain report especially the plan flying to next week" (the stamp, the ticket, the postcard and its plane). In the report.
+2. "does the rest of the app accent the lightsabers?" No: each is the same blue. A question back to them: the theme's accent under way, the timer's lime when full, orange when a goal's day is near? **Needs their yes**
+3. "i want this. where can we use it?" (the week in 3D, https://claude.ai/artifact/8DjQbidKJBdvVoDuLkbdQL, and the slope chart, in the report). "mockups yes": drawn. **Needs their yes** to build: the 3D week in Stats in place of “When you capture” (Year) and “When you focus” (Month).
+4. "wouldnt this title be fore the person who accumalates morre in inbox and dsnt do much abourt it?" The Hoarder is now the one whose Inbox fills up; many notes kept is The Collector.
+5. "let write another be smooth", "have the play fly to pin in an arc instead of twerling first". Done in the report; the plane's four changes go into `postcard.tsx` with the digest.
+6. "should rather be?" (the Louvre tickets): the week's cover is a museum ticket now.
 
 ## 22 Dec, afternoon: two things worth taking from Woday's roadmap
 
