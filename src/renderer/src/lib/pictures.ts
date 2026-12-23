@@ -118,6 +118,7 @@ export function holdPlace(img: HTMLImageElement, soon = false): void {
   const tall = height * (1 - top - bottom)
   img.style.setProperty("aspect-ratio", `auto ${width} / ${tall}`)
   img.style.setProperty("--mf-pic-w", `${width}px`)
+  img.style.setProperty("--mf-turn-shape", String(tall / width))
   // Seen through a box without the bands, the picture is as if it never had them.
   if (top || bottom) img.style.setProperty("object-view-box", `inset(${top * 100}% 0 ${bottom * 100}%)`)
   img.dataset.held = ""
@@ -128,6 +129,7 @@ export function holdPlace(img: HTMLImageElement, soon = false): void {
     if (top || bottom || !img.naturalWidth || Math.abs((img.naturalWidth / img.naturalHeight) / (width / tall) - 1) < 0.02) return
     img.style.setProperty("aspect-ratio", `auto ${img.naturalWidth} / ${img.naturalHeight}`)
     img.style.setProperty("--mf-pic-w", `${img.naturalWidth}px`)
+    img.style.setProperty("--mf-turn-shape", String(img.naturalHeight / img.naturalWidth))
   }
   if (img.complete) own()
   else img.addEventListener("load", own, { once: true })
@@ -161,7 +163,7 @@ export function holdPlace(img: HTMLImageElement, soon = false): void {
   img.addEventListener("load", () => void img.decode().then(shown, done), { once: true })
   img.addEventListener("error", () => {
     done()
-    for (const one of ["aspect-ratio", "--mf-pic-w", "object-view-box"]) img.style.removeProperty(one)
+    for (const one of ["aspect-ratio", "--mf-pic-w", "--mf-turn-shape", "object-view-box"]) img.style.removeProperty(one)
     delete img.dataset.held
   }, { once: true })
 }

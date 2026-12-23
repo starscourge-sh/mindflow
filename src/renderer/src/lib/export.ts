@@ -7,6 +7,8 @@ import { blocksOf } from "@/extensions/long-document"
 import { haligtree } from "@/lib/haligtree"
 import { citeLook } from "@/lib/cite"
 import { noteToDocx } from "@/lib/docx"
+import { paperSheet } from "../../../main/picture-paper"
+import turnedSheet from "@/components/image/picture-turned.css?raw"
 
 /** A document as Markdown, written by an editor's own serializer: its own document, or any other of the same kind
  * (a note whose editor is not open). Through the manager: `getMarkdown` is a command on the editor, but the
@@ -67,7 +69,31 @@ export function withPictures(editor: Editor): string {
     figure.querySelector("img")!.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.outerHTML)}`
     box.replaceWith(figure)
   })
-  return page.innerHTML
+  return page.innerHTML + turnedOnPaper(page.content, shown("img"))
+}
+
+/**
+ * Pictures turned, mirrored or shown as a taped print are drawn on paper by the note's own sheet
+ * (image/picture-turned.css), so the two never differ: each carries its shape, for the room it takes, and the sheet
+ * comes with them only when a picture needs it.
+ */
+function turnedOnPaper(page: DocumentFragment, shown: Element[]): string {
+  const pictures = [...page.querySelectorAll<HTMLImageElement>("img:is([data-turn], [data-mirror], [data-print])")]
+  if (!pictures.length) return ""
+  for (const one of pictures) {
+    const src = one.getAttribute("src") ?? ""
+    const drawn = shown.find((img): img is HTMLImageElement => img instanceof HTMLImageElement && [src, one.dataset.painted, one.dataset.cutout].includes(img.getAttribute("src") ?? undefined))
+    for (const name of ["--mf-turn-shape", "--mf-pic-w"]) {
+      const value = drawn?.style.getPropertyValue(name)
+      if (value) one.style.setProperty(name, value)
+    }
+    if (one.dataset.print !== undefined) one.style.setProperty("--mf-print-face", `url(${JSON.stringify(src)})`)
+    // Its file goes out whole, its own subject never cut from it: on its card, if it is a print.
+    delete one.dataset.cutoutOn
+    delete one.dataset.sticker
+    delete one.dataset.paintedOn
+  }
+  return `<style>${paperSheet(turnedSheet)}</style>`
 }
 
 /** A filename that will not upset a file manager. */

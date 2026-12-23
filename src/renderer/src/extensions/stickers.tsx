@@ -12,16 +12,18 @@ import { BLOCK_TYPES } from "@/extensions/block-ids"
 import { keepPicture, keptPicture } from "@/extensions/image-drop"
 import { RowMenu, type RowItem } from "@/components/haligtree/row-menu"
 import { Island, Tip, refuse, toast, whyFailed } from "@/components/haligtree/ui"
-import { ImagePlus, RotateCw, X } from "lucide-react"
+import { ImagePlus, X } from "lucide-react"
 import { tipped } from "@/lib/lazy-root"
 import { busyOver, pictureAt } from "@/components/image/picture-busy"
+import { makeHands, turnOver, type Axis, type Held } from "@/components/image/picture-hands"
+import { mirrored, mirrorSaid, near, nextFive, shortWay, turnSaid, type Mirror } from "@/lib/picture-hand"
 import { FLOAT } from "@/lib/float"
 import { chime } from "@/lib/sound"
 import { host } from "@/lib/host"
 import { isKey, keySaid } from "@/lib/keys"
 import { pickFiles } from "@/lib/pick-files"
 import { haligtree } from "@/lib/haligtree"
-import { SETTLE, motionOff, still } from "@/lib/motion"
+import { EASING, SETTLE, motionOff, still } from "@/lib/motion"
 import "@/lib/carry-cursor"
 import "@/components/haligtree/stickers.css"
 
@@ -36,7 +38,7 @@ import "@/components/haligtree/stickers.css"
  * and Markdown leaves them out.
  */
 
-export type Sticker = { id: string; src: string; x: number; y: number; w: number; r: number; z: number }
+export type Sticker = { id: string; src: string; x: number; y: number; w: number; r: number; z: number; /** Which way round, when it was mirrored. */ mirror?: Mirror }
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -658,6 +660,154 @@ function copyLook(element: HTMLElement, held = false): () => void {
   }
 }
 
+/** One step, said in the app's notice with its Undo, as a picture's own is (image/picture-turned.ts). */
+function kept(view: EditorView, id: string, patch: Partial<Sticker>, words: string, sound: Parameters<typeof chime>[0] = "settled"): void {
+  change(view, id, patch)
+  chime(sound)
+  const editor = liveOf(view)?.editor
+  toast(words, () => void (editor && !editor.isDestroyed && (editor.commands.undo(), chime("undo"))))
+}
+const turnSticker = (view: EditorView, id: string, r: number): void => kept(view, id, { r }, turnSaid(r))
+function mirrorSticker(view: EditorView, id: string, axis: Axis): void {
+  const now = liveOf(view)?.stickers.get(id)?.sticker.mirror ?? null
+  kept(view, id, { mirror: mirrored(now, axis) ?? undefined }, mirrorSaid(now, axis), "page")
+}
+
+/**
+ * The handles a picture in a note is taken by (image/picture-hands.ts), on this sticker while it is picked or the pointer
+ * is on it. It lies over the words, so nothing makes room for it: it is drawn where the hand has it and kept there.
+ */
+function useHands(view: EditorView, id: string, sticker: Sticker | null, isPicked: boolean, outer: React.RefObject<HTMLDivElement | null>, body: React.RefObject<HTMLDivElement | null>, settles: () => void): { face: React.RefObject<HTMLDivElement | null>; note: (over: boolean) => void } {
+  const face = useRef<HTMLDivElement>(null)
+  const now = useRef(sticker)
+  const [over, setOver] = useState(false)
+  // Made the first time it is pointed at or picked, then only shown and hidden, so they fade.
+  const [made, setMade] = useState(false)
+  const hands = useRef<ReturnType<typeof makeHands> | null>(null)
+  const pulledThrough = useRef(false)
+  const wanted = view.editable && (over || isPicked)
+  if (wanted && !made) setMade(true)
+  useLayoutEffect(() => void (now.current = sticker))
+
+  // Mirrored by its key, its menu or ⌘Z it turns over; pulled through by hand it already is.
+  const was = useRef<Mirror | undefined>(undefined)
+  const mirror = sticker?.mirror ?? null
+  const there = !!sticker
+  useLayoutEffect(() => {
+    const one = face.current
+    if (!one) return
+    const before = was.current
+    was.current = mirror
+    const put = (): void => void (mirror ? (one.dataset.mirror = mirror) : delete one.dataset.mirror)
+    if (before === undefined || before === mirror || pulledThrough.current || motionOff()) return put()
+    if (still()) return (put(), void one.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: EASING }))
+    const axis: Axis = !!before?.includes("x") === !!mirror?.includes("x") ? "y" : "x"
+    const el = hands.current?.el
+    el?.toggleAttribute("data-over", true)
+    const turning = turnOver(one, axis, put)
+    let on = true
+    void turning.done.then(() => on && el?.toggleAttribute("data-over", false))
+    return () => ((on = false), turning.finish())
+  }, [mirror, there])
+
+  useLayoutEffect(() => {
+    const element = outer.current
+    const inner = body.current
+    if (!made || !element || !inner) return
+    let start: { x: number; y: number } | null = null
+    let pulled: [Axis, number] | null = null
+    const zoom = (): number => {
+      const line = element.offsetParent as HTMLElement | null
+      return line?.offsetWidth ? line.getBoundingClientRect().width / line.offsetWidth : 1
+    }
+    const squash = (): string => (pulled ? `scale${pulled[0].toUpperCase()}(${Math.max(0.004, Math.abs(pulled[1]))})` : "")
+    const held: Held = {
+      place: () => {
+        const box = inner.getBoundingClientRect()
+        const k = zoom()
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2, w: inner.offsetWidth * k, h: inner.offsetHeight * k, r: parseFloat(getComputedStyle(inner).rotate) || 0 }
+      },
+      take: () => setPicked({ view, id }),
+      draw: (look, at) => {
+        if (!start) ((start = { x: 0, y: 0 }), (element.dataset.turning = ""))
+        const k = zoom()
+        if (look.r !== undefined) inner.style.setProperty("--r", `${look.r}deg`)
+        if (look.w !== undefined) element.style.width = `${look.w / k}px`
+        if (look.pulled && face.current) {
+          pulled = look.pulled
+          const shown = pulled[1] < 0 ? mirrored(now.current?.mirror ?? null, pulled[0]) : now.current?.mirror
+          if (shown) face.current.dataset.mirror = shown
+          else delete face.current.dataset.mirror
+          face.current.style.transform = squash()
+        }
+        const place = held.place()
+        const [x, y] = at(place)
+        start = { x: start.x + (x - place.x) / k, y: start.y + (y - place.y) / k }
+        element.style.translate = `${start.x}px ${start.y}px`
+        hands.current?.wear()
+      },
+      settle: (what) => {
+        const one = now.current
+        const off = start ?? { x: 0, y: 0 }
+        const squashed = squash()
+        const seen = element.getBoundingClientRect()
+        const wide = element.offsetWidth
+        start = pulled = null
+        delete element.dataset.turning
+        if (!one) return
+        const keep = what && !("r" in what && what.r === near(one.r)) && !("w" in what && Math.round(what.w / zoom()) === one.w) ? what : null
+        if (face.current) face.current.style.transform = ""
+        if (!keep) {
+          inner.style.setProperty("--r", `${one.r}deg`)
+          element.style.width = `${one.w}px`
+          if (face.current) (one.mirror ? (face.current.dataset.mirror = one.mirror) : delete face.current.dataset.mirror)
+        } else if ("r" in keep) {
+          // Its turn is taken up from the number the hand left it at, the short way round.
+          inner.style.setProperty("--r", `${shortWay(keep.r, parseFloat(inner.style.getPropertyValue("--r")) || 0)}deg`)
+          void getComputedStyle(inner).rotate
+          kept(view, id, { r: keep.r }, turnSaid(keep.r))
+          inner.style.setProperty("--r", `${keep.r}deg`)
+        } else if ("w" in keep) {
+          // Let go where it is seen: its place on its line, less how far off it a sticker of its new size stands there (glide).
+          const slip = slipSeen(view, seen.top - off.y, one.w)
+          const w = Math.round(wide)
+          kept(view, id, { w, x: Math.round(element.offsetLeft + off.x), y: Math.round(one.y + off.y + slip - slipSeen(view, seen.top, w)) }, "Resized")
+        } else {
+          pulledThrough.current = true
+          kept(view, id, { mirror: mirrored(one.mirror ?? null, keep.mirror) ?? undefined }, mirrorSaid(one.mirror ?? null, keep.mirror))
+          // Its drawing takes the change on the next turn of the page: only then may a turn-over be drawn again.
+          requestAnimationFrame(() => (pulledThrough.current = false))
+        }
+        element.style.translate = ""
+        // Let go, it is pressed onto the page as a moved one is: a small lift that settles.
+        if (keep) settles()
+        if (!still()) {
+          const timing = { duration: 300, easing: EASING }
+          if (squashed) face.current?.animate([{ transform: squashed }, { transform: squashed.replace(/\(.*\)/, "(1)") }], timing)
+          if ((!keep || "mirror" in keep) && (off.x || off.y || wide !== one.w))
+            element.animate([{ translate: `${off.x}px ${off.y}px`, width: `${wide}px` }, { translate: "0px 0px", width: `${one.w}px` }], timing)
+        }
+        requestAnimationFrame(() => hands.current?.wear())
+      },
+      straighten: () => now.current?.r && turnSticker(view, id, 0),
+      sizes: () => [48 * zoom(), 520 * zoom()]
+    }
+    const mine = makeHands(held)
+    mine.el.dataset.shaped = ""
+    inner.append(mine.el)
+    hands.current = mine
+    return () => (mine.stop(), mine.el.remove(), void (hands.current = null))
+  }, [view, id, made, outer, body])
+
+  useLayoutEffect(() => {
+    const one = hands.current
+    one?.el.toggleAttribute("data-near", wanted)
+    one?.el.toggleAttribute("data-picked", wanted && isPicked)
+    if (wanted) one?.wear()
+  }, [wanted, isPicked, made, sticker?.r, sticker?.w])
+  return { face, note: setOver }
+}
+
 function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.Element | null {
   const sticker = useLive(view, id)
   const isPicked = usePicked(view, id)
@@ -688,6 +838,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
     document.addEventListener("pointerdown", away, true)
     return () => document.removeEventListener("pointerdown", away, true)
   }, [isPicked])
+  const { face, note } = useHands(view, id, sticker, isPicked, outer, body, () => setLifted("dropped"))
   if (!sticker) return null
 
   const editable = view.editable
@@ -725,7 +876,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       if (on === !!flight) return
       if (on && base) {
         flight = element.cloneNode(true) as HTMLElement
-        flight.querySelectorAll(".hg-sticker-size, .hg-sticker-turn").forEach((one) => one.remove())
+        flight.querySelectorAll(".mf-hands").forEach((one) => one.remove())
         flight.removeAttribute("data-sticker")
         flight.dataset.stickerFlight = ""
         flight.setAttribute("aria-hidden", "true")
@@ -751,7 +902,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
         copying = now.altKey
         if (copying) {
           stand = element.cloneNode(true) as HTMLElement
-          stand.querySelectorAll(".hg-sticker-size, .hg-sticker-turn").forEach((one) => one.remove())
+          stand.querySelectorAll(".mf-hands").forEach((one) => one.remove())
           for (const mark of ["data-picked", "data-held", "data-copying", "data-sticker"]) stand.removeAttribute(mark)
           stand.style.pointerEvents = "none"
           stand.setAttribute("aria-hidden", "true")
@@ -903,57 +1054,16 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
     window.addEventListener("keydown", keydown, true)
   }
 
-  /** A corner pulls it bigger or smaller; the knob above turns it. Kept on letting go. */
-  const handle = (kind: "size" | "turn") => (event: React.PointerEvent): void => {
-    if (event.button !== 0) return
-    event.preventDefault()
-    event.stopPropagation()
-    const element = outer.current
-    const inner = body.current
-    if (!element || !inner) return
-    const box = element.getBoundingClientRect()
-    const centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
-    let next = { w: sticker.w, r: sticker.r }
-    element.dataset.turning = ""
-    const move = (now: PointerEvent): void => {
-      if (kind === "size") {
-        const reach = Math.hypot(now.clientX - centre.x, now.clientY - centre.y)
-        const from = Math.hypot(event.clientX - centre.x, event.clientY - centre.y) || 1
-        next.w = Math.round(Math.max(48, Math.min(520, sticker.w * (reach / from))))
-        element.style.width = `${next.w}px`
-      } else {
-        let turn = (Math.atan2(now.clientY - centre.y, now.clientX - centre.x) * 180) / Math.PI + 90
-        if (turn > 180) turn -= 360
-        if (now.shiftKey) turn = Math.round(turn / 15) * 15
-        next.r = Math.round(turn * 10) / 10
-        inner.style.setProperty("--r", `${next.r}deg`)
-      }
-    }
-    const up = (): void => {
-      window.removeEventListener("pointermove", move)
-      window.removeEventListener("pointerup", up)
-      delete element.dataset.turning
-      if (next.w === sticker.w && next.r === sticker.r) return
-      // Let go, it is pressed onto the page as a moved one is: a small lift that settles, and the soft sound.
-      setLifted("dropped")
-      chime("settled")
-      // Its size sets its pace, so its place is put right for the new one: it stays where it is seen.
-      const y = Math.round(sticker.y + slipSeen(view, box.top, sticker.w) - slipSeen(view, box.top, next.w))
-      change(view, id, { ...next, y })
-    }
-    window.addEventListener("pointermove", move)
-    window.addEventListener("pointerup", up)
-  }
-
   const keys = (event: React.KeyboardEvent): void => {
     const mod = event.metaKey || event.ctrlKey
     const key = keySaid(event).toLowerCase()
-    const turn = isKey(event, "]") ? 5 : isKey(event, "[") ? -5 : 0
+    const turn = isKey(event, "]", "⌥]") ? 1 : isKey(event, "[", "⌥[") ? -1 : 0
+    const flip: Axis | null = isKey(event, "⌥H") ? "x" : isKey(event, "⌥V") ? "y" : null
     const size = isKey(event, "+") ? 12 : isKey(event, "−") ? -12 : 0
     const by = event.shiftKey ? 10 : 1
     const nudge: Record<string, [number, number]> = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }
     // Every key it answers is its own: the note and the app hear none of them.
-    if (nudge[event.key] || event.key === "Backspace" || event.key === "Delete" || turn || size || event.key === "Escape" || event.key === "Enter" || (mod && (key === "d" || key === "z"))) event.stopPropagation()
+    if (nudge[event.key] || event.key === "Backspace" || event.key === "Delete" || turn || flip || size || event.key === "Escape" || event.key === "Enter" || (mod && (key === "d" || key === "z"))) event.stopPropagation()
     if (nudge[event.key] && !mod) return (event.preventDefault(), change(view, id, { x: sticker.x + nudge[event.key][0], y: sticker.y + nudge[event.key][1] }))
     if (event.key === "Backspace" || event.key === "Delete") return (event.preventDefault(), void peel(view, id, outer.current))
     if (mod && key === "d") return (event.preventDefault(), duplicate(view, id))
@@ -963,7 +1073,8 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       if (editor) (event.shiftKey ? editor.commands.redo() : editor.commands.undo(), chime(event.shiftKey ? "redo" : "undo"))
       return
     }
-    if (turn) return (event.preventDefault(), change(view, id, { r: Math.round((sticker.r + turn) * 10) / 10 }))
+    if (turn) return (event.preventDefault(), turnSticker(view, id, nextFive(sticker.r, turn)))
+    if (flip) return (event.preventDefault(), mirrorSticker(view, id, flip))
     if (size) return (event.preventDefault(), change(view, id, { w: Math.max(48, Math.min(520, sticker.w + size)) }))
     if (event.key === "Escape" || event.key === "Enter") {
       event.preventDefault()
@@ -977,6 +1088,9 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
   const others = (liveOf(view)?.stickers.size ?? 0) > 1
   const items: RowItem[] = [
     ...(others ? [{ label: "Bring to front", run: () => layer(view, id, true) }, { label: "Send to back", run: () => layer(view, id, false) }] : []),
+    { label: "Mirror left to right", keys: "⌥H", run: () => mirrorSticker(view, id, "x") },
+    { label: "Mirror top to bottom", keys: "⌥V", run: () => mirrorSticker(view, id, "y") },
+    ...(sticker.r ? [{ label: "Set straight", run: () => turnSticker(view, id, 0) }] : []),
     { label: "Duplicate", keys: "⌘D", run: () => duplicate(view, id) },
     { label: "Add to sticker shelf", run: () => void shelve(sticker.src) },
     "separator",
@@ -987,21 +1101,18 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
     <RowMenu items={editable ? items : []}>
       <div ref={outer} className="hg-sticker" data-sticker={id} data-picked={isPicked ? "" : undefined} data-lifted={lifted ?? undefined}
         tabIndex={isPicked ? 0 : -1} onKeyDown={keys} onPointerDown={grab}
-        onPointerEnter={(event) => editable && (hovering.current?.(), (hovering.current = copyLook(event.currentTarget, event.altKey)))}
-        onPointerLeave={() => (hovering.current?.(), (hovering.current = null))}
+        onPointerEnter={(event) => editable && (note(true), hovering.current?.(), (hovering.current = copyLook(event.currentTarget, event.altKey)))}
+        onPointerLeave={() => (note(false), hovering.current?.(), (hovering.current = null))}
         onContextMenu={() => editable && setPicked({ view, id })}
         style={{ left: `min(${sticker.x}px, calc(100% + var(--hg-side, 4.75rem) - ${sticker.w * 0.6}px))`, top: sticker.y, width: sticker.w, zIndex: 3 + sticker.z, ["--hg-spring" as string]: SETTLE.easing, ["--hg-settle" as string]: `${SETTLE.duration}ms` }}>
         <div ref={body} className="hg-sticker-body" style={{ ["--r" as string]: `${sticker.r}deg`, ["--src" as string]: `url("${sticker.src.replace(/"/g, "%22")}")` }}>
-          {/* Its shape known before it is read again (a sticker carried to another line is drawn afresh): never a blank frame. */}
-          <Cut src={sticker.src} imgProps={{ decoding: "sync", style: shapes.has(sticker.src) ? { aspectRatio: shapes.get(sticker.src) } : undefined,
-            onLoad: (event) => void shapes.set(sticker.src, event.currentTarget.naturalWidth / Math.max(1, event.currentTarget.naturalHeight)) }} />
-          <span className="hg-sticker-shine" aria-hidden />
-          {isPicked && editable && (
-            <>
-              <span className="hg-sticker-size" aria-label="Resize" onPointerDown={handle("size")} />
-              <span className="hg-sticker-turn" aria-label="Turn" onPointerDown={handle("turn")}><RotateCw aria-hidden strokeWidth={2.5} /></span>
-            </>
-          )}
+          {/* The picture and its paper, mirrored as one; its handles beside them, never the other way round. */}
+          <div ref={face} className="hg-sticker-face">
+            {/* Its shape known before it is read again (a sticker carried to another line is drawn afresh): never a blank frame. */}
+            <Cut src={sticker.src} imgProps={{ decoding: "sync", style: shapes.has(sticker.src) ? { aspectRatio: shapes.get(sticker.src) } : undefined,
+              onLoad: (event) => void shapes.set(sticker.src, event.currentTarget.naturalWidth / Math.max(1, event.currentTarget.naturalHeight)) }} />
+            <span className="hg-sticker-shine" aria-hidden />
+          </div>
         </div>
       </div>
     </RowMenu>
