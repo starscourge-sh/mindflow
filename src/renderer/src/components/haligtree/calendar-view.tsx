@@ -1979,7 +1979,7 @@ function Block({ task, day, at, length, lane, lifted, did, carry, start, onPick,
             <TouchedDot task={task} />
           </button>
         </Tip>
-        <span className={`flex min-w-0 flex-1 px-1.5 ${length < 30 ? 'items-center gap-1.5' : short ? 'items-start gap-1.5 pt-[0.1765rem]' : 'flex-col gap-px pt-[0.1765rem]'}`}>
+        <span className={`flex min-w-0 flex-1 px-1.5 ${length < 30 ? 'items-center gap-1.5' : short ? 'items-start gap-1.5 pt-[0.1765rem]' : length < 60 ? 'flex-col pt-0.5 leading-tight' : 'flex-col gap-px pt-[0.1765rem]'}`}>
           <span className={`flex min-w-0 items-center gap-1 ${short ? '' : 'shrink-0'}`}>
             <TaskSite task={task} tip={false} className="size-3" />
             <span dir="auto" data-cal-block-name className={`truncate font-semibold ${finished ? 'line-through' : ''}`}>{name}</span>

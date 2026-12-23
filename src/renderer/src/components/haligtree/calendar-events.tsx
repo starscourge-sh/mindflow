@@ -473,12 +473,15 @@ export function EventBlock({ one, day, at, length, lane, onOpen, onNote, calenda
   )
 }
 
-/** A block's name and time: the whole "09:30 – 10:30" where it fits on a line; in a narrow day an hour or more puts it on two. */
+/**
+ * A block's name and time: the whole "09:30 – 10:30" where it fits on a line; in a narrow day an hour or more puts it on
+ * two. Three quarters of an hour hold both lines only when set close: the time stood on the block's bottom edge (23 Dec).
+ */
 function BlockWords({ one, day, at, length, short }: { one: Shown; day: string; at: number; length: number; short: boolean }): React.JSX.Element {
   const from = dayjs(day).startOf('day').add(at, 'minute').toISOString()
   const to = dayjs(day).startOf('day').add(at + length, 'minute').toISOString()
   return (
-    <span className={`flex min-w-0 flex-1 pr-1 pl-2 ${length < 30 ? 'items-center gap-1.5' : short ? 'items-start gap-1.5 pt-[0.1765rem]' : 'flex-col gap-px pt-1 @max-[104px]:gap-0 @max-[104px]:pt-0.5'}`}>
+    <span className={`flex min-w-0 flex-1 pr-1 pl-2 ${length < 30 ? 'items-center gap-1.5' : short ? 'items-start gap-1.5 pt-[0.1765rem]' : length < 60 ? 'flex-col pt-0.5 leading-tight' : 'flex-col gap-px pt-1 @max-[104px]:gap-0 @max-[104px]:pt-0.5'}`}>
       <span className={`flex min-w-0 items-center gap-1 ${short ? '' : 'shrink-0'}`}>
         <span dir="auto" className="truncate font-semibold">{one.title || 'New event'}</span>
         {one.noted > 0 && <Tip label="Has notes"><FileText data-cal-event-noted aria-label="Has notes" className="size-3 shrink-0" /></Tip>}

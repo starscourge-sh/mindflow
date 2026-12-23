@@ -324,6 +324,14 @@ try {
     await h.keyboard.press('Escape'); await wait(400)
     const block = await h.evaluate(() => [...document.querySelectorAll('[data-cal-event]')].filter((one) => one.innerText.includes('Dentist with Ada')).length)
     check('Calendar › Day: N, a name, ↵: the event stands in the day', block >= 1, String(block))
+    // Sunday lunch is 45 minutes: its second line stood on the block's bottom edge.
+    const cut = await h.evaluate(() => [...document.querySelectorAll('[data-cal-event]')].filter((one) => one.checkVisibility()).flatMap((one) => {
+      const foot = one.getBoundingClientRect().bottom
+      const words = document.createRange(); words.selectNodeContents(one)
+      const low = Math.max(...[...words.getClientRects()].filter((line) => line.height > 8 && line.height < 30).map((line) => line.bottom))
+      return low > foot - 2 ? [`${one.innerText.replace(/\s+/g, ' ').slice(0, 40)}: ${Math.round((low - foot) * 10) / 10}`] : []
+    }))
+    check('Calendar › Day: an event of three quarters of an hour keeps its name and its time inside its box', !cut.length, JSON.stringify(cut))
   })
 
   // ---- The doing: a task for today ticked off, and one sorted in the Eisenhower matrix.
