@@ -48,3 +48,13 @@ test('a paper by twenty-three people, as physics and medicine have them: APA wri
   assert.ok(!said.includes('AuthorT') && !said.includes('&'), said)
   assert.ok(entryText({ ...paper, authors: people.slice(0, 20).join('; ') }, 'apa').includes('AuthorS, A., & AuthorT, A. (2020).'), 'twenty are all named')
 })
+
+test('an essay on Beauvoir and van Gogh: a name typed as people say it keeps the small word its surname begins with (23 Dec: “Simone de Beauvoir” was cited as Beauvoir)', () => {
+  const beauvoir = { work: 'The Second Sex', authors: 'Simone de Beauvoir', year: '1949' }
+  assert.equal(inText(beauvoir, 'apa'), '(de Beauvoir, 1949)')
+  assert.equal(entryText(beauvoir, 'apa'), 'de Beauvoir, S. (1949). The Second Sex.')
+  assert.equal(entryText({ ...beauvoir, authors: 'de Beauvoir, Simone' }, 'apa'), entryText(beauvoir, 'apa'), 'typed either way round, it is the same')
+  assert.equal(entryText({ work: 'The Letters', authors: 'Vincent van Gogh', year: '1914' }, 'mla'), 'van Gogh, Vincent. The Letters. 1914.')
+  assert.equal(entryText({ work: 'Doctor Faustus', authors: 'Thomas Mann', year: '1947' }, 'mla'), 'Mann, Thomas. Doctor Faustus. 1947.')
+  assert.equal(inText({ work: 'The Republic', authors: 'Plato', year: '1997' }, 'apa'), '(Plato, 1997)')
+})

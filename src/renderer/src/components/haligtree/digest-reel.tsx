@@ -7,6 +7,7 @@ import { cutFor } from '@/lib/picture-focus'
 import { useAvatar } from '@/lib/people'
 import { small as smallCopy } from '@/lib/small-picture'
 import { dayjs, dayKey, num, plural } from '../../../../main/dates'
+import { surname } from '../../../../main/cite-ids'
 import mill from '@/assets/drawings/bewick/mill-and-punt.webp'
 import millBody from '@/assets/drawings/bewick/mill-and-punt-body.webp'
 import goats from '@/assets/drawings/bewick/goats-on-a-crag.webp'
@@ -446,8 +447,8 @@ function MetView({ one }: { one: Met }): React.JSX.Element {
   if (src) return <DayPicture src={src} title={one.name} />
   return <span data-met-initial className="dr-initial" style={{ fontFamily: TYPE.display }}><DayPicture {...sceneFor(`met:${one.name}`)} /><b>{[...one.name.replace(/^(the|a|an)\s+/i, '')][0]?.toUpperCase()}</b></span>
 }
-/** A name as it fits under a window: whole while it is short, else the last of it. */
-const printedName = (name: string): string => (name.length <= 13 ? name : clip(name.split(/\s+/).at(-1)!, 13))
+/** A name as it fits under a window: whole while it is short, else the surname (“da Vinci”, never “Vinci”). */
+const printedName = (name: string): string => (name.length <= 13 ? name : clip(surname(name), 13))
 
 /**
  * Who you met, on the week's own picture reel: a portrait to a window, their name printed under it (the owner, 17 Dec, with

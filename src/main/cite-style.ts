@@ -1,4 +1,4 @@
-import { names, surname } from './cite-ids.ts'
+import { given, names, surname } from './cite-ids.ts'
 import { clip } from './clip.ts'
 
 /**
@@ -25,7 +25,6 @@ export type Cited = { work?: string; title?: string; authors?: string; year?: st
 /** A run of a written-out work: the title is in italics. */
 export type Run = { text: string; italic?: boolean }
 
-const given = (name: string): string => (name.includes(',') ? name.split(',').slice(1).join(',') : name.split(/\s+/).slice(0, -1).join(' ')).trim()
 const initials = (name: string): string => given(name).split(/[\s.]+/).filter(Boolean).map((one) => `${one[0].toUpperCase()}.`).join(' ')
 const inverted = (name: string): string => [surname(name), given(name)].filter(Boolean).join(', ')
 const straight = (name: string): string => [given(name), surname(name)].filter(Boolean).join(' ')

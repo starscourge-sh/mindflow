@@ -27,7 +27,18 @@ export const isbnIn = (text: string): string | null => {
 export const loneDoi = (text: string): string | null => (/^\s*(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)?10\.\d{4,9}\/\S+\s*$/i.test(text) ? doiIn(text) : null)
 
 export const names = (authors: string): string[] => authors.split(';').map((one) => one.trim()).filter(Boolean)
-export const surname = (name: string): string => (name.includes(',') ? name.split(',')[0] : name.split(/\s+/).at(-1) ?? name).trim()
+/** The small words a surname may begin with, written small as people write them: “Simone de Beauvoir” is de Beauvoir, “Leonardo da Vinci” da Vinci. */
+const BEFORE = /^(?:da|de|del|della|den|der|des|di|do|dos|du|la|le|ten|ter|van|vom|von|zu|zur|af|av|al|el|bin|ibn|'t|’t)$/
+/** A name in its two halves: “Vincent van Gogh” and “van Gogh, Vincent” alike. */
+const halves = (name: string): [given: string, surname: string] => {
+  if (name.includes(',')) return [name.slice(name.indexOf(',') + 1).trim(), name.slice(0, name.indexOf(',')).trim()]
+  const words = name.trim().split(/\s+/)
+  let at = words.length - 1
+  while (at > 0 && BEFORE.test(words[at - 1])) at--
+  return [words.slice(0, at).join(' '), words.slice(at).join(' ')]
+}
+export const surname = (name: string): string => halves(name)[1]
+export const given = (name: string): string => halves(name)[0]
 
 /** "(Shelley 1831, p. 82)": the first author's surname ("and" a second, "et al." for more), or a short title, then year and page. */
 export function chipLabel(attrs: { work?: string; authors?: string; year?: string; page?: string; pending?: string }): string {

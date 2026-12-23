@@ -5,7 +5,7 @@ import { call, haligtree, useLive, type Settings } from './haligtree'
 import type { CiteMode, CiteStyle } from '../../../main/cite-style'
 import { chime } from './sound'
 import { ask, toast } from '@/components/haligtree/ui'
-import { doiIn, isbnIn, names, surname } from '../../../main/cite-ids'
+import { doiIn, given, isbnIn, names, surname } from '../../../main/cite-ids'
 import { personKey } from '../../../main/names'
 import { openSource } from './sources'
 import type { BarcodeResult, Citer, LookupResult, Work } from '../../../main/cite'
@@ -37,7 +37,7 @@ const EMPTY: Work = { title: '', authors: '', year: '', publisher: '', doi: '', 
 /** One plain line: "Shelley, Mary. 1831. Frankenstein. Henry Colburn. https://doi.org/…". */
 export function citedLine(attrs: Partial<CiteAttrs>): string {
   const who = names(attrs.authors ?? '')
-  const first = who[0] ? (who[0].includes(',') ? who[0] : `${surname(who[0])}, ${who[0].split(/\s+/).slice(0, -1).join(' ')}`.replace(/, $/, '')) : ''
+  const first = who[0] ? [surname(who[0]), given(who[0])].filter(Boolean).join(', ') : ''
   const people = who.length > 1 ? `${[first, ...who.slice(1, -1)].join(', ')} and ${who.at(-1)}` : first
   const link = attrs.doi ? `https://doi.org/${attrs.doi}` : attrs.isbn ? `ISBN ${attrs.isbn}` : attrs.url ?? ''
   return [people, attrs.year, attrs.work || attrs.title, attrs.publisher].filter(Boolean).map((one) => String(one).replace(/\.$/, '')).join('. ') + (link ? `. ${link}` : '.')
