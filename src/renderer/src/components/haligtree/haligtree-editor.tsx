@@ -372,6 +372,7 @@ import "@/components/tiptap-node/paragraph-node/paragraph-node.scss"
 
 // --- Tiptap UI ---
 import { clip } from '../../../../main/clip'
+import { readable } from '../../../../main/page-address'
 import { LinkToBookmarkButton } from "@/components/bookmark/link-to-bookmark-button"
 import { SelectionMenu } from "@/components/selection/selection-menu"
 import { MarkMenu } from "./sub-menu"
@@ -3067,7 +3068,7 @@ function LinkPreview({ editor }: { editor: Editor | null }): React.JSX.Element |
       setLink({
         // The scheme is the one part nobody is checking, and it costs a line
         // of a wrapped URL.
-        href: href.replace(/^https?:\/\//, ""),
+        href: readable(href),
         how: howToOpen(href),
         // A title of its own, taken off the link by the app's tips (title-tips.tsx) so the system's never shows.
         title: (anchor.getAttribute("title") ?? anchor.getAttribute("data-title-tip") ?? "").trim(),

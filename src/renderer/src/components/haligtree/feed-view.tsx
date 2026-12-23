@@ -61,6 +61,7 @@ import { OfferNote } from './note-offers'
 import { Example } from './example'
 import { clip, cutWords, quoted } from '../../../../main/clip'
 import { VIDEO_END } from '../../../../main/media-words'
+import { readable } from '../../../../main/page-address'
 
 /**
  * The Feed: the day's twenty or so of your own things, as posts in a
@@ -1550,10 +1551,9 @@ function Webbed({ text }: { text: string }): React.JSX.Element {
     const url = hit[0].replace(/[.,;:!?]+$/, '')
     const at = hit.index!
     parts.push(text.slice(from, at))
-    const short = url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
     parts.push(
       <a key={at} href={url} target="_blank" rel="noreferrer" data-feed-web onClick={(event) => (event.stopPropagation(), chime('open'))}
-        className="cursor-pointer rounded-sm text-primary underline-offset-2 hover:underline">{clip(short, 48)}</a>
+        className="cursor-pointer rounded-sm text-primary underline-offset-2 hover:underline">{clip(readable(url), 48)}</a>
     )
     from = at + url.length
   }

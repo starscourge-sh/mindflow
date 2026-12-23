@@ -20,6 +20,7 @@ import { PdfReader, fromPdfFocus, isReadable } from '../pdf/pdf-reader'
 import { WebReader } from '../pdf/web-reader'
 import type { PaneName } from './split-pairs'
 import { caretTakesEscape } from '@/lib/menu-keys'
+import { siteAt } from '../../../../main/site-hosts'
 
 /** One stop in the panel's own trail: what it shows, its place in it (a PDF's page), and a reload's count. */
 type Stop = { type: string; id: string; at?: string; n?: number }
@@ -345,7 +346,7 @@ export function OverPage({ nameOf, openMain }: {
   if (!trail || !stop) return null
   const name = nameOf(...askOf(stop))
   const web = stop.type === 'web'
-  const site = web ? stop.id.replace(/^https?:\/\/(www\.)?/i, '').split(/[/?#]/)[0] : null
+  const site = web ? siteAt(stop.id) : null
   const Icon = name.icon
   return (
     <>

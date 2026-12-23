@@ -3,7 +3,7 @@
 // captured". What a note keeps is the exact page, at the words or the second it was written over, never the site alone.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-const { exactAddress, readable, siteOf, addressInWords, nameInWords } = await import('../src/main/page-address.ts')
+const { exactAddress, readable, addressInWords, nameInWords } = await import('../src/main/page-address.ts')
 
 test('a quote picked on a reddit thread keeps the thread, opened at the words, and still knows its site', () => {
   const thread = 'https://www.reddit.com/r/AskHistorians/comments/abc123/why_did_rome_fall/'
@@ -11,7 +11,7 @@ test('a quote picked on a reddit thread keeps the thread, opened at the words, a
   assert.ok(kept.startsWith(thread), `kept ${kept}, not the thread`)
   assert.match(kept, /#:~:text=Rome%20did%20not%20fall%20in%20a%20day$/)
   assert.equal(readable(kept), 'reddit.com/r/AskHistorians/comments/abc123/why_did_rome_fall')
-  assert.equal(siteOf(kept), 'reddit.com')
+  assert.equal(readable('https://www.x.com/visakanv/status/1'), 'twitter.com/visakanv/status/1')
 })
 
 test('a video kept while it plays opens a few seconds before the moment, and a time it already has is left alone', () => {

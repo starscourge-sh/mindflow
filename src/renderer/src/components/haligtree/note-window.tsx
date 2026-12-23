@@ -49,6 +49,7 @@ import { ChevronLeft } from 'lucide-react'
 import { PdfReader, fromPdfFocus, pdfName } from '../pdf/pdf-reader'
 import { WebReader } from '../pdf/web-reader'
 import { EASE } from '@/lib/motion'
+import { readable } from '../../../../main/page-address'
 
 type Capture = NonNullable<Awaited<ReturnType<typeof window.api.captures.get>>>
 
@@ -162,7 +163,7 @@ export function NoteWindow({ link }: { link: string }): React.JSX.Element {
                     </button>
                   </Tip>
                   <span className="min-w-0 truncate text-control text-muted-foreground">
-                    {reading.type === 'pdf' ? pdfName(fromPdfFocus(reading.id).src, fromPdfFocus(reading.id).name) : reading.id.replace(/^https?:\/\/(www\.)?/, '')}
+                    {reading.type === 'pdf' ? pdfName(fromPdfFocus(reading.id).src, fromPdfFocus(reading.id).name) : readable(reading.id)}
                   </span>
                 </div>
                 <div className="relative flex min-h-0 flex-1 flex-col">
