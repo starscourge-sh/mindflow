@@ -29,13 +29,13 @@ export const layOf = ({ own, occlusion }: { own?: string | null; occlusion?: Occ
   occlusion ? (shapeOf(occlusion.src) >= 1.15 ? 'cover' : 'tall') : own ? (lies(own) ? 'wide' : 'tall') : undefined
 
 export type Panel = { /** The card's own picture. */ own?: string | null; occlusion?: Occlusion | null; card?: string; shown?: boolean; /** What is engraved when it has none; null while not known. */ print: Print | null }
-export function CardPanel({ own, occlusion, card, shown = false, print, lay, stock, paper, tiny = false, all, onLost, className, children, ...data }: Panel & { lay?: Lay; stock: BlockColor; paper?: boolean; /** On a small card. */ tiny?: boolean; /** Every cover off. */ all?: boolean; onLost?: () => void; className?: string; children?: React.ReactNode } & { [data: `data-${string}`]: string | number | boolean | undefined }): React.JSX.Element {
+export function CardPanel({ own, occlusion, card, shown = false, print, lay, stock, paper, tiny = false, all, picking = false, onLost, className, children, ...data }: Panel & { lay?: Lay; stock: BlockColor; paper?: boolean; /** On a small card. */ tiny?: boolean; /** Every cover off. */ all?: boolean; /** One of many to pick from: its picture as it is until it is cut. */ picking?: boolean; onLost?: () => void; className?: string; children?: React.ReactNode } & { [data: `data-${string}`]: string | number | boolean | undefined }): React.JSX.Element {
   const as: EngravedShape = lay === 'wide' || lay === 'cover' ? 'band' : tiny ? 'small' : 'full'
   return (
     <div data-lit={tiny ? undefined : ''} data-covers={occlusion ? '' : undefined} className={cn('mf-side-panel', className)} {...data}>
       {occlusion ? <CoveredPicture occlusion={occlusion} card={card} shown={shown} all={all} cut={tiny} moving={!tiny} />
         : own ? <Decoded src={tiny ? small(own, 640) : small(own, 1280)} onError={onLost} />
-          : print && <Engraved of={print} as={as} stock={stock} paper={paper} />}
+          : print && <Engraved of={print} as={as} stock={stock} paper={paper} meanwhile={picking && 'src' in print ? small(print.src, 256) : undefined} />}
       {children}
     </div>
   )

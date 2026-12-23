@@ -48,11 +48,12 @@ function asItNears(el: Element, then: () => void): () => void {
 }
 
 /** An engraved picture, in the ink of the card it is on. `stock`: that card's; `paper`: on its paper side. */
-export function Engraved({ of, as, stock, paper = false, className = '' }: { of: Print; as: EngravedShape; stock?: BlockColor; paper?: boolean; className?: string }): React.JSX.Element {
+export function Engraved({ of, as, stock, paper = false, meanwhile, className = '' }: { of: Print; as: EngravedShape; stock?: BlockColor; paper?: boolean; /** Shown until it is cut: the picture as it is, where it is there to be picked. */ meanwhile?: string; className?: string }): React.JSX.Element {
   const { pale } = useStock(stock)
   const src = engravedSrc(of, as, pale && !paper)
   const at = useRef<HTMLSpanElement>(null)
   const [near, setNear] = useState(as !== 'mini' || seen.has(src))
+  const [cut, setCut] = useState(false)
   useEffect(() => (near || !at.current ? undefined : asItNears(at.current, () => setNear(true))), [near])
   useEffect(() => {
     const el = at.current
@@ -61,12 +62,17 @@ export function Engraved({ of, as, stock, paper = false, className = '' }: { of:
     el.style.opacity = '0'
     void engraveAhead(src).then(() => {
       if (gone) return
+      setCut(true)
       el.style.opacity = ''
       if (!still()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: EASING })
     })
     return () => { gone = true; el.style.opacity = '' }
   }, [src, near])
-  return <span ref={at} aria-hidden data-engraved={'src' in of ? 'picture' : 'pattern'} className={`mf-engraved ${className}`} style={near ? { maskImage: `url("${src}")` } : { visibility: 'hidden' }} />
+  const [waited] = useState(() => !!meanwhile && !seen.has(src))
+  return <>
+    <span ref={at} aria-hidden data-engraved={'src' in of ? 'picture' : 'pattern'} className={`mf-engraved ${className}`} style={near ? { maskImage: `url("${src}")` } : { visibility: 'hidden' }} />
+    {waited && <img src={meanwhile} alt="" draggable={false} decoding="async" className="transition-opacity duration-200 ease-(--mf-ease)" style={{ opacity: cut ? 0 : 1 }} />}
+  </>
 }
 
 /** A small stamp of a deck's series: its engraving (or a card's own picture in colour) and, of a sheet, its number. */

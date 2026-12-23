@@ -352,7 +352,7 @@ try {
     const bare = await h.evaluate(() => window.api.haligtree('cards:picture:sources').then((all) => all[0]?.src))
     await v('cards:picture', { src: bare, covers: [{ kind: 'box', group: 1, x: 0.3, y: 0.3, w: 0.2, h: 0.2, text: 'the zz mast' }, { kind: 'box', group: 2, x: 0.6, y: 0.5, w: 0.2, h: 0.2, text: 'the zz sail' }], hide: 'all', question: 'Which zz part is hidden?' })
     await v('cards:list', [{ term: 'Which zz answer is long?', meaning: `It starts here. ${'The river keeps its own time, and the boats on it keep the river’s. '.repeat(24)}It ends here.` }])
-    const search = h.locator('[data-card-browser] input[placeholder^="Search"]').first()
+    const search = h.locator('[data-list-search] input[placeholder^="Search"]:visible').first()
     const only = async (words, n) => { await search.fill(words); return waitFor(() => h.evaluate((n) => document.querySelectorAll('[data-card-grid] [data-pick]').length === n, n)) }
     const twoFound = await only('Which zz part', 2)
     const hiding = () => h.evaluate(() => {

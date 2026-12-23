@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { Variants } from 'motion/react'
 import type { Item } from '@/lib/haligtree'
 import type { Occlusion } from '../../../../main/occlusion'
@@ -13,7 +14,7 @@ import { chime } from '@/lib/sound'
 import type { BlockColor } from '@/extensions/block-color'
 import { textOf } from '../rot-cards'
 import { cardStock } from './card-shelves'
-import { CardNumber, CardPanel, CardSide, DeckMark, layOf } from './card-face'
+import { CardNumber, CardPanel, CardSide, DeckMark, layOf, longOf } from './card-face'
 import { coveredSrc } from './covered-picture'
 import { deckTitle } from './decks'
 import { engraveAhead, engravedSrc, type Print } from './print'
@@ -75,20 +76,31 @@ export function useGives(key: string): [number, (more: boolean) => void] {
   return [by, (more) => { if (more && by < 3) setGives({ key, by: by + 1 }) }]
 }
 
-/** The words of an answer, scrolling in the card when they are longer than it, its foot fading while more waits. */
-export function AnswerWords({ long, children }: { long: string | undefined; children: React.ReactNode }): React.JSX.Element {
+type Long = ReturnType<typeof longOf>
+/** An answer's sizes, the largest first; past the last it scrolls. */
+const SIZES: (Long | 'full')[] = ['big', undefined, 'mid', 'full', 'long']
+/**
+ * The words of an answer: in the size its length asks for, or the first smaller one the card has room for (a paragraph
+ * tries the size above its own first, so it fills its card). Longer than that they scroll in the card, its foot fading
+ * while more waits.
+ */
+export function AnswerWords({ long: asked, children }: { long: Long; children: React.ReactNode }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
+  const [less, setLess] = useState(0)
+  const long = asked === 'very' ? asked : SIZES[Math.min(SIZES.length - 1, SIZES.indexOf(asked === 'long' ? 'full' : asked) + less)]
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
     const read = (): void => void el.toggleAttribute('data-more', el.scrollTop + el.clientHeight < el.scrollHeight - 4)
+    // Before it is seen: the words never show in one size and then in another.
+    const fit = (): void => (long !== 'long' && long !== 'very' && el.clientHeight < el.scrollHeight - 4 ? flushSync(() => setLess((n) => n + 1)) : read())
     read()
-    const watch = new ResizeObserver(read)
+    const watch = new ResizeObserver(fit)
     watch.observe(el)
     if (el.firstElementChild) watch.observe(el.firstElementChild)
     el.addEventListener('scroll', read, { passive: true })
     return () => (watch.disconnect(), el.removeEventListener('scroll', read))
-  }, [])
+  }, [long])
   const wordy = long === 'long' || long === 'very'
   return <div ref={box} className={`mf-answer ${wordy ? 'mf-clear flex-1' : ''}`} data-long={long} tabIndex={wordy ? 0 : undefined}>{children}</div>
 }

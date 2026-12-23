@@ -27,7 +27,7 @@
 /* The year is long and low: its stage stands lower, lowest from above, taller only as its line is longer, so from above its
    squares always run from edge to edge; and what is brought close fades at all four of its edges. */
 .mf-year-stage { height: max(16.375rem, 18.75cqw + 3.25rem); transition: height 320ms var(--mf-ease); }
-[data-year-field='above'] .mf-year-stage { height: max(14.125rem, 13.25cqw + 3.25rem); }
+[data-year-field='above'] .mf-year-stage { height: max(8.625rem, 18.75cqw + 3.3rem); }
 @media (prefers-reduced-motion: reduce) { .mf-year-stage { transition: none; } }
 :root[data-motion='off'] .mf-year-stage { transition: none; }
 .mf-year-stage > canvas {
@@ -60,7 +60,7 @@
 @container (max-width: 30rem) {
   .mf-week-stage { height: 18.25rem; }
   .mf-week-stage.mf-year-stage { height: 15.625rem; }
-  [data-year-field='above'] .mf-week-stage.mf-year-stage { height: 8.625rem; }
+  [data-year-field='above'] .mf-week-stage.mf-year-stage { height: max(8.625rem, 18.75cqw + 3.3rem); }
   .mf-week-card { width: 12rem; }
   .mf-week-facts { grid-template-columns: minmax(0, 1fr); }
 }

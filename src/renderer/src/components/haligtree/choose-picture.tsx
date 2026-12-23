@@ -101,7 +101,7 @@ function Chooser({ asked, onClose }: { asked: Put; onClose: () => void }): React
   const first = [...shown.filter((src) => src === now), ...shown.filter((src) => src !== now)].slice(0, most)
   const one = (key: string, to: string | null, label: string, print: Print | null, picture?: string | null): React.JSX.Element => (
     <button key={key} type="button" data-pick-picture={key} aria-pressed={to === now} aria-label={label} onClick={() => choose(to)} className="mf-choice">
-      <span className="mf-cut" data-stock={stock}><CardPanel own={picture} print={print} stock={stock} tiny /></span>
+      <span className="mf-cut" data-stock={stock}><CardPanel own={picture} print={print} stock={stock} tiny picking /></span>
     </button>
   )
   return (

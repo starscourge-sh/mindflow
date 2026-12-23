@@ -278,7 +278,8 @@ its place in the sitting at the foot (“3/21”), one framed picture on the rig
   its deck's, engraved; a pattern drawn from the deck's name. “Choose picture…” in a card's and a deck's menu overrules it.
 - **Where**: about 1.7 times as wide as tall, or wider, across the top (49%); else on the right (39%). Never stretched.
 - **Words by how many there are**: 7.4% of the card's width for a few, down to 2.4% for a paragraph. Then the picture gives
-  way twice (30%, 20%) and goes; then the words scroll, faded at the foot, and a small card says “Read it all”.
+  way twice (30%, 20%) and goes; then the words scroll, faded at the foot, and a small card says “Read it all”. An answer
+  is the largest of 7.4, 4.2, 3.4, 2.6 and 1.93% its length asks for and its card has room for, settled before it is seen.
 - **In a grid**: 18rem at least, 1.25rem apart each way, words 0.875rem to 1.2rem. It costs one box, one shared fleck sheet,
   one picture and a plain shadow: no canvas, no filter, no grain; its back is drawn only once it is turned.
 - **Under it**, up to three more cards of the sitting show as a pile. The four answers are plain boxes with a coloured word

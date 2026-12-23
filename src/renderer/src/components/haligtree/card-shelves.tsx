@@ -1,5 +1,4 @@
 import { Tip } from './ui'
-import { deckTitle } from './decks'
 import { FitWords } from './fit-words'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -63,7 +62,7 @@ const KNOWN: Record<string, number> = { new: 0, learning: 0.34, learnt: 0.67, kn
  * it all”. Nothing on it is drawn for it alone: worn ink is one picture laid over every card, an engraving one file for a
  * whole deck, so a grid of thousands scrolls as plain boxes do.
  */
-export function Poster({ card, over, onTurn, picked, onPick, question, answer, note, size = 'md' }: {
+export function Poster({ card, over, onTurn, picked, onPick, question, answer, note, deck, size = 'md' }: {
   card: BrowsedCard
   over: boolean
   onTurn: (over: boolean) => void
@@ -73,6 +72,8 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
   answer: string
   /** What needs work on it ("Forgotten 2 times"), said at its foot. */
   note?: React.ReactNode
+  /** Its first deck as the page names it, a deck inside another with the one it is in. */
+  deck?: string
   size?: 'md' | 'lg'
 }): React.JSX.Element {
   const tiny = size === 'md'
@@ -80,7 +81,7 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
   const stage = STAGES.find((one) => one.id === (card.known ? 'known' : card.stage)) ?? STAGES[0]
   // A name short enough to say whole. The book and page it came from can run to a full citation, which one line would
   // cut ("Lives of the Pai…"), so that is said on the back, under the answer it vouches for.
-  const where = card.made === 'deck' ? card.source : card.tags[0] ? deckTitle(card.tags[0]) : 'No deck'
+  const where = card.made === 'deck' ? card.source : deck || 'No deck'
   const from = (card.made === 'deck' ? [card.at] : [card.source, card.at]).filter(Boolean).join(', ')
   const when = card.paused ? 'Paused' : card.dueAt ? sentence(dueShort(card)) : 'Not studied'
   const known = when === 'Not studied' ? stage.label : `${stage.word} · ${when.toLowerCase()}`

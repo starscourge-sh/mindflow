@@ -745,7 +745,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   // under the card it made that card's row of the grid taller than the rows beside it.
   const poster = (card: BrowsedCard, size: 'md' | 'lg' = 'md'): React.JSX.Element => (
     <Poster card={card} size={size} over={isOver(card.id)} onTurn={(to) => turn(card.id, to)} picked={several.picked(pick(card))}
-      onPick={(event) => several.click(event, pick(card))} question={question(card)} answer={answerShown(card)} note={mark(card, true)} />
+      onPick={(event) => several.click(event, pick(card))} question={question(card)} answer={answerShown(card)} note={mark(card, true)} deck={card.tags[0] && titleOf(card.tags[0])} />
   )
 
   const cell = (card: BrowsedCard): React.JSX.Element => (

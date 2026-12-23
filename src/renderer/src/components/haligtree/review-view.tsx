@@ -781,13 +781,15 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
   // One gap whose answer is a word or two: typed where it stands, and there again, come together, on the answer's side.
   const gaps = asked.split('_____').length - 1
   const kept = textOf(card.body).trim()
-  const fills = gaps === 1 && !!answer && answer.length <= 40 && !answer.includes('\n') && (!kept || kept === answer.trim()) ? answer.trim() : null
+  // What is kept under it is that word, or the whole sentence with the word in its place: either way nothing more to read.
+  const bare = (words: string): string => words.replace(/\s+/g, ' ').trim()
+  const fills = gaps === 1 && !!answer && answer.length <= 40 && !answer.includes('\n') && [bare(answer), '', bare(asked.replace('_____', answer.trim()))].includes(bare(kept)) ? answer.trim() : null
   const place = round ? at + 1 : earlier + at + 1
   const of = round ? queue.length : earlier + queue.length
   // A picture that is only its answer's is on that side alone.
   const backPicture = look!.answers ?? look!.asks
-  const answerSaid = answer ?? textOf(card.body)
-  const long = longOf(answerSaid, !!backPicture)
+  // Set by the length of what is shown: a sentence with a gap keeps the whole sentence, not only the word asked for.
+  const long = longOf(kept || answer || '', !!backPicture)
   const frontLay: Lay | undefined = frontGives > 2 ? 'words' : layOf({ own: look!.asks })
   const backLay: Lay | undefined = long === 'very' ? 'words' : layOf({ own: backPicture })
   const deckLine = look!.deck && <p className="mf-of mf-clear"><DeckMark /><span className="min-w-0 text-balance [overflow-wrap:anywhere]">{look!.deck}</span></p>
