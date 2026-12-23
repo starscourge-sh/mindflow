@@ -1193,6 +1193,16 @@ function land(view: EditorView, first: Standing, nodes: Block[] | null, range: [
 let landing = 0
 /** Told on the document once a carry's landing is over (word-count.tsx and the editor's grip look again then). */
 export const LANDED = 'haligtree:carry-landed'
+/**
+ * Runs `run` now, or, with a block in the hand, once it has landed: what comes to a note by itself (an offer under its
+ * title or its words) waits until then. Its room moved the page under the held block, which was let go three lines from
+ * where it was aimed (editor-stress, 23 Dec: a name offered above gave way to a tag offered below).
+ */
+export const onceLanded = (run: () => void): void => {
+  const { blockCarry, blockLanding } = document.documentElement.dataset
+  if (blockCarry === undefined && blockLanding === undefined) run()
+  else document.addEventListener(LANDED, run, { once: true })
+}
 function settled(moves: Animation[] = []): void {
   const mine = ++landing
   document.documentElement.dataset.blockLanding = ''

@@ -6,6 +6,7 @@ import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { tagHue } from '@/extensions/tokens'
 
 import { chime } from '@/lib/sound'
+import { onceLanded } from '@/lib/block-carry'
 import { useThumb } from '@/lib/notes'
 import { openApart } from '@/lib/apart'
 import { canSplit } from '@/lib/split'
@@ -76,7 +77,7 @@ export function Mentions({ id, onOpen, compact = false, editor }: {
     // too, once the typing has paused a little longer.
     const stop = window.api.captures.onChange((what) => {
       clearTimeout(timer)
-      timer = setTimeout(load, what?.every((one) => one.id === id) ? 2500 : 1500)
+      timer = setTimeout(() => onceLanded(load), what?.every((one) => one.id === id) ? 2500 : 1500)
     })
     return () => {
       clearTimeout(timer)
