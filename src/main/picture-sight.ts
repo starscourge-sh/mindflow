@@ -1,13 +1,12 @@
-import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ipcMain, powerMonitor } from 'electron'
-import helper from '../../resources/labels?asset&asarUnpack'
 import { database } from './captures'
 import { assetsDir } from './pictures'
 import { PICTURE } from './picture-lines'
 import { nearCopies } from './near-copies'
+import { vision } from './vision'
 
 /**
  * What each kept picture shows and what it looks like, read by the Mac's own Vision (native/labels.swift --sight, in
@@ -50,23 +49,16 @@ const sights = (): Map<string, Sight> => {
 }
 
 /** One picture looked at now; null when it could not be (asked again in a later quiet minute). */
-function look(name: string): Promise<Sight | null> {
+async function look(name: string): Promise<Sight | null> {
   const path = join(assetsDir(), name)
-  if (!existsSync(path)) return Promise.resolve(null)
-  return new Promise((done) =>
-    execFile(helper, ['--sight', path], { timeout: 60_000, maxBuffer: 8 * 1024 * 1024 }, (error, out) => {
-      try {
-        const said = (JSON.parse(String(out).trim().split('\n').pop() ?? '') as { sight?: { labels: { name: string }[]; print: number[] } }).sight
-        if (error || !said) return done(null)
-        const sight = { labels: said.labels.map((one) => one.name), print: Float32Array.from(said.print) }
-        db().prepare('insert or replace into picture_sight (name, labels, print, read_at) values (?, ?, ?, ?)').run(name, JSON.stringify(sight.labels), Buffer.from(sight.print.buffer), new Date().toISOString())
-        sights().set(name, sight)
-        nearKept = null
-        done(sight)
-      } catch {
-        done(null)
-      }
-    }))
+  if (!existsSync(path)) return null
+  const said = (await vision<{ sight?: { labels: { name: string }[]; print: number[] } }>('sight', path))?.sight
+  if (!said) return null
+  const sight = { labels: said.labels.map((one) => one.name), print: Float32Array.from(said.print) }
+  db().prepare('insert or replace into picture_sight (name, labels, print, read_at) values (?, ?, ?, ?)').run(name, JSON.stringify(sight.labels), Buffer.from(sight.print.buffer), new Date().toISOString())
+  sights().set(name, sight)
+  nearKept = null
+  return sight
 }
 
 /** The pictures in the store not looked at yet. */

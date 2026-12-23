@@ -223,6 +223,13 @@ try {
     const inBand = document.elementsFromPoint(r.left + r.width / 2, foot - gap / 2).find((one) => place.contains(one) && one !== place)
     return inBand && !inBand.contains(lowest) ? 0 : gap
   })
+  // A page as its list: where one of its notes was left open over it (the owner's window has no room for both), its ✕
+  // first, as a person would.
+  const toList = async (id) => {
+    await go(id); await h.waitForTimeout(300)
+    const shut = h.locator('[data-page] [data-close-beside]:visible').last()
+    if (await shut.count()) { await shut.click(); await h.waitForTimeout(600) }
+  }
   const NEW_PAGES = [['home', 'Home'], ['articles', 'Writing'], ['nuggets', 'Gems'], ['inbox', 'Inbox'], ['questions', 'Questions'],
     ['today', 'Tasks › Today'], ['upcoming', 'Tasks › Upcoming'], ['alltasks', 'Tasks › All'], ['projects', 'Projects'], ['sources', 'Sources'],
     ['day', 'Journal'], ['weekpage', 'Journal › Week'], ['monthpage', 'Journal › Month'], ['feed', 'Feed'], ['tags', 'Tags'],
@@ -282,7 +289,7 @@ try {
         await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
         await h.keyboard.type('Zephyrgoalname'); await h.waitForTimeout(900)
         await h.locator(`div[aria-label="Search"] button[data-drag-open="goal:${goalId}"]`).first().click(); await h.waitForTimeout(1200)
-      } else await go(id)
+      } else await toList(id)
       await h.waitForTimeout(300)
       const gap = await cutAbove()
       if (gap) cut.push(`${name}: ${gap}px`)
@@ -337,7 +344,7 @@ try {
   // beside Goals: "does not have an x for close like" a task).
   const unclosed = []
   for (const [name, id, row] of [['Writing', 'articles', 'button[data-row][data-type]'], ['Gems', 'nuggets', 'button[data-row][data-type]'], ['Questions', 'questions', 'button[data-row][data-type]'], ['Goals', 'goals', 'button[data-row]'], ['Tasks', 'alltasks', '[data-task-row][data-id] [data-title]']]) {
-    await go(id); await h.waitForTimeout(600)
+    await toList(id); await h.waitForTimeout(600)
     await h.locator(`[data-pane] ${row}`).first().click(); await h.waitForTimeout(1200)
     const head = h.locator('[data-pane] [data-note-head]:visible')
     const last = head.locator('button:visible').last()

@@ -9,6 +9,7 @@ import { follow } from '@/lib/capture-links'
 import { canSplit } from '@/lib/split'
 import { lightWords, type Words } from '@/extensions/offer-slot'
 import { joinNotes, sideOf } from '@/lib/join-notes'
+import { onceLanded } from '@/lib/block-carry'
 import { sources } from '@/lib/sources'
 import { chime } from '@/lib/sound'
 import { StopLink, toast } from './ui'
@@ -314,6 +315,7 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
     const asker = `${id} ${++views}`
     const ask = async (): Promise<void> => {
       const turn = ++asked.current
+      const show = (one: Offer | null): void => onceLanded(() => void (live && turn === asked.current && setOffer(one)))
       const item = key ? null : await haligtree.item(id).catch(() => null)
       // A note (a gem too) is named by its own id, as every offer names it; a card or goal by its tier.
       const own = key ?? (item && !isNote(item) ? `${item.tier}:${id}` : id)
@@ -326,7 +328,7 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       // "Cannot read properties of null (reading 'nodes')" (13 Dec, search-kinds).
       if (!live || editor.isDestroyed) return
       const text = editor.getText({ blockSeparator: '\n' })
-      if (text.trim().length < 12) return setOffer(null)
+      if (text.trim().length < 12) return show(null)
       const found = on ? await call<Offers | null>('offers:note', own, text, linksIn(editor), asker).catch(() => null) : NONE
       if (!live || turn !== asked.current || !found) return
       const gone = dismissed()
@@ -379,8 +381,8 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
         named.current ??= await (mine.name ??= nameFor(text))
         if (named.current && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current })
       }
-      setOffer(all.find(fresh) ?? null)
       ownKey.current = own
+      show(all.find(fresh) ?? null)
     }
     // Read once the words have rested: a while after the last key, never as they are typed.
     const later = (): void => {

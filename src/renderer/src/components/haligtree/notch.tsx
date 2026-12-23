@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { animate, AnimatePresence, motion } from 'motion/react'
 import { Plus } from 'lucide-react'
+import { faceOf } from '@/lib/face-of'
 import { still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { wornStyle } from '@/lib/theme'
@@ -227,9 +228,7 @@ function Ring({ edge, top, name, said, label, ring, open = false, onClick, onCon
     const pen = document.createElement('canvas').getContext('2d')
     const set = (): void => {
       if (!pen || !words.current) return
-      // Put together from its parts: the shorthand is empty where the face sets more than it can say, and the pen would keep its own small letters.
-      const face = getComputedStyle(words.current)
-      pen.font = `${face.fontWeight} ${face.fontSize} ${face.fontFamily}`
+      pen.font = faceOf(words.current)
       setLines(nameLines(name, (text) => pen.measureText(text).width <= NAME_MAX))
     }
     set()

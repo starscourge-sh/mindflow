@@ -10,7 +10,7 @@ import { changed } from './captures'
 import { isPack, packFolder } from './sandbox'
 import { begin, end } from './jobs'
 import { PICTURE_END } from './media-words'
-import helper from '../../resources/labels?asset&asarUnpack'
+import { vision } from './vision'
 
 /**
  * Scenery: pictures from folders you choose, shown at the quiet moments (an
@@ -222,18 +222,10 @@ async function decode(path: string): Promise<Electron.NativeImage> {
 const madeFrom = (one: Entry, folder: string): boolean => !!one.from && (one.from === folder || (folder === packFolder() && isPack(one.from)))
 
 /** How a copy is framed, asked of Vision once (native/labels.swift `--frame`); none off a Mac or when it cannot say. */
-export const frameOf = (file: string): Promise<Framing | undefined> =>
-  new Promise((done) => {
-    if (process.platform !== 'darwin') return done(undefined)
-    execFile(helper, ['--frame', file], { timeout: 30_000 }, (error, out) => {
-      try {
-        const said = (JSON.parse(String(out).trim().split('\n')[0]) as { frame?: Framing & { width: number } }).frame
-        done(error || !said ? undefined : { faces: said.faces, subject: said.subject, colours: said.colours })
-      } catch {
-        done(undefined)
-      }
-    })
-  })
+export const frameOf = async (file: string): Promise<Framing | undefined> => {
+  const said = process.platform === 'darwin' ? (await vision<{ frame?: Framing & { width: number } }>('frame', file))?.frame : null
+  return said ? { faces: said.faces, subject: said.subject, colours: said.colours } : undefined
+}
 
 /** The copy for one picture, made if it is new or has changed since. */
 async function prepare(path: string, folder: string): Promise<Entry | null> {

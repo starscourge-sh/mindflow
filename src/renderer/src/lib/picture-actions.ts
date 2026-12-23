@@ -1,7 +1,7 @@
 import { toast } from '@/components/haligtree/ui'
-import { host, said } from '@/lib/host'
+import { said } from '@/lib/host'
 import { capsNow, meets } from '@/lib/needs'
-import { copyImageText, readable } from '@/lib/image-text'
+import { copyImageText, readable, readWords, waited } from '@/lib/image-text'
 import { canSplit } from '@/lib/split'
 import { translatable, translateWords, warm } from '@/lib/translate'
 import { readToMe } from '@/lib/read-aloud'
@@ -14,11 +14,6 @@ import { readToMe } from '@/lib/read-aloud'
  */
 export type PictureLine = { label: string; hint?: string; data: string; run: () => void }
 
-const read = async (src: string): Promise<string | null> => {
-  const look = host().imageText ?? window.api?.imageText
-  return look ? look(src).catch(() => null) : null
-}
-
 // A picture's words, read when it is pointed at, so its menu built a moment later knows whether Translate can help.
 const wordsSeen = new Map<string, string>()
 if (typeof document !== 'undefined' && typeof window !== 'undefined' && window.api) {
@@ -26,13 +21,13 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined' && window.a
     const img = event.target instanceof HTMLImageElement ? event.target : null
     if (!img || !readable(img.src) || wordsSeen.has(img.src) || !meets(capsNow(), 'macos26')) return
     wordsSeen.set(img.src, '')
-    void read(img.src).then((text) => text && (wordsSeen.set(img.src, text), warm(text)))
+    void readWords(img.src).then((text) => text && (wordsSeen.set(img.src, text), warm(text)))
   })
 }
 
 /** The words, or why there are none, said once. */
 async function wordsOf(src: string): Promise<string | null> {
-  const text = await read(src)
+  const text = await waited(readWords(src))
   if (text === null) return said('Could not read the picture', false), null
   if (!text.trim()) return toast('No words in this picture', undefined, 'info'), null
   return text
@@ -41,7 +36,7 @@ async function wordsOf(src: string): Promise<string | null> {
 /** A note of its own: the picture, then its words, typed out, to edit and keep. */
 async function makeNote(src: string): Promise<void> {
   // On macOS 26 a photo of a page comes back whole: its title a heading, its lists and tables as lists and tables.
-  const page = meets(capsNow(), 'macos26') ? await window.api?.imagePage?.(src).catch(() => null) : null
+  const page = meets(capsNow(), 'macos26') ? await waited(window.api.imagePage(src).catch(() => null)) : null
   if (page?.length) {
     const words = (text: string): unknown[] => (text ? [{ type: 'text', text }] : [])
     const para = (text: string): unknown => ({ type: 'paragraph', content: words(text) })
@@ -58,7 +53,7 @@ async function makeNote(src: string): Promise<void> {
     return said(`Made a note of the page${extras ? `, with ${extras}` : ''}`, true, { type: 'capture', id, title: first ?? 'Picture' }, { cue: 'noted' })
   }
   // A picture with no words still makes a note: the picture alone.
-  const text = (await read(src)) ?? ''
+  const text = (await waited(readWords(src))) ?? ''
   const lines = text.trim() ? text.split('\n') : []
   const id = await window.api.captures.create({
     kind: 'note',
