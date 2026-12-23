@@ -554,7 +554,9 @@ try {
   const named = await h.evaluate(() => ({ title: document.querySelector('[data-close-day] h2')?.textContent.trim(), hour: new Date().getHours() }))
   check('Close the day calls it the evening only from five until four in the morning', / evening$/.test(named.title ?? '') === (named.hour >= 17 || named.hour < 4), JSON.stringify(named))
   await h.keyboard.press('Escape'); await h.waitForTimeout(700)
-  check('a routine ticked is one more done today, and Close the day says the same number', Number(withDaily) === Number(doneOnAll) + 1 && evening.opening === spelled(Number(withDaily)).toLowerCase() && (evening.names || !!evening.more), JSON.stringify({ doneOnAll, withDaily, evening, daily: daily?.title }))
+  // Between midnight and four Close the day closes the evening before, whose count is another day's: there only its name is asked for (23 Dec, the walk run at 02:50).
+  const sameDay = named.hour >= 4
+  check('a routine ticked is one more done today, and Close the day says the same number', Number(withDaily) === Number(doneOnAll) + 1 && (!sameDay || evening.opening === spelled(Number(withDaily)).toLowerCase()) && (evening.names || !!evening.more), JSON.stringify({ doneOnAll, withDaily, evening, daily: daily?.title, sameDay }))
   await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
   await h.mouse.move(700, 500); for (let n = 0; n < 12; n++) await h.mouse.wheel(0, 800); await h.waitForTimeout(600)
   await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(600)
