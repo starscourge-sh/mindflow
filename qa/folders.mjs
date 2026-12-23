@@ -305,7 +305,9 @@ try {
   check('Edited has no folder head over it ("Writing", "New folder")', (await h.locator('[data-page="articles"] [data-folders-title], [data-page="articles"] [data-folders-new-page]').count()) === 0)
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Notes/ }).first().click().catch(() => {}); await wait(600)
   const filedNow = await c.v('folders:of', 'captures')
-  const page = (await c.writing()).find((one) => !filedNow[one.id])?.id
+  // One not in Favorites yet: a later step puts it there.
+  const kept = new Set((await c.v('pins')).map((one) => one.id))
+  const page = (await c.writing()).find((one) => !filedNow[one.id] && !kept.has(one.id))?.id
   const row = await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)
   await menu(row, /^Move to…/)
   check('"Move to…" opens the picker', await h.locator('[data-folder-picker]').isVisible())

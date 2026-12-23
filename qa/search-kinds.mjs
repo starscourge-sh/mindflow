@@ -345,6 +345,8 @@ try {
   const unclosed = []
   for (const [name, id, row] of [['Writing', 'articles', 'button[data-row][data-type]'], ['Gems', 'nuggets', 'button[data-row][data-type]'], ['Questions', 'questions', 'button[data-row][data-type]'], ['Goals', 'goals', 'button[data-row]'], ['Tasks', 'alltasks', '[data-task-row][data-id] [data-title]']]) {
     await toList(id); await h.waitForTimeout(600)
+    // The owner's copy may have none of a kind: its page then shows the faded example, which nothing opens.
+    if (await h.locator('[data-pane] [data-example]').count()) { console.log(`(none of their own on ${name}, skipped)`); continue }
     await h.locator(`[data-pane] ${row}`).first().click(); await h.waitForTimeout(1200)
     const head = h.locator('[data-pane] [data-note-head]:visible')
     const last = head.locator('button:visible').last()

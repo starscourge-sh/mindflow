@@ -386,6 +386,64 @@ Items:
 - **Three charts, where to use them** (the owner, 22 Dec: "this is pretty cool, suggest places to use it", activity rings; "this too", a donut chart and a radar chart; pictures, film and notes in ~/Documents/haligtree/Studio/research/charts-22dec). Places suggested the same day, nothing built. **waiting for the owner's pick** **22 Dec, the owner: "show me mockups first"**: mock-ups of the tick ring on the focus timer and the donut made (claude.ai/artifact/W1xrQmRQL1g2iNHi3WjF7X; copies in charts-22dec/mock). The donut's place is the Journal's Year page (“Where captures go”), not Stats. Build nothing before their yes. **Redone 22 Dec** after "look and act nothing like the referece" and "new options, dig deeper": see 22 Dec, 10:59, points 2 and 3.
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.239, once the round now running is in the app. **queued**
 
+## 23 Dec: the new welcome (the owner's words; mock-up at claude.ai/artifact/H9Dgkx4W3dXnjQApoMfkVS)
+
+The ask: thesis first, then the main examples, then making it yours; everything at a glance; one-line fields, never
+boxes; Arc's opening, Rex's onboarding and Raycast's bento as references; "maybe make sure that the user knows what a
+common place book is"; "i want high fidelitiiy examples, reference the haligtree website"; "the key compination must be
+3d and also high fidelity". The mock-up has 8 pages where there were 19 (4 kept as they are, 11 joined into 3 new
+pages, the book as set moved to the end). Nothing is built in the app until the owner says go.
+
+1. "please reference template 3 of the haligtree website, isee you referenced some of the uglier versions". **Done in
+   the mock-up**: pages 1, 4, 5 and 8 drawn from look 3 (its type, its gold button, its drawn parts and pictures).
+2. "tacky looking button" (“Open my book”). **Done in the mock-up**: every page's main button is look 3's gold button.
+3. "for all pages we have this in the backgorund (themed)" (React Bits' Grainient). **Done in the mock-up** for the new
+   pages, a shader of our own in the theme's colours; on page 5 it follows the picked theme and colour. React Bits is
+   MIT with the Commons Clause, which allows it inside a sold app. In the app it goes behind every welcome page.
+4. "Should I cut the theme dial from the welcome, with its 14 themes becoming the tiles on page 5?" "yes". **Decided**:
+   the dial goes; page 5 offers five of its themes (item 12).
+5. "should we have one for the person who feels overwelmed by having ot maintian things that are connect , but in
+   multiple apps , inclujding tasks" (a sixth kind of person on page 4's “You are”). "yes" to “Too many apps”, with
+   "Notes in one app, tasks in another, cards in a third, and you are the glue holding them together." **Done in the
+   mock-up**, as the sixth face.
+6. "why lockdown the app while this happens? why not lock down the files or something?" (Tidy names holding the whole
+   window). **working** on branch tidy-names-free: naming runs on the page's own line with Stop, a note renamed by hand
+   meanwhile keeps its name, and finding unused files in Settings no longer holds the window either.
+7. "liked your previous styling" (page 4's “Before, you used” chips). **Done in the mock-up**: the filled chips are back.
+8. "i liked the previous layout, its its the graphics of the contents that felt tacky, i like the at a glance
+   everytihhing" (page 1). **Done, then replaced by item 14**: everything still at a glance, now round the thesis in
+   the middle; every part a picture of look 3 or drawn as look 3 draws it.
+9. "try again, the website has better customization options and ui especilly when it comes ot sidebar . website sitll
+   looks better" (page 5). **Done in the mock-up**: the site's own theme card and its window with the sidebar's six
+   switches (look, side, style, dark frame, grain, icons), all changing the window in place; covers, torn edges and bars
+   beside them.
+10. "duplication" (page 1 showed the same card twice). **Done in the mock-up**: each thing is shown once.
+11. "that you remember what you wrote about". **Done in the mock-up**: the line reads "It cares that you remember what you
+    wrote about".
+12. "only offer 'paper, gruvebox, everforest , midnight, catpuccin'" (page 5's theme card). **Done in the mock-up**: five
+    rows, each a bigger picture with its name and a few words ("Warm paper, brown ink"), under "One book. Five looks."
+13. "your examples here are low effort" (page 5's covers and bars). **Done in the mock-up**: three note cards as the
+    Writing grid draws them (the app's cover pictures, its tints, its torn edge), and a goal, "Read twelve books this
+    year", whose bar fills in each of the app's four styles (line, bar, saber, dino) with the app's own drawing and timing.
+14. "main thing centered, e.g like your very first version, also like template 3, i want the examples animated" (page 1).
+    **Done in the mock-up**: the thesis in the middle under Turner's painting, as look 3's hero sits, with eight examples
+    round it; each plays in turn on one 24-second loop (keys pressed, the box typing, the pen line drawn, the gem
+    marked, the links coming in, the card answered, the post liked, the letter typed), and all rest finished with motion
+    off.
+15. "critique and fix" (page 1). **Done in the mock-up**: the painting behind the words is now the website's own (The
+    Triumph of Venice), faded to paper where the words stand and whole at the sides, its name moved to the footer; the
+    titles of the bottom row stand on one line (a one-line description had pushed one 17 px lower); the study card is cut
+    paper with square corners and no outlined tinted box; Mary Shelley's 7 px words are now real type; the letter lost
+    its blank line.
+16. "dont like the placement of the buttons too". **Done in the mock-up**, on every new page (1, 4, 5 and 8): the main
+    button stands in the middle under the main thing, Back 14 px beside it, the page marks under it, “Skip the welcome”
+    at the right. Page 8's “Open my book” moved there too. Pages 2, 3, 6 and 7 are pictures of today's app, so their
+    buttons change only when the welcome is built.
+17. "they just came from the website...? why are you struggling at this" (page 1 had become the website's hero: its
+    headline, its painting, its lines about accounts and AI). **Done in the mock-up**: page 1 is a welcome now, in the
+    app's voice: its icon, "Welcome to Haligtree.", what a commonplace book is and what this one does with yours, and the
+    three things it does; nothing that sells it again. The eight playing examples round it stay.
+
 ## 22 Dec, 10:59: thirteen points from the owner, and one since
 
 Pictures 6509 to 6515 in ~/Documents/haligtree/Studio/research/asks-22dec/. Their words, then where each stands.
