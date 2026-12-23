@@ -21,7 +21,7 @@ import { ListSearch, NoteList, type Entry } from './note-list'
 import { SectionHead } from './kept-groups'
 import { Example } from './example'
 import { Display, useView } from './display'
-import { Count, Empty, NewButton, NoMatch, FoldItem, Grows, MenuRows, Page, Tip, ask, askSure, openTag, quietly, sayNow, toast, typing } from './ui'
+import { Count, Empty, NewButton, NoMatch, FoldItem, Grows, MenuRows, Page, Tip, ask, askSure, openTag, sayNow, toast, typing, undoably } from './ui'
 import { useFullMenu } from './side-menu'
 import { MenuIsland } from './menu-island'
 import { RowMenu, copyLinkItem, type RowItem } from './row-menu'
@@ -647,7 +647,7 @@ function Bio({ field, name, page }: { field: SourceField; name: string; page: So
     const typed = text.replace(/\s+/g, ' ').trim()
     if (typed === page.bio.trim()) return
     const was = { bio: page.bio, url: page.bioUrl }
-    void sources.bio(field, name, typed, '').then(() => (chime('noted'), quietly(() => void sources.bio(field, name, was.bio, was.url))))
+    void undoably(sources.bio(field, name, typed, ''), () => void sources.bio(field, name, was.bio, was.url)).then(() => chime('noted'))
   }
   if (!page.bio && !writing) return (
     <button type="button" data-bio-add onClick={() => (chime('tap'), setWriting(true))}

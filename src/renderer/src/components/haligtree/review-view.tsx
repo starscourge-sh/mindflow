@@ -17,7 +17,7 @@ import { chime, fold } from '@/lib/sound'
 import { NO_TASKS, interval, unloaded, haligtree, when, whenInLine, type Due, type Exam, type Item, type Settings, useLive, LiveHeld, useHoldWindow } from '@/lib/haligtree'
 import { exampleCard } from '@/lib/examples'
 import { Example } from './example'
-import { Empty, Kbd, Page, Rolling, SectionHead, sayNow, toast, Typed, typing, refuse, quietly } from './ui'
+import { Empty, Kbd, Page, Rolling, SectionHead, sayNow, toast, Typed, typing, refuse, undoably } from './ui'
 import { ProgressBar } from './progress-bar'
 import { working } from './beam'
 import { Input } from '@/components/ui/input'
@@ -748,11 +748,11 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     // The card in the queue too, so an Again brings back the new words.
     const before = card.prompt
     card.prompt = prompt
-    void haligtree.saveItem(card.id, { prompt }).then(() => (chime('noted'), quietly(() => {
+    void undoably(haligtree.saveItem(card.id, { prompt }), () => {
       card.prompt = before
       setRewrites((n) => n + 1)
       void haligtree.saveItem(card.id, { prompt: before })
-    })))
+    }).then(() => chime('noted'))
   }
   const holdQuestion = (field: HTMLHeadingElement | null): (() => void) => {
     const [letGo, taken] = [holdHeading(field), whenTaken(keepQuestion)(field)]

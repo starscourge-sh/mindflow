@@ -51,7 +51,7 @@ import { LitWords, PriorityRing, PriorityWord, TaskInput, keptIn, ownWords, plan
 import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow, TAGS_ON_PAGE } from './tag-picker'
-import { Empty, NoMatch, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, OpenHead, OpenWords, Stepper, quietly, AppNamed } from './ui'
+import { Empty, NoMatch, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, OpenHead, OpenWords, Stepper, quietly, AppNamed, undoably } from './ui'
 import { SideHint } from './ui'
 import { OverDraft } from './over-draft'
 import { Chip, Display, arrange, fadeSides, useView, type Facet } from './display'
@@ -678,8 +678,8 @@ export const TouchedDot = ({ task, going = false }: { task: Task; going?: boolea
  * ten and opened again never rang at three (22 Dec).
  */
 export const notDone = (task: Pick<Task, 'id' | 'completedAt'>): void =>
-  void haligtree.saveTask(task.id, { status: 'open' })
-    .then(() => (chime('back'), quietly(() => void haligtree.saveTask(task.id, { status: 'done', completedAt: task.completedAt }))))
+  void undoably(haligtree.saveTask(task.id, { status: 'open' }), () => void haligtree.saveTask(task.id, { status: 'done', completedAt: task.completedAt }))
+    .then(() => chime('back'))
 
 /**
  * "Pick a date…" from a menu: the task opens, its Scheduled date picker open
@@ -835,7 +835,7 @@ const toSomeday = (task: Task): void => {
 /** The carried count cleared as the task is given a day or made smaller; ⌘Z puts it back. */
 const freshCount = (task: Task): Promise<unknown> => {
   const was = { rollovers: task.rollovers ?? 0, reschedules: task.reschedules }
-  return haligtree.saveTask(task.id, { rollovers: 0, reschedules: 0 }).then(() => quietly(() => void haligtree.saveTask(task.id, was)))
+  return undoably(haligtree.saveTask(task.id, { rollovers: 0, reschedules: 0 }), () => void haligtree.saveTask(task.id, was))
 }
 
 /**
@@ -4045,7 +4045,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
     // The caret follows the subtask to its new place.
     if (follow) caret.current = { row: to }
     const was = kids.map((one) => one.id)
-    void order(arrayMove(was, index, to)).then(() => quietly(() => void order(was)))
+    void undoably(order(arrayMove(was, index, to)), () => void order(was))
   }
   // Into the Bin, as any task goes, said with its Undo.
   const remove = (index: number): void => (chime('away'), closeTask(kids[index].id))
@@ -4066,7 +4066,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
     if (kid.status === 'open') {
       if (touches(kid)) return touchToday(kid)
       chime('done')
-      void haligtree.doneTask(kid.id).then((was) => quietly(() => void haligtree.undoneTask(kid.id, was)))
+      void undoably(haligtree.doneTask(kid.id), (was) => void haligtree.undoneTask(kid.id, was))
       // The last one ticked: finishing the task is offered, never done for you.
       if (task.status === 'open' && kids.every((one) => one.id === kid.id || one.status === 'done'))
         toast('All done: finish the task too?', undefined, 'info', { label: 'Finish it', key: 'F', run: () => void completeTask(task) })
@@ -4113,7 +4113,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
           const [head, tail] = [draft.slice(0, cut).trim(), draft.slice(cut).trim()]
           if (!head) return chime('nope')
           chime('tap')
-          void add([head], place, keptIn(newKept.list, head)).then((made) => quietly(() => unmake(made)))
+          void undoably(add([head], place, keptIn(newKept.list, head)), unmake)
           setDraft(tail)
           // Ready once the one just made stands where the new row was, the new row under it.
           const had = new Set(kids.map((one) => one.id))
@@ -4162,7 +4162,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
           const [from, to] = [was.indexOf(id), was.indexOf(target)]
           if (from < 0 || to < 0) return
           chime('shift')
-          void order(arrayMove(was, from, to)).then(() => quietly(() => void order(was)))
+          void undoably(order(arrayMove(was, from, to)), () => void order(was))
         }}>
           {(rows) => rows.map((kid) => {
             const index = kids.indexOf(kid)

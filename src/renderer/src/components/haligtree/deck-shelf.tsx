@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { chime } from '@/lib/sound'
 import { call, haligtree, unloaded, useLive } from '@/lib/haligtree'
 import { num, plural } from '../../../../main/dates'
-import { Decoded, NewButton, FIRST_PICTURES, Grows, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, askSure, quietly, refuse, toast } from './ui'
+import { Decoded, NewButton, FIRST_PICTURES, Grows, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, askSure, refuse, toast, undoably } from './ui'
 import { cn } from '@/lib/cn'
 import { ReadsIn } from '@/lib/reads-in'
 import { EXAMPLE_TAG } from '../../../../main/name'
@@ -110,7 +110,7 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
     const at = order.indexOf(tag)
     order.splice(at, 1)
     order.splice(at + by, 0, tag)
-    void call('decks:order', order).then(() => (chime('settled'), quietly(() => void call('decks:order', was))))
+    void undoably(call('decks:order', order), () => void call('decks:order', was)).then(() => chime('settled'))
   }
   const settings = (tag: string, name: string, at: HTMLElement | null): void => void (at && (chime('open'), setSheet({ tag, name, at })))
   // A deck's cards in All cards, and only them: its sub-decks' too, as studying it takes them.
@@ -558,7 +558,7 @@ export function DeckSettings({ tag, name, at, study, onClose }: { tag: string; n
   const typed = study.typed[tag] ?? ''
   const sides = study.sides[tag] ?? null
   const set = (change: Parameters<typeof haligtree.setTag>[1], back: Parameters<typeof haligtree.setTag>[1]): void =>
-    void haligtree.setTag(tag, change).then(() => (chime('settled'), quietly(() => void haligtree.setTag(tag, back))))
+    void undoably(haligtree.setTag(tag, change), () => void haligtree.setTag(tag, back)).then(() => chime('settled'))
   const [front, setFront] = useState(sides?.[0] ?? '')
   const [back, setBack] = useState(sides?.[1] ?? '')
   // Both named, or both left empty for question and answer; kept as you leave the field.

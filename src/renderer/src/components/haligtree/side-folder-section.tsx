@@ -20,7 +20,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Unfold, Weighted } from './glide'
 import { useTreeFolds } from '@/lib/side-folds'
 import { RowMenu, copyLinkItem, openFromGrip, type RowItem } from './row-menu'
-import { Count, Tip, askSure, quietly, refuse, showRow, toast, typing } from './ui'
+import { Count, Tip, askSure, quietly, refuse, showRow, toast, typing, undoably } from './ui'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
 import { SortableList, SortableRow, type NestCheck } from './sortable'
 import { age, num, plural } from '../../../../main/dates'
@@ -327,7 +327,7 @@ export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, o
       const was = these.map((one) => [one.id, one.color ?? null] as const)
       const next = these.every((one) => one.color === color) ? null : color
       chime('tap')
-      void Promise.all(these.map((one) => folders.set(one.id, { color: next }))).then(() => quietly(() => void Promise.all(was.map(([id, color]) => folders.set(id, { color })))))
+      void undoably(Promise.all(these.map((one) => folders.set(one.id, { color: next }))), () => void Promise.all(was.map(([id, color]) => folders.set(id, { color }))))
     } })) },
     // Then in islands by what the person is doing (item 183), as a note's menu has them: where else it opens, arranging
     // it, working from it; deleting it last, alone. No plain “Open”: a click opens it (the owner, 19 Dec). Where a click
@@ -465,7 +465,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
     const next = words?.trim()
     if (!next || next === folder.name) return
     const was = folder.name
-    void store.set(folder.id, { name: next }).then(() => quietly(() => void store.set(folder.id, { name: was })))
+    void undoably(store.set(folder.id, { name: next }), () => void store.set(folder.id, { name: was }))
   }
   if (naming)
     return (
@@ -575,7 +575,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
         </div>
       </PopoverAnchor>
       <PopoverContent align="start" className="w-auto gap-0 overflow-hidden p-0" onFocusOutside={(event) => event.preventDefault()}>
-        <IconChoice group={folder} onPick={pick} onColor={(color) => { const was = folder.color ?? null; void store.set(folder.id, { color }).then(() => quietly(() => void store.set(folder.id, { color: was }))) }} />
+        <IconChoice group={folder} onPick={pick} onColor={(color) => { const was = folder.color ?? null; void undoably(store.set(folder.id, { color }), () => void store.set(folder.id, { color: was })) }} />
       </PopoverContent>
     </Popover>
   )

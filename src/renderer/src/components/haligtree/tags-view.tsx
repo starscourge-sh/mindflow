@@ -4,7 +4,7 @@ import { toggleSideTag } from '@/lib/side-tags'
 import { TagColourPick } from './tag-colour-pick'
 import { ReadsIn } from '@/lib/reads-in'
 import { useLayoutEffect, useMemo, useState } from 'react'
-import { Count, toast, VirtualList, quietly } from './ui'
+import { Count, toast, VirtualList, quietly, undoably } from './ui'
 import { RowMenu } from './row-menu'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
@@ -306,7 +306,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
                   // Each colour its own note, like the themes; picking lands with the chord.
                   onMouseEnter={() => step(index)}
                   // Picked again, the colour comes off: a tag can go back to plain.
-                  onClick={() => { const was = current?.color ?? null; const next = was === one ? null : one; void haligtree.setTag(chosen, { color: next }).then(() => (chime('settled'), quietly(() => void haligtree.setTag(chosen, { color: was })))) }}
+                  onClick={() => { const was = current?.color ?? null; const next = was === one ? null : one; void undoably(haligtree.setTag(chosen, { color: next }), () => void haligtree.setTag(chosen, { color: was })).then(() => chime('settled')) }}
                   className="grid size-6 cursor-pointer place-items-center rounded-md transition-colors hover:bg-accent"
                 >
                   <Swatch color={`var(--tt-color-text-${one})`} on={current?.color === one} />
@@ -317,7 +317,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
             {/* The switch and the day its tasks land on, one unit that wraps whole: the day never strays from the switch it belongs to. */}
             <span data-tag-becomes className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <label className="flex items-center gap-1.5 text-xs">
-              <Switch checked={!!current?.action} onCheckedChange={(action) => void haligtree.setTag(chosen, { action }).then(() => quietly(() => void haligtree.setTag(chosen, { action: !action })))} />
+              <Switch checked={!!current?.action} onCheckedChange={(action) => void undoably(haligtree.setTag(chosen, { action }), () => void haligtree.setTag(chosen, { action: !action }))} />
               <span className="whitespace-nowrap">Tagged notes become tasks</span>
             </label>
             {/* Where those tasks land: no date (as always), or a day from now. A date written with it wins. */}
@@ -326,7 +326,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
                 <span className="whitespace-nowrap font-medium text-foreground">dated:</span>
                 <Chips options={LANDS.map(({ id, label }) => ({ id, label }))}
                   on={(id) => id === (('lands' in current ? current.lands : null) ?? 'none')}
-                  pick={(id) => { const was = (('lands' in current ? current.lands : null) ?? null) as string | null; void haligtree.setTag(chosen, { lands: id === 'none' ? null : id }).then(() => (chime('settled'), quietly(() => void haligtree.setTag(chosen, { lands: was })))) }} />
+                  pick={(id) => { const was = (('lands' in current ? current.lands : null) ?? null) as string | null; void undoably(haligtree.setTag(chosen, { lands: id === 'none' ? null : id }), () => void haligtree.setTag(chosen, { lands: was })).then(() => chime('settled')) }} />
               </span>
             )}
             </span>
@@ -350,7 +350,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
             <span data-tag-speak className="flex flex-wrap items-center gap-1.5 text-xs">
               <span className="whitespace-nowrap font-medium text-foreground">Read the back aloud:</span>
               <Chips options={LANGUAGES} on={(id) => id === (speaking[chosen] ?? '')}
-                pick={(id) => { const was = speaking[chosen] ?? null; void haligtree.setTag(chosen, { speak: id || null }).then(() => (id && preview(id), quietly(() => void haligtree.setTag(chosen, { speak: was })))) }} />
+                pick={(id) => { const was = speaking[chosen] ?? null; void undoably(haligtree.setTag(chosen, { speak: id || null }), () => void haligtree.setTag(chosen, { speak: was })).then(() => void (id && preview(id))) }} />
             </span>
             {/* Its new cards a day, how much to remember, its timer and typed answers: the deck's own settings, the one place
                 they are set (Review › Decks has the same sheet on the deck's ⋯). */}

@@ -22,7 +22,7 @@ import { ProjectBoard } from './project-board'
 import { ProjectsTree, projectMenu } from './side-projects'
 import { ProjectMark } from './side-folder-section'
 import { TasksTabs, TasksView } from './tasks-view'
-import { Empty, NewButton, Island, Kbd, Page, Rolling, Tip, openTag, quietly, sayNow, typing } from './ui'
+import { Empty, NewButton, Island, Kbd, Page, Rolling, Tip, openTag, sayNow, typing, undoably } from './ui'
 import { Example } from './example'
 import { EXAMPLE } from '@/lib/examples'
 import { num } from '../../../../main/dates'
@@ -230,7 +230,7 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
             </div>
           </RowMenu>
           <PopoverContent align="start" className="w-auto gap-0 overflow-hidden p-0" onFocusOutside={(event) => event.preventDefault()}>
-            <IconChoice group={project} onPick={pick} onColor={(color) => { const was = project.color ?? null; void projects.set(id, { color }).then(() => quietly(() => void projects.set(id, { color: was }))) }} />
+            <IconChoice group={project} onPick={pick} onColor={(color) => { const was = project.color ?? null; void undoably(projects.set(id, { color }), () => void projects.set(id, { color: was })) }} />
           </PopoverContent>
         </Popover>
         {/* A project holds sub-projects; a sub-project holds none (PROJECT_DEPTH), so it has no such button. In a narrow
@@ -305,7 +305,7 @@ function SubProjects({ id, onOpen }: { id: string; onOpen: (id: string) => void 
     const next = words?.trim()
     if (!next || next === one.name) return
     const was = one.name
-    void projects.set(one.id, { name: next }).then(() => quietly(() => void projects.set(one.id, { name: was })))
+    void undoably(projects.set(one.id, { name: next }), () => void projects.set(one.id, { name: was }))
   }
   return (
     // Marked data-sub-projects, so a new one is named here and not in the sidebar (side-projects.tsx).
