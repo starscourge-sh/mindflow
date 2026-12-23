@@ -4184,8 +4184,10 @@ export function Island({ title, actions, children, className, compact, name, gro
 }
 /**
  * A box whose height glides to what it holds whenever that changes (rows read in late, a "Show more", a search that
- * finds fewer), so what is under it never jumps; at once the first time, and with Motion off or Reduce motion. Read
- * from the size watch, never on a render. Its own class draws the box; `inner` lays out what is in it.
+ * finds fewer), so what is under it never jumps; at once the first time, and with Motion off or Reduce motion. At once
+ * too when its width changed (the window split or dragged wider): its words wrap anew in that same frame, and a height
+ * still on its way left them lying over what stands under it (Home's Today over "9 days to…"). Read from the size
+ * watch, never on a render. Its own class draws the box; `inner` lays out what is in it.
  */
 export function Grows({ className, inner, children, ...rest }: { className?: string; inner?: string; children: ReactNode } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>): React.JSX.Element {
   const outer = useRef<HTMLDivElement>(null)
@@ -4194,13 +4196,13 @@ export function Grows({ className, inner, children, ...rest }: { className?: str
     const box = outer.current
     const body = held.current
     if (!box || !body) return
-    let first = true
+    let wide = 0
     const fit = (): void => {
       // Its own border counts in its height (border-box).
       const edge = box.offsetHeight - box.clientHeight
-      box.style.transition = first || still() ? 'none' : ''
+      box.style.transition = body.offsetWidth !== wide || still() ? 'none' : ''
       box.style.height = `${body.offsetHeight + edge}px`
-      first = false
+      wide = body.offsetWidth
     }
     fit()
     const sized = new ResizeObserver(fit)

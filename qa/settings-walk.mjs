@@ -742,9 +742,27 @@ try {
   // 16 Dec, Settings › Writing in a split: "why does this bug keep happening? its refusing to let me scroll to the
   // bottom"; first 7 Dec at the same rows). ──
   await goKeys(['g', 'y'])
-  await h.evaluate(() => document.activeElement?.blur?.())
+  await h.evaluate(() => {
+    document.activeElement?.blur?.()
+    // Every frame while the window splits: how far the Today card's words run past the box that holds them.
+    window.__past = { most: 0, frames: 0, wide: new Set() }
+    const look = () => {
+      const card = [...document.querySelectorAll('[data-brief-call]')].find((one) => one.offsetWidth)
+      const box = card?.closest('.overflow-clip')
+      if (box) {
+        const past = Math.round(card.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom)
+        window.__past.most = Math.max(window.__past.most, past)
+        window.__past.wide.add(card.offsetWidth)
+      }
+      if (window.__past.frames++ < 600) requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
   await h.keyboard.press('Alt+Meta+Backslash')
   await until(() => h.evaluate(() => document.querySelectorAll('[data-split-area] [data-pane]').length === 2), 5000)
+  await wait(600)
+  const past = await h.evaluate(() => { const { most, frames, wide } = window.__past; window.__past.frames = 600; return { most, frames, widths: wide.size } })
+  check('As the window splits, Home’s Today card is as tall as its words in every frame, so none lie over the line under it', past.widths > 1 && past.most <= 1, JSON.stringify(past))
   // ⌘K from the new half's own search (an Esc there would close the half): Settings opens in it.
   await h.keyboard.press('Meta+k'); await h.waitForSelector('[role="dialog"] input', { timeout: 5000 })
   await h.keyboard.type('Settings', { delay: 25 }); await wait(700); await h.keyboard.press('Enter')
