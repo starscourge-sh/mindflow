@@ -383,7 +383,7 @@ export function MiniTimer({ kind, share, count = null, time = '18:24', className
     <span data-timer="sample" data-tone={share >= 1 ? 'up' : 'work'} data-look={useSurface()}
       className={`flex h-[36px] min-w-0 items-center gap-2 rounded-[11px] border bg-popover px-3 text-[13px] shadow-sm ${className}`}>
       <BentMark kind={kind} share={share} bold moving={useAlive() && share < 1 && count === null} className="-mr-0.5 size-[18px] shrink-0" />
-      <span className="min-w-0 flex-1 truncate font-semibold">Write the essay</span>
+      <span className="min-w-0 flex-1 truncate font-semibold">The essay</span>
       <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
         {count !== null ? <><span className="text-muted-foreground">Starting in</span><DotMatrix text={String(count)} className="h-[10px]" /></> : <DotMatrix text={time} className="h-[10px]" />}
       </span>

@@ -195,8 +195,8 @@ function Floating(props: ShellProps): React.JSX.Element {
             {row && (
               <div data-timer-small data-gone={open ? '' : undefined} inert={open} className="absolute inset-x-0 top-0" style={{ height: REST }}>
                 <Press label={label} open={open} onPress={onPress} />
-                {/* A key at its end stands as far from the edge as from the top. */}
-                <div className="pointer-events-none relative flex h-full items-center gap-2.5 px-4 has-[>.timer-key:last-child]:pr-[11px]">{row}</div>
+                {/* A key at its end stands as far from the edge as from the top; with one, the row closes up so a name of three words fits. */}
+                <div className="pointer-events-none relative flex h-full items-center gap-2.5 px-4 has-[>.timer-key]:gap-2 has-[>.timer-key:last-child]:pr-[11px]">{row}</div>
               </div>
             )}
             {card && <div data-timer-card data-gone={open ? undefined : ''} inert={!open} className="absolute inset-x-4 top-[14px]"><div ref={inner}>{card}</div></div>}

@@ -330,13 +330,13 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
   // with a tick each, its clock held until the count is done. Asked again for
   // each run the pill shows, since one pill can go from a break to the session again.
   const [count, setCount] = useState<number | null>(null)
-  useEffect(() => {
-    // Held since the moment it began: how the main process starts one with the rule on. Another shown in its place: no count.
-    setCount(focus.pausedAt === focus.startedAt && !focus.pausedMs ? 5 : null)
-  }, [focus.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Held since the moment it began: how the main process starts one with the rule on. Another shown in its place: no count.
+  // The count is over once the session on screen is let go, never before: “Paused” stood there for a moment as it began.
+  const letGo = focus.pausedAt !== focus.startedAt || !!focus.pausedMs
+  useEffect(() => setCount(letGo ? null : 5), [focus.id, letGo])
   useEffect(() => {
     if (count === null) return
-    if (count === 0) return void haligtree.resumeSession(focus.id).then(() => (chime('on'), setCount(null)))
+    if (count === 0) return void haligtree.resumeSession(focus.id).then(() => chime('on'))
     // The first count is the start's own moment: whatever started it has just made its sound.
     if (count < 5) chime('tick')
     const next = setTimeout(() => setCount(count - 1), 1000)
@@ -840,8 +840,8 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
       <button type="button" data-timer-press data-timer-fold aria-label="Fold the timer" onClick={() => fold()} className="absolute -inset-1 cursor-pointer rounded-[10px] outline-none focus-visible:bg-foreground/[0.07]" />
       {kind === 'ring' ? (
         <div className="pointer-events-none relative grid grid-cols-[112px_minmax(0,1fr)] items-center gap-[15px]">
-          <div data-timer-dial role="timer" aria-label={over ? upSaid : `${time}${left === null ? ' so far' : ' left'}`} className={paused ? 'opacity-60' : ''}>
-            <svg aria-hidden data-timer-mark="ring" viewBox="0 0 40 40" className="overflow-visible"><g data-ticks="dial"><Ticks n={ticksOf(whole, 60)} lit={over ? 60 : Math.floor(share * ticksOf(whole, 60))} outer={19.4} inner={15.2} /></g></svg>
+          <div data-timer-dial role="timer" aria-label={over ? upSaid : `${time}${left === null ? ' so far' : ' left'}`} className={paused ? 'text-muted-foreground' : ''}>
+            <svg aria-hidden data-timer-mark="ring" viewBox="0 0 40 40" className={`overflow-visible ${paused ? 'opacity-60' : ''}`}><g data-ticks="dial"><Ticks n={ticksOf(whole, 60)} lit={over ? 60 : Math.floor(share * ticksOf(whole, 60))} outer={19.4} inner={15.2} /></g></svg>
             {over ? <span data-timeup className="relative text-center text-[15px] leading-[17px] font-semibold">{onBreak ? <>Break’s<br />over</> : <>Time’s<br />up</>}</span> : (
               <span className="relative grid justify-items-center gap-[5px]">
                 {onBreak && <Cup steaming={moving} className="-mt-[20px] size-[15px]" />}
@@ -859,7 +859,7 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
       ) : (
         <div className="pointer-events-none relative">
           {head('truncate')}
-          <div role="timer" aria-label={over ? upSaid : `${time}${left === null ? ' so far' : ' left'}`} className={`mt-[10px] mb-[9px] flex h-[36px] items-center gap-3 ${paused ? 'opacity-60' : ''}`}>
+          <div role="timer" aria-label={over ? upSaid : `${time}${left === null ? ' so far' : ' left'}`} className={`mt-[10px] mb-[9px] flex h-[36px] items-center gap-3 ${paused ? 'text-muted-foreground' : ''}`}>
             {over ? <span data-timeup className="text-[30px] leading-[36px] font-semibold tracking-[-0.02em]">{upSaid}</span> : <DotMatrix text={open ? time : '00:00'} className="h-[36px]" />}
             {onBreak && !over && <Cup steaming={moving} className="size-[20px]" />}
             {rounds && rounds.rounds > 1 && <span className="ml-auto"><RoundDots at={rounds} /></span>}
@@ -922,7 +922,7 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
   const chip = `${KEY} timer-small pointer-events-auto`
   const onPill = count !== null ? null : over && backTo ? (
     <Tip label={backTo.tip}><button type="button" data-again-chip={rounds ? undefined : ''} data-rounds-on-chip={rounds ? '' : undefined} onClick={backTo.on} className={chip}>Back to work</button></Tip>
-  ) : last && focus.plannedMs !== null && !onBreak ? (
+  ) : last && focus.plannedMs !== null && !onBreak && !paused ? (
     <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more-chip onClick={() => extend()} className={chip}>+10 min</button></Tip>
   ) : null
   // A break that is over says so in the place of its name: “Break” beside “Break’s over” said it twice.
@@ -950,8 +950,8 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
       </>}
       mark={small}
       time={count !== null ? String(Math.max(1, count)) : over ? 'Up' : <span className={paused ? 'text-muted-foreground' : ''}>{time.replace(/^0/, '')}</span>}
-      ring={<span className={`relative grid size-full place-items-center transition-opacity duration-300 ${paused ? 'opacity-60' : ''}`}>
-        <BentMark kind={kind} share={share} ms={whole} moving={moving} className="absolute inset-0 size-full" />
+      ring={<span className={`relative grid size-full place-items-center transition-colors duration-300 ${paused ? 'text-muted-foreground' : ''}`}>
+        <BentMark kind={kind} share={share} ms={whole} moving={moving} className={`absolute inset-0 size-full transition-opacity duration-300 ${paused ? 'opacity-60' : ''}`} />
         <span data-ring-number className="relative text-[14px] leading-none font-semibold tabular-nums">{count !== null ? Math.max(1, count) : over ? 0 : left === null ? gone : Math.ceil(left / 60_000)}</span>
       </span>}
       aside={soundButton}

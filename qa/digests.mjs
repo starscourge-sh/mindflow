@@ -341,7 +341,7 @@ const cardAsDrawn = async () => {
 // between two pages; and the run of whole pages a reader saw, one entry each time a different layer holds the page.
 // Stops when the digest closes, and after at most 20,000 frames.
 const watchTurns = () => h.evaluate(() => {
-  const log = { overlap: [], blank: [], states: [] }
+  const log = { overlap: [], blank: [], states: [], light: 1 }
   window.__wrapTurns = log
   const seen = (el, area) => { let o = 1; for (let up = el; up && up !== area; up = up.parentElement) o *= Number(getComputedStyle(up).opacity); return o }
   // A line written on behind a clip shows nothing until the clip opens past a tenth of it.
@@ -351,6 +351,9 @@ const watchTurns = () => h.evaluate(() => {
     const story = document.querySelector('[data-wrap-story]')
     const area = story?.querySelector('[data-wrap-page-area]')
     if (!story || n++ > 20000) return
+    // How much of the room the light behind the card covers, all its layers together.
+    const lights = [...story.querySelectorAll('[data-wrap-backdrop] > div')]
+    if (shownOnce && lights.length) log.light = Math.min(log.light, 1 - lights.reduce((left, one) => left * (1 - Number(getComputedStyle(one).opacity)), 1))
     if (area) {
       const layers = []
       const turning = [...area.querySelectorAll('[data-wrap-turning]')]
@@ -1057,6 +1060,7 @@ try {
       await h.keyboard.press('p'); await h.keyboard.press('End'); await wait(3400)
     }
     check(`${period}: a turn never shows two pages' words at once (the old page's words gone before the new ones show)`, !!turns && !turns.overlap.length, JSON.stringify(turns?.overlap.slice(0, 4)))
+    check(`${period}: the light behind the card stays whole through every turn, the room never seen through it`, !!turns && turns.light > 0.99, `at its thinnest ${turns?.light.toFixed(2)}`)
     check(`${period}: no turn holds an empty page between two pages (over 150 ms with no words)`, !!turns && !turns.blank.length, `blank runs in ms: ${JSON.stringify(turns?.blank)}`)
     check(`${period}: no page of a section's name alone: the pages seen, cover to the last, are the digest's own pages, one each`, !!turns && turns.states.length === seen.length && !turns.states.some((one) => one.startsWith('lead-in')), `${turns?.states.length} seen for ${seen.length} pages: ${JSON.stringify(turns?.states.slice(0, 8))}`)
     // Read page by page as a person reads them (the 13 Dec walk of every digest found each of these).

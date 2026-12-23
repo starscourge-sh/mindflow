@@ -993,7 +993,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
   // What carrying a goal does under this tab, said once over the list: the grip on a row promises no more than this.
   const dragSaid = show === 'open' ? 'Drag a goal to order it among the goals of its day, or onto another day to move it there. Hold it on another goal to make a group.'
     : show === 'someday' ? 'Drag a goal to put the list in your own order. Hold it on another goal to make a group.'
-    : `Drag a goal onto “Goals” or “Someday” above to ${show === 'iced' ? 'take it off ice' : 'open it again'}, or hold it on another goal to make a group.`
+    : `Drag a goal onto “Goals” or “Someday” to ${show === 'iced' ? 'take it off ice' : 'open it again'}, or hold it on another goal to make a group.`
   // Your own order, and for goals never placed the order every list of goals has (nearest first, then newest): so what
   // is saved is what was on the page, and an Undo, or a group made, moves no goal that was not carried.
   const folding = useFolding('goal', all, (a, b) => own.compare(a.id, b.id) || (a.goalAt ?? '').localeCompare(b.goalAt ?? '') || b.createdAt.localeCompare(a.createdAt), own.order, listed, false, () => letGo.current(), [], () => undefined,
