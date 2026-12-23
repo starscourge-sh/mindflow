@@ -194,6 +194,7 @@ function Reel({ object, stops, print, under, accent, words, after }: { object: s
       </ul>
       {after?.(up)}
     </>}>
+      <figure className="dr-plated">
       <div className="dr-plate" data-series-reel={up} style={{ containerType: 'size' }}>
         <img src={under.src} alt="" draggable={false} decoding="async" style={{ filter: 'brightness(0.82) saturate(0.9)' }} />
         <div className="dr-reel">
@@ -219,8 +220,10 @@ function Reel({ object, stops, print, under, accent, words, after }: { object: s
             <path data-reel-arrow d="M500 296 L514 324 H505 V352 H495 V324 H486Z" style={{ fill: 'var(--dr-print)' }} />
           </svg>
         </div>
-        <p data-wrap-credit className="dr-credit">{under.title}</p>
       </div>
+      {/* Under the painting, as every other picture of the digest has it: laid on it, a long one ran beneath the disc (“Turner, 1839” lost its year, 23 Dec). */}
+      <figcaption data-wrap-credit className="mt-[0.5em] text-pretty italic" style={small}>{under.title}</figcaption>
+      </figure>
     </Page>
   )
 }

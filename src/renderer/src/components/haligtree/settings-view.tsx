@@ -934,7 +934,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Scenery" note="Haligtree’s paintings, or pictures from your own folders, in the places where you rest." more="An empty Inbox, a finished review, the top of each Journal page, recaps, and dimmed behind Focus. They follow the hour, golden by day and candlelight after dark, under a fine film grain." keywords="pictures images photos wallpaper background landscape scenes art">
             <Switch checked={settings.scenery} onCheckedChange={(scenery) => set({ scenery })} />
           </Setting>
-          <SceneryFolders folders={settings.sceneryFolders} on={settings.scenery} onSave={(sceneryFolders) => set({ sceneryFolders })} />
+          <SceneryFolders folders={settings.sceneryFolders} onSave={(sceneryFolders) => set({ sceneryFolders })} />
           <Setting off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title="Another picture" note="A different picture in every place at once." more="Otherwise they stay put: one a day, the same all day." keywords="show another shuffle next change picture random">
             <Button variant="outline" size="sm" disabled={!settings.scenery} onClick={() => {
               const was = settings.sceneryShuffle ?? 0
@@ -2049,11 +2049,12 @@ function HintTuning(): React.JSX.Element | null {
  * The folders Scenery takes its pictures from, each shown with how many are
  * ready and a strip of a few of them, and a way to add another.
  */
-function SceneryFolders({ folders, on, onSave }: { folders: string[]; on: boolean; onSave: (folders: string[]) => void }): React.JSX.Element {
+function SceneryFolders({ folders, onSave }: { folders: string[]; onSave: (folders: string[]) => void }): React.JSX.Element {
   // Asked again every second or two while a scan runs, since nothing else
   // says when it is done: the count climbs and the orb goes when it ends.
+  // Read with Scenery off too: a full folder said “0 pictures · No pictures in it yet” then (23 Dec).
   const [ask, setAsk] = useState(0)
-  const found = useLive(() => (on && folders.length ? haligtree.scenery(folders) : Promise.resolve(null)), null as Awaited<ReturnType<typeof haligtree.scenery>> | null, [on, JSON.stringify(folders), ask])
+  const found = useLive(() => (folders.length ? haligtree.scenery(folders) : Promise.resolve(null)), null as Awaited<ReturnType<typeof haligtree.scenery>> | null, [JSON.stringify(folders), ask])
   useEffect(() => {
     if (!found?.scanning) return
     const timer = setTimeout(() => setAsk((n) => n + 1), 1500)
@@ -2064,11 +2065,11 @@ function SceneryFolders({ folders, on, onSave }: { folders: string[]; on: boolea
       title="Folders"
       note="Where the pictures come from; new ones you add show up on their own." more="The pictures stay where they are; small copies are kept to show them quickly. One you take out of the folder goes from here too."
       keywords="scenery folder pictures images add remove choose"
-      below={<FolderStrips folders={folders} scenes={on ? (found?.scenes ?? null) : []} scanning={!!found?.scanning} onSave={onSave} />}
+      below={<FolderStrips folders={folders} scenes={found?.scenes ?? null} scanning={!!found?.scanning} onSave={onSave} />}
     >
       {/* The first look through a folder makes its small copies: a real wait,
           said by the bare orb beside the button. */}
-      {on && found?.scanning && <Tip label="Making smaller copies of new pictures"><span role="status" aria-label="Making copies" className="flex size-7 items-center justify-center"><Orb /></span></Tip>}
+      {found?.scanning && <Tip label="Making smaller copies of new pictures"><span role="status" aria-label="Making copies" className="flex size-7 items-center justify-center"><Orb /></span></Tip>}
       <Button variant="outline" size="sm" onClick={() => void haligtree.sceneryFolder().then((folder) => {
         if (!folder) return
         if (folders.includes(folder)) return refuse('That folder is already in the list')

@@ -2825,8 +2825,8 @@ function Pictures({ f, sheet, at }: { f: Facts; sheet: (props: Omit<SheetProps, 
       <Heading lead title={`${n === 1 ? 'One picture' : `${num(n)} pictures`} of your own`} note={`Photographs and paintings you kept ${spanWord(f)}, never a screenshot or a website's picture.${left ? ` Your Mac has ${num(left)} more to look at.` : ''}${n > 1 ? ' Click the pile to lift the top one off.' : ''}`} wash={WASH.rose} />
       {named.length > 0 && <ol data-wrap-print-names className="m-0 mt-[1.6em] list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
         {named.map((one) => (
-          <li key={one.id} data-day={one.at} className="border-b" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
-            <button type="button" data-wrap-print-name={one.id} aria-current={order[0] === one.place} disabled={n === 1} onClick={() => order[0] !== one.place && setOrder([...order.slice(order.indexOf(one.place)), ...order.slice(0, order.indexOf(one.place))])}
+          <li key={one.src} data-day={one.at} className="border-b" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
+            <button type="button" data-wrap-print-name={one.src} aria-current={order[0] === one.place} disabled={n === 1} onClick={() => order[0] !== one.place && setOrder([...order.slice(order.indexOf(one.place)), ...order.slice(0, order.indexOf(one.place))])}
               className="flex w-full cursor-pointer items-baseline gap-[0.8em] py-[0.45em] text-left transition-opacity duration-200 outline-none hover:opacity-100 focus-visible:underline disabled:cursor-default" style={{ opacity: order[0] === one.place ? 1 : 0.72 }}>
               <span className="w-[4.8em] shrink-0 tabular-nums whitespace-nowrap" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{one.at ? dayjs(one.at).format('D MMM') : ''}</span>
               <span className="line-clamp-2 min-w-0 flex-1 italic" style={{ ...ROLE.body, fontWeight: order[0] === one.place ? 600 : 400 }}>{one.name}</span>
@@ -2837,7 +2837,7 @@ function Pictures({ f, sheet, at }: { f: Facts; sheet: (props: Omit<SheetProps, 
         {n > named.length && <li data-wrap-print-more className="py-[0.45em]" style={{ ...ROLE.small, color: 'var(--wp-quiet)' }}>and {num(n - named.length)} more {n > f.pictures.length ? 'in Files' : 'in the pile'}</li>}
       </ol>}
     </>,
-    b: <div data-wrap-prints className="my-auto mx-auto w-full max-w-[34em]"><PrintPile pictures={pictures.map((one) => ({ src: one.src, title: one.title, id: one.id }))} order={order} onOrder={setOrder} at={at} /></div>
+    b: <div data-wrap-prints className="my-auto mx-auto w-full max-w-[34em]"><PrintPile pictures={pictures} order={order} onOrder={setOrder} at={at} /></div>
   })
 }
 

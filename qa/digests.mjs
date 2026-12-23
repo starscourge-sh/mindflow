@@ -196,8 +196,15 @@ const read = () => h.evaluate(() => {
   // ("YOUR KIND OF CURIOUS · 2026" over "YOUR KIND OF CURIOUS").
   const section = (stage?.querySelector('[data-wrap-section]')?.textContent ?? '').trim().toLowerCase()
   const again = section ? [...(stage?.querySelectorAll('p, span, h2, h3') ?? [])].filter((one) => !one.matches('[data-wrap-section]') && !one.querySelector('[data-wrap-section]') && !one.closest('[aria-hidden="true"]') && one.textContent.trim().toLowerCase() === section).map((one) => one.textContent.trim()) : []
-  // A painting's credit shown whole: the painter and the year, never cut ("Thomas Moran, 1…").
-  const creditCut = [...(stage?.querySelectorAll('[data-wrap-credit]') ?? [])].filter((one) => one.scrollHeight > one.clientHeight + 1 || one.scrollWidth > one.clientWidth + 1).map((one) => one.textContent.slice(0, 50))
+  // A painting's credit shown whole: the painter and the year, never cut ("Thomas Moran, 1…") nor run beneath the disc that
+  // lies on it (the nearest point of its words to the disc's middle is outside the disc).
+  const underDisc = (one) => [...(stage?.querySelectorAll('.dr-reel') ?? [])].some((disc) => {
+    const box = disc.getBoundingClientRect()
+    const words = document.createRange(); words.selectNodeContents(one)
+    const [x, y] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2]
+    return [...words.getClientRects()].some((line) => Math.hypot(Math.max(line.left - x, 0, x - line.right), Math.max(line.top - y, 0, y - line.bottom)) < box.width * 0.49)
+  })
+  const creditCut = [...(stage?.querySelectorAll('[data-wrap-credit]') ?? [])].filter((one) => one.scrollHeight > one.clientHeight + 1 || one.scrollWidth > one.clientWidth + 1 || underDisc(one)).map((one) => one.textContent.slice(0, 50))
   // Words faint on the paper, in this look: each run of words lying on the paper itself (no fill of its own under it),
   // its ink with every parent's opacity, against what lies under it. Under 3 to 1 is unreadable (the dark look's grey on brown).
   const rgba = (said) => {
@@ -925,13 +932,14 @@ try {
       void frames(`${period}-pageup`, 2500)
       console.log(`${period} page-up jumps:`, JSON.stringify(jumpsIn(await upJumps).slice(0, 8)))
     }
+    // Its first page's own days, read while that page is on: read after the window's change it had sometimes turned by itself.
+    const dated = await h.waitForSelector('[data-wrap-dateline]', { state: 'attached', timeout: 5000 }).then((one) => one.textContent(), () => '')
     if (wide) (await s.size(WIDTH, 860), await wait(800))
     await pastArrival(h)
     await wait(1500)
     // One digest, one last day: the year's opening said "1 Jan to 31 Dec" on 20 December, over a page that said "to 20
     // December" (22 Dec).
     if (opensTo) {
-      const dated = await h.evaluate(() => document.querySelector('[data-wrap-dateline]')?.textContent ?? '')
       check(`${period}: the opening and its first page name the same last day`, dated.includes(` to ${opensTo}`), JSON.stringify({ opensTo, dated }))
     }
     // Held, so nothing turns by itself under the walk.
@@ -1190,6 +1198,8 @@ try {
       if (writing) {
         const clock = () => h.locator('[data-wrap-clock]').first().getAttribute('data-wrap-clock').catch(() => null)
         await h.keyboard.press('ArrowLeft'); await wait(900)
+        // The walk's own pause let go first: with it on, nothing could play on, and this step had never once passed.
+        if (await h.locator('[data-wrap-held]').count()) await h.keyboard.press('p')
         await h.keyboard.press('ArrowRight'); await wait(900)
         // The pointer rests at the foot's own edge, on nothing: in a narrow window the page fills the window's corner too,
         // and a pointer moved onto the page holds it, as it should.
