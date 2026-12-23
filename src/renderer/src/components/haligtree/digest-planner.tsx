@@ -132,7 +132,7 @@ export function Planner({ period, from, days: read, at, note, beside }: {
               <span data-day-date className="mf-planner-date tabular-nums" style={{ fontFamily: HEAVY }}>{dayjs(day).date()}</span>
               {lean && lean !== 'neither' && <span aria-hidden title={LEANS[lean]} className="mf-planner-lean"><Lean lean={lean} ink={picture ? '#1d120a' : undefined} at={step === undefined ? undefined : step + 0.4} /></span>}
               {sky && <span data-wrap-sky={sky} title={SKY_WORD[sky]} className="mf-planner-sky"><SkyMark sky={sky} ink="currentColor" className="size-[1.05em]" /></span>}
-              {line && <span data-planner-line className="mf-planner-line" style={{ fontFamily: TYPE.hand }}>{week ? clip(line, 72) : line}</span>}
+              {line && <span data-planner-line className="mf-planner-line" style={{ fontFamily: TYPE.hand, '--letters': line.length } as CSSProperties}>{week ? clip(line, 72) : line}</span>}
             </span>
           )
         })}
