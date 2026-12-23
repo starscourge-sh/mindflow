@@ -16,7 +16,7 @@ import { BlurLayers, clearOfFoot, useClearOfFootHole } from './blur-edge'
 import { byKeys, EASE, glides, glideWay, hush, shift, speak, speakAfter, still } from '@/lib/motion'
 import { ROWS_MOVING } from '@/lib/row-folds'
 import { FOLDING, SHUTTING } from '@/lib/room'
-import { edgeProps } from '@/lib/edge'
+import { edgeProps, holdWidths } from '@/lib/edge'
 import { Arrow } from './marks'
 import { InHand } from './carry'
 import Lenis from 'lenis'
@@ -166,7 +166,11 @@ function useListWidth(): [string, React.JSX.Element] {
           return [LIST_LEAST, (page?.getBoundingClientRect().width ?? 0) * LIST_MOST]
         },
         home: () => 400,
-        onMove: keep
+        // The list alone widens under the hand, and the page beside it is laid out once, as it is let go: kept and drawn
+        // again on every move, the list, its rows and the note were all laid out each time (23 Dec).
+        onStart: (grip) => holdWidths(grip.closest('[data-pane-card]')?.querySelectorAll<HTMLElement>('.note-pane > *') ?? []),
+        onMove: (next, grip) => void (grip.parentElement!.style.width = `${next}px`),
+        onKeep: keep
       })}
       data-home={width === 400 || undefined}
       className="group/grip absolute inset-y-0 -right-1.5 z-20 w-3 cursor-col-resize outline-none"

@@ -189,7 +189,7 @@ import { WRAP_ROW, WrapCorner, WrapSheet, openWrap, useWrapReady } from '@/compo
 import { kMeansLink } from './extensions/link-tidy'
 import { APP_NAME } from '../../main/name'
 import { countUse, takeWay, via, type Via } from '@/lib/usage'
-import { edgeProps } from '@/lib/edge'
+import { edgeProps, holdPages } from '@/lib/edge'
 import { quoted } from '../../main/clip'
 import { siteAt } from '../../main/site-hosts'
 
@@ -728,6 +728,7 @@ function SideWidth({ onWidth }: { onWidth: (px: number) => void }): React.JSX.El
         now: (grip) => grip.closest('aside')!.getBoundingClientRect().width,
         range: () => [224, Math.min(480, window.innerWidth * 0.4)],
         onHome: () => onWidth(0),
+        onStart: () => holdPages(),
         onMove: (px, grip) => void (grip.closest('aside')!.style.width = `${Math.round(px)}px`),
         onKeep: (px) => onWidth(Math.round(px))
       })}

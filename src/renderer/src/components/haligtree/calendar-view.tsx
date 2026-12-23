@@ -1110,7 +1110,10 @@ function usePanelWidth(at: { key: string; home: number; least: number; most: num
         unit: () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16,
         step: 1,
         fromRight: side === 'right',
-        onMove: keep
+        // The panel alone widens under the hand, its width kept as it is let go: kept on every move, the whole Calendar
+        // was drawn again for each (23 Dec).
+        onMove: (next, grip) => void (grip.parentElement!.style.width = `${next}rem`),
+        onKeep: keep
       })}
       aria-valuemin={at.least} aria-valuemax={at.most} aria-valuenow={Math.round(rem)}
       data-cal-grip={side} data-home={rem === at.home || undefined}

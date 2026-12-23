@@ -4,7 +4,7 @@ import { LayoutGroup, motion } from 'motion/react'
 import '@/assets/split.css'
 import { byKeys, EASE, growFrom, still } from '@/lib/motion'
 import { takeLanding } from './split-drop'
-import { edgeProps, type Edge } from '@/lib/edge'
+import { edgeProps, holdPages, type Edge } from '@/lib/edge'
 import { PANE_GAP, PANE_MIN, PaneContext, PaneWidthContext, panesFit, type PaneWidth } from '@/lib/split'
 import { jumpTo } from './ui'
 import { placedHere } from '@/lib/note-place'
@@ -139,13 +139,8 @@ export function SplitPanes({ panes, front, sizes, onSizes, onFront, onWidth, api
       onHome: even,
       unit: widthOf,
       onStart: () => {
-        // Each page keeps its width while the divider moves and is laid out once,
-        // when it is let go (as Trellis does): before, a long note or a PDF
-        // rewrapped every line on every frame of the drag. The card clips or
-        // shows its own paper meanwhile.
-        const held = [...(box.current?.querySelectorAll<HTMLElement>('[data-pane-card] > *') ?? [])].filter((one) => !/^(absolute|fixed)$/.test(getComputedStyle(one).position))
-        held.forEach((one) => Object.assign(one.style, { width: `${one.offsetWidth}px`, flex: 'none' }))
-        return () => (setDragged(null), held.forEach((one) => Object.assign(one.style, { width: '', flex: '' })))
+        const letGo = box.current ? holdPages(box.current) : undefined
+        return () => (setDragged(null), letGo?.())
       },
       onMove: (left) => setDragged(at(left)),
       onKeep: (left) => (setDragged(null), onSizes(at(left)))
