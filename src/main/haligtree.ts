@@ -48,6 +48,7 @@ import { addressInWords, nameInWords } from './page-address'
 import { retireKinds, tagged as hasTag } from './kinds'
 import { cardWords, plain } from './card-words'
 import { noteTags } from './book-tags'
+import type { Days, KeptSpan } from './book-charts'
 import { keptTagsDo } from './kept-tags-do'
 import { TAGS_KEY, isTagsName, keptWith, tagsBeside, tagsKept } from './property-tags'
 import { defineWord } from './wordnet'
@@ -5773,6 +5774,10 @@ export function registerHaligtree(): void {
   handle('tag', (tag: string) => askReader('tag', [bookStamp(), tag]))
   // A tag as something to read: the whole of everything carrying it, newest first, each with its other tags.
   handle('tag:read', (tag: string) => askReader('tag:read', [bookStamp(), tag]))
+  // What the week by hour, Gems' ring and the Year page's ring are drawn from (book-charts.ts), read on the reading thread too.
+  handle('charts:week', (span: Days, prior: Days) => askReader('charts:week', [span, prior]))
+  handle('charts:kept', () => askReader('charts:kept', [bookStamp()]))
+  handle('charts:words', (id: string, span: KeptSpan, many: number) => askReader('charts:words', [bookStamp(), id, span, many]))
   // Rename everywhere at once; renaming onto a tag that exists is a merge. The
   // words themselves change, since the words are where tags live.
   // What the last rename changed, word for word, so its Undo puts back
@@ -6704,12 +6709,14 @@ export function registerHome(): void {
   // Which days each note was opened on and stayed open in front of you (lib/notes.ts STAYS), one row a day (note_opens
   // keeps only the latest, at once): so a digest can say which note came back most (wrap-book.ts). Only from the day this table was made; nothing is read back from before.
   db.exec('create table if not exists note_open_days (id text not null, day text not null, primary key (id, day))')
+  // And when that day it first was (23 Dec), for the week by the hour (book-charts.ts); a day kept before then has none and is in none.
+  try { db.exec('alter table note_open_days add column at text') } catch { /* Already there. */ }
   ipcMain.handle('haligtree:home:opened', (_event, type: string, id: string) => {
     quietly(() => db.prepare('insert into note_opens (id, type, at) values (?, ?, ?) on conflict(id) do update set at = excluded.at, type = excluded.type').run(id, type, now()))
     // A page read in the reader is opened: a link of yours naming it leaves Writing's "To read" (link-opens.ts).
     if (type === 'web') linkOpened(id)
   })
-  ipcMain.handle('haligtree:home:stayed', (_event, id: string) => void quietly(() => db.prepare('insert or ignore into note_open_days (id, day) values (?, ?)').run(id, dayKey())))
+  ipcMain.handle('haligtree:home:stayed', (_event, id: string) => void quietly(() => db.prepare('insert or ignore into note_open_days (id, day, at) values (?, ?, ?)').run(id, dayKey(), now())))
   // The notes opened most lately, newest first, for the sidebar's Recent group and
   // the Recent page (every one): looked up one by one, never the whole shelf, and only those still there.
   ipcMain.handle('haligtree:home:recent-opened', (_event, limit: number) => {

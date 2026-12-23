@@ -23,6 +23,7 @@ import { PracticeStats } from './practices-view'
 import { PageContents } from './page-contents'
 import { ReadsIn } from '@/lib/reads-in'
 import { UsageSections } from './usage-stats'
+import { NotesWent } from './kept-sections'
 import { dayjs, monthName, num, plural, wrapNow } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
 import { keptSaid } from '../../../../main/counts'
@@ -50,7 +51,7 @@ const SECTION_ICONS: [RegExp, LucideIcon][] = [
   [/^Pages you open most$/, FileText], [/^How you find things$/, Search], [/^Today$/, Sun], [/^Focus$/, Timer], [/^How sessions end$/, Flag],
   [/^When you focus$|^When you capture$/, Clock], [/^Sites it kept you off$/, ShieldBan], [/^Where your focus went$/, Hash], [/^How long each task took$/, Hourglass], [/^Kept up$/, Repeat],
   [/^Goals$/, Target], [/^The doing, this week$/, ListChecks], [/^Is it working$/, Activity], [/so far$/, CalendarDays],
-  [/^Tasks, on time or late$/, CalendarCheck], [/^Sorting the Inbox$/, Shapes], [/^Cards you keep forgetting$/, Brain], [/^Pages left untouched$/, FileText], [/^People and sources$/, Users], [/^Steps toward your goals$/, Target], [/^Finished or left part way$/, BookCheck], [/^What reading turned into$/, Sprout], [/^What you capture$/, Shapes], [/^Where captures go$/, Split], [/^By tag$/, Hash], [/in your own words$/, BookOpen]
+  [/^Tasks, on time or late$/, CalendarCheck], [/^Sorting the Inbox$/, Shapes], [/^Cards you keep forgetting$/, Brain], [/^Pages left untouched$/, FileText], [/^People and sources$/, Users], [/^Steps toward your goals$/, Target], [/^Finished or left part way$/, BookCheck], [/^What reading turned into$/, Sprout], [/^What you capture$/, Shapes], [/^Where captures go$|^Where your (gems came from|notes went)$/, Split], [/^By tag$/, Hash], [/in your own words$/, BookOpen]
 ]
 const iconOf = (title: string): LucideIcon | undefined => SECTION_ICONS.find(([test]) => test.test(title))?.[1]
 
@@ -414,6 +415,8 @@ function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Eleme
             <Fact label={`Everything caught in ${dayjs().year()}, the Bin and tasks too`} value={num(yearTotal)} note="Letting one go counts as much as keeping it; the split says what you tend to capture." />
           </Section>
         )}
+
+        <NotesWent />
 
         <MetSection counts={year} span={`in ${dayjs().year()}`} />
 

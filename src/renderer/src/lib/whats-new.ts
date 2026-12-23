@@ -38,6 +38,8 @@ export const NEWS: News[] = [
     show: { view: 'today', at: ROW, text: 'Open a task, choose “Start a focus session”, then “Start”, and drag the timer.' } },
   { id: 'timer-bar', release: 'timer', day: '2026-12-23', lead: 'Your own bar on it.', text: 'The timer is drawn as your progress bar: a lightsaber, a line or a dinosaur, bent into a circle while it is small. Settings can make it a ring of ticks instead.',
     show: { view: 'settings', settings: 'Appearance', find: 'Session timer is drawn as', at: '[data-setting]', text: 'Choose the ring of ticks or your own bar.' } },
+  { id: 'came-from', release: 'timer', day: '2026-12-23', lead: 'Where your gems came from.', text: 'Over your gems, a ring shows what they were kept from. Press a part and it opens, down to one book and the lines you kept from it.',
+    show: { view: 'nuggets', at: '[data-kept-ring]', text: 'Press a part to open it, and the words over the ring to go back.' } },
   // Since 10 October, from the work list's done items and the commits that shipped them, newest first (3 Dec pass:
   // the page's newest entry was two months old).
   { id: 'suggested', release: 'remembered', day: '2026-12-02', lead: 'Search remembers.', text: 'Before you type, ⌘K offers what you open most, under “Suggested”, and what you picked after the same words before comes first.', keys: ['⌘K'],

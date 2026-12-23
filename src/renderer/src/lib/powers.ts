@@ -166,6 +166,8 @@ export const POWERS: Power[] = [
   // Remembering
   { id: 'review', group: 'Remembering', name: 'Gems come back to you', line: 'Give a gem a question and it returns as you start to forget it, and waits longer each time you remember it.',
     show: { view: 'review', text: 'Answer from memory, then say how well it came back.' }, used: (s) => s.steps.review },
+  { id: 'camefrom', group: 'Remembering', name: 'Where your gems came from', tryIt: 'Open Gems and press a part of the ring at the top, then a book in it.', line: 'Over your gems, a ring shows what they were kept from: PDFs, books, web pages, people. Press a part and it opens, down to one book and the lines you kept from it.',
+    show: { view: 'nuggets', at: '[data-kept-ring]', text: 'Press a part to open it, and the words over the ring to go back.' } },
   { id: 'gempicks', group: 'Remembering', name: 'Lines that could be gems', tryIt: 'Open a folder in Writing: when lines in it could be gems, its head offers to show them.', line: 'A folder offers the lines in it worth keeping, and ↵ keeps one as a gem while ⌫ lets it go.', keys: ['↵', '⌫'],
     show: { view: 'articles', text: 'Open a folder: when lines in it could be gems, its head offers to show them.' } },
   { id: 'linecards', group: 'Remembering', name: 'Cards written in a note', tryIt: 'Type a line like Capital of Peru :: Lima in any note.', line: 'Write a line as question :: answer in any note and it becomes a review card, kept in step as you edit it.',

@@ -1590,6 +1590,26 @@ try {
   // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups.
   await c.go('nuggets')
   await shot('gems')
+  // Where your gems came from (the owner, 22 Dec: "record where they came from e.g pdf? and even deeper which pdfs/sources"):
+  // the ring's parts add up to all of them; a part pressed opens, down to one book and the lines kept from it, as many as
+  // its row said; and the words over the ring go back.
+  {
+    const ring = h.locator('[data-page="nuggets"] [data-kept-ring]')
+    await ring.locator('[data-kept-row]').first().waitFor()
+    const all = await ring.evaluate((one) => ({ rows: [...one.querySelectorAll('[data-kept-row] em')].map((n) => Number(n.innerText.replace(/,/g, ''))), whole: Number(one.querySelector('.mf-kept-mid b').innerText.replace(/,/g, '')), page: Number((/([\d,]+) gems/.exec(one.closest('[data-page]').innerText)?.[1] ?? '').replace(/,/g, '')) }))
+    check('Gems: the places your gems came from add up to all of them, the number the page says', all.rows.length > 1 && all.rows.reduce((sum, n) => sum + n, 0) === all.whole && all.whole === all.page, JSON.stringify(all))
+    let said = 0
+    for (let i = 0; i < 5 && !(await ring.locator('[data-kept-gem]').count()); i++) {
+      const row = ring.locator('button[data-kept-row]').first()
+      said = Number((await row.locator('em').innerText()).replace(/,/g, ''))
+      await row.click(); await wait(800)
+    }
+    const deep = await ring.evaluate((one) => ({ ways: one.querySelectorAll('[data-kept-way]').length, gems: [...one.querySelectorAll('[data-kept-gem]')].map((each) => each.innerText.trim().length), more: Number(/Show (\d+) more/.exec(one.innerText)?.[1] ?? 0), hidden: Number(/(\d+) private/.exec(one.innerText)?.[1] ?? 0) }))
+    check('Gems: a place opened down to its own lines, as many as its row said', deep.ways > 2 && deep.gems.length > 0 && deep.gems.every((n) => n > 0) && (deep.gems.length + deep.more + deep.hidden === said || deep.more === 20), JSON.stringify({ said, ...deep }))
+    await shot('gems-ring-open')
+    await ring.locator('[data-kept-way="0"]').click(); await wait(800)
+    check('Gems: the words over the ring go back to all of them', (await ring.locator('[data-kept-way]').count()) === 1 && (await ring.locator('[data-kept-row]').count()) === all.rows.length)
+  }
   // A gem kept in a Writing folder stays on Gems among the rest, naming that folder at the row's right: the gem filed in
   // “Wisdom” above, as a person files one (Gems' newest, at the top; the example book lays none down in a folder).
   if (!aGem) notInBook('a gem to file in “Wisdom”')

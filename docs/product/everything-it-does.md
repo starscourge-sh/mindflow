@@ -2183,7 +2183,7 @@ Not a page of its own since 15 Dec (cut list #121): Today or All tasks drawn as 
 9. “YEAR so far”, “Your busiest month” `:334-338`
 10. “When you capture” (busiest hour) `:343`
 11. “What you capture” `:364`
-12. “Where captures go” `:387`
+12. “Where captures go” `:387`; “Where your notes went”, a ring that opens (the same ring over Gems says where your gems came from) `h/kept-ring.tsx`
 13. “People and sources” `:158`
 14. More stats: “Tasks, on time or late”, “Sorting the Inbox”, “Cards you keep forgetting”, “Pages left untouched”, “Steps toward your goals” `h/more-stats.tsx:24-146`
 15. Writing stats: words today, this week, in all `h/writing-stats.tsx:34-42`
