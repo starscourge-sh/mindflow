@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { line, curveMonotoneX } from 'd3-shape'
-import { tagsIn } from '../../../../main/tag-words'
+import { withoutTags, tagsIn } from '../../../../main/tag-words'
 import { byDefault, useToolKeys } from '@/lib/tool-keys'
 import { isKey, keySaid } from '@/lib/keys'
 import { fieldOf } from '@/components/capture-list'
@@ -780,7 +780,8 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
   const questionWords = look!.asks ? asked.replace(/!\[[^\]]*\]\([^)]*\)/, '').trim() : asked
   // One gap whose answer is a word or two: typed where it stands, and there again, come together, on the answer's side.
   const gaps = asked.split('_____').length - 1
-  const kept = textOf(card.body).trim()
+  // Its tags are not the answer: they say its deck, which stands on the card already.
+  const kept = withoutTags(textOf(card.body)).trim()
   // What is kept under it is that word, or the whole sentence with the word in its place: either way nothing more to read.
   const bare = (words: string): string => words.replace(/\s+/g, ' ').trim()
   const fills = gaps === 1 && !!answer && answer.length <= 40 && !answer.includes('\n') && [bare(answer), '', bare(asked.replace('_____', answer.trim()))].includes(bare(kept)) ? answer.trim() : null

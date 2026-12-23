@@ -185,8 +185,8 @@
 
 /* --- the answers: quiet boxes, each word in the colour it has always had, the one Space gives filled with its own --- */
 /* The theme's own red, orange, green and blue, each lifted (or, by day, deepened) as far as it must be to be read. */
-.mf-grades { --lift: 0.68; --mf-again: oklch(from var(--tt-color-text-red) max(l, var(--lift)) c h); --mf-hard: oklch(from var(--tt-color-text-orange) max(l, var(--lift)) c h); --mf-good: oklch(from var(--tt-color-text-green) max(l, var(--lift)) c h); --mf-easy: oklch(from var(--tt-color-text-blue) max(l, var(--lift)) c h); --mf-deep: 66%; }
-:root:is(.light, .paper, [data-light]) .mf-grades { --lift: 0.48; --mf-again: oklch(from var(--tt-color-text-red) min(l, var(--lift)) c h); --mf-hard: oklch(from var(--tt-color-text-orange) min(l, var(--lift)) c h); --mf-good: oklch(from var(--tt-color-text-green) min(l, var(--lift)) c h); --mf-easy: oklch(from var(--tt-color-text-blue) min(l, var(--lift)) c h); --mf-deep: 100%; }
+.mf-grades { --lift: 0.68; --mf-again: oklch(from var(--tt-color-text-red) max(l, var(--lift)) c h); --mf-hard: oklch(from var(--tt-color-text-orange) max(l, var(--lift)) c h); --mf-good: oklch(from var(--tt-color-text-green) max(l, var(--lift)) c h); --mf-easy: oklch(from var(--tt-color-text-blue) max(l, var(--lift)) c h); --mf-deep: 0.7; }
+:root:is(.light, .paper, [data-light]) .mf-grades { --lift: 0.48; --mf-again: oklch(from var(--tt-color-text-red) min(l, var(--lift)) c h); --mf-hard: oklch(from var(--tt-color-text-orange) min(l, var(--lift)) c h); --mf-good: oklch(from var(--tt-color-text-green) min(l, var(--lift)) c h); --mf-easy: oklch(from var(--tt-color-text-blue) min(l, var(--lift)) c h); --mf-deep: 1; }
 .mf-grade { --word: var(--foreground); --fill: var(--foreground); --on: var(--background); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 100%; min-width: 0; min-height: 3.5rem; padding: 0 0.5rem; border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent); border-radius: 10px; text-align: center; transition: background-color 150ms var(--mf-ease), border-color 150ms var(--mf-ease), scale 120ms var(--mf-ease); }
 .mf-grade > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 150ms var(--mf-ease); }
 .mf-grade > b { font-size: 0.9375rem; font-weight: 600; line-height: 1.35; color: var(--word); }
@@ -195,7 +195,7 @@
 .mf-grade[data-tone='2'] { --word: var(--mf-hard); }
 .mf-grade[data-tone='3'] { --word: var(--mf-good); }
 .mf-grade[data-tone='4'] { --word: var(--mf-easy); }
-.mf-grade[data-tone] { --fill: color-mix(in oklab, var(--word) var(--mf-deep), black); --on: var(--mf-print-pale); }
+.mf-grade[data-tone] { --fill: oklch(from var(--word) min(l, 0.47) calc(c * var(--mf-deep)) h); --on: var(--mf-print-pale); }
 /* One is filled at a time: pointing at another moves the fill to it. */
 .mf-grade:is(:hover, :focus-visible), .mf-grades:not(:has(.mf-grade:is(:hover, :focus-visible))) .mf-grade[data-lean] { background: var(--fill); border-color: var(--fill); }
 .mf-grade:is(:hover, :focus-visible) > *, .mf-grades:not(:has(.mf-grade:is(:hover, :focus-visible))) .mf-grade[data-lean] > * { color: var(--on); }

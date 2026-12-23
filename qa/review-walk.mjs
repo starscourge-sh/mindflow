@@ -667,6 +667,32 @@ try {
       await behindIt()
     }
   }
+  // A sentence with a gap that keeps its sentence whole behind it: turned, the sentence stands once, its word filled in, and
+  // nothing on the card is cut (23 Dec: it was set as large as its missing word alone, and ran off the card).
+  {
+    await v('cards:list', [
+      { term: 'The zz wall runs from Bowness to _____, on the Tyne.', meaning: 'The zz wall runs from Bowness to Wallsend, on the Tyne. #zz-wall' },
+      { term: 'Who had the zz wall built, and why?', meaning: `Hadrian, in the year 122: to part Romans from those he called barbarians, and to say with a line of stone where his empire was content to end, which no emperor before him had cared to say aloud. #zz-wall` }
+    ])
+    await go('home'); await go('review', ':decks')
+    await h.locator('[data-deck-row-study="zz-wall"]').click()
+    const read = {}
+    for (let n = 0; n < 2; n++) {
+      const q = await waitFor(async () => /zz wall/.test(await asked())) && await asked()
+      if (!q) break
+      await h.evaluate(() => document.activeElement?.blur())
+      await h.keyboard.press('Space'); await waitFor(shown); await wait(900)
+      await shot(`review-fits-${n}`)
+      read[/Who/.test(q) ? 'told' : 'gap'] = await h.evaluate(() => {
+        const back = document.querySelector('[data-review-sheet] .mf-side[data-paper]')
+        const said = back.querySelector('.mf-answer')
+        return { words: back.querySelector('.mf-side-head').textContent.replace(/\s+/g, ' ').trim(), size: said?.dataset.long, cut: !!said && said.scrollHeight > said.clientHeight + 4, foot: Math.round(back.querySelector('.mf-side-foot').getBoundingClientRect().top - (said ?? back.querySelector('.mf-ask')).getBoundingClientRect().bottom) }
+      })
+      await h.keyboard.press('3'); await waitFor(async () => (await asked()) !== q)
+    }
+    check('A gap whose card keeps the whole sentence: turned, it stands once with its word in place, clear of the number under it', read.gap?.words.split('zz wall').length === 2 && /Bowness to\s*Wallsend/.test(read.gap.words) && read.gap.foot >= 0, JSON.stringify(read.gap))
+    check('An answer of a few lines is the largest its card has room for, and none of it is cut', !!read.told && !read.told.cut && read.told.foot >= 0 && /say aloud/.test(read.told.words), JSON.stringify(read.told))
+  }
   check('no page errors', c.errors.length === 0, c.errors.slice(0, 3).join(' | '))
 } catch (error) {
   check(`ran to the end (${error.message.split('\n')[0]})`, false)
