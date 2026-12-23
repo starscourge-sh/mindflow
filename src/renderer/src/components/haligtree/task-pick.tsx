@@ -6,6 +6,7 @@ import { isKey } from '@/lib/keys'
 import { haligtree, whenInLine, type Task } from '@/lib/haligtree'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking, type Picking } from '@/lib/pick-range'
+import { expectBack } from '@/lib/room'
 import { moveToBin } from '@/lib/to-bin'
 import { kidsSaid, putDayBack } from '@/lib/tasks'
 import { askProject, groupTasks, ungroupTasks } from '@/lib/projects'
@@ -14,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import TrashIcon from '@/components/ui/trash-icon'
 import { FoldItem, MenuRows, Tip, toast, typing } from './ui'
 import type { RowItem } from './row-menu'
-import { bringAllBack, shiftTo, taskMenu } from './tasks-view'
+import { bringAllBack, shiftTo, taskMenu, type TickOff } from './tasks-view'
 
 /** The one picked look (row-shape.ts PICKED), by the name the card browser still asks for it by. */
 export { PICKED as PICKED_ROW } from './row-shape'
@@ -25,7 +26,7 @@ export { PICKED as PICKED_ROW } from './row-shape'
  * be done, moved or closed together, each with one notice, one sound and one
  * undo for the lot.
  */
-export function useTaskPick(shown: Task[], cursor: number, { here, off = false, project }: { here: () => boolean; off?: boolean; /** A project's page: the picked ones can be grouped. */ project?: string }): {
+export function useTaskPick(shown: Task[], cursor: number, { here, off = false, project, tickLot }: { here: () => boolean; off?: boolean; /** The list's own way of ticking rows off (tasks-view.tsx useTickOff): several leave as one does. */ tickLot: TickOff['tickLot']; /** A project's page: the picked ones can be grouped. */ project?: string }): {
   chosen: string[]
   toggle: (id: string) => void
   /** A row clicked: ⌘ and ⇧ pick as Finder does and say true; a plain click lets the picked ones go and says false, so it opens. */
@@ -76,15 +77,21 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
 
   const picked = (): Task[] => shown.filter((task) => live.includes(task.id))
   // One notice for the lot, its sound, and an undo that puts each back as it was.
-  const all = async <T,>(work: (task: Task) => Promise<T>, undo: (task: Task, was: T) => unknown, said: (n: number, was: T[]) => string, cue: Cue): Promise<void> => {
-    const tasks = picked()
+  const all = async <T,>(work: (task: Task) => Promise<T>, undo: (task: Task, was: T, at: number) => unknown, said: (n: number, was: T[]) => string, cue: Cue | null, tasks = picked()): Promise<void> => {
     if (!tasks.length) return
     setChosen([])
     const was = await Promise.all(tasks.map(work))
-    chime(cue)
-    toast(said(tasks.length, was), () => void Promise.all(tasks.map((task, at) => undo(task, was[at]))))
+    if (cue) chime(cue)
+    toast(said(tasks.length, was), () => void Promise.all(tasks.map((task, at) => undo(task, was[at], at))))
   }
-  const done = (): Promise<void> => all((task) => haligtree.doneTask(task.id), (task, was) => haligtree.undoneTask(task.id, was), (n) => (n === 1 ? 'Done' : `${num(n)} done`), 'done')
+  // Ticked, held and folded together, as one ticked by its circle is, then saved: done at once, every row of them was
+  // gone in one frame (the owner, 23 Dec: “hunt down all other areas of the app that stutter”). Undone, they open again.
+  const done = (): void => {
+    const tasks = picked()
+    if (!tasks.length) return
+    setChosen([])
+    tickLot(tasks, () => all((task) => haligtree.doneTask(task.id), (task, was, at) => (!at && expectBack(tasks.map((one) => one.id)), haligtree.undoneTask(task.id, was)), (n) => (n === 1 ? 'Done' : `${num(n)} done`), null, tasks))
+  }
   const move = (days: number): Promise<void> =>
     all(
       (task) => haligtree.saveTask(task.id, { due: shiftTo(days, task.dueAt) }).then((before) => (before === true ? {} : before)),
@@ -101,7 +108,7 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
   const bar = live.length ? (
     <span className="flex items-center gap-1">
       {heldCount > 0 && <Button variant="secondary" size="sm" data-bring-back-picked onClick={bringBack}>{backSaid}</Button>}
-      <Button variant="secondary" size="sm" onClick={() => void done()}>{live.length === 1 ? 'Complete' : `Complete ${num(live.length)}`}</Button>
+      <Button variant="secondary" size="sm" onClick={done}>{live.length === 1 ? 'Complete' : `Complete ${num(live.length)}`}</Button>
       <Button variant="ghost" size="sm" onClick={() => void move(0)}>Today</Button>
       <Button variant="ghost" size="sm" onClick={() => void move(1)}>Tomorrow</Button>
       <Button variant="ghost" size="sm" onClick={() => void move(7)}>Next week</Button>
@@ -114,7 +121,7 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
       {/* The same, as rows of the line's ⋯ when it folds. */}
       <MenuRows>
         {heldCount > 0 && <FoldItem icon={Undo2} label={backSaid} onSelect={bringBack} />}
-        <FoldItem icon={CircleCheck} label={live.length === 1 ? 'Complete' : `Complete ${num(live.length)}`} onSelect={() => void done()} />
+        <FoldItem icon={CircleCheck} label={live.length === 1 ? 'Complete' : `Complete ${num(live.length)}`} onSelect={done} />
         <DropdownMenuSub>
           <DropdownMenuSubTrigger><CalendarDays />Move to</DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="w-44">
@@ -134,7 +141,7 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
   // Right-clicked among several picked, the menu speaks for all of them: one task's own menu (tasks-view.tsx
   // `taskMenu`), given all of them, so its islands, date chips and priority circles are the same (the owner, 12 Dec).
   const menu = (task: Task): RowItem[] | null => live.includes(task.id) && live.length > 1 ? [
-    ...taskMenu(picked(), { complete: () => void done(), after: () => setChosen([]), elsewhere: [
+    ...taskMenu(picked(), { complete: done, after: () => setChosen([]), elsewhere: [
       // Grouping them in this project stays in reach.
       !!project && { label: `Group ${num(live.length)}`, keys: '⌘G', run: () => void groupTasks(live).then(() => setChosen([])) },
       !!project && shown.some((one) => live.includes(one.id) && one.taskGroup) && { label: 'Take out of their groups', keys: '⇧⌘G', run: () => void ungroupTasks(live) }

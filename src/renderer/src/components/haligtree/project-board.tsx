@@ -24,7 +24,7 @@ import { Island, Page, refuse, sayNow, toast, whyFailed } from './ui'
 import { RowMenu, copyLinkItem, type RowItem } from './row-menu'
 import { openItems } from '@/lib/open-ways'
 import { TaskInput, keptIn, useKept } from './task-input'
-import { TaskDetail, TaskLine, completeTask, pressTask, taskMenu, useTaskNow } from './tasks-view'
+import { TaskDetail, TaskLine, completeTask, taskMenu, useTaskNow, useTickOff } from './tasks-view'
 import { useTaskTime } from './task-time'
 import { openNote, sectionMenu, useFolderNotes, useSectionNaming } from '@/lib/sections'
 import { num } from '../../../../main/dates'
@@ -71,6 +71,8 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const sections = useTaskSections().filter((one) => one.project === id)
   const time = useTaskTime()
   const now = useTaskNow()
+  // Ticked off in Tasks' one motion: filled, held, faded as its room closes, then saved, and it is in Done.
+  const tick = useTickOff(280, every)
   // A drop's new places, drawn from the moment it is let go until the tasks read back hold them, as Tasks' list does.
   const [placing, setPlacing] = useState<Map<string, Partial<Task>> | null>(null)
   // A light subtask (item 286) is never a card: it is counted on its task's card.
@@ -233,7 +235,8 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
     if (target.key === DONE) {
       if (task.status === 'done') return void chime('stay')
       hold(new Map([[from, { status: 'done', completedAt: new Date().toISOString() }]]))
-      return void completeTask(task)
+      chime('done')
+      return void completeTask(task, true)
     }
     const section = target.key === NONE ? null : target.key
     const ids = openOrder(next)
@@ -304,7 +307,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
       const note = cursor && cursor.card >= 0 ? noteRef.current.get(order[cursor.lane]?.[cursor.card] ?? '') : undefined
       if (key === 'Enter' && note) return void (take(), openNote(note.type, note.id, onOpen))
       if (key === 'Enter' && task) return void (take(), pick(task.id))
-      if (key === ' ' && task) return void (take(), pressTask(task))
+      if (key === ' ' && task) return void (take(), tick.press(task))
       if (key === 'Escape' && cursor) return void (take(), chime('fold'), setCursor(null))
     }
     window.addEventListener('keydown', onKey, true)
@@ -317,7 +320,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const strip = useRef<HTMLDivElement>(null)
   const { ends, style: fade } = useSideEnds(strip)
   const cardItems = (task: Task, lane: number): RowItem[] => [
-    ...taskMenu(task, { open: () => pick(task.id), now }),
+    ...taskMenu(task, { open: () => pick(task.id), complete: () => tick.tickOff(task), now }),
     sections.length > 0 && task.status === 'open' && 'separator',
     sections.length > 0 && task.status === 'open' && {
       label: 'Move to section',
@@ -386,9 +389,9 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
                         )
                         const task = byId.get(one)
                         return task ? (
-                          <TaskCard key={one} task={task} lane={at} home={homeOf(one)} here={!!cursor && cursor.lane === at && cursor.card === n}
+                          <TaskCard key={one} task={task} lane={at} home={homeOf(one)} here={!!cursor && cursor.lane === at && cursor.card === n} leaving={tick.ticking(task.id)}
                             menu={() => cardItems(task, at)}>
-                            <TaskLine task={task} time={time} project compact onTick={() => pressTask(task)} onRow={() => (setCursor({ lane: at, card: n }), pick(task.id))} {...kidsLine(task)} />
+                            <TaskLine task={task} time={time} project compact going={tick.ticking(task.id)} onTick={() => tick.press(task)} onRow={() => (setCursor({ lane: at, card: n }), pick(task.id))} {...kidsLine(task)} />
                           </TaskCard>
                         ) : null
                       })}
@@ -446,14 +449,14 @@ function Column({ lane, sections, folded, onFold, count, here, menu, extra, chil
 }
 
 /** A task's card: Tasks' own row on the note board's card, carried by dnd-kit as the note board's are. */
-function TaskCard({ task, lane, home, here, menu, children }: { task: Task; lane: number; home: number; here: boolean; menu: () => RowItem[]; children: React.ReactNode }): React.JSX.Element {
+function TaskCard({ task, lane, home, here, leaving, menu, children }: { task: Task; lane: number; home: number; here: boolean; /** Ticked, on its way to Done. */ leaving: boolean; menu: () => RowItem[]; children: React.ReactNode }): React.JSX.Element {
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id: task.id, animateLayoutChanges: () => false, transition: still() ? null : { duration: 220, easing: EASING } })
   const moves = isDragging && (home !== lane || Math.abs(transform?.y ?? 0) > 1)
   return (
     <RowMenu items={menu}>
       <div ref={setNodeRef} data-sortable-id={task.id} data-board-card="" data-task-card={task.id} data-board-cursor={here || undefined} {...attributes} {...listeners} tabIndex={-1} role={undefined}
         style={{ transform: transform ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)` : undefined, transition }}
-        className={`group/card relative flex shrink-0 cursor-pointer touch-none items-start gap-2.5 rounded-[6px] px-2.5 py-2 text-control transition-[box-shadow,scale,background-color] duration-150 ease-(--mf-ease) active:scale-[0.97] ${
+        className={`${leaving ? 'mf-tick-leave ' : ''}group/card relative flex shrink-0 cursor-pointer touch-none items-start gap-2.5 rounded-[6px] px-2.5 py-2 text-control transition-[box-shadow,scale,background-color] duration-150 ease-(--mf-ease) active:scale-[0.97] ${
           isDragging ? '[&>*:not([data-own-room],[data-drop-room],[data-drop-line])]:invisible' : CARD_REST} ${here ? 'ring-2! ring-ring/70!' : ''}`}>
         {children}
         {isDragging && <RoomIn moves={moves} how={task.id} />}

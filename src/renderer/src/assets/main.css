@@ -2384,7 +2384,8 @@ html[data-card-focus] [data-cursor] {
    list under it eases up. It stays shut until the list is read back without it, so no in-between state ever shows.
    With motion reduced it only fades; with Motion off it simply goes. The hold is a delay: as a keyframe with no height
    of its own, it held nothing, and the room was closing while the tick was still being drawn (the owner, 23 Dec). A
-   long list keeps the row's whole height till it has gone (lib/room.ts `SHUTTING`). */
+   long list keeps the row's whole height till it has gone (lib/room.ts `SHUTTING`). A list that sets its rows apart by
+   a gap says it (`--row-gap`), so that closes too, not in one step as the row is taken out. */
 .mf-tick-leave {
   interpolate-size: allow-keywords;
   overflow: clip;
@@ -2393,7 +2394,7 @@ html[data-card-focus] [data-cursor] {
 }
 @keyframes mf-tick-leave {
   50% { opacity: 0; }
-  to { opacity: 0; height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; border-width: 0; }
+  to { opacity: 0; height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: calc(var(--row-gap, 0px) * -1); border-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mf-tick-leave { animation-name: mf-tick-fade; }

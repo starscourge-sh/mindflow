@@ -20,7 +20,7 @@ import { readFresh, readNow } from '@/lib/early-read'
 import { isUrgent, quadrantOf, type Quadrant } from '../../../../main/task-words'
 import { dayjs } from '../../../../main/dates'
 import { Page, Pressed, Rolling, Tip, listEnd, pickStep, toast, typing } from './ui'
-import { TaskDetail, TaskLine, carried as carriedTimes, pressTask, taskMenu, useTaskNow } from './tasks-view'
+import { type TickOff, TaskDetail, TaskLine, carried as carriedTimes, taskMenu, useTaskNow, useTickOff } from './tasks-view'
 import { RotateCw } from 'lucide-react'
 import { KidsCount } from './kids-fold'
 import { num } from '../../../../main/dates'
@@ -90,6 +90,8 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
   const real = useLive(haligtree.tasks, [] as Task[])
   const taskNow = useTaskNow()
   const time = useTaskTime()
+  // Ticked off in Tasks' one motion: filled, held, faded as its room closes, saved after.
+  const tick = useTickOff(280, real)
   // No open tasks yet: four boxes of made-up ones show how it sorts them, dimmed and out of reach. Today's own Matrix says it is empty instead.
   const example = !today && !unloaded(real) && !real.some((task) => task.status === 'open')
   const examples = useMemo(exampleTasks, [])
@@ -214,7 +216,7 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
   // In the order J walks them: down the left boxes, then down the right, so a run picked with ⇧J or ⇧-click is the
   // cards between, never a card from a box beside.
   const walked = [...boxes[0], ...boxes[2], ...boxes[1], ...boxes[3]]
-  const several = useTaskPick(example ? [] : walked, chosen ? walked.indexOf(chosen) : -1, { here, off: example })
+  const several = useTaskPick(example ? [] : walked, chosen ? walked.indexOf(chosen) : -1, { here, off: example, tickLot: tick.tickLot })
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here()) return
@@ -266,7 +268,7 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
       if (!chosen) return
       if (/^[1-4]$/.test(key)) return take(() => send(chosen, QUADS[Number(key) - 1].id))
       if (key === 'Enter') return take(() => pick(chosen.id))
-      if (key === 'e') return take(() => pressTask(chosen))
+      if (key === 'e') return take(() => tick.press(chosen))
       // ⌫ as in every list: closed without doing, into the Bin, with Undo.
       if (key === 'Backspace' || key === 'Delete') return take(() => void moveToBin([{ type: 'task', id: chosen.id, status: chosen.status }]))
     }
@@ -359,17 +361,17 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
                 )}
                 {/* Fades at both edges while there is more past them: scrolled, its first card stood cut under the head with
                     nothing saying more was above (13 Dec sheets, see-through). */}
-                <BoxList className="mf-more -mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-1 pb-0.5">
+                <BoxList className="mf-more -mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-1 pb-0.5 [--row-gap:0.25rem]">
                   {boxes[q].slice(0, capOf(q)).map((task) => (
-                    <motion.div key={task.id} className="relative"
+                    <motion.div key={task.id} className={`relative ${tick.ticking(task.id) ? 'mf-tick-leave' : ''}`}
                       // Just dropped here: it settles in from the chip's tilt. Sent by a key (1 to 4) it is simply there: the ring and the chime answer.
                       initial={!byKeys() && (landing?.id === task.id || pushing?.task.id === task.id) ? { opacity: 0.4, scale: 0.97, rotate: -1.5 } : false}
                       animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }}>
                       {/* Where a card carried in its own box will go: a line above or below this one. */}
                       {between?.id === task.id && <DropLine how={between.after ? 'after' : 'before'} style={{ left: 12, zIndex: 10, top: between.after ? 'calc(100% + 2px)' : -2 }} />}
                       <Carried id={task.id}>
-                        <RowMenu items={example ? [] : () => several.menu(task) ?? taskMenu(task, { open: () => (setAt({ q, id: task.id }), pick(task.id)), now: taskNow })}>
-                          <div><Card task={task} kids={kidsOf.get(task.id) ?? NO_KIDS} at={at.id === task.id && at.q === q} open={open?.id === task.id} picked={several.chosen.includes(task.id)} time={time} onClick={(event) => (setAt({ q, id: task.id }), several.click(event, task.id) || pick(task.id))} /></div>
+                        <RowMenu items={example ? [] : () => several.menu(task) ?? taskMenu(task, { open: () => (setAt({ q, id: task.id }), pick(task.id)), complete: () => tick.tickOff(task), now: taskNow })}>
+                          <div><Card task={task} tick={tick} kids={kidsOf.get(task.id) ?? NO_KIDS} at={at.id === task.id && at.q === q} open={open?.id === task.id} picked={several.chosen.includes(task.id)} time={time} onClick={(event) => (setAt({ q, id: task.id }), several.click(event, task.id) || pick(task.id))} /></div>
                         </RowMenu>
                       </Carried>
                     </motion.div>
@@ -445,12 +447,12 @@ function TodayLine({ left, done, ready, onAll }: { left: number; done: number; r
  * line: how often it was carried over and its subtasks counted (item 94, the owner, 9 Dec: "it seems to be lacking
  * recent tasks features"). The card's own frame is all this file draws.
  */
-function Card({ task, kids, at, open, picked, time, onClick }: { task: Task; kids: { done: number; all: number }; at: boolean; open: boolean; picked: boolean; /** The time on the tasks here and the session running on one (task-time.tsx). */ time: TaskTime; onClick: (event: React.MouseEvent) => void }): React.JSX.Element {
+function Card({ task, tick, kids, at, open, picked, time, onClick }: { task: Task; tick: TickOff; kids: { done: number; all: number }; at: boolean; open: boolean; picked: boolean; /** The time on the tasks here and the session running on one (task-time.tsx). */ time: TaskTime; onClick: (event: React.MouseEvent) => void }): React.JSX.Element {
   const times = carriedTimes(task)
   return (
     <div data-card data-cursor={at || undefined}
       className={`relative flex w-full touch-none items-start gap-2.5 rounded-md border bg-background px-2 py-1.5 text-left text-control transition-colors data-[fluid-hover-active]:bg-accent/60 ${at ? 'border-ring bg-accent/50' : ''} ${open ? 'bg-accent' : ''} ${picked ? PICKED : ''}`}>
-      <TaskLine task={task} time={time} compact picked={picked} onTick={() => pressTask(task)} onRow={onClick}
+      <TaskLine task={task} time={time} compact picked={picked} going={tick.ticking(task.id)} onTick={() => tick.press(task)} onRow={onClick}
         more={times > 0 || kids.all > 0}
         extra={<>
           {times > 0 && !task.recurrence && (

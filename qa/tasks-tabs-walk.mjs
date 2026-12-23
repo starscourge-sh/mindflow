@@ -778,6 +778,14 @@ try {
   // One more task typed into the project, open as it goes away: every other one here is done or in Maybe by now.
   await h.locator('form.list-box input').first().click()
   await h.keyboard.type('Count the spare suits tomorrow'); await h.keyboard.press('Enter'); await h.waitForTimeout(1200)
+  // On its board a card ticked leaves its lane as a row leaves the list, and ⌘Z puts it back.
+  await h.keyboard.type('Patch the greenhouse'); await h.keyboard.press('Enter'); await h.waitForTimeout(1000); await h.keyboard.press('Escape')
+  await h.locator('[data-project-look="board"]').first().click(); await h.waitForTimeout(1200)
+  const patch = h.locator('[data-board-card]').filter({ hasText: 'Patch the greenhouse' }).first()
+  const cardLeft = await leaving('[data-board-card]', ['Patch the greenhouse'], () => patch.locator('[data-task-tick]').first().click({ timeout: 4000 }).catch(() => null))
+  const patched = (await s.v('tasks')).find((t) => t.title === 'Patch the greenhouse')?.status
+  check('a card ticked on a project\'s board shuts over several frames, never gone in one', shutsSoftly(cardLeft) && patched === 'done', JSON.stringify({ cardLeft, patched }))
+  await h.locator('[data-project-look="list"]').first().click(); await h.waitForTimeout(900)
 
   // A subtask put in Maybe, its project archived and brought back from Projects' “Archived” (the owner, 18 Dec: "maybe
   // says 3 but when i click and collapse, nothing shows. context: ive unarchived this project"): Maybe's count is the
@@ -1219,6 +1227,19 @@ try {
     check('a task ticked in Maybe: its row shuts once and never stands there again; ⌘Z opens it out from nothing, back in Maybe',
       whole > 20 && shuts.some((one) => one !== null && one < whole / 2) && !again.length && first < whole / 2 && opensOut.at(-1) > whole - 1 && await waits(),
       JSON.stringify({ whole, again: again.length, least: Math.min(...shuts.map((one) => one ?? 0)), first, last: opensOut.at(-1) }))
+    // Three picked with ⌘ held, then done from the bar: they leave together, each shut a little at a time, and ⌘Z has all three back.
+    const three = ['Sort the slides', 'Post the parcel', 'Mend the lamp']
+    for (const one of three) await s.v('task:add', `${one} today`, null, true)
+    await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(1200)
+    const lot = (name) => h.locator('[data-task-row]').filter({ hasText: name }).first()
+    for (const one of three) await lot(one).locator('button[data-row]').first().click({ modifiers: ['Meta'], position: { x: 60, y: 10 }, timeout: 4000 }).catch(() => null)
+    const lotLeft = await leaving('[data-task-row]', three, () => h.getByRole('button', { name: 'Complete 3', exact: true }).first().click({ timeout: 4000 }).catch(() => null))
+    await h.waitForTimeout(600)
+    const goneAll = (await s.v('tasks')).filter((t) => three.includes(t.title)).map((t) => t.status).join(' ')
+    await h.keyboard.press('Meta+z'); await h.waitForTimeout(1500)
+    const backAll = (await s.v('tasks')).filter((t) => three.includes(t.title)).map((t) => t.status).join(' ')
+    check('three tasks done at once from the bar shut together over several frames, and ⌘Z has all three open again', lotLeft.length === 3 && shutsSoftly(lotLeft) && goneAll === 'done done done' && backAll === 'open open open', JSON.stringify({ lotLeft, goneAll, backAll }))
+    for (const one of three) await s.v('task:done', (await named(one))?.id)
     const { id: trip } = await s.v('task:add', 'Pack for Lisbon !1', null, true)
     const [, later] = [await s.v('task:light', trip, 'Find the passport'), await s.v('task:light', trip, 'Learn some Portuguese')]
     await s.v('task:hold', later, new Date().toISOString())

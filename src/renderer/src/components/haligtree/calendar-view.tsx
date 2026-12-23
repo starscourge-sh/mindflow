@@ -42,7 +42,7 @@ import { PlanDid, PlannedTotal, useFocusOn } from './planned-did'
 import { calendarHere } from '@/lib/calendar-scope'
 import { useLayers, useEvents, events as eventsApi, zoneShort } from '@/lib/events'
 import { CalendarLayers, EventBlock, EventChip, EventLine, HOUR, ZoneHeads, ZoneHours, allDayOn, changeOne, colorFor, copyEvent, cutEvent, duplicateEvent, eventSpans, gutterOf, holding, hm, macShown, pasteEvent, span as timeSpan, useSecondZone, type Shown } from './calendar-events'
-import { TaskLine, TouchedDot, pressSaid, pressTask } from './tasks-view'
+import { TaskLine, TouchedDot, pressSaid, pressTask, useTickOff } from './tasks-view'
 import { ParentLine, twigs, useTaskRows } from './task-tree'
 import { KidsCount, KidsFold, useKidsTurn } from './kids-fold'
 import { Branches } from './branches'
@@ -205,6 +205,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // header said "23 late" after a fresh start (the owner, 18 Dec: "ive just started afresh...?").
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const taskNow = useTaskNow()
+  // One with no day, ticked off in Tasks' one motion: filled, held, faded as its room closes, saved after.
+  const tick = useTickOff(280, tasks)
   // The time on tasks, for the Unscheduled rows' small line, as Tasks shows it (task-time.tsx).
   const taskTime = useTaskTime()
   const [mode, setModeRaw] = useState<Mode>(() => stored('vigil.calendar.mode', 'week', ['day', 'week', 'month'] as const))
@@ -966,20 +968,20 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
               <ul ref={looseBox} {...looseHover.handlers} data-cal-unscheduled className="relative isolate flex flex-col">
                 <Highlight light={looseHover.light} className="bg-accent/25" />
                 {looseRows.map((row) => row.lent ? <li key={row.task.id} data-index=""><div {...twigs(row)}><ParentLine task={row.task} onOpen={() => openTask(row.task.id)} className="px-2 pt-1.5 pb-0.5" /></div></li> : (({ task }) => (
-                  <li key={task.id} data-index="">
-                    <RowMenu items={() => taskMenu(task, { open: () => openTask(task.id, looseBox.current?.querySelector<HTMLElement>(`[data-cal-loose="${CSS.escape(task.id)}"]`) ?? null), now: taskNow })}>
+                  <li key={task.id} data-index="" className={tick.ticking(row.under && !looseRows.some((one) => one.lent && one.task.id === row.under!.id) ? row.under.id : task.id) ? 'mf-tick-leave' : undefined}>
+                    <RowMenu items={() => taskMenu(task, { complete: () => tick.tickOff(task), open: () => openTask(task.id, looseBox.current?.querySelector<HTMLElement>(`[data-cal-loose="${CSS.escape(task.id)}"]`) ?? null), now: taskNow })}>
                       {/* Tasks' own row (tasks-view.tsx TaskLine): its tick, date chip, priority, project and tags, as in Tasks
                           and the Journal. A press anywhere but the tick lifts it to carry onto a day or an hour; a click opens it. */}
                       <div data-cal-loose={task.id} {...twigs(row)} data-open={task.id === picked || undefined} tabIndex={-1}
-                        onPointerDown={(event) => { if ((event.target as Element).closest('[data-task-tick], [data-task-site], [data-kids-fold]')) return; const at = event.currentTarget; start(event, (x, y) => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, x, y, to: null }), () => openTask(task.id, at)) }}
+                        onPointerDown={(event) => { if ((event.target as Element).closest('[data-task-tick], [data-task-site], [data-kids-fold]')) return; const at = event.currentTarget; start(event, () => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, to: null }), () => openTask(task.id, at)) }}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') (event.preventDefault(), openTask(task.id, event.currentTarget))
-                          if (isKey(event, 'E') && task.status === 'open') (event.preventDefault(), pressTask(task))
+                          if (isKey(event, 'E') && task.status === 'open') (event.preventDefault(), tick.press(task))
                           if (event.key === 'Backspace' || event.key === 'Delete') (event.preventDefault(), void moveToBin([{ type: 'task', id: task.id, status: task.status }]))
                         }}
                         className={`group relative flex w-full touch-none items-start gap-2.5 rounded-md px-2 py-1.5 text-body text-foreground ${row.under ? 'ml-6 w-[calc(100%-1.5rem)]' : ''} ${task.id === picked ? 'bg-accent' : ''} ${carry?.kind === 'move' && carry.task.id === task.id ? 'opacity-40' : ''}`}>
-                        <TaskLine task={task} time={taskTime} under={!!row.under} onRow={(event) => event.preventDefault()}
-                          onTick={() => pressTask(task)}
+                        <TaskLine task={task} time={taskTime} under={!!row.under} going={tick.ticking(task.id)} onRow={(event) => event.preventDefault()}
+                          onTick={() => tick.press(task)}
                           project={!!row.under && row.under.projectId === task.projectId} shared={row.under ? taskName(row.under.title).tags : undefined}
                           more={row.kids.all > 0} extra={row.kids.all > 0 && <KidsFold id={task.id} kids={row.kids} open={row.open} onTurn={() => looseTurn(task.id, !row.open)} />} />
                       </div>

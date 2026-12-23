@@ -114,7 +114,7 @@ export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; ope
   const tasks = example ? examples : real
   const [draft, setDraft] = useState('')
   const kept = useKept()
-  const { ticking, tickOff: tick, press } = useTickOff(260, live)
+  const { ticking, tickOff: tick, press, tickLot } = useTickOff(260, live)
   // The row a thought is being written under, without opening the task.
   const [glossing, setGlossing] = useState<string | null>(null)
   // Every task list, not only today's: the same cuts as the main window.
@@ -162,7 +162,7 @@ export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; ope
   // Split, only the pane in front answers keys.
   const here = useHere()
   // Several at once, as on the Tasks pages: x, ⇧-click, ⌘A, ⌫ to the Bin, Esc to let go.
-  const several = useTaskPick(example ? [] : due, cursor, { here, off: example })
+  const several = useTaskPick(example ? [] : due, cursor, { here, off: example, tickLot })
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here()) return
