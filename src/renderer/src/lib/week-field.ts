@@ -13,7 +13,7 @@ const ABOVE = { yaw: 0, pitch: Math.PI / 2 }
 const SMALL = 480
 
 type Point = [number, number]
-type Cell = { h: number; d: number; tall: number; want: number; wait: number; share: number; wantShare: number; lit: number }
+type Cell = { h: number; d: number; tall: number; want: number; wait: number; share: number; wantShare: number; lit: number; faint: number; wantFaint: number }
 /** How a field is laid: everything has the week's own value, so a week says nothing. */
 export type FieldShape = {
   /** Squares along its length: a day's hours, or a year's weeks. */ hours?: number
@@ -31,6 +31,8 @@ export type WeekField = {
   /** The colour its columns rise to, in the theme worn; it goes from the one before to this one. */
   wear: (high: Rgb, worn: Worn) => void
   above: (yes: boolean) => void
+  /** Only these stay in full colour, the rest fading towards the page; null, all of them. */
+  only: (these: ((at: number) => boolean) | null) => void
   home: () => void
   fly: (at: number) => void
   stop: () => void
@@ -60,7 +62,7 @@ export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, {
   const ways = Object.keys(view) as Way[]
   const goal = { ...view }
   const speed = Object.fromEntries(ways.map((way) => [way, 0])) as Record<Way, number>
-  const cells: Cell[] = Array.from({ length: HOURS * DAYS }, (_, i) => ({ h: i % HOURS, d: Math.floor(i / HOURS), tall: 0, want: 0, wait: 0, share: 0, wantShare: 0, lit: 0 }))
+  const cells: Cell[] = Array.from({ length: HOURS * DAYS }, (_, i) => ({ h: i % HOURS, d: Math.floor(i / HOURS), tall: 0, want: 0, wait: 0, share: 0, wantShare: 0, lit: 0, faint: 0, wantFaint: 0 }))
   // The two lines glide from square to square; the names at their ends, and every name that makes room for them, fade.
   const cross = { h: 0, d: 0, a: 0 }
   const names = { h: Array.from({ length: HOURS }, (_, h) => ({ a: marked(h) ? 1 : 0, c: 0 })), d: Array.from({ length: DAYS }, (_, d) => ({ a: d % 2 === 0 ? 1 : 0, c: 0 })) }
@@ -183,7 +185,8 @@ export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, {
       const cell = cells[i]
       const tall = Math.max(0.07, cell.tall * TALL) * (1 - view.flat)
       const [x0, x1, z0, z1] = [h + gap, h + 1 - gap, d + gap, d + 1 - gap]
-      const base = cell.lit ? mix(hue(cell.share), ink, (light ? 0.1 : 0.14) * cell.lit) : hue(cell.share)
+      const coloured = mix(hue(cell.share), page, 0.84 * cell.faint)
+      const base = cell.lit ? mix(coloured, ink, (light ? 0.1 : 0.14) * cell.lit) : coloured
       const own: Point[][] = []
       const side = (a: Point, b: Point, shade: number): void => {
         const p = [at(a[0], 0, a[1]), at(b[0], 0, b[1]), at(b[0], tall, b[1]), at(a[0], tall, a[1])]
@@ -285,7 +288,7 @@ export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, {
     }
     for (const c of cells) {
       if (c.wait > 0 && !calm) { c.wait -= dt; busy = true; continue }
-      for (const [is, wants] of [['tall', 'want'], ['share', 'wantShare']] as const) {
+      for (const [is, wants] of [['tall', 'want'], ['share', 'wantShare'], ['faint', 'wantFaint']] as const) {
         const left = c[wants] - c[is]
         if (calm || Math.abs(left) < 0.0008) c[is] = c[wants]
         else { c[is] += left * (1 - Math.exp(-7.5 * dt)); busy = true }
@@ -488,6 +491,7 @@ export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, {
       go()
     },
     above: (yes) => { goal.flat = yes ? 1 : 0; home() },
+    only: (these) => { cells.forEach((c, i) => { c.wantFaint = these && !these(i) ? 1 : 0 }); go() },
     home,
     fly: (i) => { if (i !== held) fly(i) },
     stop: () => { heard.abort(); sized.disconnect(); looked.disconnect(); cancelAnimationFrame(frame) }

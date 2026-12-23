@@ -31,7 +31,9 @@
   mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(transparent, #000 9%, #000 94%, transparent); mask-composite: intersect;
 }
 .mf-week-day.mf-year-week { grid-template-columns: repeat(7, 1fr); gap: 3px; }
-.mf-week-key.mf-year-key { width: 0.7rem; height: 0.7rem; }
+.mf-week-key.mf-year-key { width: 0.7rem; height: 0.7rem; transition: background-color 380ms var(--mf-ease), scale 160ms var(--mf-ease), box-shadow 120ms var(--mf-ease); }
+.mf-year-key:is(:hover, :focus-visible) { scale: 1.25; }
+.mf-year-key[aria-pressed='true'] { box-shadow: 0 0 0 1px var(--background), 0 0 0 2px color-mix(in oklab, var(--foreground) 70%, transparent); }
 
 /* More than the span before, or less: the theme's own green and red. */
 .mf-week { --up: color-mix(in oklab, var(--tt-color-text-green) 88%, var(--foreground)); --down: color-mix(in oklab, var(--tt-color-text-red) 88%, var(--foreground)); }

@@ -15,16 +15,22 @@ import { lookOf } from './pictures'
 let art: CardArt | null = null
 let read = 0
 let asking = false
+/** Asked for while a read was under way, which may have looked before the change: read once more after it. */
+let andAgain = false
 const hearing = new Set<() => void>()
 /** The decks' and notes' pictures read (again): asked for once the page is drawn, never on the way to a first card. */
 export function artAgain(): void {
-  if (asking) return
+  if (asking) return void (andAgain = true)
   asking = true
+  andAgain = false
   void call<CardArt>('cards:art').then((found) => {
     if (JSON.stringify(found) !== JSON.stringify(art)) art = found
     read = Date.now()
     hearing.forEach((one) => one())
-  }, () => undefined).finally(() => { asking = false })
+  }, () => undefined).finally(() => {
+    asking = false
+    if (andAgain) artAgain()
+  })
 }
 /** Read again when cards are come back to after this long, so a deck's new picture is found without asking at each grade. */
 const FRESH = 60_000

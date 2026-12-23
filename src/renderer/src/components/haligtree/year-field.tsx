@@ -38,10 +38,21 @@ function Year({ today, year }: { today: string; year: Record<string, number> }):
     dayName: (day) => days[day].format('ddd'), hourName: (week) => days[week * 7].format(opens[week] ? 'MMM' : 'D MMM')
   })
   const { field, pick, close } = columns
+  // The key: pointed at, a level leaves only its days in full colour; pressed, it stays so until pressed again.
+  const [preview, setPreview] = useState<number | null>(null)
+  const [pinned, setPinned] = useState<number | null>(null)
+  const level = preview ?? pinned
   const hue = worn.hues[0]
   useEffect(() => field?.wear(hue, worn), [field, worn]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => field?.above(above), [field]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => field?.set(Array.from({ length: WEEKS * 7 }, (_, cell) => counts[dayOf(cell)]), 8), [field, counts])
+
+  const most = Math.max(8, ...counts)
+  // A key square stands for the days nearest its shade: none, then up to each quarter of the busiest day.
+  const upTo = [0, 1, 2, 3, 4].map((step) => (step === 4 ? most : Math.floor((most * step) / 4)))
+  const inLevel = (day: number, step: number): boolean => day <= now && counts[day] <= upTo[step] && (step === 0 || counts[day] > upTo[step - 1])
+  useEffect(() => field?.only(level === null ? null : (cell) => inLevel(dayOf(cell), level)), [field, level, counts]) // eslint-disable-line react-hooks/exhaustive-deps
+  const levelSays = (step: number): string => step === 0 ? 'no cards' : upTo[step - 1] + 1 === upTo[step] ? plural(upTo[step], 'card') : step === 4 ? `${num(upTo[3] + 1)} cards or more` : `${num(upTo[step - 1] + 1)} to ${num(upTo[step])} cards`
 
   const all = counts.reduce((sum, n) => sum + n, 0)
   const at = dayOf(pick.last)
@@ -70,9 +81,12 @@ function Year({ today, year }: { today: string; year: Record<string, number> }):
       </ColumnsStage>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pb-3 text-meta">
         <span data-year-said className="text-sm font-medium text-foreground tabular-nums">{plural(all, 'review', 'reviews')} this year</span>
-        <Fades>{close ? 'Drag or scroll to move along the year' : above ? 'Press a day to see it close up' : 'Drag to turn it, press a day to see it close up'}</Fades>
+        <Fades>{level !== null ? `${plural(counts.filter((_, day) => inLevel(day, level)).length, 'day')} with ${levelSays(level)}` : close ? 'Drag or scroll to move along the year' : above ? 'Press a day to see it close up' : 'Drag to turn it, press a day to see it close up'}</Fades>
         <span className="flex items-center gap-[0.1875rem]"><span className="mr-1.5">Fewer</span>
-          {[0, 1, 2, 3, 4].map((step) => <i key={step} aria-hidden className="mf-week-key mf-year-key" style={{ background: css(shade(step / 4)) }} />)}<span className="ml-1.5">More</span></span>
+          <span role="group" aria-label="Show only the days at a level" className="flex items-center gap-[0.1875rem]">{[0, 1, 2, 3, 4].map((step) => (
+            <button key={step} type="button" data-heat-level={step} aria-pressed={pinned === step} aria-label={`Only the days with ${levelSays(step)}`} className="mf-week-key mf-year-key" style={{ background: css(shade(step / 4)) }}
+              onClick={() => setPinned((was) => (was === step ? null : step))} onPointerEnter={() => setPreview(step)} onPointerLeave={() => setPreview(null)} onFocus={() => setPreview(step)} onBlur={() => setPreview(null)} />
+          ))}</span><span className="ml-1.5">More</span></span>
       </div>
     </div>
   )

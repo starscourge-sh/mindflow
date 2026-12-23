@@ -337,7 +337,7 @@ try {
     const [printBefore, plainId] = [await plain.locator('[data-card-face="front"] [data-engraved]').getAttribute('style'), await plain.getAttribute('data-pick')]
     await plain.click({ button: 'right' }); await wait(500)
     await h.locator('[role="menuitem"]', { hasText: 'Choose picture…' }).click()
-    await waitFor(() => has('[data-choose-picture] [data-pick-picture="auto"][aria-pressed="true"]'))
+    await waitFor(() => h.evaluate(() => !!document.querySelector('[data-choose-picture] [data-pick-picture="auto"][aria-pressed="true"]')))
     await wait(700); await shot('review-choose-picture')
     const choices = await h.evaluate(() => [...document.querySelectorAll('[data-pick-picture]')].map((one) => one.getAttribute('data-pick-picture')))
     // On the keys: from the app's own choice, → is the next picture and ↵ takes it.
@@ -347,6 +347,34 @@ try {
     await wait(500); await h.keyboard.press('Meta+z')
     check('“Choose picture…” on a card: the next picture is taken on the keys, and ⌘Z gives the app’s choice back', choices[0] === 'auto' && choices.at(-1) === 'pattern' && changed && await waitFor(async () => (await worn.getAttribute('style')) === printBefore), JSON.stringify({ choices: choices.length, changed }))
     check('All cards as cards: a card made from a book says the book whole on its back', !!cited && !cited.cut && cited.said.length > 8, JSON.stringify(cited))
+    // What a card made from a picture hides stays hidden here too (the owner, 23 Dec), and never as the bare picture
+    // loaded behind it; and an answer too long for a card is read whole over the page.
+    const bare = await h.evaluate(() => window.api.haligtree('cards:picture:sources').then((all) => all[0]?.src))
+    await v('cards:picture', { src: bare, covers: [{ kind: 'box', group: 1, x: 0.3, y: 0.3, w: 0.2, h: 0.2, text: 'the zz mast' }, { kind: 'box', group: 2, x: 0.6, y: 0.5, w: 0.2, h: 0.2, text: 'the zz sail' }], hide: 'all', question: 'Which zz part is hidden?' })
+    await v('cards:list', [{ term: 'Which zz answer is long?', meaning: `It starts here. ${'The river keeps its own time, and the boats on it keep the river’s. '.repeat(24)}It ends here.` }])
+    const search = h.locator('[data-card-browser] input[placeholder^="Search"]').first()
+    const only = async (words, n) => { await search.fill(words); return waitFor(() => h.evaluate((n) => document.querySelectorAll('[data-card-grid] [data-pick]').length === n, n)) }
+    const twoFound = await only('Which zz part', 2)
+    const hiding = () => h.evaluate(() => {
+      const face = document.querySelector('[data-card-grid] [data-pick]')
+      const pictures = [...face.querySelectorAll('img')].filter((one) => one.checkVisibility()).map((one) => ({ src: one.currentSrc || one.src, drawn: one.complete && one.naturalWidth > 0 }))
+      return { drawn: pictures.length > 0 && pictures.every((one) => one.drawn), covered: pictures.every((one) => one.src.startsWith('haligtree://covered/')), shown: pictures.some((one) => /[?&]shown=1/.test(one.src)), on: face.querySelectorAll('[data-cover]:not([data-cover-off])').length }
+    })
+    await waitFor(async () => (await hiding()).drawn)
+    const hid = await hiding()
+    await shot('review-cards-covered')
+    await h.locator('[data-card-grid] [data-pick]').first().click(); await wait(1100)
+    await shot('review-cards-covered-turned')
+    const lifted = await h.evaluate(() => /[?&]shown=1/.test([...document.querySelectorAll('[data-card-grid] [data-card-face="back"] img')].map((one) => one.src).join(' ')) && !document.querySelector('[data-card-grid] img[src*="assets"]'))
+    check('All cards as cards: a card made from a picture hides its parts here too, and turned, shows only the one it asks', twoFound && hid.drawn && hid.covered && !hid.shown && lifted, JSON.stringify({ twoFound, hid, lifted }))
+    await only('Which zz answer', 1)
+    await h.locator('[data-card-grid] [data-pick]').first().click(); await wait(1100)
+    await h.locator('[data-read-all]').click()
+    const whole = await waitFor(() => h.evaluate(() => /It ends here\./.test(document.querySelector('[data-whole-card][open]')?.textContent ?? '')))
+    await wait(400); await shot('review-whole-answer')
+    await h.keyboard.press('Escape')
+    check('All cards as cards: “Read it all” opens a long answer to its last word, and Esc goes back to the cards', whole && await waitFor(() => h.evaluate(() => !document.querySelector('[data-whole-card]') && !!document.querySelector('[data-card-grid]'))), String(whole))
+    await search.fill(''); await wait(600)
     await viewAs('List')
     await size(1300, 860); await wait(500)
     // Opening the Sort menu is one sound, not two a moment apart (the owner, 16 Dec: "why is there a double sound when

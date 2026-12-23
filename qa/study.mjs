@@ -236,6 +236,7 @@ try {
   await go('home')
   await go('review', ':today')
   const ending = await waitFor(() => has('[data-review-finished]'))
+  if (ending) check('a day finished is a stamp that says how many cards were done', await waitFor(() => h.evaluate(() => /\d/.test(document.querySelector('[data-review-finished] [data-day-done]')?.textContent ?? ''))), await text('[data-review-finished]'))
   // 2: split it.
   const tides = await gem('The Moon pulls the near side of the sea, and the far side is left behind, so two bulges. #astro', 'Why are there two tides a day, and which body causes them?', [3, 1, 1, 1])
   if (ending) check('a card come due takes the place of Review\'s ending', await waitFor(() => h.evaluate(() => [...document.querySelectorAll('h2[contenteditable]')].some((one) => one.textContent?.includes('Why are there two tides a day')))), await text('[data-review-finished]'))

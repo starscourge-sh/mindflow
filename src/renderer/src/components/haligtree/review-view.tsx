@@ -317,7 +317,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
     ;(document.activeElement as HTMLElement | null)?.blur()
   }
   // The last grade or Not today, for ⌘Z: the card, where it stood, and what it changed here.
-  const [last, setLast] = useState<{ card: Due; at: number; said: string; grade: 1 | 2 | 3 | 4 | null; reviewed: boolean; lapses: number; counted: boolean } | null>(null)
+  const [last, setLast] = useState<{ card: Due; at: number; said: string; grade: 1 | 2 | 3 | 4 | null; reviewed: boolean; lapses: number; counted: boolean; /** When it comes back, in words. */ back?: string } | null>(null)
   // A picture pasted (⌘V) or dropped while the answer shows: under the answer
   // at once, no editor to open and no leaving the queue, with Undo.
   // What ⌘Z takes back here, newest last: a grade (Review's `last`) or a picture put on an answer.
@@ -387,7 +387,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
     going.current = value === 1 ? 'under' : 'away'
     coming.current = 'pile'
     if (!round) undos.current.push({ grade: true })
-    if (!round) setLast({ card, at, said, grade: value, reviewed: !!card.reviewed, lapses: card.lapses, counted: reviewed.has(card.id) })
+    if (!round) setLast({ card, at, said, grade: value, reviewed: !!card.reviewed, lapses: card.lapses, counted: reviewed.has(card.id), back: backIn(hintedTimes(card.intervals, Date.now(), hintsTaken)[value]) })
     setMissed(null)
     // What you typed before turning it over is kept, as a dated thought on the card.
     if (said.trim()) void keepGloss(card.id, said)
@@ -992,6 +992,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
             ))}
           </Acts>
         )}
+        {!shown && last?.back && last.grade && <p data-back-in className="-mt-3 text-center text-sm text-muted-foreground">{gradeName(last.grade)}: back {last.back}.</p>}
         {!shown && missed && (
           // The line is the way back to the source, as R is: said with its key.
           <p className="-mt-3 text-center text-sm text-muted-foreground">
