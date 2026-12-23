@@ -337,8 +337,8 @@ export function DesignLanguage(): React.JSX.Element {
                 <CardSide stock="green" paper={paper}>
                   <CardPanel print={{ name: 'Haligtree' }} stock="green" paper={paper} />
                   <div className="mf-side-head">
-                    {paper ? <><p className="mf-asked mf-over">What is it printed in?</p><p className="mf-answer" data-long="big">One ink</p></> : <p className="mf-ask" data-size={1}>A card is printed in <LooseWord />.</p>}
-                    <p className="mf-of mf-over"><DeckMark />{paper ? 'Paper, and the deck’s own colour as its ink' : 'The deck’s colour as card'}</p>
+                    {paper ? <><p className="mf-asked mf-clear">What is it printed in?</p><p className="mf-answer" data-long="big">One ink</p></> : <p className="mf-ask" data-size={1}>A card is printed in <LooseWord />.</p>}
+                    <p className="mf-of mf-clear"><DeckMark />{paper ? 'Paper, and the deck’s own colour as its ink' : 'The deck’s colour as card'}</p>
                   </div>
                   <div className="mf-side-foot"><CardNumber at={paper ? 4 : 3} of={12} /></div>
                 </CardSide>

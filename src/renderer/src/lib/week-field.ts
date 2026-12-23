@@ -130,19 +130,29 @@ export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, {
     lay()
     return said
   }
-  // How far along it may go: until its own end, both corners of it, stands inside the box.
+  // How far along it may go: until its own end stands inside the box, with its name under it and the tallest column near it
+  // whole. Where the box is too small for all of that, as near to it as can be.
   const ends = (): Point => atRest(() => {
-    const inside = (x: number, end: number): boolean => {
+    const over = (by: number): number => Math.max(0, by)
+    const names = 0.95 * Math.sqrt(WIDE)
+    const short = (x: number, end: number, by: Cell[]): number => {
       view.x = x
       lay()
-      const [[a, b], [c], [, d]] = [at(end, 0, 0), at(end, 0, DAYS), at(end, 0, DAYS + 1)]
-      return Math.min(a, c) > 46 && Math.max(a, c) < W - 30 && b > 16 && d < H - 16
+      const [[a, b], [c, d]] = [at(end, 0, 0), at(end, 0, DAYS)]
+      const name = end ? end - 0.5 : 0.5
+      const foot = Math.max(at(name, 0, DAYS + names)[1], at(name, 0, -names)[1])
+      const top = Math.min(b, d, ...by.map((one) => at(one.h + 0.5, one.want * TALL * (1 - view.flat), one.d + 0.5)[1]))
+      return over(46 - Math.min(a, c)) + over(Math.max(a, c) - W + 30) + over(foot - H + 14) + over(12 - top)
     }
     return [0, HOURS].map((end) => {
-      if (inside(CX, end)) return CX
-      let [out, home] = [CX, end]
-      for (let i = 0; i < 12; i++) { const mid = (out + home) / 2; if (inside(mid, end)) home = mid; else out = mid }
-      return home
+      const by = cells.filter((one) => Math.abs(one.h + 0.5 - end) < 4)
+      let [best, least] = [CX, short(CX, end, by)]
+      for (let i = 1; least > 0.5 && i <= 90; i++) {
+        const x = lerp(CX, end ? HOURS + 5 : -5, i / 90)
+        const left = short(x, end, by)
+        if (left < least - 0.01) [best, least] = [x, left]
+      }
+      return best
     }) as Point
   })
   // `dx`, `dy` on the screen, as squares of the field: what lies under the hand stays under it. `along` keeps to its length.

@@ -30,6 +30,13 @@
   --mf-app-font: var(--mf-print-font);
   --mf-font: var(--mf-print-font);
   --mf-heading-font: var(--mf-print-font);
+  --mf-heading: var(--in);
+  --mf-link: var(--in);
+  --mf-accent-ink: var(--in);
+  --mf-code-ink: var(--in);
+  --tt-brand-color-400: var(--in);
+  --tt-brand-color-500: var(--in);
+  --tt-brand-color-600: var(--in);
   /* The border: the ink its words are in, a hair in from the cut edge as a printed border stands, under the same worn sheet. */
   --rim: var(--in);
   --at: max(3px, 0.6cqw);
@@ -51,7 +58,7 @@
   background-blend-mode: normal, normal, normal, normal, multiply;
 }
 /* THE WORN INK: the stock shows through in small flecks, over large words, figures, engraved lines and the border alike. One
-   picture for every card, laid over it as a sheet: small print and paintings lie over the sheet (.mf-over), whole. */
+   picture for every card, laid over it as a sheet: small print and paintings lie over the sheet (.mf-clear), whole. */
 .mf-cut::before {
   content: '';
   position: absolute;
@@ -63,7 +70,7 @@
   mask: url('../../assets/print/flecks.webp?inline') 0 0 / 420px;
 }
 .mf-cut[data-paper]::before { background: color-mix(in oklab, var(--st) 88%, #8d7b58); }
-.mf-over { position: relative; z-index: 3; }
+.mf-clear { position: relative; z-index: 3; }
 /* A card looked at close (the one being studied, a stamp said to you): the flecks lift only the ink, and the paper's tooth
    comes through it. Never in a grid: these two mix with what is under them. */
 .mf-cut[data-close]::before { opacity: 1; mix-blend-mode: var(--wear, lighten); }

@@ -121,7 +121,7 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
             ? <FitWords of={said} onOver={giveWay('back')} data-poster-answer="" className="mf-answer" data-long={long}>{said || 'No answer yet'}</FitWords>
             : <FitWords of={asked} onOver={giveWay('front')} data-poster-question="" className="mf-ask" data-size={sizeOf(asked)}>{question}</FitWords>}
         </div>
-        <div data-poster-plate className="mf-side-foot mf-over">
+        <div data-poster-plate className="mf-side-foot mf-clear">
           {back ? <>
             <span data-poster-side className="mf-when">Answer</span>
             {from && <span data-poster-from className="mf-from block text-pretty [overflow-wrap:anywhere]">{from}</span>}
@@ -133,9 +133,9 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
             </Tip>
           </>}
         </div>
-        {picked && <span aria-hidden data-poster-picked className="mf-picked"><Check className="size-4" strokeWidth={3} /></span>}
+        {picked && <span aria-hidden data-poster-picked className="mf-card-tick"><Check className="size-4" strokeWidth={3} /></span>}
         {back && more && (
-          <button type="button" data-read-all className="mf-read" onPointerUp={(event) => event.stopPropagation()} onClick={(event) => (event.stopPropagation(), chime('open'), setReading(true))}>Read it all</button>
+          <button type="button" data-read-all className="mf-read-all" onPointerUp={(event) => event.stopPropagation()} onClick={(event) => (event.stopPropagation(), chime('open'), setReading(true))}>Read it all</button>
         )}
       </CardSide>
     )
@@ -186,11 +186,11 @@ function WholeCard({ card, worn, from, said, where, source, onClose }: { card: B
         <CardSide stock={cardStock(card)} paper lay="words" data-card-face="whole">
           <CardPanel print={patternOf(worn)} stock={cardStock(card)} paper />
           <div className="mf-side-head">
-            <p className="mf-asked mf-over">{card.prompt.replace(/!\[[^\]]*\]\([^)]*\)/g, '').trim()}</p>
-            <div className="mf-answer mf-over flex-1" data-long="very" tabIndex={0}>{body !== null && <HaligtreeEditor defaultContent={body} kind="preview" />}</div>
+            <p className="mf-asked mf-clear">{card.prompt.replace(/!\[[^\]]*\]\([^)]*\)/g, '').trim()}</p>
+            <div className="mf-answer mf-clear flex-1" data-long="very" tabIndex={0}>{body !== null && <HaligtreeEditor defaultContent={body} kind="preview" />}</div>
           </div>
-          <div className="mf-side-foot mf-over"><span className="mf-of"><DeckMark />{[where, source].filter(Boolean).join(' · ')}</span></div>
-          <button type="button" className="mf-read" onClick={close}>Close</button>
+          <div className="mf-side-foot mf-clear"><span className="mf-of"><DeckMark />{[where, source].filter(Boolean).join(' · ')}</span></div>
+          <button type="button" className="mf-read-all" onClick={close}>Close</button>
         </CardSide>
       </div>
     </dialog>,

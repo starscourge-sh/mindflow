@@ -90,7 +90,7 @@ export function AnswerWords({ long, children }: { long: string | undefined; chil
     return () => (watch.disconnect(), el.removeEventListener('scroll', read))
   }, [])
   const wordy = long === 'long' || long === 'very'
-  return <div ref={box} className={`mf-answer ${wordy ? 'mf-over flex-1' : ''}`} data-long={long} tabIndex={wordy ? 0 : undefined}>{children}</div>
+  return <div ref={box} className={`mf-answer ${wordy ? 'mf-clear flex-1' : ''}`} data-long={long} tabIndex={wordy ? 0 : undefined}>{children}</div>
 }
 
 /** The next cards, lying under the one in front, up to three, each in its own deck's stock; and the shadow they all cast. */
@@ -99,7 +99,7 @@ export function Pile({ cards, at }: { cards: Studied[]; at: number }): React.JSX
   const across = (n: number): number => [0, 1.5, -1.5, 1][n % 4]
   return (
     <>
-      <span aria-hidden className="mf-pile">
+      <span aria-hidden className="mf-card-pile">
         {cards.map((card, n) => (
           <i key={`${card.id}-${at + n}`} data-pile={n} style={{ zIndex: -n, transform: `translate(${across(at + n)}px, ${n * 8}px)` }}><b className="mf-cut" data-stock={lookOfCard(card).stock} /></i>
         )).reverse()}
@@ -130,6 +130,12 @@ export const flights = (going: { current: Leaving }, coming: { current: Coming }
 export const LAYERS = (going: { current: Leaving }, keyed: () => boolean): Variants => ({
   here: { zIndex: 1 },
   gone: () => (going.current === 'under' && !keyed() && !still() ? { zIndex: [2, 2, 0, 0], transition: { duration: 0.62, ease: 'linear', times: [0, 0.5, 0.501, 1] } } : { zIndex: 2, transition: { duration: 0 } })
+})
+/** The cards under it: they lie there already as the next one comes up, and go at once with the one that leaves. */
+export const UNDER = (coming: { current: Coming }): Variants => ({
+  from: () => ({ opacity: coming.current === 'first' ? 0 : 1 }),
+  here: { opacity: 1, transition: { duration: 0.18, ease: EASE } },
+  gone: { opacity: 0, transition: { duration: 0 } }
 })
 /** Everything round the card: gone at once with it, never left over the next one's. */
 export const ROUND: Variants = {
@@ -170,10 +176,10 @@ export function PictureFace({ look, shown, answer, at: here, of, onReveal }: { l
         <p data-picture-answer className={`mf-ask mf-picture-said ${shown ? '' : 'invisible'}`}>{said || 'Shown on the picture'}</p>
       </div>
       <div className="mf-side-foot">
-        <span className="mf-over grid justify-items-start gap-1">
+        <span className="mf-clear grid justify-items-start gap-1">
           {look.deck && <span className="mf-of"><DeckMark /><span className="min-w-0 truncate">{look.deck}</span></span>}
           {others && (
-            <button type="button" data-picture-all className={`mf-line ${shown ? '' : 'invisible'}`} onClick={(event) => (event.stopPropagation(), chime(all ? 'fold' : 'open'), setAll(!all))}>
+            <button type="button" data-picture-all className={`mf-card-way ${shown ? '' : 'invisible'}`} onClick={(event) => (event.stopPropagation(), chime(all ? 'fold' : 'open'), setAll(!all))}>
               {all ? 'Cover the rest again' : 'Show the whole picture'}
             </button>
           )}

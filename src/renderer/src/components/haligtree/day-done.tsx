@@ -40,11 +40,11 @@ export function DayDone({ title, told, figure, said, by, cards }: {
         ) : <CardPanel print={{ name: 'Haligtree' }} stock="blue" paper={!!cards} />}
         <div className="mf-side-head">
           <h2 className="mf-ask" data-size={title.length > 22 ? 1 : 0}>{title}</h2>
-          {told && <p className="mf-told mf-over">{told}</p>}
+          {told && <p className="mf-told mf-clear">{told}</p>}
         </div>
         <div className="mf-side-foot">
           {!!figure && <span className="mf-huge" data-long={num(figure).length > 2 ? num(figure).length : undefined}>{num(figure)}</span>}
-          {(said || by) && <p className="mf-by mf-over"><b>{said}</b>{by}</p>}
+          {(said || by) && <p className="mf-by mf-clear"><b>{said}</b>{by}</p>}
         </div>
       </CardSide>
     </div>
@@ -58,8 +58,8 @@ export function FirstCard({ onMake, onMany }: { onMake?: () => void; onMany?: ()
   const panel = (paper: boolean): React.JSX.Element => <CardPanel own={temeraire} print={null} lay="wide" stock="green" paper={paper} />
   const foot = (
     <div className="mf-side-foot">
-      <span className="mf-example mf-over">Example</span>
-      <button type="button" data-turn-example className="mf-turn mf-over" onClick={turn}>{over ? 'Turn it back' : 'Turn it over'}</button>
+      <span className="mf-example mf-clear">Example</span>
+      <button type="button" data-turn-example className="mf-turn mf-clear" onClick={turn}>{over ? 'Turn it back' : 'Turn it over'}</button>
     </div>
   )
   return (
@@ -67,7 +67,7 @@ export function FirstCard({ onMake, onMany }: { onMake?: () => void; onMany?: ()
       <div className="mf-card-room w-full">
         <Flip over={over} onTurn={turn}
           front={<CardSide stock="green" lay="wide">{panel(false)}<div className="mf-side-head"><h2 className="mf-ask" data-size={1}>Why is the old ship in Turner’s painting being towed?</h2></div>{foot}</CardSide>}
-          back={<CardSide stock="green" paper lay="wide">{panel(true)}<div className="mf-side-head"><p className="mf-asked mf-over">Why is the old ship in Turner’s painting being towed?</p><p className="mf-answer">She fought at Trafalgar. Now a small steam tug takes her to be broken up: sail giving way to steam.</p></div>{foot}</CardSide>} />
+          back={<CardSide stock="green" paper lay="wide">{panel(true)}<div className="mf-side-head"><p className="mf-asked mf-clear">Why is the old ship in Turner’s painting being towed?</p><p className="mf-answer">She fought at Trafalgar. Now a small steam tug takes her to be broken up: sail giving way to steam.</p></div>{foot}</CardSide>} />
       </div>
       <p className="max-w-[34rem] text-center text-body text-balance text-foreground">Turn it over: its answer is on the back. Haligtree asks you again as you start to forget it.</p>
       <div className="flex flex-wrap justify-center gap-2">

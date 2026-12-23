@@ -197,7 +197,7 @@ export function Slipping({ card, splitting, onRewrite, onSplit, onAside, onKeep,
           <CardPanel own={look.asks} occlusion={look.occlusion} card={card.id} print={printsOf(look.worn, art).front} stock={look.stock} />
           <div className="mf-side-head">
             <p className="mf-ask" data-size={sizeOf(asked(card))}><WithPictures text={asked(card).replace(/!\[[^\]]*\]\([^)]*\)/g, '').trim()} /></p>
-            {look.deck && <p className="mf-of mf-over"><DeckMark /><span className="min-w-0 text-balance">{look.deck}</span></p>}
+            {look.deck && <p className="mf-of mf-clear"><DeckMark /><span className="min-w-0 text-balance">{look.deck}</span></p>}
           </div>
         </CardSide>
       </div>

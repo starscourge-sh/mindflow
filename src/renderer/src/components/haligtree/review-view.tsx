@@ -48,7 +48,7 @@ import { backIn } from '@/lib/back-in'
 import { hoverNote } from './note-preview'
 import { withoutFirstPicture } from '@/lib/answer-picture'
 import { CardNumber, CardPanel, CardSide, DeckMark, layOf, longOf, sizeOf, type Lay } from './card-face'
-import { Acts, AnswerWords, Answers, LAYERS, PictureFace, Pile, ROUND, flights, lookOfCard, useGives, useStudyPrints, type Coming, type Leaving } from './study-card'
+import { Acts, AnswerWords, Answers, LAYERS, UNDER, PictureFace, Pile, ROUND, flights, lookOfCard, useGives, useStudyPrints, type Coming, type Leaving } from './study-card'
 import { LiveGap } from './loose-word'
 import { choosePictureItem } from './choose-picture'
 import { DayDone, FirstCard } from './day-done'
@@ -296,6 +296,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
   const keyed = useCallback(() => byKeys(), [])
   const flight = useMemo(() => flights(going, coming, keyed), [keyed])
   const layers = useMemo(() => LAYERS(going, keyed), [keyed])
+  const under = useMemo(() => UNDER(coming), [])
   // The faint light passes over its picture once, as it comes.
   const stage = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -789,7 +790,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
   const long = longOf(answerSaid, !!backPicture)
   const frontLay: Lay | undefined = frontGives > 2 ? 'words' : layOf({ own: look!.asks })
   const backLay: Lay | undefined = long === 'very' ? 'words' : layOf({ own: backPicture })
-  const deckLine = look!.deck && <p className="mf-of mf-over"><DeckMark /><span className="min-w-0 text-balance [overflow-wrap:anywhere]">{look!.deck}</span></p>
+  const deckLine = look!.deck && <p className="mf-of mf-clear"><DeckMark /><span className="min-w-0 text-balance [overflow-wrap:anywhere]">{look!.deck}</span></p>
   const number = <CardNumber at={place} of={of} />
   const typedInto = {
     value: said,
@@ -853,29 +854,10 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
         data-review-sheet
         className="flex w-full flex-col gap-4 px-5 pt-3 pb-8"
       >
-        {(lineCard || card.exam) && (
-          <motion.div variants={ROUND} className="flex flex-col gap-1">
-            {lineCard && (
-              <p data-line-from className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                <span className="min-w-0 truncate">From <span {...(lineFrom ? hoverNote(lineFrom.type, lineFrom.id, { kind: lineFrom.kind }) : {})} className="text-foreground">{lineFrom?.title ? <WithPictures text={titleWithFormulas(lineFrom.title, lineCard.prompt, textOf(lineCard.body))} small /> : 'a note'}</span>{timeOn && <>, at <span data-line-time className="text-foreground tabular-nums">{timeOn}</span> in its video</>}, a line written as a card.</span>
-                <LineWay data-line-open onClick={() => openLine(lineCard.lineOf!, lineCard.prompt)} keys="R">Open it at the line</LineWay>
-              </p>
-            )}
-            {card.exam && (
-              <p className="text-xs text-muted-foreground">
-                From #{card.exam}{(() => {
-                  // The chip over the page already says how long is left: said once, not twice.
-                  const exam = exams.slice(2).find((one) => one.tag === card.exam)
-                  return exam ? `, which you want ready ${exam.days === 0 ? 'today' : exam.days === 1 ? 'tomorrow' : `in ${num(exam.days)} days`}` : ''
-                })()}
-              </p>
-            )}
-          </motion.div>
-        )}
         {/* The question on the card's face, the answer on its back, the next cards under it. */}
         <RowMenu items={cardMenu}>
         <motion.div ref={stage} variants={layers} data-review-card className="mf-card-room mf-stage" {...lamp}>
-          <motion.div variants={ROUND} className="contents"><Pile cards={queue.slice(at + 1, at + 4)} at={at + 1} /></motion.div>
+          <motion.div variants={under} className="absolute inset-0 -z-1"><Pile cards={queue.slice(at + 1, at + 4)} at={at + 1} /></motion.div>
           <motion.div variants={flight} className="relative">
           {occlusion ? <PictureFace look={look!} shown={shown} answer={answer ?? textOf(card.body)} at={place} of={of} onReveal={reveal} /> : <Flip
             over={over}
@@ -885,7 +867,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
               <CardSide stock={look!.stock} lay={frontLay} data-card-face="front" data-gives={frontGives && frontGives < 3 ? frontGives : undefined}>
                 <CardPanel own={look!.asks} print={prints.front} lay={frontLay} stock={look!.stock} />
                 <div className="mf-side-head">
-                  {sides && <p data-side-front className="mf-side-name mf-over">{sides[0]}</p>}
+                  {sides && <p data-side-front className="mf-side-name mf-clear">{sides[0]}</p>}
                   {/* The question is editable in place: a card forgotten again and again
                       is usually asking the wrong thing, and this is where you notice. */}
                   <FitWords of={`${questionWords}${editing}`} onOver={giveFront}>
@@ -931,7 +913,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
                   {/* Typing the answer first is Apple Intelligence's to check: on a Mac without it, Anki's way, the answer is
                       shown and the grade is yours, with no line to type on (the user, 20 Nov). */}
                   {answerBox && !fills && (
-                    <label className="mf-rule mf-over">
+                    <label className="mf-rule mf-clear">
                       <textarea ref={box as React.RefObject<HTMLTextAreaElement>} rows={1} placeholder="Type your answer" {...typedInto} onKeyDown={(event) => typedKeys(event, false)} />
                       {said.trim() && <Tip label="Check it: ⌘↵"><button type="button" onClick={reveal}>Check</button></Tip>}
                     </label>
@@ -956,7 +938,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
                     <p className="mf-ask" data-size={sizeOf(questionWords)}><LiveGap.Provider value={{ word: fills }}><WithPictures text={questionWords} /></LiveGap.Provider></p>
                   ) : <>
                     {/* What it answers, small at the top: the question is on the other side now. */}
-                    <p className="mf-asked mf-over">{sides && <span data-side-back>{sides[1]}, for </span>}<WithPictures text={questionWords || asked} small /></p>
+                    <p className="mf-asked mf-clear">{sides && <span data-side-back>{sides[1]}, for </span>}<WithPictures text={questionWords || asked} small /></p>
                     <AnswerWords key={pictured} long={long}>
                       <HaligtreeEditor defaultContent={((backPicture && backPicture === look!.answers ? withoutFirstPicture(card.body, backPicture) : card.body) as JSONContent | string | null) ?? ''} kind="preview" />
                     </AnswerWords>
@@ -991,6 +973,26 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
               <Button variant="ghost" size="sm" data-hint-ask onClick={giveHint} className="cursor-pointer text-muted-foreground">{hintsTaken ? 'A stronger hint' : 'Give me a hint'} <Kbd>H</Kbd></Button>
             ))}
           </Acts>
+        )}
+        {/* Where it is from, under the card: over it, the card would stand lower than the last one each time. */}
+        {(lineCard || card.exam) && (
+          <div className={`-mt-2 flex flex-col gap-1 ${shown ? '' : 'items-center text-center'}`}>
+            {lineCard && (
+              <p data-line-from className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <span className="min-w-0 truncate">From <span {...(lineFrom ? hoverNote(lineFrom.type, lineFrom.id, { kind: lineFrom.kind }) : {})} className="text-foreground">{lineFrom?.title ? <WithPictures text={titleWithFormulas(lineFrom.title, lineCard.prompt, textOf(lineCard.body))} small /> : 'a note'}</span>{timeOn && <>, at <span data-line-time className="text-foreground tabular-nums">{timeOn}</span> in its video</>}, a line written as a card.</span>
+                <LineWay data-line-open onClick={() => openLine(lineCard.lineOf!, lineCard.prompt)} keys="R">Open it at the line</LineWay>
+              </p>
+            )}
+            {card.exam && (
+              <p className="text-xs text-muted-foreground">
+                From #{card.exam}{(() => {
+                  // The chip over the page already says how long is left: said once, not twice.
+                  const exam = exams.slice(2).find((one) => one.tag === card.exam)
+                  return exam ? `, which you want ready ${exam.days === 0 ? 'today' : exam.days === 1 ? 'tomorrow' : `in ${num(exam.days)} days`}` : ''
+                })()}
+              </p>
+            )}
+          </div>
         )}
         {!shown && last?.back && last.grade && <p data-back-in className="-mt-3 text-center text-sm text-muted-foreground">{gradeName(last.grade)}: back {last.back}.</p>}
         {!shown && missed && (
@@ -1458,7 +1460,7 @@ function Behind({ card }: { card: Due }): React.JSX.Element {
         <span><strong className="font-semibold">Why is it so?</strong> One line, shown behind the answer next time.</span>
         {/* A ruled line written on in the app's own upright letters: not a grey box. The app's one ruled line (mf-ruled). */}
         <Input placeholder="Because…" {...leaves}
-          className="mf-ruled h-9 rounded-none border-0 bg-transparent px-0.5 text-body shadow-none placeholder:text-muted-foreground focus-visible:ring-0 dark:bg-transparent" />
+          className="mf-ruled h-9 rounded-none border-0 bg-transparent px-0.5 text-body shadow-none placeholder:text-muted-foreground placeholder:not-italic focus-visible:ring-0 dark:bg-transparent" />
       </label>
     )
   // One line of words is changed where it is read; a longer one, or one with pictures, on the card's page.

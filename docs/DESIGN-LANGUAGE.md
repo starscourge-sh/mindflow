@@ -252,7 +252,7 @@ now, and tickets, the digest and the daily gem take them from here.
   dark ink (0.2), or, for a cold or dark hue, at 0.43 to 0.53 with pale ink (0.97). Never a hex, never a colour of your own.
 - **Worn ink**: the stock shows through the ink in small flecks. One picture (`assets/print/flecks.webp`, 420px across) laid
   over the whole card at 0.7, so words, figures, engraving and border wear alike. Small print (under about 1rem) and a
-  painting in its own colours lie over it (`.mf-over`), whole. Off a card, a large figure takes `.mf-worn`: weight 750,
+  painting in its own colours lie over it (`.mf-clear`), whole. Off a card, a large figure takes `.mf-worn`: weight 750,
   letters -0.06em, from about 2.5rem up.
 - **Paper** (`data-paper`): the answer's side, and a stamp that ends the day. `--mf-print-paper` under `paper.webp` (480px,
   bumps lit from the top left, pressed fibres), the deck's colour as its ink (lightness 0.37). Meaning: the plain side is

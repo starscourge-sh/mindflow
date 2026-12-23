@@ -68,11 +68,15 @@
 .mf-side[data-lay='wide'] .mf-answer { --said: 3.1cqw; margin-top: 1.3cqw; line-height: 1.24; }
 .mf-side[data-lay='wide'] .mf-answer:is([data-long='long'], [data-long='very']) { --said: max(0.875rem, 1.93cqw); }
 .mf-side[data-lay='wide'] .mf-asked { padding-bottom: 1.2cqw; font-size: max(0.8125rem, 1.85cqw); }
-/* The editor's own words, set as the card sets them. */
-.mf-answer .haligtree-editor-content, .mf-answer .tiptap { padding: 0 !important; min-height: 0 !important; background: none; font: inherit; letter-spacing: inherit; line-height: inherit; color: inherit; }
-.mf-answer .tiptap > * { margin-block: 0; font-size: inherit; line-height: inherit; letter-spacing: inherit; }
-.mf-answer .tiptap > * + * { margin-top: 0.4em; }
+/* The editor's own words, set as the card sets them: named as the editor's own rules name them, so the card's win. */
+.mf-answer :is(.haligtree-editor-wrapper, .haligtree-editor-content) { height: auto; min-height: 0; max-height: none; margin: 0; padding: 0; overflow: visible; background: none; font: inherit; letter-spacing: inherit; color: inherit; }
+.mf-answer .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor { min-height: 0; margin: 0; padding: 0; background: none; font: inherit; letter-spacing: inherit; line-height: inherit; color: inherit; }
+.mf-answer .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > * { margin-block: 0; }
+.mf-answer .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > :is(p, ul, ol, blockquote) { font-size: inherit; line-height: inherit; letter-spacing: inherit; color: inherit; }
+.mf-answer .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > * + * { margin-top: 0.4em; }
 .mf-answer .tiptap-word-count { display: none; }
+/* A tag kept in the answer is small print in the card's ink, never a chip in a colour of its own. */
+.mf-answer .haligtree-editor-content .tiptap-token { padding: 0; background: none; color: var(--soft); font-size: min(1em, max(0.75rem, 1.8cqw)); letter-spacing: 0; }
 /* On the card's front, the line your answer is written on. */
 .mf-rule { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 0.5rem; border-bottom: max(1px, 0.16cqw) solid var(--line); transition: border-color 150ms var(--mf-ease); }
 .mf-rule:is(:hover, :focus-within) { border-color: var(--in); }
@@ -131,12 +135,12 @@
 /* How well it is known, in the card's ink: an empty ring filling as it is learnt. */
 .mf-known { width: 0.6em; height: 0.6em; flex: none; border-radius: 999px; border: 1.5px solid currentColor; background: conic-gradient(currentColor calc(var(--known) * 1turn), transparent 0); }
 /* Picked: a corner of the card printed over in its ink, with a tick. */
-.mf-picked { position: absolute; z-index: 4; top: 0; right: 0; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; background: var(--in); color: var(--st); }
+.mf-card-tick { position: absolute; z-index: 4; top: 0; right: 0; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; background: var(--in); color: var(--st); }
 .mf-small[aria-selected='true'] { translate: 0 -3px; }
 /* A long answer on a small card: all the card for its words, and a way to read the rest. */
-.mf-read { position: absolute; z-index: 5; right: 0.9rem; bottom: 0.85rem; height: 1.65rem; padding: 0 0.55rem; border-radius: 0; background: color-mix(in oklab, var(--in) 12%, var(--st)); color: var(--in); font-size: 0.75rem; font-weight: 600; transition: background-color 120ms var(--mf-ease), scale 120ms var(--mf-ease); }
-.mf-read:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--in) 21%, var(--st)); }
-.mf-read:active { scale: 0.97; }
+.mf-read-all { position: absolute; z-index: 5; right: 0.9rem; bottom: 0.85rem; height: 1.65rem; padding: 0 0.55rem; border-radius: 0; background: color-mix(in oklab, var(--in) 12%, var(--st)); color: var(--in); font-size: 0.75rem; font-weight: 600; transition: background-color 120ms var(--mf-ease), scale 120ms var(--mf-ease); }
+.mf-read-all:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--in) 21%, var(--st)); }
+.mf-read-all:active { scale: 0.97; }
 .mf-whole { width: min(44.7rem, 100vw - 24px); max-width: none; margin: auto; padding: 0; border: 0; background: none; color: inherit; overflow: visible; }
 .mf-whole::backdrop { background: rgb(0 0 0 / 0.5); animation: mf-fade 300ms var(--mf-ease); }
 .mf-whole[data-going]::backdrop { opacity: 0; transition: opacity 280ms var(--mf-ease); }
@@ -144,10 +148,10 @@
 /* --- the card being studied --- */
 .mf-stage { position: relative; z-index: 1; }
 /* The next cards lie under it, each in its own deck's stock. */
-.mf-pile { position: absolute; inset: 0; z-index: -1; }
-.mf-pile > i { position: absolute; inset: 0; transition: transform 300ms var(--mf-ease); box-shadow: 0 1px 2px rgb(var(--mf-cast) / calc(0.5 * var(--mf-cast-k))); }
-.mf-pile > i > b { position: absolute; inset: 0; }
-.mf-pile > i > b::before { content: none; }
+.mf-card-pile { position: absolute; inset: 0; z-index: -1; }
+.mf-card-pile > i { position: absolute; inset: 0; transition: transform 300ms var(--mf-ease); box-shadow: 0 1px 2px rgb(var(--mf-cast) / calc(0.5 * var(--mf-cast-k))); }
+.mf-card-pile > i > b { position: absolute; inset: 0; }
+.mf-card-pile > i > b::before { content: none; }
 .mf-ground { position: absolute; inset: auto 1.5% 0; height: 60%; z-index: -2; box-shadow: 0 8px 18px -4px rgb(var(--mf-cast) / calc(0.55 * var(--mf-cast-k))), 0 26px 50px -18px rgb(var(--mf-cast) / calc(0.6 * var(--mf-cast-k))); }
 /* A narrow window: the card stands up, its words, its picture, its foot. */
 @container mf-card (max-width: 34rem) {
@@ -192,8 +196,8 @@
 .mf-grade:is(:hover, :focus-visible), .mf-grades:not(:has(.mf-grade:is(:hover, :focus-visible))) .mf-grade[data-lean] { background: var(--fill); border-color: var(--fill); }
 .mf-grade:is(:hover, :focus-visible) > *, .mf-grades:not(:has(.mf-grade:is(:hover, :focus-visible))) .mf-grade[data-lean] > * { color: var(--on); }
 .mf-grade:active { scale: 0.975; }
-@media (prefers-reduced-motion: reduce) { .mf-small, .mf-pile > i { transition: none; } }
-:root[data-motion='off'] :is(.mf-small, .mf-pile > i) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .mf-small, .mf-card-pile > i { transition: none; } }
+:root[data-motion='off'] :is(.mf-small, .mf-card-pile > i) { transition: none; }
 
 /* --- a picture with parts covered (covered-picture.tsx): whole in its place, or cut to fill it with the asked part in view --- */
 .mf-hold { position: absolute; inset: 0; z-index: 3; overflow: hidden; container-type: size; }
@@ -218,8 +222,8 @@
 .mf-picture-card[data-lay='cover'] > .mf-side-foot { flex-direction: row; align-items: flex-end; border: 0; }
 .mf-picture-card .mf-no { font-size: 7cqw; }
 /* Something to press set in a line of a card's small print. */
-.mf-line { font-size: max(0.75rem, 1.7cqw); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; cursor: pointer; }
-.mf-line:hover { text-decoration-color: currentColor; }
+.mf-card-way { font-size: max(0.75rem, 1.7cqw); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; cursor: pointer; }
+.mf-card-way:hover { text-decoration-color: currentColor; }
 /* The name of the side that is up, where its deck gives them (“English”, “Spanish”). */
 .mf-side-name { margin: 0 0 0.35em; font-size: max(0.75rem, 1.8cqw); font-weight: 600; }
 
@@ -254,5 +258,5 @@
 .mf-choice > .mf-cut > .mf-side-panel { position: absolute; inset: 9%; border-width: 1px; }
 .mf-choice:is(:hover, :focus-visible) { scale: 1.05; z-index: 1; }
 .mf-choice:active { scale: 0.97; }
-/* The one in use: a tick in its own ink, as a picked card carries (`.mf-picked`). */
+/* The one in use: a tick in its own ink, as a picked card carries (`.mf-card-tick`). */
 .mf-choice[aria-pressed='true'] > .mf-cut::after { content: '✓'; position: absolute; right: 0; bottom: 0; z-index: 5; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; background: var(--in); color: var(--st); font: 700 0.8rem/1 var(--mf-print-font); }
