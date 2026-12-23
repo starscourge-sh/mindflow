@@ -9,6 +9,8 @@
 #   build/quicklook/haligtree-md2html note.md build/quicklook/HaligtreeQuickLook.appex/Contents/Resources
 # Needs Xcode's command line tools.
 #   sh native/build-quicklook.sh
+# For macOS 13 and up, as Electron itself is: aimed lower, an Intel build cannot be linked (Apple's command line tools
+# carry the Swift libraries for older Intel Macs for Apple silicon only).
 set -e
 cd "$(dirname "$0")/.."
 SRC=native/quicklook
@@ -18,12 +20,12 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
 for ARCH in arm64 x86_64; do
-  swiftc -Osize -swift-version 5 -target $ARCH-apple-macos12.0 -module-name HaligtreeQuickLook \
+  swiftc -Osize -swift-version 5 -target $ARCH-apple-macos13.0 -module-name HaligtreeQuickLook \
     -application-extension -parse-as-library \
     -Xlinker -e -Xlinker _NSExtensionMain \
     -framework QuickLookUI -framework UniformTypeIdentifiers \
     $SRC/Markdown.swift $SRC/Page.swift $SRC/PreviewProvider.swift -o "$TMP/ext-$ARCH"
-  swiftc -Osize -swift-version 5 -target $ARCH-apple-macos12.0 \
+  swiftc -Osize -swift-version 5 -target $ARCH-apple-macos13.0 \
     $SRC/Markdown.swift $SRC/Page.swift $SRC/main.swift -o "$TMP/cli-$ARCH"
 done
 

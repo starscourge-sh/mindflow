@@ -25,7 +25,7 @@
     <string>MacOSX</string>
   </array>
   <key>LSMinimumSystemVersion</key>
-  <string>12.0</string>
+  <string>13.0</string>
   <key>NSHumanReadableCopyright</key>
   <string>Haligtree</string>
   <key>NSExtension</key>
