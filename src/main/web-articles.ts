@@ -29,7 +29,7 @@ const CLEANING = '<!-- reader 7 -->'
 /** A wiki's tagline as an earlier reader kept it, its first paragraph: taken off a kept copy shown as it was (offline). */
 const TAGLINE = /<p>\s*From (Wikipedia|Wiktionary), the free (encyclopedia|dictionary)\.?\s*<\/p>/i
 
-/** How long the page has to answer, and each of its pictures (index.ts keepWhy) has 8 seconds. */
+/** How long the page has to answer, and each of its pictures (index.ts keepWhy) may send nothing for 8. */
 const PAGE_WAIT = 15
 /** Pictures asked of the site at once, in reading order, so the first ones come first and a site is not flooded. */
 const AT_ONCE = 6

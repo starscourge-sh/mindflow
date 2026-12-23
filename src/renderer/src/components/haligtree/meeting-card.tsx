@@ -182,7 +182,9 @@ function Recording({ live, level, onTuck, onChoose }: { live: Live; level: { you
       <div className="flex h-11 shrink-0 items-center gap-2 px-4 pt-1">
         <OnAir paused={live.state === 'paused'} />
         <span data-meeting-time className="text-control font-medium tabular-nums">{clock(live.seconds)}</span>
-        <span className="min-w-0 flex-1 truncate text-control text-muted-foreground">{live.state === 'paused' ? 'Paused' : live.event?.title || 'Recording'} · {fromName(live)}</span>
+        {/* One side no longer heard is said here, in place of what is being recorded, until it is heard again. */}
+        {live.trouble ? <Tip label={live.trouble.message}><span data-meeting-trouble className="min-w-0 flex-1 truncate text-control font-medium text-[var(--tt-color-text-red)]">{live.trouble.code === 'microphone' ? 'Your microphone is not heard' : 'The others are not heard'}</span></Tip>
+          : <span className="min-w-0 flex-1 truncate text-control text-muted-foreground">{live.state === 'paused' ? 'Paused' : live.event?.title || 'Recording'} · {fromName(live)}</span>}
         {/* The two sides' levels, in their own colours, as the pill shows them (the owner, 27 Nov: "integrate … and maybe color code"). */}
         <Tip label="You, and the others"><span className="flex shrink-0 items-center gap-2"><Level value={level.you} label="You" who="you" /><Level value={level.others} label="The others" who="others" /></span></Tip>
         <button type="button" aria-label="Tuck it away" title="Tuck it away  Esc" onClick={onTuck} className={cn(ROUND, '-mr-1.5 text-muted-foreground hover:bg-accent hover:text-foreground')}>
@@ -245,7 +247,7 @@ function Before({ live, onChoose }: { live: Live; onChoose: (what: 'sound' | 'mi
   if (live.state === 'failed' || live.state === 'too-old' || live.state === 'saved')
     return body(live.state === 'saved' ? 'Recording kept' : live.stopped ? 'The recording stopped' : 'Nothing was recorded', <p>{live.message}</p>, live.state === 'saved' ? undefined : close)
   return body((live.event?.title ? `Record ${quoted(live.event.title, 80)}` : 'Record a call or lecture'), <>
-    <p><b className="font-semibold text-foreground">{live.from.mic ? 'Your microphone and the sound from ' : 'The sound from '}{live.from.bundle ? live.from.name || 'one app' : 'this Mac'}</b>{live.from.bundle ? '' : ' (the call, in its app or the browser)'}, kept in your book. Nothing leaves this Mac.</p>
+    <p><b className="font-semibold text-foreground">{live.from.mic ? 'Your microphone and the sound from ' : 'The sound from '}{live.from.bundle ? live.from.name || 'one app' : 'this Mac'}</b>{live.from.bundle ? '' : ' (the call, in its app or the browser)'}, kept in your book and sent to no one.</p>
     <div className="space-y-1 [--mf-drag:0]">
       <div className="flex h-7 items-center justify-between gap-3">
         <span className="text-control text-foreground">Sound from</span>

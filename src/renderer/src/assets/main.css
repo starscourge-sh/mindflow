@@ -173,6 +173,13 @@
 :root:root [data-folders-sample='mac'] [data-folder-look='mac'],
 :root:root [data-folders-sample='outline'] [data-folder-look='outline'],
 :root:root [data-folders-sample='drawn'] [data-folder-look='drawn'] { display: block; }
+/* The layers over the page, by name. A menu, a popover or a small dialog stands at 50 to 70; a sheet over the page above
+   those; a notice above every sheet, for it is most often about what was just done in one ("Could not make a book for
+   it" was drawn behind the sheet that asked). A new sheet or notice takes its layer from here, never a number. */
+:root {
+  --layer-sheet: 80;
+  --layer-notice: 110;
+}
 /* A list page's two left edges, from its column's left. Boxes and lines sit
    on the box edge: the add box's border, a tab's pill, the example card, a
    heading's rule, a row's highlight. Words and marks start on the ink edge,
@@ -2660,7 +2667,7 @@ input[type='number']::-webkit-outer-spin-button {
   gap: 6px;
   min-height: 20px;
   font-size: 0.7647rem;
-  line-height: 16px;
+  line-height: 0.9412rem;
 }
 }
 .mf-shimmer {

@@ -114,9 +114,9 @@ func embed(_ texts: [String]) -> [String: Any] {
   for text in texts {
     let trimmed = String(text.prefix(2000))
     let lang = language(trimmed) ?? .english
-    // A language without its own model is read with English's, which still places shared names and numbers.
-    let model = sentenceModel(lang) ?? sentenceModel(.english)
-    if let vector = model?.vector(for: trimmed) {
+    // A language this Mac has no model for has no fingerprint: read with English's, every word of it was one unknown
+    // word, and a Russian recipe and a history of Roman roads came out as twins (0.95 of 1).
+    if let vector = sentenceModel(lang)?.vector(for: trimmed) {
       // Sent as 32-bit floats in base64: a tenth of the size of the numbers written out.
       let floats = vector.map { Float($0) }
       vectors.append(floats.withUnsafeBufferPointer { Data(buffer: $0) }.base64EncodedString())

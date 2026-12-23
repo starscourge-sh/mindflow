@@ -40,7 +40,8 @@ import { ScanDetail, ScanLine } from "./pdf-scan"
 import { EpubReader } from "./epub-reader"
 import { PdfPages, forgetPdf, innerTitle, loadPdf, offsetsIn, pdfAuthor, sheetAt, showPage, wordsIn, type PdfMark } from "./pdf-pages"
 import { pressAway } from "./reader-select"
-import { FitActions, listEnd, quietly, toast } from "@/components/haligtree/ui"
+import { FitActions, listEnd, quietly, toast, whyFailed } from "@/components/haligtree/ui"
+import { webWhy } from "@/lib/pictures"
 import { ribbonHues, ReadOnLine, Ribbon, RibbonMenuRows, keepRibbon, readRibbon, ribbonInk, type RibbonPlace } from "./ribbon"
 
 import { useDarkPages, usePageLayout, usePageLook, usePaperPages } from "./paper"
@@ -183,8 +184,8 @@ export const isWebPdf = (href: string | null | undefined): boolean => !!href && 
  * a card's picture is kept), then opened in the main window like any PDF.
  */
 export async function openWebPdf(href: string, aside = false): Promise<void> {
-  const kept = await host().fetchPdf?.(href)
-  if (!kept) return void said("That PDF could not be fetched", false)
+  const kept = await host().fetchPdf?.(href).catch((error: unknown) => ({ error: whyFailed(error) }))
+  if (!kept || !("src" in kept)) return void said(`That PDF could not be opened: ${kept && "error" in kept ? kept.error : webWhy(href, kept?.why ?? null, "PDF")}`, false)
   if (canSplit()) openPdf(kept.src, kept.name, undefined, undefined, aside)
   else openReader("pdf", pdfFocus(kept.src, kept.name))
 }

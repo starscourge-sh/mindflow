@@ -311,7 +311,7 @@ export function MeetingView({ node, editor, updateAttributes }: NodeViewProps): 
             Recorded{when && ` ${when.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} at ${timeOfDay(when)}`} · {clock(a.seconds)} long
             {quietAfter != null && <span data-meeting-quiet> · nothing heard after {clock(quietAfter)}</span>}
           </div>
-          {a.stopped && <div data-meeting-stopped className="text-body text-pretty"><b className="font-semibold">This recording stopped early{a.stopped === 'disk' ? ' because the disk was full' : ''}.</b> Everything up to that moment was saved.</div>}
+          {a.stopped && <div data-meeting-stopped className="text-body text-pretty"><b className="font-semibold">This recording stopped early{a.stopped === 'disk' ? ' because the disk was full' : a.stopped === 'write' ? ' because the disk would not take any more of it' : ''}.</b> Everything up to that moment was saved.</div>}
           {a.quietMic != null && <div data-meeting-quiet-mic className="text-body text-pretty"><b className="font-semibold">Your microphone{a.quietMic ? ` (${a.quietMic})` : ''} heard almost nothing, so your side is missing.</b> Was the call on a headset? Next time, pick the one the call uses under “Microphone” on the meeting card.</div>}
           <div data-meeting-voices className="flex flex-wrap items-center gap-1.5">
             {voices.map((who) => (

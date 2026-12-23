@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { app, ipcMain, net } from 'electron'
+import { app, ipcMain } from 'electron'
 import helper from '../../resources/where?asset&asarUnpack'
 
 import { changed, database } from './captures'
@@ -8,6 +8,7 @@ import { isSky, skyOf, type DaySky, type Sky } from './sky'
 import { forecastSky } from './met-sky'
 import { zoneSpot } from './zone-spot'
 import { dayKey } from './dates'
+import { fetchOutside } from './outside'
 
 /**
  * What the Journal keeps about each day beside its words: the weather and, if turned on, the place.
@@ -26,7 +27,7 @@ import { dayKey } from './dates'
  * Place (the owner, 8 Dec: "A place on each Journal entry, as Day One keeps one; off until turned on, the Mac's own
  * location asked for only then"): the town the day's page was first written in, asked of this Mac's own location
  * (native/where.swift, Mac only) only while Settings › In the Journal has it on. The town stays on the Mac; only the
- * rough spot goes to MET Norway, and only while "Fill in the weather" is on.
+ * rough spot goes out: to Apple, for the town's name (CLGeocoder), and to MET Norway while "Fill in the weather" is on.
  */
 
 /**
@@ -171,7 +172,7 @@ export function registerDaySky(): void {
       // UTC or a zone with no city: no weather, and nothing said about it.
       if (!here) { notBefore = later(60 * 60_000); return }
       if (fake) return keep(day, forecastSky(JSON.parse(readFileSync(fake, 'utf8'))))
-      const answer = await net.fetch(`${FORECAST}?lat=${here.lat}&lon=${here.lon}`, {
+      const answer = await fetchOutside(`${FORECAST}?lat=${here.lat}&lon=${here.lon}`, {
         headers: { 'User-Agent': `Haligtree/${app.getVersion()} ${CONTACT}`, ...(lastModified ? { 'If-Modified-Since': lastModified } : {}) },
         signal: AbortSignal.timeout(15_000),
       })

@@ -21,12 +21,12 @@ export interface HaligtreeHost {
   clipboardImage?: () => Promise<{ mime: string; bytes: Uint8Array } | null>
   /** Where a file lies on disk, '' for one that is only in memory (a picture copied from a page): a pasted file with a place there was copied in Finder. */
   pathOf?: (file: File) => string
-  /** A PDF on the web, kept in the book's files once: where it is kept now, and its name. */
-  fetchPdf?: (href: string) => Promise<{ src: string; name: string } | null>
+  /** A PDF on the web, kept in the book's files once: where it is kept now, and its name; or why not (lib/pictures.ts `webWhy` says it). */
+  fetchPdf?: (href: string) => Promise<{ src: string; name: string } | { why: string } | null>
   /** A web page read into an article and kept offline: its id, or why it could not be read. */
   fetchArticle?: (href: string, again?: boolean) => Promise<{ article: { id: string; href: string; title: string; byline: string; site: string; published: string; html: string; savedAt: string }; /** Its pictures still coming, told by this name (haligtree:article-picture). */ reading?: string; /** Read again and failed: why, over the copy kept. */ error?: string } | { error: string } | { stopped: true }>
-  /** Read a linked image the page's own content policy will not fetch. */
-  fetchImage?: (href: string) => Promise<{ mime: string; bytes: Uint8Array } | null>
+  /** Read a linked image the page's own content policy will not fetch, or why it cannot be had (`webWhy`). */
+  fetchImage?: (href: string) => Promise<{ mime: string; bytes: Uint8Array } | { why: string } | null>
   /**
    * Find the pictures and files a note copied out of Obsidian points at
    * (`![[name.png]]`, a path) and store them: each as what it became, or null.

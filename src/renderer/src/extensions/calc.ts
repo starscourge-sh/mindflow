@@ -5,7 +5,9 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import type { MathJsInstance } from "mathjs"
 
 import { cue } from "@/lib/cues"
+import { offline, whenOnline } from "@/lib/offline"
 import { changedSpan } from "@/lib/text-edit"
+import { dayjs } from "../../../main/dates"
 
 /**
  * Math as you type, the way Soulver and Apple's Math Notes do it.
@@ -16,7 +18,8 @@ import { changedSpan } from "@/lib/text-edit"
  * and a change works them out again from its own first block down.
  *
  * Units are mathjs's own (`5 km in mi`), and money is a unit too, at rates
- * fetched once a day from a free, keyless service (`$40 * 3 in EUR`).
+ * fetched once a day, when a sum needs them, from a free, keyless service
+ * (`$40 * 3 in EUR`). Not to be had, the line says so where its answer goes.
  *
  * mathjs is large and most notes never ask it anything, so it is loaded the
  * first time a line has an `=` in it.
@@ -24,8 +27,8 @@ import { changedSpan } from "@/lib/text-edit"
 
 const key = new PluginKey<Sums>("calc")
 
-/** A worked answer, kept on the decoration so Tab knows what to write. */
-type Answer = { answer: string }
+/** A worked answer, kept on the decoration so Tab knows what to write: nothing when the line only says why there is none. */
+type Answer = { answer: string | null }
 
 let math: MathJsInstance | null = null
 let loading = false
@@ -50,32 +53,70 @@ const RATES = "https://open.er-api.com/v6/latest/USD"
 const CACHE = "mf-currency-rates"
 const DAY = 86_400_000
 
-/** How many of each currency a dollar buys. A day old at most; stale beats none. */
-async function rates(): Promise<Record<string, number>> {
-  let cached: { at: number; rates: Record<string, number> } | null = null
-  try {
-    cached = JSON.parse(localStorage.getItem(CACHE) ?? "null")
-  } catch {
-    cached = null
-  }
-  if (cached && Date.now() - cached.at < DAY) return cached.rates
-  try {
-    const fresh = (await (await fetch(RATES)).json()) as { rates?: Record<string, number> }
-    if (!fresh.rates) throw new Error("no rates")
-    try {
-      localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), rates: fresh.rates }))
-    } catch {
-      // Not kept for tomorrow, but good for today.
-    }
-    return fresh.rates
-  } catch {
-    return cached?.rates ?? {}
-  }
-}
-
 /** The signs people type in front of an amount. */
 const SIGNS: Record<string, string> = { $: "USD", "€": "EUR", "£": "GBP", "¥": "JPY", "₹": "INR" }
+/** Every currency's code, known before any rate is, so a sum in one is told from words. */
+const CODES = new Set(Intl.supportedValuesOf("currency"))
+/** The ones there is a rate for: a dollar needs none. */
 const CURRENCIES = new Set(["USD"])
+
+/** When the rates in use were fetched (0: there are none), whether newer ones are being asked for, and when that last failed. */
+let priced = 0
+let asking = false
+let failed = 0
+/** After a try that failed, the next one waits this long, so a line being typed in does not ask on every key. */
+const AGAIN = 30_000
+
+/** How many of each currency a dollar buys, as last fetched and kept by any window: taken in when newer than those in use. */
+function useKept(): void {
+  let kept: { at: number; rates: Record<string, number> } | null = null
+  try {
+    kept = JSON.parse(localStorage.getItem(CACHE) ?? "null")
+  } catch {
+    // Not readable: as if there were none.
+  }
+  if (kept && kept.at > priced) price(kept.rates, kept.at)
+}
+
+function price(table: Record<string, number>, at: number): void {
+  for (const [code, rate] of Object.entries(table)) {
+    if (code === "USD" || !/^[A-Z]{3}$/.test(code) || !rate) continue
+    // A code that is already a unit's name is left as that unit; one priced before takes its new rate.
+    try {
+      math!.createUnit(code, { definition: `${1 / rate} USD` }, { override: CURRENCIES.has(code) })
+      CURRENCIES.add(code)
+    } catch {
+      /* taken */
+    }
+  }
+  priced = at
+}
+
+/** A sum needs rates: asked for when there are none or they are over a day old, and again after a try that failed. */
+function askRates(): void {
+  if (Date.now() - priced < DAY || asking || Date.now() - failed < AGAIN) return
+  useKept()
+  if (Date.now() - priced < DAY) return
+  asking = true
+  void fetch(RATES, { signal: AbortSignal.timeout(20_000) })
+    .then(async (answer) => {
+      const { rates } = (await answer.json()) as { rates?: Record<string, number> }
+      if (!rates) throw new Error("no rates")
+      failed = 0
+      price(rates, Date.now())
+      try {
+        localStorage.setItem(CACHE, JSON.stringify({ at: priced, rates }))
+      } catch {
+        // Not kept for tomorrow, but good for today.
+      }
+    })
+    .catch(() => {
+      failed = Date.now()
+      // Back on a connection, the line fills in by itself.
+      if (offline()) whenOnline(() => ((failed = 0), refresh()))
+    })
+    .finally(() => ((asking = false), refresh()))
+}
 
 function load(): void {
   if (loading) return
@@ -87,20 +128,8 @@ function load(): void {
     instance.createUnit("lightyear", { definition: "9460730472580800 m", aliases: ["lightyears"] })
     instance.createUnit("parsec", { definition: "30856775814913673 m", aliases: ["parsecs"] })
     math = instance
+    useKept()
     refresh()
-    void rates().then((table) => {
-      for (const [code, rate] of Object.entries(table)) {
-        if (code === "USD" || !/^[A-Z]{3}$/.test(code) || !rate) continue
-        // A code that is already a unit's name is left as that unit.
-        try {
-          instance.createUnit(code, { definition: `${1 / rate} USD` })
-          CURRENCIES.add(code)
-        } catch {
-          /* taken */
-        }
-      }
-      refresh()
-    })
   })
 }
 
@@ -108,7 +137,7 @@ function load(): void {
 
 /** A currency code in small letters, in capitals, when it is one and names nothing else. */
 const money = (code: string): string =>
-  CURRENCIES.has(code.toUpperCase()) && !math?.Unit.isValuelessUnit(code) && !(math && code in math) ? code.toUpperCase() : code
+  (CURRENCIES.has(code.toUpperCase()) || CODES.has(code.toUpperCase())) && !math?.Unit.isValuelessUnit(code) && !(math && code in math) ? code.toUpperCase() : code
 
 /** Whether a spot sits inside a function's brackets, where a comma parts the arguments. */
 function inCall(before: string): boolean {
@@ -229,6 +258,23 @@ function evaluate(text: string, scope: Map<string, unknown>): string | null {
   }
 }
 
+/** Whether a sum needs the day's rates: it has money other than dollars in it, or a name whose value has (NaN: one that had no rate). */
+function needsRates(text: string, scope: Map<string, unknown>): boolean {
+  if (!math) return false
+  return (prepare(text).match(/[A-Za-z_]\w*/g) ?? []).some((word) => {
+    if (word !== "USD" && (CODES.has(word) || CURRENCIES.has(word))) return true
+    const value = scope.get(nameIn(word, scope) ?? "")
+    return Number.isNaN(value) || (math!.isUnit(value) && CURRENCIES.has(value.formatUnits()) && value.formatUnits() !== "USD")
+  })
+}
+
+/** What a money line says of its rates after its answer, or in place of one: nothing while they are the day's own or on their way. */
+function ofRates(): string {
+  if (Date.now() - priced < DAY || !failed) return ""
+  if (priced) return `at rates of ${dayjs(priced).format("D MMM")}`
+  return offline() ? "no connection to fetch the exchange rates" : "the exchange rates could not be fetched"
+}
+
 /** A name being given a value, at the start of a line: `lunch = 25`. */
 const NAMING = new RegExp(`^\\s*${NAME}\\s*=[^=]`)
 
@@ -276,14 +322,18 @@ function answers(doc: ProseMirrorNode, was: Sums | null = null, start = 0): Sums
     }
     const trimmed = text.trimEnd()
     if (trimmed.endsWith("=") && !trimmed.endsWith("==")) {
-      const said = evaluate(trimmed.slice(0, -1), scope)
-      if (said) {
-        const shown = `${text.endsWith(" ") ? "" : " "}${said}`
+      const sum = trimmed.slice(0, -1)
+      const foreign = needsRates(sum, scope)
+      if (foreign) askRates()
+      const said = evaluate(sum, scope)
+      const line = [said, foreign && ofRates()].filter(Boolean).join(" ")
+      if (line) {
+        const shown = `${text.endsWith(" ") ? "" : " "}${line}`
         const ghost = (): HTMLElement => {
           const span = document.createElement("span")
           span.className = "mf-calc-ghost"
           span.contentEditable = "false"
-          span.title = "Tab or → writes it in"
+          if (said) span.title = "Tab or → writes it in"
           span.textContent = shown
           return span
         }
@@ -295,7 +345,11 @@ function answers(doc: ProseMirrorNode, was: Sums | null = null, start = 0): Sums
       // Once Tab has written the answer in, `lunch = 12 * 2 = 24`: the name
       // is what comes before the second `=`.
       const second = text.indexOf("=", text.indexOf("=") + 1)
-      evaluate(second < 0 ? text : text.slice(0, second), scope)
+      const naming = second < 0 ? text : text.slice(0, second)
+      const foreign = needsRates(naming.slice(naming.indexOf("=") + 1), scope)
+      if (foreign) askRates()
+      // No rate for it yet: the name is known to be money that cannot be worked out, for the lines below to say so.
+      if (!evaluate(naming, scope) && foreign && !priced) scope.set(naming.split("=")[0].trim(), NaN)
     }
     return false
   }

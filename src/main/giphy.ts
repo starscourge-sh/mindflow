@@ -1,10 +1,11 @@
-import { app, net } from 'electron'
+import { app } from 'electron'
 import { createHash } from 'crypto'
 import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'fs/promises'
 import { writeWhole } from './write-whole'
 import { join } from 'path'
 import { celebrationPrefs, type Pin } from './haligtree'
 import { cut } from './clip'
+import { fetchOutside, unreached } from './outside'
 
 /**
  * A GIF from Giphy for a celebration, found with your own key and your own
@@ -71,6 +72,26 @@ const read = (data: Found[]): Gif[] =>
     return [{ id: one.id, title: one.title ?? '', mp4: moving.mp4, still: still?.url ?? '', width: Number(moving.width) || 356, height: Number(moving.height) || 200 }]
   })
 
+/** Why there are no GIFs: no key, a key Giphy turned down, its hourly limit reached, no connection, no answer, or nothing by those words. */
+export type GiphyWhy = 'key' | 'refused' | 'resting' | 'offline' | 'failed' | 'none'
+/** What went wrong, as it is: the number Giphy refused with (`search` throws it), else whether this Mac is online. */
+const reason = (error?: unknown): GiphyWhy => {
+  const said = error instanceof Error ? error.message : ''
+  if (said === '401' || said === '403') return 'refused'
+  if (said === '429') return 'resting'
+  return 'failed' in unreached() ? 'failed' : 'offline'
+}
+/** Giphy searched once, or it throws. */
+async function search(key: string, q: string, limit: number): Promise<Gif[]> {
+  const url = `${SEARCH}?${new URLSearchParams({ api_key: key, q, limit: String(limit), rating: 'pg', lang: 'en' })}`
+  // Given time: a card waits three seconds at most anyway, and a slow answer still fills the list for the next one.
+  const answer = await fetchOutside(url, { signal: AbortSignal.timeout(15000) })
+  if (!answer.ok) throw new Error(`${answer.status}`)
+  return read(((await answer.json()) as { data?: Found[] }).data ?? [])
+}
+
+/** Why the last ask for the day's list gave none. */
+let lastWhy: GiphyWhy = 'none'
 let asking: Promise<Gif[]> | null = null
 /** The results for your words: the day's kept list, or a fresh one. Offline, yesterday's will do. */
 async function results(): Promise<Gif[]> {
@@ -84,18 +105,18 @@ async function results(): Promise<Gif[]> {
       // asked again a word shorter, twice at most.
       let gifs: Gif[] = []
       for (let q = words.split(/\s+/), tries = 0; !gifs.length && q.length && tries < 3; q = q.slice(0, -1), tries++) {
-        const url = `${SEARCH}?${new URLSearchParams({ api_key: key, q: q.join(' '), limit: '25', rating: 'pg', lang: 'en' })}`
-        // Given time: a card waits three seconds at most anyway, and a slow answer still fills the list for the next one.
-        const answer = await net.fetch(url, { signal: AbortSignal.timeout(15000) })
-        if (!answer.ok) throw new Error(`${answer.status}`)
-        gifs = read(((await answer.json()) as { data?: Found[] }).data ?? [])
+        gifs = await search(key, q.join(' '), 25)
       }
-      if (!gifs.length) throw new Error('none')
+      if (!gifs.length) {
+        lastWhy = 'none'
+        return old?.words === words ? old.gifs : []
+      }
       kept = { words, at: Date.now(), gifs, recent: old?.recent ?? [] }
       await save()
       void tidy()
       return gifs
-    } catch {
+    } catch (error) {
+      lastWhy = reason(error)
       return old?.words === words ? old.gifs : []
     } finally {
       asking = null
@@ -113,7 +134,7 @@ async function download(url: string, path: string): Promise<boolean> {
   if (await there(path)) return true
   if (!/^https:\/\/media\d*\.giphy\.com\//.test(url)) return false
   try {
-    const answer = await net.fetch(url, { signal: AbortSignal.timeout(20000) })
+    const answer = await fetchOutside(url, { signal: AbortSignal.timeout(20000) })
     if (!answer.ok) return false
     const bytes = Buffer.from(await answer.arrayBuffer())
     if (!bytes.length || bytes.length > 8 * 1024 * 1024) return false
@@ -181,15 +202,15 @@ export async function giphyNow(): Promise<GiphyMedia | null> {
 }
 
 /** The day's results for Settings to star from, each with its still picture. Why there are none, if there are none. */
-export async function giphyList(): Promise<{ gifs: { id: string; title: string; still: string }[]; why?: 'off' | 'key' | 'offline' }> {
+export async function giphyList(): Promise<{ gifs: { id: string; title: string; still: string }[]; why?: GiphyWhy }> {
   const { key } = giphyPrefs()
   if (!key) return { gifs: [], why: 'key' }
   const gifs = await results()
-  if (!gifs.length) return { gifs: [], why: 'offline' }
+  if (!gifs.length) return { gifs: [], why: lastWhy }
   await Promise.all(gifs.map((gif) => download(gif.still, stillPath(gif))))
   const out: { id: string; title: string; still: string }[] = []
   for (const gif of gifs) if (await there(stillPath(gif))) out.push({ id: gif.id, title: gif.title, still: serve(stillPath(gif), '.gif') })
-  return { gifs: out, why: out.length ? undefined : 'offline' }
+  return { gifs: out, why: out.length ? undefined : reason() }
 }
 
 /** One of the results to see now, from Settings. */
@@ -226,26 +247,23 @@ export function warmGiphy(after = 20000): void {
 const found = new Map<string, Gif>()
 
 /** Giphy searched with words of your own, from a moment's row in Settings: each result with its still picture. */
-export async function giphySearch(words: unknown): Promise<{ gifs: { id: string; title: string; still: string }[]; why?: 'key' | 'offline' | 'none' }> {
+export async function giphySearch(words: unknown): Promise<{ gifs: { id: string; title: string; still: string }[]; why?: GiphyWhy }> {
   const { key } = giphyPrefs()
   const q = typeof words === 'string' ? cut(words.trim(), 50) : ''
   if (!key) return { gifs: [], why: 'key' }
   if (!q) return { gifs: [] }
   let gifs: Gif[]
   try {
-    const url = `${SEARCH}?${new URLSearchParams({ api_key: key, q, limit: '18', rating: 'pg', lang: 'en' })}`
-    const answer = await net.fetch(url, { signal: AbortSignal.timeout(15000) })
-    if (!answer.ok) return { gifs: [], why: 'offline' }
-    gifs = read(((await answer.json()) as { data?: Found[] }).data ?? [])
-  } catch {
-    return { gifs: [], why: 'offline' }
+    gifs = await search(key, q, 18)
+  } catch (error) {
+    return { gifs: [], why: reason(error) }
   }
   if (!gifs.length) return { gifs: [], why: 'none' }
   for (const gif of gifs) found.set(gif.id, gif)
   await Promise.all(gifs.map((gif) => download(gif.still, stillPath(gif))))
   const out: { id: string; title: string; still: string }[] = []
   for (const gif of gifs) if (await there(stillPath(gif))) out.push({ id: gif.id, title: gif.title, still: serve(stillPath(gif), '.gif') })
-  return { gifs: out, why: out.length ? undefined : 'offline' }
+  return { gifs: out, why: out.length ? undefined : reason() }
 }
 
 /** One found in a search, downloaded now, for Settings to pin (and to see in a card). Null if it cannot be had. */

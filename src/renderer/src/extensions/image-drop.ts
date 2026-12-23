@@ -1,4 +1,4 @@
-import { Extension } from "@tiptap/core"
+import { Extension, type Editor } from "@tiptap/core"
 import { host, said } from "@/lib/host"
 import { Fragment, Slice } from "@tiptap/pm/model"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
@@ -6,6 +6,7 @@ import { dropPoint } from "@tiptap/pm/transform"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import type { EditorView } from "@tiptap/pm/view"
 import { sayNoPictures, takesPictures } from "@/extensions/only-blocks"
+import { webWhy } from "@/lib/pictures"
 
 interface ImageDropOptions {
   /** Told about anything that could not be added, so nothing fails in silence. */
@@ -137,11 +138,31 @@ export async function saveImage(file: File): Promise<string> {
 /** Copy a linked image into the store so the note stops needing its host. */
 export async function saveLinkedImage(href: string): Promise<string> {
   const found = await host().fetchImage?.(href)
-  if (!found) throw new Error(`Could not read ${href}`)
+  if (!found || "why" in found) throw new Error(webWhy(href, found?.why ?? null))
 
   const src = await host().saveImage?.(found.mime, found.bytes)
   if (!src) throw new Error(`Cannot store ${found.mime}`)
   return src
+}
+
+/** Whether a picture can be painted, cut out or copied: it is kept in the book, or stands at a web address and is kept first (`keptPicture`). */
+export const canKeep = (src: string | null | undefined): boolean => /^(haligtree:\/\/assets\/|https?:\/\/)/i.test(src ?? "")
+
+/**
+ * A picture's address in the book: its own when it is kept there, else fetched by main and kept, as a pasted one is. The
+ * window may show a picture from the web, but its page's rules let it read no byte of one (home.html), so whatever needs
+ * the picture itself asks here first. Fails with why it could not be had.
+ */
+export const keptPicture = (src: string): Promise<string> => (/^https?:\/\//i.test(src) ? saveLinkedImage(src) : Promise.resolve(src))
+
+/** The same for a picture in a note: every place the note shows it wears the kept copy from then on, no step of its own to undo. */
+export async function keepPicture(editor: Editor, src: string): Promise<string> {
+  const kept = await keptPicture(src)
+  if (kept === src || editor.isDestroyed || !editor.isEditable) return kept
+  const { tr } = editor.state
+  editor.state.doc.descendants((node, pos) => void (node.type.name === "image" && node.attrs.src === src && tr.setNodeAttribute(pos, "src", kept)))
+  if (tr.docChanged) editor.view.dispatch(tr.setMeta("addToHistory", false))
+  return kept
 }
 
 /**

@@ -45,6 +45,8 @@ export type Live = {
   lines: Line[]
   moments: { at: number; line: string | null }[]
   message?: string
+  /** One side no longer heard while it records, and why, until it is heard again. */
+  trouble?: { code: string; message: string }
   /** The meeting kept: its note. */
   id?: string
   /** Where the sound comes from: one app's (its bundle id and name) or all of this Mac's (null), and the microphone. */
@@ -84,8 +86,8 @@ let clock = { began: 0, pausedFor: 0, pausedAt: 0 }
 const SHOWN_LINES = 40
 let settled: Line[] = []
 let saved: Saved | null = null
-/** The program said the disk has no room: the card says that is why it could not finish. */
-let diskFull = false
+/** Why the program could not finish the recording, as it said it: the disk is full only when it is. */
+let unfinished: { code: string; message: string } | null = null
 let found: Record<string, unknown> | null = null
 let take: Record<string, unknown> | null = null
 let finished: (() => void) | null = null
@@ -218,13 +220,13 @@ export async function begin(): Promise<void> {
       return tell()
     }
   }
-  live = { ...live, state: 'starting', first: false, lines: [], moments: [] }
+  live = { ...live, state: 'starting', first: false, lines: [], moments: [], trouble: undefined }
   tell()
   shown?.leftChanged()
   folder = join(meetingsDir(), randomUUID())
   settled = []
   saved = found = take = null
-  diskFull = false
+  unfinished = null
   startedAt = new Date().toISOString()
   try {
     await mkdir(folder, { recursive: true })
@@ -279,8 +281,8 @@ function heard(line: Record<string, unknown>): void {
   if (line.level) return tell(line.level as { you: number; others: number })
   // What the program says it records now: the app (or all of this Mac) and the microphone.
   if (line.from) {
-    const said = line.from as { bundle: string | null; mic: boolean; device?: string | null }
-    live = { ...live, from: { ...live.from, bundle: said.bundle, name: said.bundle === live.from.bundle ? live.from.name : null, mic: said.mic }, recording: { bundle: said.bundle, mic: said.mic, device: said.device !== undefined ? said.device : live.recording?.device ?? null } }
+    const said = line.from as { bundle: string | null; mic: boolean; device?: string | null; /** The side it hears again, by the code its trouble has. */ heard?: string }
+    live = { ...live, from: { ...live.from, bundle: said.bundle, name: said.bundle === live.from.bundle ? live.from.name : null, mic: said.mic }, recording: { bundle: said.bundle, mic: said.mic, device: said.device !== undefined ? said.device : live.recording?.device ?? null }, trouble: live.trouble?.code === said.heard ? undefined : live.trouble }
     return tell()
   }
   if (line.words) {
@@ -299,9 +301,11 @@ function heard(line: Record<string, unknown>): void {
   if (line.error) {
     const error = line.error as { code: string; message: string }
     if (live.state === 'starting') live = { ...live, state: error.code === 'denied' ? 'denied' : 'failed', message: error.message }
-    // The disk full: the program is ending the recording itself and keeping what it has.
-    else if (error.code === 'disk' && ['live', 'paused'].includes(live.state)) live = { ...live, state: 'saving', message: error.message }
-    if (error.code === 'disk') diskFull = true
+    // The disk full, or not taking what is written: the program is ending the recording itself and keeping what it has.
+    else if (['disk', 'write'].includes(error.code) && ['live', 'paused'].includes(live.state)) live = { ...live, state: 'saving', message: error.message }
+    // One side no longer heard while the other goes on: said on the card until it is heard again.
+    else if (['live', 'paused'].includes(live.state)) live = { ...live, trouble: error }
+    if (['disk', 'unfinished'].includes(error.code)) unfinished = error
     tell()
   }
 }
@@ -356,7 +360,7 @@ async function ended(): Promise<void> {
     if (!saved) {
       // The program died under it, or never started. Whatever reached the disk is offered; nothing that did not is claimed.
       const seconds = await soundIn(folder)
-      if (seconds >= FEW_SECONDS) live = { ...live, state: 'failed', stopped: true, message: diskFull ? `${keptFor(seconds)} is safe, but the disk is too full to finish it. Free up some space, then keep it or discard it in the main window.` : `${keptFor(seconds)} is safe. Keep it or discard it in the main window.` }
+      if (seconds >= FEW_SECONDS) live = { ...live, state: 'failed', stopped: true, message: unfinished ? `${keptFor(seconds)} is safe${unfinished.code === 'disk' ? ', but the disk is too full to finish it. Free up some space, then keep it' : `. ${unfinished.message.replace(/ Nothing is lost.*/, '')} Keep it`} or discard it in the main window.` : `${keptFor(seconds)} is safe. Keep it or discard it in the main window.` }
       else {
         await rm(folder, { recursive: true, force: true })
         if (!['denied', 'failed'].includes(live.state)) live = { ...live, state: 'failed', message: live.message ?? 'The recording stopped before anything was kept' }

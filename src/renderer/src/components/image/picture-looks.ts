@@ -7,6 +7,7 @@ import { chime } from "@/lib/sound"
 import { refuse, toast } from "@/components/haligtree/ui"
 import { host } from "@/lib/host"
 import { startCaption } from "@/extensions/caption"
+import { keepPicture } from "@/extensions/image-drop"
 import { busyOver, pictureAt } from "@/components/image/picture-busy"
 import "@/components/haligtree/page-looks.css"
 
@@ -80,12 +81,12 @@ export async function cutoutAt(editor: Editor, at: number): Promise<void> {
   if (node?.type.name !== "image") return
   const set = (next: Record<string, unknown>, where = at): void => setLook(editor, where, next)
   if (node.attrs.cutoutOn) return void (set({ cutoutOn: false, sticker: false }), chime("off"), toast("The whole picture is back", () => (editor.chain().focus().undo().run(), chime("undo"))))
-  const src = String(node.attrs.src ?? "")
+  let src = String(node.attrs.src ?? "")
   if (node.attrs.cutout) return void (set({ cutoutOn: true, sticker: true, paintedOn: false }), chime("reveal"))
   // Seconds on this Mac: the picture says it is being cut from the click on. Lines typed above it meanwhile move it.
   const place = followPicture(editor, at)
   const kept = await busyOver(editor, pictureAt(editor, at), "Cutting out…", async () => {
-    const made = await window.api.haligtree<{ bytes: Uint8Array } | { error: string }>("picture:cutout", src).catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }))
+    const made = await keepPicture(editor, src).then((kept) => window.api.haligtree<{ bytes: Uint8Array } | { error: string }>("picture:cutout", (src = kept))).catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }))
     if ("error" in made) return void refuse(`Could not cut out the subject: ${made.error}`, "error")
     const saved = await host().saveImage?.("image/png", made.bytes).catch(() => null)
     if (!saved) refuse("Could not keep the cut-out", "error")

@@ -36,6 +36,9 @@ nsis:
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
 mac:
+  # Where the Mac files it (Launchpad, Screen Time): left out, it kept Electron's own, Developer Tools. Finder's Get Info
+  # takes its copyright line from `author` in package.json, with the year it is built.
+  category: public.app-category.productivity
   # Signed by this Mac alone (no Apple Developer ID yet): a whole, valid
   # signature, so another Mac sees an app from an unknown developer to allow,
   # not a "damaged" one to bin. Electron's own leftover signature, unsigned
@@ -72,24 +75,24 @@ mac:
           - public.plain-text
           - public.data
         NSRequiredContext: {}
-    NSMicrophoneUsageDescription: Haligtree uses the microphone only while you record a voice note or a meeting, or hold the talk key to type by talking. Everything stays on this Mac and is sent nowhere.
-    NSAudioCaptureUsageDescription: Haligtree records the sound from this Mac (the other side of a call, in its app or the browser) only while you record a meeting. Everything stays on this Mac and is sent nowhere.
+    NSMicrophoneUsageDescription: Haligtree uses the microphone only while you record a voice note or a meeting, or type by talking with the talk key. A recording is kept in your book on this Mac, with a daily copy in your own iCloud Drive if you use it, and goes nowhere else.
+    NSAudioCaptureUsageDescription: Haligtree records the sound from this Mac (the other side of a call, in its app or the browser) only while you record a meeting. The recording is kept in your book on this Mac, with a daily copy in your own iCloud Drive if you use it, and goes nowhere else.
     # Asked once, the first time a voice note is turned into words; the words are made on this Mac (native/transcribe.swift).
     NSSpeechRecognitionUsageDescription: Haligtree turns your voice notes into words on this Mac, only when you ask. Nothing is sent anywhere.
-    # Asked only if the person turns on "Where you wrote it" in Settings; the town is kept on this Mac (native/where.swift).
-    NSLocationUsageDescription: Haligtree keeps the town you wrote a Journal entry in, only if you turn that on. The place stays on this Mac.
-    NSLocationWhenInUseUsageDescription: Haligtree keeps the town you wrote a Journal entry in, only if you turn that on. The place stays on this Mac.
+    # Asked only if the person turns on "Where you wrote it" in Settings; the town is kept in the book, its rough spot asked about as said here (native/where.swift, src/main/day-sky.ts). The same words as native/where-Info.plist.
+    NSLocationUsageDescription: Haligtree keeps the town you wrote a Journal entry in, only if you turn that on. Your spot to about a kilometre goes to Apple, for the name of the town, and to MET Norway, for today's weather while “Fill in the weather” is on. Nothing else is sent.
+    NSLocationWhenInUseUsageDescription: Haligtree keeps the town you wrote a Journal entry in, only if you turn that on. Your spot to about a kilometre goes to Apple, for the name of the town, and to MET Norway, for today's weather while “Fill in the weather” is on. Nothing else is sent.
     NSBluetoothAlwaysUsageDescription: null
     NSBluetoothPeripheralUsageDescription: null
-    NSCameraUsageDescription: Haligtree uses the camera only when you snap something you are holding, a page or a sketch, into the log of the task you are focused on. Nothing is recorded or sent anywhere.
-    NSDocumentsFolderUsageDescription: Haligtree opens only the folders you choose in Documents, such as an Obsidian vault to bring in or a folder of pictures.
+    NSCameraUsageDescription: Haligtree uses the camera only when you snap something you are holding, a page or a sketch, into the log of the task you are focused on. Only the picture you keep is kept, in your book. Nothing is filmed or sent anywhere.
+    NSDocumentsFolderUsageDescription: Haligtree keeps your book as files in a Haligtree folder in Documents, while “Book as a folder” is on. It opens no other folder there but the ones you choose, such as an Obsidian vault to bring in.
     NSDownloadsFolderUsageDescription: Haligtree opens only the folders you choose in Downloads, such as a folder of pictures.
     NSCalendarsUsageDescription: Haligtree reads your calendar's events to show them on Today and the week. It never changes them.
     NSCalendarsFullAccessUsageDescription: Haligtree reads your calendar's events to show them on Today and the week. It never changes them.
     NSContactsUsageDescription: Haligtree looks in your Contacts only when you click “Link a contact” on a person's page, for the contacts with that person's name, and keeps the one you pick with their photo. It never changes your Contacts and sends nothing anywhere.
     NSRemindersUsageDescription: Haligtree puts a task in your Reminders when you ask it to, and ticks it done here when you tick it there. It reads no other reminders.
     NSRemindersFullAccessUsageDescription: Haligtree puts a task in your Reminders when you ask it to, and ticks it done here when you tick it there. It reads no other reminders.
-    NSAppleEventsUsageDescription: Haligtree reads your notes from Notes when you import them; the address of the page open in your browser during a focus session, to send blocked websites away; and that page's address and name when you add it to a quick capture. It never changes them and sends nothing anywhere.
+    NSAppleEventsUsageDescription: Haligtree reads your notes from Notes when you import them; the address of the page open in your browser during a focus session, to send blocked websites away; and that page's address and name when you add it to a quick capture, whose own site it then asks who wrote it. It never changes your notes in Notes and sends nothing anywhere else.
     # Names .md files as Markdown for a Mac that does not know them, so the
     # Quick Look preview below is picked for them.
     UTImportedTypeDeclarations:

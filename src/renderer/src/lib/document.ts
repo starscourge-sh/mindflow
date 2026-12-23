@@ -186,7 +186,7 @@ export async function localise(
       try {
         const inline = decode(src)
         const got = inline ?? (src.startsWith("http") ? await using.fetchImage?.(src) : null)
-        return got ? ((await using.saveImage?.(got.mime, got.bytes)) ?? null) : null
+        return got && "bytes" in got ? ((await using.saveImage?.(got.mime, got.bytes)) ?? null) : null
       } catch {
         return null
       }

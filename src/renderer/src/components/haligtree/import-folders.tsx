@@ -114,7 +114,7 @@ export function ImportFolders(): React.JSX.Element | null {
       <motion.div
         key="import-folders"
         data-import-folders={step.at}
-        className="fixed inset-0 z-[80] flex items-start justify-center bg-black/40 pt-[14vh]"
+        className="fixed inset-0 z-(--layer-sheet) flex items-start justify-center bg-black/40 pt-[14vh]"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.16, ease: [0.42, 0, 0.58, 1] as const }}

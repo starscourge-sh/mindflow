@@ -13,13 +13,13 @@ import { nameWithoutTags, tagsIn as tagWords } from '../../../main/tag-words'
 // The main process's own shapes, read from where they are made: type only, no code of main's comes along.
 // Settings is every setting as main keeps them (DEFAULTS), GiphyPin a GIF from Giphy kept downloaded.
 import type { Media, Moment, MomentKind } from '../../../main/celebrate'
-import type { GiphyMedia } from '../../../main/giphy'
+import type { GiphyMedia, GiphyWhy } from '../../../main/giphy'
 import type { Mood, Scene } from '../../../main/scenery'
 import type { LogEntry } from '../../../main/session-log'
 import type { Pin as GiphyPin, Settings } from '../../../main/haligtree'
 import type { FutureNote, FutureStamp } from '../../../main/future-notes'
 import { wearBarHidden } from './bar-hidden'
-export type { GiphyMedia, GiphyPin, LogEntry, MomentKind, Mood, Scene, Settings }
+export type { GiphyMedia, GiphyPin, GiphyWhy, LogEntry, MomentKind, Mood, Scene, Settings }
 
 /**
  * The main process's `haligtree:` channels, typed. One generic bridge in the
@@ -444,11 +444,11 @@ export const haligtree = {
   /** A GIF from Giphy for a card now, or null to play what it would anyway. */
   celebrationGiphy: () => call<GiphyMedia | null>('celebrations:giphy'),
   /** The day's Giphy results with their still pictures, to star; why there are none, if none. */
-  giphyList: () => call<{ gifs: { id: string; title: string; still: string }[]; why?: 'off' | 'key' | 'offline' | 'failed' }>('celebrations:giphy:list'),
+  giphyList: () => call<{ gifs: { id: string; title: string; still: string }[]; why?: GiphyWhy }>('celebrations:giphy:list'),
   /** One of them, downloaded, to see in a card. */
   giphyOne: (id: string) => call<GiphyMedia | null>('celebrations:giphy:one', id),
   /** Giphy searched with words of your own, for a moment's row in Settings. */
-  giphySearch: (words: string) => call<{ gifs: { id: string; title: string; still: string }[]; why?: 'key' | 'offline' | 'failed' | 'none' }>('celebrations:giphy:search', words),
+  giphySearch: (words: string) => call<{ gifs: { id: string; title: string; still: string }[]; why?: GiphyWhy }>('celebrations:giphy:search', words),
   /** One of those, downloaded: what to save as the pin, and what to see in a card. */
   giphyPick: (id: string) => call<{ pin: GiphyPin; media: GiphyMedia } | null>('celebrations:giphy:pick', id),
   /** The GIF pinned for this kind of moment, ready to play (offline too), or null. */

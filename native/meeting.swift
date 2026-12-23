@@ -22,7 +22,7 @@
 //   {"ready":{"live":"analyzer"|"recognizer"|"none","locale":"en_ZA","test":false}}
 //   {"level":{"you":0.2,"others":0.05,"at":12.3}}           about ten times a second
 //   {"words":{"id":"o12","track":"others","text":"...","start":1.2,"end":3.4,"final":false,"speaker":"s1"}}
-//   {"saved":{"seconds":3605.2,"peaks":[...],"you":true,"others":true,"heard":3590.1,"stopped":"disk"}}   heard: until when anything was heard; stopped: only when the disk ended it
+//   {"saved":{"seconds":3605.2,"peaks":[...],"you":true,"others":true,"heard":3590.1,"stopped":"disk"}}   heard: until when anything was heard; stopped: "disk" when a full one ended it, "write" when it took no more for another reason
 //   {"from":{"bundle":"com.example.app"|null,"mic":true}}    what is being recorded, at the start and on each change
 //   {"found":{...}}                                          the lines found by rule, once stopped
 //   {"take":{...}}                                           a probe's stand-in for Apple Intelligence's read (--ai-stand-in)
@@ -543,8 +543,9 @@ final class Track {
       peak = max(peak, abs(data[i]))
       return Int16(max(-1, min(1, data[i])) * 32767)
     }
-    let whole = samples.withUnsafeBytes { write(file, $0.baseAddress, $0.count) == $0.count }
-    if !whole { outOfRoom() }
+    let put = samples.withUnsafeBytes { write(file, $0.baseAddress, $0.count) }
+    // Part of it written is a disk that filled on the way; none of it, whatever the Mac says.
+    if put != samples.count * 2 { cannotWrite(put < 0 ? errno : ENOSPC) }
     words?.feed(buffer)
     written += Int64(n)
     loudest = max(loudest, peak)
@@ -628,6 +629,7 @@ func liveWay(_ locale: Locale) -> String {
 }
 
 // ---- The Mac's own sound (ScreenCaptureKit) and the microphone.
+let NOT_ANSWERING = "This Mac's screen recording service is not answering, so its sound can't be recorded. Restarting the Mac fixes it; until then, only your microphone is recorded."
 @available(macOS 13, *)
 final class MacSound: NSObject, SCStreamOutput, SCStreamDelegate {
   var stream: SCStream?
@@ -659,13 +661,28 @@ final class MacSound: NSObject, SCStreamOutput, SCStreamDelegate {
     self.stream = stream
   }
 
-  /** Another app's sound, or all of this Mac's, without stopping the meeting: the gap is kept as quiet. */
-  func change(to next: String?) async {
-    try? await stream?.stopCapture()
-    stream = nil
-    bundle = next
-    do { try await start() } catch { say(["error": ["code": "mac-sound", "message": "The sound could not be recorded from there: \(error.localizedDescription)"]]) }
+  /**
+   * Another app's sound, or all of this Mac's, without stopping the meeting: the gap is kept as quiet. Each change in
+   * its turn, and never on the thread that hears the card's buttons: waited for there, a screen recording service that
+   * did not answer left “Pause” and “Stop” unheard for good. No answer in 15 seconds is said, as at the start.
+   */
+  func change(to next: String?) {
+    let before = changing
+    let late = DispatchWorkItem { say(["error": ["code": "mac-sound", "message": NOT_ANSWERING]]) }
+    DispatchQueue.global().asyncAfter(deadline: .now() + 15, execute: late)
+    changing = Task {
+      await before?.value
+      try? await stream?.stopCapture()
+      stream = nil
+      bundle = next
+      do {
+        try await start()
+        say(["from": ["bundle": (next as Any?) ?? NSNull(), "mic": micOn, "heard": "mac-sound"]])
+      } catch { say(["error": ["code": "mac-sound", "message": "The sound could not be recorded from there: \(error.localizedDescription)"]]) }
+      late.cancel()
+    }
   }
+  private var changing: Task<Void, Never>?
 
   func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
     guard type == .audio, !paused, let buffer = pcm(sample) else { return }
@@ -768,7 +785,7 @@ func startMicrophone(_ track: Track) throws {
     engine.stop()
     do {
       try listen(track)
-      say(["from": ["bundle": (currentFrom as Any?) ?? NSNull(), "mic": micOn, "micName": (micName as Any?) ?? NSNull()]])
+      say(["from": ["bundle": (currentFrom as Any?) ?? NSNull(), "mic": micOn, "micName": (micName as Any?) ?? NSNull(), "heard": "microphone"]])
     } catch { say(["error": ["code": "microphone", "message": "The microphone stopped being recorded: \(error.localizedDescription)"]]) }
   }
 }
@@ -830,6 +847,8 @@ func roomOn(_ folder: URL) -> Int64 {
   return statfs(folder.path, &disk) == 0 ? Int64(disk.f_bavail) * Int64(disk.f_bsize) : Int64.max
 }
 
+struct NoRoom: Error {}
+
 /**
  * The sound on disk into the three files to keep, each encoded once: written beside their places and moved in only when
  * all three read back whole, so a kill or a full disk here leaves the folder as it was, ready for another go. A side
@@ -837,13 +856,13 @@ func roomOn(_ folder: URL) -> Int64 {
  * its sound and its waveform agree, and the two stay in step because each began at the meeting's first moment.
  */
 func finalise(_ folder: URL, until: Double = 0) throws -> [String: Any] {
-  let noRoom = NSError(domain: "meeting", code: 28, userInfo: [NSLocalizedDescriptionKey: "no room"])
   let sizes = ["you", "others"].map { name -> Int64 in
     var info = stat()
     return stat(folder.appendingPathComponent("\(name).pcm").path, &info) == 0 ? Int64(info.st_size) / 2 : 0
   }
   let frames = max(sizes[0], sizes[1], Int64(until * RATE))
-  if roomOn(folder) < Int64(Double(frames) / RATE * KEPT_RATE) + 1 << 20 { throw noRoom }
+  let needs = Int64(Double(frames) / RATE * KEPT_RATE) + 1 << 20
+  if roomOn(folder) < needs { throw NoRoom() }
   let names = ["you", "others", "meeting"]
   let part = names.map { folder.appendingPathComponent("\($0).part.m4a") }
   func writer(_ url: URL, _ rate: Int) throws -> AVAudioFile {
@@ -889,9 +908,15 @@ func finalise(_ folder: URL, until: Double = 0) throws -> [String: Any] {
   }
   // Letting go of a file is what finishes it, and a full disk may only show there: each read back before it counts.
   for url in part {
-    guard let back = try? AVAudioFile(forReading: url), abs(back.length - frames) < Int64(RATE) else { throw noRoom }
+    guard let back = try? AVAudioFile(forReading: url), abs(back.length - frames) < Int64(RATE) else {
+      // Less room left than the three files take: they were cut short by it.
+      if roomOn(folder) < needs { throw NoRoom() }
+      throw NSError(domain: "meeting", code: 1, userInfo: [NSLocalizedDescriptionKey: "a finished file did not read back whole"])
+    }
   }
-  for (name, url) in zip(names, part) { if rename(url.path, folder.appendingPathComponent("\(name).m4a").path) != 0 { throw noRoom } }
+  for (name, url) in zip(names, part) where rename(url.path, folder.appendingPathComponent("\(name).m4a").path) != 0 {
+    throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSLocalizedDescriptionKey: String(cString: strerror(errno))])
+  }
   // Until when anything was heard on either side, so the page can say the quiet after it rather than look cut short.
   let last = max(tenths[0].lastIndex { $0 > 0.02 } ?? -1, tenths[1].lastIndex { $0 > 0.02 } ?? -1)
   // The microphone on (its track is not pure silence, as it is when it was off) but hearing almost nobody while the
@@ -1006,7 +1031,9 @@ func keepAll(_ folder: URL, until: Double = 0, stopped: String? = nil, standIn: 
     if let micName { saved["micName"] = micName }
     say(["saved": saved])
   } catch {
-    fail("disk", "There is no room on this Mac's disk to finish the recording. Nothing is lost: free up some space and it can be finished.")
+    // An encoder that ran out of room says so in a number of its own: the disk is asked.
+    if error is NoRoom || roomOn(folder) < 1 << 20 { fail("disk", "There is no room on this Mac's disk to finish the recording. Nothing is lost: free up some space and it can be finished.") }
+    fail("unfinished", "The recording could not be finished: \(error.localizedDescription). Nothing is lost: it can be tried again.")
   }
   settleWords(folder)
   let all = linesIn(folder)
@@ -1022,7 +1049,7 @@ func keepAll(_ folder: URL, until: Double = 0, stopped: String? = nil, standIn: 
 
 if args.first == "recover", args.count >= 2 {
   let folder = URL(fileURLWithPath: args[1])
-  guard hold(folder, waiting: true) else { fail("disk", "The recording's folder could not be opened") }
+  guard hold(folder, waiting: true) else { fail("folder", "The recording's folder could not be opened") }
   Thread.detachNewThread { keepAll(folder, standIn: args.contains("--ai-stand-in")) }
   dispatchMain()
 }
@@ -1038,26 +1065,27 @@ var currentFrom = from
 micDevice = args.firstIndex(of: "--mic-device").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
-guard hold(folder, waiting: false) else { fail("disk", "The meeting could not be kept on this Mac: its folder is in use") }
+guard hold(folder, waiting: false) else { fail("folder", "The meeting could not be kept on this Mac: its folder is in use") }
 wordsFile = open(folder.appendingPathComponent("words.jsonl").path, O_WRONLY | O_CREAT | O_APPEND, 0o644)
 let you: Track, others: Track
 do {
   you = try Track(name: "you", folder: folder)
   others = try Track(name: "others", folder: folder)
-} catch { fail("disk", "The meeting could not be kept on this Mac: \(error.localizedDescription)") }
+} catch { fail("folder", "The meeting could not be kept on this Mac: \(error.localizedDescription)") }
 /** A probe's full disk: the room left on it, in bytes at the start (the real disk's room is what a Mac has). */
 let pretendRoom = args.firstIndex(of: "--room").flatMap { Int64(args[$0 + 1]) }
 func roomLeft() -> Int64 { pretendRoom.map { $0 - (you.written + others.written) * 2 } ?? roomOn(folder) }
 
-/** The disk full, or nearly: the recording ends here while there is still room to make its files. */
-func outOfRoom() {
+/** The disk full, or nearly, or not taking what is written: the recording ends here while there is still room to make its files. */
+func cannotWrite(_ why: Int32 = ENOSPC) {
   finishing.lock()
   let first = !diskSaid
   diskSaid = true
   finishing.unlock()
   if !first { return }
-  say(["error": ["code": "disk", "message": "The disk is full, so the recording stopped. What was recorded is kept."]])
-  Thread.detachNewThread { finish(keep: true, stopped: "disk") }
+  let full = why == ENOSPC || why == EDQUOT
+  say(["error": ["code": full ? "disk" : "write", "message": "\(full ? "The disk is full" : "The recording could not be written to the disk (\(String(cString: strerror(why))))"), so the recording stopped. What was recorded is kept."]])
+  Thread.detachNewThread { finish(keep: true, stopped: full ? "disk" : "write") }
 }
 let live = test != nil ? "test" : args.contains("--no-live") ? "none" : liveWay(locale)
 var macSound: AnyObject?
@@ -1101,7 +1129,7 @@ func begin() {
       Thread.sleep(forTimeInterval: 0.1)
       if !paused { say(["level": ["you": you.level(), "others": others.level(), "at": now()]]) }
       tick += 1
-      if tick % 10 == 0 && roomLeft() < roomNeeded(seconds: Double(max(you.written, others.written)) / RATE) { outOfRoom() }
+      if tick % 10 == 0 && roomLeft() < roomNeeded(seconds: Double(max(you.written, others.written)) / RATE) { cannotWrite() }
     }
   }
   // Written is safe from a kill at once; from the power going, once the disk itself has it: every two seconds.
@@ -1156,23 +1184,20 @@ Thread.detachNewThread {
       // Another microphone picked while it records: listened to from now on, the recording going on.
       let uid = String(said.dropFirst(7))
       micDevice = uid == "default" ? nil : uid
-      if test == nil {
-        DispatchQueue.main.sync {
-          engine.inputNode.removeTap(onBus: 0)
-          engine.stop()
-          do { try listen(you) } catch { say(["error": ["code": "microphone", "message": "The microphone stopped being recorded: \(error.localizedDescription)"]]) }
+      let heard = test != nil || DispatchQueue.main.sync {
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        do { try listen(you); return true } catch {
+          say(["error": ["code": "microphone", "message": "The microphone stopped being recorded: \(error.localizedDescription)"]])
+          return false
         }
       }
-      say(["from": ["bundle": (currentFrom as Any?) ?? NSNull(), "mic": micOn, "micName": (micName as Any?) ?? NSNull(), "device": (micDevice as Any?) ?? NSNull()]])
+      if heard { say(["from": ["bundle": (currentFrom as Any?) ?? NSNull(), "mic": micOn, "micName": (micName as Any?) ?? NSNull(), "device": (micDevice as Any?) ?? NSNull(), "heard": "microphone"]]) }
     case let said where said.hasPrefix("from "):
       let next = String(said.dropFirst(5))
       currentFrom = next == "all" ? nil : next
-      if test == nil, #available(macOS 13, *), let sound = macSound as? MacSound {
-        let changed = DispatchSemaphore(value: 0)
-        Task { await sound.change(to: currentFrom); changed.signal() }
-        changed.wait()
-      }
-      say(["from": ["bundle": (currentFrom as Any?) ?? NSNull(), "mic": micOn]])
+      if test == nil, #available(macOS 13, *), let sound = macSound as? MacSound { sound.change(to: currentFrom) }
+      else { say(["from": ["bundle": (currentFrom as Any?) ?? NSNull(), "mic": micOn, "heard": "mac-sound"]]) }
     case "stop":
       clockLock.lock(); if let at = pausedAt { pausedFor += Date().timeIntervalSince(at); pausedAt = nil }; clockLock.unlock()
       finish(keep: true)

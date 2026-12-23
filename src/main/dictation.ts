@@ -11,13 +11,15 @@ import helper from '../../resources/listen?asset&asarUnpack'
  */
 let listening: { child: ChildProcess; to: WebContents } | null = null
 
+/** What macOS says of speech recognition; `failed` when the helper could not be run to ask it, which is not a no. */
 const status = (args: string[]): Promise<string> =>
   new Promise((resolve) =>
-    execFile(helper, args, { timeout: 5 * 60_000 }, (_failed, stdout) => {
+    execFile(helper, args, { timeout: 5 * 60_000 }, (error, stdout) => {
       try {
         resolve(String(JSON.parse(String(stdout).trim().split('\n')[0]).status))
       } catch {
-        resolve('denied')
+        console.error('Talk to type could not ask macOS', error)
+        resolve('failed')
       }
     }))
 
@@ -29,11 +31,13 @@ async function allowed(): Promise<string> {
 }
 
 const DENIED = { code: 'denied', message: 'Haligtree may not use speech recognition. Allow it in System Settings, under Privacy & Security, then Speech Recognition' }
+const FAILED = { code: 'failed', message: 'Talk to type could not start. Try again' }
 
 async function start(to: WebContents, locale?: string): Promise<{ ok: true } | { error: { code: string; message: string } }> {
   if (process.platform !== 'darwin') return { error: { code: 'unavailable', message: 'Talk to type works only on a Mac for now' } }
   stop('cancel')
-  if ((await allowed()) !== 'granted') return { error: DENIED }
+  const said = await allowed()
+  if (said !== 'granted') return { error: said === 'failed' ? FAILED : DENIED }
   const child = spawn(helper, [locale || app.getLocale()], { stdio: ['pipe', 'pipe', 'ignore'] })
   listening = { child, to }
   let rest = ''
@@ -53,7 +57,7 @@ async function start(to: WebContents, locale?: string): Promise<{ ok: true } | {
     if (listening?.child === child) listening = null
     if (!to.isDestroyed()) to.send('dictate:line', { ended: true })
   })
-  child.on('error', () => !to.isDestroyed() && to.send('dictate:line', { error: { code: 'failed', message: 'Talk to type could not start. Try again' } }))
+  child.on('error', () => !to.isDestroyed() && to.send('dictate:line', { error: FAILED }))
   return { ok: true }
 }
 

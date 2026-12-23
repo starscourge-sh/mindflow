@@ -370,12 +370,15 @@ if reading {
   say(["text": lines.map { $0.1 }.joined(separator: "\n"), "lines": lines.count, "sure": lines.map { $0.2 }])
   exit(0)
 }
-// Labels are names, often Latin or made-up words: corrected to dictionary words they would be wrong.
+// Labels are names, often Latin or made-up words: corrected to dictionary words they would be wrong. In whichever
+// language and the way up the picture is seen, as its lines are read above: a phone's upright photo is stored on its
+// side, and Japanese read as English came back as other signs.
 request.usesLanguageCorrection = false
+if #available(macOS 13, *) { request.automaticallyDetectsLanguage = true }
 // Small labels on a big diagram are only a few pixels tall.
 request.minimumTextHeight = 0.008
 do {
-  try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+  try VNImageRequestHandler(cgImage: image, orientation: orientationOf(source), options: [:]).perform([request])
 } catch {
   fail("failed", "The words could not be made out: \(error.localizedDescription)")
 }
@@ -390,4 +393,5 @@ for observation in request.results ?? [] {
   say(["label": ["text": text, "x": round4(box.minX), "y": round4(1 - box.maxY), "w": round4(box.width), "h": round4(box.height)]])
   count += 1
 }
-say(["done": ["labels": count, "width": image.width, "height": image.height]])
+let aside = [.left, .right, .leftMirrored, .rightMirrored].contains(orientationOf(source))
+say(["done": ["labels": count, "width": aside ? image.height : image.width, "height": aside ? image.width : image.height]])

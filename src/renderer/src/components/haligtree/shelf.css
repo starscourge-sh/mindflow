@@ -159,17 +159,18 @@
 .mf-shelf [data-shelf-card] { animation: mf-shelf-card-in 180ms ease-in-out both; }
 @keyframes mf-shelf-card-in { from { opacity: 0; } }
 /* The turned book named under the shelf: one line for its name, one for when you were in it, the same height whichever
-   book. Its room is kept whole (6 + 18 + 1 + 16 + 8): never squeezed, and each line tall enough for its letters. */
+   book. Its room is kept whole (6 + 18 + 1 + 16 + 8 at 100%): never squeezed, and each line tall enough for its letters
+   at every interface size, so all of it grows with them (in pixels, a name at 150% lost the tops of its letters). */
 .mf-shelf-caption {
   display: flex;
   flex: none;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
-  height: 49px;
+  gap: 0.0588rem;
+  height: 2.8824rem;
   margin: 0;
-  padding: 6px 10px 8px;
+  padding: 0.3529rem 0.5882rem 0.4706rem;
   text-align: center;
 }
-.mf-spine-said-name { max-width: 100%; font-family: var(--font-heading); font-size: 0.7647rem; font-weight: 600; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mf-spine-said { max-width: 100%; font-size: 0.6471rem; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--mf-muted-strong); }
+.mf-spine-said-name { max-width: 100%; font-family: var(--font-heading); font-size: 0.7647rem; font-weight: 600; line-height: 1.0588rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mf-spine-said { max-width: 100%; font-size: 0.6471rem; line-height: 0.9412rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--mf-muted-strong); }

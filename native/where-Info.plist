@@ -7,8 +7,8 @@
   <key>CFBundleName</key>
   <string>Haligtree</string>
   <key>NSLocationUsageDescription</key>
-  <string>Haligtree keeps the town you wrote a Journal entry in, only if you turn that on. The place stays on this Mac.</string>
+  <string>Haligtree keeps the town you wrote a Journal entry in, only if you turn that on. Your spot to about a kilometre goes to Apple, for the name of the town, and to MET Norway, for today's weather while “Fill in the weather” is on. Nothing else is sent.</string>
   <key>NSLocationWhenInUseUsageDescription</key>
-  <string>Haligtree keeps the town you wrote a Journal entry in, only if you turn that on. The place stays on this Mac.</string>
+  <string>Haligtree keeps the town you wrote a Journal entry in, only if you turn that on. Your spot to about a kilometre goes to Apple, for the name of the town, and to MET Norway, for today's weather while “Fill in the weather” is on. Nothing else is sent.</string>
 </dict>
 </plist>

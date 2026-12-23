@@ -12,6 +12,7 @@ import { crumpleAway } from "@/lib/fly-home"
 import { chime } from "@/lib/sound"
 import { toast } from "@/components/haligtree/ui"
 import { startCaption } from "@/extensions/caption"
+import { canKeep, keepPicture } from "@/extensions/image-drop"
 import { host } from "@/lib/host"
 import MagnifierIcon from "@/components/ui/magnifier-icon"
 import { lookAtSelected } from "@/components/image/image-look"
@@ -358,7 +359,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
               <Captions className="tiptap-button-icon" />
             </Button>
             {/* Painted: the picture as an old oil painting, made once and kept as a copy; the original is never changed. */}
-            {attrs.src.startsWith("haligtree://assets/") && host().saveImage && (
+            {canKeep(attrs.src) && host().saveImage && (
               <Button
                 data-style="ghost"
                 tooltip={painting ? "Painting…" : attrs.paintedOn ? "Show the original" : "Painted"}
@@ -381,7 +382,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
               <Contrast className="tiptap-button-icon" />
             </Button>
             {/* Cut out the subject: lifted from its background by the Mac's Vision, kept as a copy (picture-looks.ts). */}
-            {attrs.src.startsWith("haligtree://assets/") && navigator.platform.startsWith("Mac") && (
+            {canKeep(attrs.src) && navigator.platform.startsWith("Mac") && (
               <Button
                 data-style="ghost"
                 tooltip={cutting ? "Cutting out…" : attrs.cutoutOn ? "Show the whole picture" : "Cut out the subject"}
@@ -469,13 +470,14 @@ export async function paintAt(editor: Editor, at: number, tear: Tear | null): Pr
   const node = editor.state.doc.nodeAt(at)
   if (node?.type.name !== "image") return
   if (tear === null) return void (setLook(editor, at, { paintedOn: false }), chime("off"))
-  const src = String(node.attrs.src ?? "")
+  let src = String(node.attrs.src ?? "")
   // Lines typed above it while it is painted move it: it is found where it is now.
   const place = followPicture(editor, at)
   try {
     // Read as bytes, not through an <img>: a picture from another address would leave the canvas unreadable. A large
     // picture takes a moment: it says it is being painted from the click on (picture-busy.tsx).
     const painted = await busyOver(editor, pictureAt(editor, at), "Painting…", async () => {
+      src = await keepPicture(editor, src)
       const picture = await createImageBitmap(await (await fetch(src)).blob())
       const copy = await paintPicture(picture, tear)
       picture.close()

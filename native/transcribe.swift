@@ -1,13 +1,13 @@
 // Mac only: built on Apple's Speech framework (voice into words). On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 // Turns a recording into words on this Mac, with Apple's own speech recognition,
-// offline where the Mac can (requiresOnDeviceRecognition). Built by native/build-transcribe.sh.
+// offline only (requiresOnDeviceRecognition). Built by native/build-transcribe.sh.
 //   transcribe <file> [locale]   the words, as JSON lines; never asks, so it never waits on a person
 //   transcribe --ask             asks macOS once for speech recognition, says the answer
 //   transcribe --status          says the answer without asking
 // Each line is one of:
 //   {"segment":{"text":"...","start":1.2,"end":3.4}}   a sentence or so, as it comes
-//   {"done":{"text":"...","onDevice":true}}            the whole of it, last
-//   {"error":{"code":"...","message":"..."}}           why there are no words, plainly
+//   {"done":{"text":"..."}}                            the whole of it, last
+//   {"error":{"code":"...","message":"..."}}           why there are no words, or no more after those said, plainly
 import AVFoundation
 import Foundation
 import Speech
@@ -123,7 +123,7 @@ if #available(macOS 26, *) {
         if let last = text.last, ".?!".contains(last) { line() }
       }
       line()
-      say(["done": ["text": all.joined(separator: " "), "onDevice": true]])
+      say(["done": ["text": all.joined(separator: " ")]])
       exit(0)
     } catch {
       fail("failed", "The words could not be made out: \(error.localizedDescription)")
@@ -142,10 +142,12 @@ do {
     fail("denied", "Haligtree may not use speech recognition. Allow it in System Settings, under Privacy & Security, then Speech Recognition")
   }
   guard recognizer.isAvailable else { fail("unavailable", "Speech recognition isn't available on this Mac right now") }
+  // Offline only, as talk to type is: Apple's servers are never sent a recording the app says stays on this Mac.
+  guard recognizer.supportsOnDeviceRecognition else {
+    fail("offline", "This Mac can't turn speech into words offline yet. Turn on Dictation in System Settings, under Keyboard, so its language downloads, then try again")
+  }
   let request = SFSpeechURLRecognitionRequest(url: url)
-  let onDevice = recognizer.supportsOnDeviceRecognition
-  // Offline wherever the Mac can: the words never leave it.
-  request.requiresOnDeviceRecognition = onDevice
+  request.requiresOnDeviceRecognition = true
   request.shouldReportPartialResults = false
   if #available(macOS 13, *) { request.addsPunctuation = true }
   recognizer.recognitionTask(with: request) { result, error in
@@ -157,14 +159,15 @@ do {
       }
       if let last = result.bestTranscription.segments.last { told = last.timestamp + last.duration }
       if result.isFinal {
-        say(["done": ["text": whole.joined(separator: " "), "onDevice": onDevice]])
+        say(["done": ["text": whole.joined(separator: " ")]])
         exit(0)
       }
     }
     if let error {
-      // 1110: no speech was heard at all, which is an empty transcript, not a failure.
-      if (error as NSError).code == 1110 || !whole.isEmpty {
-        say(["done": ["text": whole.joined(separator: " "), "onDevice": onDevice]])
+      // 1110: no speech was heard (or no more of it), which is a quiet recording, not a failure. Any other is, with
+      // words already said too: they are not the whole of it.
+      if (error as NSError).code == 1110 {
+        say(["done": ["text": whole.joined(separator: " ")]])
         exit(0)
       }
       fail("failed", "The words could not be made out: \(error.localizedDescription)")

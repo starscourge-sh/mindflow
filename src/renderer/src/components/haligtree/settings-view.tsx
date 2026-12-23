@@ -31,7 +31,7 @@ import { Slider } from '@/components/ui/slider'
 import { Switch as PlainSwitch } from '@/components/ui/switch'
 import { FitToMe } from './study'
 import { onboarding, tryWelcome, useOnboarding } from '@/lib/onboarding'
-import { appSizeOf, call, useLive, haligtree, windowRootSize, type BackupStatus, type GiphyMedia, type GiphyPin, type Item, type MomentKind, type Settings } from '@/lib/haligtree'
+import { appSizeOf, call, useLive, haligtree, windowRootSize, type BackupStatus, type GiphyMedia, type GiphyPin, type GiphyWhy, type Item, type MomentKind, type Settings } from '@/lib/haligtree'
 import { Chips } from './display'
 import { BACK_KINDS, backAll, backPerWeek, backSaid, type BackKind, type BackLevel } from '../../../../main/come-back'
 import { setBack } from '@/lib/come-back'
@@ -1335,12 +1335,12 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.homeTimeGone === true} onCheckedChange={(homeTimeGone) => set({ homeTimeGone })} aria-label="Show the time gone in the Journal" />
           </Setting>
           <MoodSetting on={settings.dayMood !== false} set={set} />
-          <Setting title="Where you wrote it" note="Each Journal entry keeps the town it was written in, from this Mac's own location." more="Off to start. Turning it on, macOS asks once whether Haligtree may use your location. The town is kept in your book and its name goes nowhere; the ✕ beside it on a day forgets it. With “Fill in the weather” on, today's weather is then asked for this rough spot (to about a kilometre) instead of your time zone's city; nothing else is sent. Only on a Mac." keywords="place location town where journal map day one">
+          <Setting title="Where you wrote it" note="Each Journal entry keeps the town it was written in, from this Mac's own location." more="Off to start. Turning it on, macOS asks once whether Haligtree may use your location. Your spot, to about a kilometre, goes to Apple for the name of the town. The town is kept in your book and goes nowhere; the ✕ beside it on a day forgets it. With “Fill in the weather” on, MET Norway is asked today's weather for that same rough spot instead of your time zone's city; nothing else is sent. Only on a Mac." keywords="place location town where journal map day one">
             <Switch data-journal-place checked={settings.journalPlace === true} onCheckedChange={(journalPlace) => (set({ journalPlace }), journalPlace && void call('place:ask'))} aria-label="Where you wrote it" />
           </Setting>
           {/* On from the start, on Linux too: the area comes from the computer's time zone unless the Mac's own location is on. */}
           <Setting title="Fill in the weather" note="Today's page fills in its own weather for your area. Weather data from MET Norway."
-            more={`Your area is the main city of your time zone${isMac() ? ", or the Mac's own location when “Where you wrote it” is on" : ''}. Only that rough area (to about a kilometre) is sent to MET Norway, for today only and a few times a day at most; nothing else. A weather you pick yourself on a day always wins and is never changed.`}
+            more={`Your area is the main city of your time zone${isMac() ? ", or the Mac's own location when “Where you wrote it” is on" : ''}. Only that rough area (to about a kilometre) is sent to MET Norway, for today only and a few times a day at most. A weather you pick yourself on a day always wins and is never changed.`}
             keywords="weather forecast sun rain cloud snow storm met norway journal day automatic time zone">
             <Switch data-journal-weather checked={settings.journalWeather !== false} onCheckedChange={(journalWeather) => (set({ journalWeather }), journalWeather && void call('sky:fill'))} aria-label="Fill in the weather" />
           </Setting>
@@ -2231,7 +2231,7 @@ function CelebrationPicks({ settings, on, set }: { settings: Settings; on: boole
   // The one row searching Giphy, if any.
   const [searching, setSearching] = useState<MomentKind | null>(null)
   const was = { celebrationPicks: picks, giphyPins: pins, celebrationSources: sources }
-  const words = settings.giphyWords?.trim() || 'ed edd n eddy celebrate'
+  const words = giphyWords(settings)
   const tile = 'relative size-9 shrink-0 overflow-hidden rounded-sm bg-muted text-muted-foreground'
     return (
     <Setting
@@ -2398,6 +2398,19 @@ function FileKind({ name, missing = false }: { name: string; missing?: boolean }
   )
 }
 
+/** What “Giphy” looks for until words of your own are set. */
+const GIPHY_WORDS = 'ed edd n eddy celebrate'
+const giphyWords = (settings: Settings): string => settings.giphyWords?.trim() || GIPHY_WORDS
+
+/** Why Giphy showed nothing, said as main found it (main/giphy.ts): never "offline" for a key turned down or used up. */
+const giphySays = (why: GiphyWhy | undefined, words: string): string =>
+  why === 'key' ? 'Giphy needs a key: add yours under “Giphy key”.'
+    : why === 'refused' ? 'Giphy turned the key down. Check the one under “Giphy key”, or add your own there.'
+      : why === 'resting' ? 'Giphy allows only so many searches an hour on one key, and this one has had them. Try again later, or add your own under “Giphy key”.'
+        : why === 'offline' ? 'Giphy could not be reached: this Mac is offline. Try again when you are online.'
+          : why === 'failed' ? 'Giphy did not answer just now. Try again in a moment.'
+            : why === 'none' ? `Nothing found for ${quoted(words.trim(), 80)}. Try other words.` : ''
+
 /**
  * Giphy searched right in a moment's row: its own words to start, a small
  * grid of what came back, each to see in a card or pin for this moment.
@@ -2419,10 +2432,7 @@ function GiphySearch({ label, kind, pin, words: random, onPin, onRandom, onClose
   useEffect(() => search(words), []) // eslint-disable-line react-hooks/exhaustive-deps
   const typed = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(typed.current), [])
-  const why = list?.why === 'key' ? 'Giphy needs a key: add yours under “Giphy key” below.'
-    : list?.why === 'offline' ? 'Giphy could not be reached: this Mac is offline. Try again when you are online.'
-    : list?.why === 'failed' ? 'Giphy did not answer just now. Try again in a moment.'
-      : list?.why === 'none' ? `Nothing found for ${quoted(words.trim(), 80)}. Try other words.` : ''
+  const why = giphySays(list?.why, words)
   const get = (id: string): Promise<{ pin: GiphyPin; media: GiphyMedia } | null> => {
     setPicking(id)
     return haligtree.giphyPick(id).finally(() => setPicking(null))
@@ -2506,26 +2516,26 @@ function GiphySettings({ settings, on, set }: { settings: Settings; on: boolean;
   return (
     <>
       <Setting off={off} title="Giphy search words" note="What “Giphy” looks for when a moment has no GIF pinned." more="One of the day's results plays at random; a new list comes once a day." keywords="giphy gif search words query random meme ed edd eddy">
-        <TextSetting placeholder="ed edd n eddy celebrate" className="h-8 w-56" disabled={!on} value={settings.giphyWords ?? ''} onSave={(giphyWords) => set({ giphyWords })} />
+        <TextSetting placeholder={GIPHY_WORDS} className="h-8 w-56" disabled={!on} value={settings.giphyWords ?? ''} onSave={(giphyWords) => set({ giphyWords })} />
       </Setting>
       {/* Its own row, not under the search words: a key is not a kind of search. */}
       <Setting off={off} title="Giphy key" note={`Optional: paste your own key to use instead of ${APP_NAME}'s built-in one.`} more="Free from developers.giphy.com, kept in your settings and their backups and sent only to Giphy." keywords="giphy key api token">
         <TextSetting type="password" placeholder="Optional: your own key" className="h-8 w-56" disabled={!on} value={settings.giphyKey ?? ''} onSave={(giphyKey) => set({ giphyKey: giphyKey.trim() })} />
       </Setting>
-      <GiphyFavourites stars={settings.giphyStars ?? []} live={on} onSave={(giphyStars) => set({ giphyStars })} />
+      <GiphyFavourites stars={settings.giphyStars ?? []} words={giphyWords(settings)} live={on} onSave={(giphyStars) => set({ giphyStars })} />
     </>
   )
 }
 
 /** The day's results, small, each with a star: starred ones play more often. Click one to see it in a card. */
-function GiphyFavourites({ stars, live, onSave }: { stars: string[]; live: boolean; onSave: (stars: string[]) => void }): React.JSX.Element {
+function GiphyFavourites({ stars, words, live, onSave }: { stars: string[]; words: string; live: boolean; onSave: (stars: string[]) => void }): React.JSX.Element {
   const [list, setList] = useState<Awaited<ReturnType<typeof haligtree.giphyList>> | null>(null)
   const [busy, setBusy] = useState(false)
   const load = (): void => {
     setBusy(true)
     void haligtree.giphyList().then(setList, () => setList({ gifs: [], why: 'failed' })).finally(() => setBusy(false))
   }
-  const why = list?.why === 'key' ? 'Add a key first.' : list?.why === 'offline' ? 'Giphy could not be reached: this Mac is offline.' : list?.why === 'failed' ? 'Giphy did not answer just now; try again in a moment.' : ''
+  const why = giphySays(list?.why, words)
   return (
     <Setting
       under

@@ -72,7 +72,7 @@ import { pillSits, putPill, timerRuns, nameLongOn, aiStudyOn, activeSession, ext
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { cardComesDown } from './goal-tuck'
 import { cursorAgain, cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
-import { fetchOutside, setOutsideAgent, isOutside } from './outside'
+import { QUIET, fetchOutside, isOutside, setOutsideAgent, whyNot } from './outside'
 import { registerNotes } from './notes'
 import { pageColour, registerPageColour, wearsPage } from './page-colour'
 import { fitSmall, isSmall, registerSmallWindows } from './small-window'
@@ -7242,21 +7242,27 @@ app.whenReady().then(() => {
     database().exec('create table if not exists pdf_downloads (href text primary key, src text not null, name text not null)')
     const kept = database().prepare('select src, name from pdf_downloads where href = ?').get(href) as { src: string; name: string } | undefined
     if (kept && existsSync(join(assetsDir(), kept.src.replace('haligtree://assets/', '')))) return kept
+    let bytes: Uint8Array
     try {
-      const response = await fetchOutside(href, { signal: AbortSignal.timeout(60000) })
-      if (!response.ok) return null
-      const bytes = new Uint8Array(await response.arrayBuffer())
-      // A PDF by its first bytes, whatever the server called it.
-      if (Buffer.from(bytes.subarray(0, 5)).toString('latin1') !== '%PDF-') return null
-      const last = decodeURIComponent(new URL(href).pathname.split('/').pop() ?? '')
-      const name = /\.pdf$/i.test(last) ? last : `${last || 'document'}.pdf`
-      const src = await storeFile(name, bytes)
-      if (!src) return null
-      database().prepare('insert or replace into pdf_downloads (href, src, name) values (?, ?, ?)').run(href, src, name)
-      return { src, name }
-    } catch {
-      return null
+      const response = await fetchOutside(href, { quiet: QUIET })
+      if (!response.ok) return { why: `status ${response.status}` }
+      bytes = new Uint8Array(await response.arrayBuffer())
+    } catch (error) {
+      return { why: whyNot(error) }
     }
+    // A PDF by its first bytes, whatever the server called it.
+    if (Buffer.from(bytes.subarray(0, 5)).toString('latin1') !== '%PDF-') return { why: 'type page' }
+    let last = new URL(href).pathname.split('/').pop() ?? ''
+    try {
+      last = decodeURIComponent(last)
+    } catch {
+      // A stray % in the address: its name as it is written.
+    }
+    const name = /\.pdf$/i.test(last) ? last : `${last || 'document'}.pdf`
+    // Not stored (a full disk): the error goes to the window as it is.
+    const src = await storeFile(name, bytes)
+    database().prepare('insert or replace into pdf_downloads (href, src, name) values (?, ?, ?)').run(href, src, name)
+    return { src, name }
   })
 
   // Write text the renderer produced to a file the user picks: JSON, markdown
@@ -7549,14 +7555,15 @@ app.whenReady().then(() => {
     if (typeof href !== 'string' || !/^https?:\/\//i.test(href)) return null
 
     try {
-      const response = await fetchOutside(href, { signal: AbortSignal.timeout(8000) })
+      const response = await fetchOutside(href, { quiet: QUIET })
       const mime = (response.headers.get('content-type') ?? '').split(';')[0].trim()
-      if (!response.ok || !EXTENSIONS[mime]) return null
+      if (!response.ok) return { why: `status ${response.status}` }
+      if (!EXTENSIONS[mime]) return { why: `type ${mime}` }
 
       const bytes = new Uint8Array(await response.arrayBuffer())
-      return bytes.byteLength ? { mime, bytes } : null
-    } catch {
-      return null
+      return bytes.byteLength ? { mime, bytes } : { why: 'empty' }
+    } catch (error) {
+      return { why: whyNot(error) }
     }
   })
 
@@ -7613,7 +7620,7 @@ app.whenReady().then(() => {
     const fromOembed = async (): Promise<{ title: string; description: string; image: string } | null> => {
       if (!/(^|\.)(youtube\.com|youtu\.be)$/i.test(target.hostname)) return null
       try {
-        const response = await fetch(
+        const response = await fetchOutside(
           `https://www.youtube.com/oembed?url=${encodeURIComponent(target.href)}&format=json`,
           { signal: AbortSignal.timeout(8000) }
         )
@@ -7733,7 +7740,7 @@ app.whenReady().then(() => {
     try {
       // A picture on this machine or its network is not one to show, either.
       if (!(await isOutside(new URL(src)))) return ''
-      const response = await fetchOutside(src, { signal: stop ? AbortSignal.any([AbortSignal.timeout(8000), stop]) : AbortSignal.timeout(8000) })
+      const response = await fetchOutside(src, { quiet: 8000, signal: stop })
       const mime = (response.headers.get('content-type') ?? '').split(';')[0].trim()
       // Only a picture, and only one of a sane size: a card is no reason to download a film.
       if (!response.ok || !EXTENSIONS[mime] || Number(response.headers.get('content-length')) > PICTURE_CAP) return { why: 'refused' }

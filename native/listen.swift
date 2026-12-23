@@ -235,7 +235,7 @@ if #available(macOS 26, *) {
         return settled
       }
       try await analyzer.finalizeAndFinishThroughEndOfInput()
-      let words = (try? await reading.value) ?? ""
+      let words = try await reading.value
       say(["final": ["text": words.trimmingCharacters(in: .whitespacesAndNewlines)]])
       exit(0)
     } catch {
@@ -264,6 +264,7 @@ let engine = AVAudioEngine()
 _ = tapMicrophone(engine) { request.append($0) }
 
 nonisolated(unsafe) var latest = ""
+nonisolated(unsafe) var stopped = false
 let task = recognizer.recognitionTask(with: request) { result, error in
   if let result {
     latest = result.bestTranscription.formattedString
@@ -273,8 +274,10 @@ let task = recognizer.recognitionTask(with: request) { result, error in
     }
     say(["partial": ["text": latest]])
   }
-  if error != nil {
-    // Nothing heard (1110), or stopped before Apple settled: the words so far are the words.
+  if let error {
+    // Nothing heard (1110), or stopped before Apple settled: the words so far are the words. Any other is a failure,
+    // never passed off as silence; the app keeps what was said before it.
+    if (error as NSError).code != 1110 && !(stopped && !latest.isEmpty) { fail("failed", "Talk to type could not hear the words: \(error.localizedDescription)") }
     say(["final": ["text": latest]])
     exit(0)
   }
@@ -282,6 +285,7 @@ let task = recognizer.recognitionTask(with: request) { result, error in
 say(["ready": ["onDevice": true]])
 
 waitForStop {
+  stopped = true
   engine.stop()
   engine.inputNode.removeTap(onBus: 0)
   request.endAudio()

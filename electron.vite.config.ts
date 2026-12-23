@@ -106,9 +106,13 @@ const lazy = (): Plugin => ({
   }
 })
 
-/** Each page's <title> says the app's name from src/main/name.ts, so a rename stays one line. */
+/**
+ * What every window's page says of itself, from one place: its <title>, the app's name from src/main/name.ts, so a
+ * rename stays one line; and its language, without which a long word never breaks with a hyphen and a screen reader
+ * guesses how to say it (only index.html named one, so a note in the main window never did).
+ */
 const APP_NAME = /APP_NAME = '([^']+)'/.exec(readFileSync(resolve('src/main/name.ts'), 'utf8'))![1]
-const named = (): Plugin => ({ name: 'haligtree-named', transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('%APP_NAME%', APP_NAME) } })
+const named = (): Plugin => ({ name: 'haligtree-named', transformIndexHtml: { order: 'pre', handler: (html) => html.replace('<html>', '<html lang="en">').replaceAll('%APP_NAME%', APP_NAME) } })
 
 // In the order the one page used to import them.
 const PAGES = ['index', 'drawing', 'home', 'note', 'nudge', 'meeting', 'pill', 'sticky', 'notch', 'look', 'menu']
