@@ -1,3 +1,4 @@
+import { isKey } from './keys'
 import { still } from './motion'
 import { css, mix, ramp, type Rgb, type Worn } from './worn'
 
@@ -353,8 +354,8 @@ export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, { dayNa
       if (held < 0) point(to)
       else if (to !== held) fly(to)
     } else if (event.key === 'Enter' || event.key === ' ') fly(now < 0 ? peak() : now)
-    else if (event.key === '+' || event.key === '=') zoom(1.2)
-    else if (event.key === '-') zoom(1 / 1.2)
+    else if (isKey(event, '+')) zoom(1.2)
+    else if (isKey(event, '−')) zoom(1 / 1.2)
     else if (event.key === 'Escape' && (held >= 0 || on >= 0)) { if (held >= 0) fly(held); else point(-1) }
     else return
     event.preventDefault()

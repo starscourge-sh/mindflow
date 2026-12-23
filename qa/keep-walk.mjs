@@ -382,6 +382,8 @@ try {
     const filed = await waitFor(() => h.evaluate((id) => !document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`) && [...document.querySelectorAll('[data-toast]')].some((one) => /Moved/.test(one.textContent)), row.id), 4000)
     check('let go there, the row is filed into that folder with a notice', filed, await said())
     await wait(900)
+    // It was the note open in front, so the next one came on by itself, and the G I below typed “gi” into its name (24 Dec).
+    check('the next note came on without taking the keys: no caret in its words', await h.evaluate(() => !!document.querySelector('.note-pane[data-open]') && !document.activeElement?.closest('[contenteditable="true"]')), await said())
   })
 
   // ---------- 2b. A row carried to the Bin by hand, balled up in its orbit ----------

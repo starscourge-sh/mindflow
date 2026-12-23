@@ -5,7 +5,7 @@ import { SimilarNotes } from './similar-notes'
 import { SameBook, pdfIn } from '@/components/pdf/same-book'
 import { propertySorts } from '@/lib/property-sorts'
 import { isKey, keySaid } from '@/lib/keys'
-import { ReadsIn } from '@/lib/reads-in'
+import { ReadsIn, shownByFollowing } from '@/lib/reads-in'
 import { cloneElement, Fragment, startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { menuIcon } from '@/components/ui/menu-icon'
 import { SECTIONS } from './places'
@@ -755,6 +755,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     // The next note comes in once what moved the open one away is drawn, never in the same frame: run at once, a row let
     // go on a folder took the old note's editor down and the next one's up before the drop could show, one 400 ms task
     // with the card still in the hand (19 Dec trace, keep-walk's carry 1). It is the page's own next step, so it waits.
+    // Nobody asked for it, so it leaves the keys on the list: it took the caret, and a G I after a row was let go on a
+    // folder typed “gi” into the next note's name (keep-walk's sheets, 24 Dec).
+    shownByFollowing()
     if (next && next.id !== open.id) startTransition(() => pick(next.id))
     else startTransition(() => setOpen(null))
   }, [open?.id, status, belongs]) // eslint-disable-line react-hooks/exhaustive-deps
