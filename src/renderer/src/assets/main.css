@@ -3817,7 +3817,7 @@ html[data-accent-try='own'] [data-tile-accent] { background: var(--sw-accent) !i
 /* A picked row's tint (the accent at 22%, `.mf-picked` below, over a card as often as the page): its quiet words
    and the icons drawn in them step up to the strong step, as on Brutal's wash (brutal.css). Faded Ink read 4.1:1 to
    4.4:1 there on Paper and Light. */
-[data-picked] {
+[data-picked], [data-folder-picked] {
   --muted-foreground: var(--mf-muted-strong);
   --mf-muted: var(--mf-muted-strong);
 }

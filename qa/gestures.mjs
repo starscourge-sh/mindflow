@@ -88,6 +88,14 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   row.push(`⌘A:${all ? `${all} picked` : 'nothing'}${/selected/.test(s.toast) ? ' +notice' : ''}`)
   const picks = s.toast
   check(`${name}: ⌘A picks the rows on show and says how many`, all >= Math.min(s.rows.length, 1) && /\d+ selected/.test(s.toast), `${all} picked; notice “${s.toast}”`)
+  // A picked folder among the picked rows (Archive) wears their one fill: it stood grey, as if only pointed at, while
+  // every row under it was tinted (24 Dec, read on a sheet of the owner's book).
+  const fills = await w.evaluate((root) => {
+    const fill = (one) => getComputedStyle(one).backgroundColor
+    const folders = [...document.querySelectorAll(`${root} [data-folder-picked]`)].map(fill)
+    return folders.length ? { folders: [...new Set(folders)], rows: [...new Set([...document.querySelectorAll(`${root} .mf-picked:not([data-folder-picked])`)].map(fill))] } : null
+  }, root)
+  if (fills) check(`${name}: a picked folder wears the same fill as the picked rows under it`, fills.folders.length === 1 && fills.rows.length === 1 && fills.folders[0] === fills.rows[0], JSON.stringify(fills))
   // Right-click on a picked row.
   await rowAt(w, root, first).click({ button: 'right', position: { x: 30, y: 10 } }).catch(() => {})
   // The menu is waited for, and Escape below waits for it to go: pressed before

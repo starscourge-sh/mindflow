@@ -15,6 +15,7 @@ import { chime } from '@/lib/sound'
 import { openItems } from '@/lib/open-ways'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
 import { actsOn } from '@/lib/one-or-many'
+import { runAt } from '@/lib/picked-run'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { projectSaid, PROJECT_DEPTH, TOO_DEEP, asFolders, askMergeFor, askProjectFor, gatherTag, newProjectHere, stopGathering, openIn, projectPath, projects, useProjects, type Project } from '@/lib/projects'
 
@@ -208,14 +209,14 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   const rows = (
     <SortableList key={moves.epoch} items={lines} keyOf={(line) => line.one.id} onMove={place} moveSays={moveSays} places={page ? undefined : places}
       onNest={(id, target) => (moves.nest(id, target), setShut([target], false))}
-      nests={(carried, target) => (tooDeep(carried, target) ? { refused: byId.get(target)?.parent ? TOO_DEEP : refusedIn(carried) } : moves.nests(carried, target))} nestSays={moves.nestSays}>{(items) => items.map(({ one, depth }) => {
+      nests={(carried, target) => (tooDeep(carried, target) ? { refused: byId.get(target)?.parent ? TOO_DEEP : refusedIn(carried) } : moves.nests(carried, target))} nestSays={moves.nestSays}>{(items) => items.map(({ one, depth }, at) => {
       const kids = inside(one.id)
       const open = kids.length > 0 && !isShut(one)
       const n = openIn(shown, one.id)
       const row = (
         <FolderRow folder={asRows.find((row) => row.id === one.id)!} all={asRows} page={page} here={here === one.id} n={n || null} naming={naming === one.id}
           onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)} onOpen={() => (setPicked([]), onOpen(one.id))} onAdd={() => undefined}
-          picked={picked.includes(one.id)} onPick={(event) => pick(one.id, event)}
+          picked={picked.includes(one.id)} run={runAt(items, at, (line) => picked.includes(line.one.id))} onPick={(event) => pick(one.id, event)}
           open={open} onFold={kids.length ? (event) => (event?.altKey ? foldAll(one) : fold(one)) : undefined} kind={kindOf(one, shown, n, { onRename: () => setNaming(one.id), spring: isShut(one) ? () => setShut([one.id], false) : undefined,
             // One menu for one project and for several picked (lib/one-or-many.ts `actsOn`).
             acts: () => actsOn(one.id, picked).flatMap((id) => byId.get(id) ?? []), after: () => setPicked([]) })} />
