@@ -1608,7 +1608,9 @@ export function registerHaligtree(): void {
   // Starred in Review (S): a card you want to come back to, with a round of its own.
   column('nuggets', 'starred_at text')
   // What lineage looks up on every change: where each gem and task came from.
-  db.exec('create index if not exists nuggets_by_capture on nuggets(capture_id); create index if not exists tasks_by_capture on tasks(origin_capture_id); create index if not exists captures_by_origin on captures(origin_id)')
+  // A note's card is asked for by the note and the kind together: with an index on each alone, SQLite took the kind's and
+  // read every card in the book for every gem, five times over (652 gems, 200 cards: 103 ms of main after each write; 2 now).
+  db.exec('create index if not exists nuggets_by_capture_kind on nuggets(capture_id, tier, created_at); drop index if exists nuggets_by_capture; create index if not exists tasks_by_capture on tasks(origin_capture_id); create index if not exists captures_by_origin on captures(origin_id)')
   // Every list of gems counts each one's lapses and clues, and review counts
   // today's grades: without these each count read the whole log, 100 ms a list.
   // A new book is given `archived_at` here as notes.ts gives it, since the index on what is due holds it and is made first.
