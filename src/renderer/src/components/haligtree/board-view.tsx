@@ -28,7 +28,7 @@ import { chime, click } from '@/lib/sound'
 import { edge } from '@/lib/haptics'
 import { findCaptures } from '@/lib/capture-links'
 import { notes, type NoteTable } from '@/lib/notes'
-import { taskSaid, haligtree } from '@/lib/haligtree'
+import { afterPaint, taskSaid, haligtree } from '@/lib/haligtree'
 import { dayMonth, num } from '../../../../main/dates'
 import { Overlay, SETTLE } from './sortable'
 import { CarriedCard, HELD, Hand, RoomIn, byHand, offWindow, titleOf } from './carry'
@@ -488,12 +488,8 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
   const [query, setQuery] = useState<string | null>(null)
   const root = useRef<HTMLDivElement>(null)
 
-  // The board takes the keys as it opens, not the hidden note under it.
-  useEffect(() => {
-    if (adding !== null) return
-    const timer = setTimeout(() => root.current?.focus({ preventScroll: true }), 60)
-    return () => clearTimeout(timer)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // The board takes the keys as it opens, not the hidden note under it, which asks for them in the frame after it is drawn.
+  useEffect(() => void (adding === null && afterPaint(() => root.current?.focus({ preventScroll: true }))), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- what the board does to the note
 

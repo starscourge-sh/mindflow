@@ -65,6 +65,7 @@ heard.on('permissions:recheck', () => window.dispatchEvent(new Event('haligtree:
 // A book read (main/reading-shelf.ts): the Books page reads its shelf again.
 heard.on('reading:read', () => window.dispatchEvent(new Event('haligtree:reading-read')))
 heard.on('collect:cue', () => window.dispatchEvent(new CustomEvent('haligtree:collect-cue')))
+heard.on('collect:missed', (_event, why: string) => window.dispatchEvent(new CustomEvent('haligtree:collect-missed', { detail: why })))
 heard.on('collect:stopped', (_event, stopped: unknown) => window.dispatchEvent(new CustomEvent('haligtree:collect-stopped', { detail: stopped })))
 heard.on('notes:opened-apart', (_event, id: string) => window.dispatchEvent(new CustomEvent('haligtree:opened-apart', { detail: id })))
 // A note moving between the main window and its own (lib/apart.ts): its window

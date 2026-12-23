@@ -3426,7 +3426,7 @@ export function Home(): React.JSX.Element {
                   ...(group.id === LIBRARY.id ? [] : [{ label: showWords(group, true).label, run: () => void hideGroup(group) }]),
                   // Recent is the top of everything you opened: the rest of it, its page, a line away.
                   ...(group.id === SIDE_GROUPS[1].id ? [{ label: 'Open the Recent page', hint: 'Everything you opened, newest first', run: () => setView({ id: 'recent' }) }] : []),
-                  { label: 'Customize sidebar…', hint: 'Choose and order the pages it shows', run: () => void setTimeout(() => setCustomizing(true), 120) }
+                  { label: 'Customize sidebar…', hint: 'Choose and order the pages it shows', run: () => setCustomizing(true) }
             ]
             const heading = (group: Place, open: boolean, fold: (open: boolean) => void, near?: string): React.JSX.Element =>
               narrow ? <div key={group.id} className="mt-3" /> : (

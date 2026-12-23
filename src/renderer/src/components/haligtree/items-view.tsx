@@ -2099,12 +2099,20 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
   const shape = (one: Layout): string => [flatten(one).join(), ...Object.keys(one.groups).sort().map((id) => `${id}:${one.groups[id].join()}`)].join('\n')
   const savedOrder = shape(saved)
   useEffect(() => void (held && shape(held) === savedOrder && setHeld(null)), [savedOrder, held]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Never held for long: a save that came back otherwise is the truth.
+  // Held until the save has answered: counted from the press, a slow save put the rows back and then forward again.
+  // Once it has, never for long (another window's change is the truth), and a save refused lets go at once.
+  const saves = useRef(0)
+  const [answered, setAnswered] = useState(0)
+  const holding = <T,>(save: Promise<T>): Promise<T> => {
+    const mine = ++saves.current
+    const done = (refused: boolean): void => void (mine === saves.current && (setAnswered(mine), refused && setHeld(null)))
+    return save.then((answer) => (done(false), answer), (error) => { done(true); throw error })
+  }
   useEffect(() => {
-    if (!held) return
+    if (!held || answered !== saves.current) return
     const late = setTimeout(() => setHeld(null), 1500)
     return () => clearTimeout(late)
-  }, [held])
+  }, [held, answered])
   useEffect(() => {
     if (!born) return
     const grown = setTimeout(() => setBorn(null), 900)
@@ -2290,13 +2298,13 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
       unsort?.()
       // A group this made goes again: emptied, it would stay.
       const made = Object.keys(next.groups).filter((id) => !(id in was.groups))
-      void noteGroupsApi.arrange(tier, { top: was.top, groups: was.groups, revive }).then(() => made.forEach((id) => void noteGroupsApi.separate(id)))
+      void holding(noteGroupsApi.arrange(tier, { top: was.top, groups: was.groups, revive })).then(() => made.forEach((id) => void noteGroupsApi.separate(id)))
     }
     // A new group is drawn in front of you with its name open for typing: no toast, ⌘Z still takes it back. One a drop
     // made (`loud`) says so, with its Undo: a drag can make one you did not mean to.
     // A group gone from the list's shape (taken apart, or left with one note) goes from the book too. Undo brings it
     // back as it was (`revive`).
-    void noteGroupsApi.arrange(tier, next).then(() => Promise.all(gone.map((id) => noteGroupsApi.remove(id)))).then(() => said && (next.make && !apart.length && !loud ? quietly(back) : toast(apart.length ? `${said}: ${apart.join(', ')} came apart` : said, back)))
+    void holding(noteGroupsApi.arrange(tier, next)).then(() => Promise.all(gone.map((id) => noteGroupsApi.remove(id)))).then(() => said && (next.make && !apart.length && !loud ? quietly(back) : toast(apart.length ? `${said}: ${apart.join(', ')} came apart` : said, back)))
   }
   // In a group opened as a page, every move keeps what it moves inside that group.
   const inside = (from: Layout, key: string): boolean => {

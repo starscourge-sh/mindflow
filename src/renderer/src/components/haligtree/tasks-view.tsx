@@ -34,7 +34,7 @@ import { orderNumbers } from '../../../../main/task-order'
 import { realNotes } from '../../../../main/task-notes'
 import { typeSaid } from '@/lib/capture-links'
 import { Apart } from '@/lib/apart'
-import { call, focusToolsShown, useFocusTools, splitTags, unloaded, useLastAsked, useLive, haligtree, when, whenInLine, type Focus, type Made, type Session, type Settings, type Subtask, type Task, type TaskFull, type TaskPatch } from '@/lib/haligtree'
+import { afterPaint, call, focusToolsShown, useFocusTools, splitTags, unloaded, useLastAsked, useLive, haligtree, when, whenInLine, type Focus, type Made, type Session, type Settings, type Subtask, type Task, type TaskFull, type TaskPatch } from '@/lib/haligtree'
 import { useKept as useStepKept, useNav, useOpened } from '@/lib/nav'
 import { binItem, moveToBin, useCameBack } from '@/lib/to-bin'
 import { BesideContext, useShowInList, useShowLine } from '@/lib/show-in-list'
@@ -3785,7 +3785,7 @@ export const askSessions = (taskId: string): void => {
   sessionsHeard.forEach((one) => one(taskId))
 }
 function sessionsAsked(taskId: string, go: () => void): () => void {
-  const hear = (id: string): void => void (id === taskId && (sessionsWanted = null, setTimeout(go, 250)))
+  const hear = (id: string): void => void (id === taskId && (sessionsWanted = null, afterPaint(go)))
   if (sessionsWanted && Date.now() - sessionsWanted.at < 4000) hear(sessionsWanted.id)
   sessionsHeard.add(hear)
   return () => void sessionsHeard.delete(hear)

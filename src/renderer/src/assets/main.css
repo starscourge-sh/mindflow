@@ -1279,42 +1279,6 @@ html[data-overhang] .mf-dots {
   }
 }
 
-/* Expand: the window swaps between the capture box and a roomier one. Top
-   right, opposite the dots, and hidden until the pointer is over the window
-   for the same reason they are - a note with nothing on it reads as a sheet of
-   paper, and the controls turn up when you go looking. */
-.mf-expand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* A fixed square, so the round hover is a circle however the row squeezes. */
-  flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  padding: 0;
-  border-radius: 999px;
-  corner-shape: round;
-  cursor: pointer;
-  color: color-mix(in srgb, var(--foreground) 45%, transparent);
-  opacity: 0;
-  outline: none;
-  transition: opacity 150ms var(--mf-ease), color 120ms var(--mf-ease), background-color 120ms var(--mf-ease);
-}
-
-.app-container.pointer-in .mf-expand {
-  opacity: 1;
-}
-
-.mf-expand:hover {
-  background-color: var(--accent);
-  color: var(--foreground);
-}
-
-.mf-expand svg {
-  width: 0.875rem;
-  height: 0.875rem;
-}
-
 /* A drawing given a window to itself: the canvas is the whole page under the
    app's own bar, which is also what you drag it by. On the page's own colour:
    the canvas is see-through, and the window under it is dark whatever the
@@ -4657,8 +4621,6 @@ html[data-overhang] body > [data-leftover-row] [data-leftover]:hover {
 
 /* All cards' index cards (card-browser.tsx): card stock, cream on a light theme and a warm lifted paper on a dark one,
    a fine edge all round, the red rule an index card has under its heading, and a small lift under the pointer. */
-:root { --mf-index-paper: color-mix(in oklab, var(--background) 35%, #fffcf3); --mf-index-rule: color-mix(in oklab, #c2410c 38%, transparent); }
-:root:not(.light, .paper, [data-light]) { --mf-index-paper: color-mix(in oklab, var(--background) 84%, #f3ead6); --mf-index-rule: color-mix(in oklab, #f97316 34%, transparent); }
 .mf-index-card {
   /* Review's finish, as every card in Review: satin metal, or Paper's stock (the red rule is Paper's alone). */
   background: var(--mf-metal-bg);
@@ -4667,12 +4629,6 @@ html[data-overhang] body > [data-leftover-row] [data-leftover]:hover {
   box-shadow: var(--mf-metal-shadow);
 }
 .mf-index-rule { height: 1px; flex-shrink: 0; background: color-mix(in oklab, var(--foreground) 12%, transparent); }
-.mf-index-lift { transition: transform 200ms var(--mf-ease); }
-.mf-index-lift .mf-index-card { transition: box-shadow 200ms var(--mf-ease); }
-.mf-index-lift:hover { transform: translateY(-2px); }
-.mf-index-lift:hover .mf-index-card { box-shadow: 0 8px 18px -6px rgb(0 0 0 / 0.18); }
-@media (prefers-reduced-motion: reduce) { .mf-index-lift, .mf-index-lift:hover { transition: none; transform: none; } }
-:root[data-motion='off'] .mf-index-lift:hover { transform: none; }
 /* All cards as things to pick up (card-shelves.tsx), printed as a museum's ticket is: smooth white board in every look, a
    dark one's a little dimmed, its words in ink; a cut edge that catches the light, and a soft shadow on the page. */
 .mf-poster {
@@ -4824,7 +4780,6 @@ textarea[data-talking]::selection {
   border: 1px solid color-mix(in oklab, var(--foreground) 11%, transparent);
   box-shadow: var(--mf-metal-shadow);
 }
-.mf-metal-hover:hover { border-color: color-mix(in oklab, var(--foreground) 22%, transparent); filter: brightness(1.04); }
 
 /* A deck as a square pile (deck-pile.tsx). The tile keeps room for the biggest pile (5 cards behind: 15px right, 20px down)
    and for the card standing up when some are due (8px above), so tiles line up whatever their size; the face is square inside that room. Each card
@@ -5249,24 +5204,6 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
 .note-pane .tiptap.ProseMirror.haligtree-editor:has(> :nth-child(5 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))):not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false'])))) { --mf-short-by: 1; }
 .note-pane .tiptap.ProseMirror.haligtree-editor:not(:has(> :nth-child(2 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false'])))) { --mf-short-by: 5; }
 
-/* A digest's stamp, waiting (wrap-stamp.tsx): a band of light crosses it every few seconds, so a stamp left on Home
-   still says something is here. Transform only; none under Reduce motion. */
-.mf-stamp-glint > span {
-  position: absolute;
-  inset: -20% auto -20% -60%;
-  width: 40%;
-  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.38), transparent);
-  transform: translateX(0) skewX(-12deg);
-  animation: mf-stamp-glint 5.5s var(--mf-ease) 1.2s infinite;
-  mix-blend-mode: soft-light;
-}
-@keyframes mf-stamp-glint {
-  0% { transform: translateX(0) skewX(-12deg); }
-  28%, 100% { transform: translateX(420%) skewX(-12deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .mf-stamp-glint { display: none; }
-}
 /* The sidebar's dot on Home while a digest waits: a soft ring goes out from it, every two seconds. */
 [data-side-dot="wrap"]::after {
   content: '';

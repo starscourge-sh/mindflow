@@ -209,7 +209,8 @@ const text = (said: string): { type: 'text'; text: string } => ({ type: 'text', 
 async function blocksOf(copied: Copied): Promise<unknown[] | null> {
   const inside: unknown[] = []
   if (copied.image) {
-    const src = await keepPicture(copied.image.mime, copied.image.bytes).catch(() => '')
+    // Not kept (a full disk): said with its reason, never passed over in silence; its words, if it had any, are still kept.
+    const src = await keepPicture(copied.image.mime, copied.image.bytes).catch((error: unknown) => (speaker()?.send('collect:missed', error instanceof Error ? error.message : String(error)), ''))
     if (src) inside.push({ type: 'image', attrs: { src } })
   }
   if (!inside.length)

@@ -74,12 +74,9 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
   const chosen = picked.filter((key) => shown.some((one) => keyOf(one) === key))
   // The rows being asked about: “Delete for good?” until a yes or a no.
   const [asking, setAsking] = useState<string[] | null>(null)
-  // The question's hold button takes the focus once a menu has given it back, so Space or Return held right after ⌫ goes through too.
-  useEffect(() => {
-    if (!asking) return
-    const later = setTimeout(() => document.querySelector<HTMLButtonElement>('[data-bin-ask] button')?.focus({ preventScroll: true }), 250)
-    return () => clearTimeout(later)
-  }, [asking])
+  // The question's hold button takes the focus as it is drawn, so Space or Return held right after ⌫ goes through too. A
+  // menu's line runs once the menu has given the focus back (row-menu.tsx), so asked from there it is the last to take it.
+  useEffect(() => void (asking && document.querySelector<HTMLButtonElement>('[data-bin-ask] button')?.focus({ preventScroll: true })), [asking])
   // Come from a "Moved to the Bin" toast: what went is picked, the keys on the first of it, in view.
   const landed = useRef<string | null>(null)
   useEffect(() => {

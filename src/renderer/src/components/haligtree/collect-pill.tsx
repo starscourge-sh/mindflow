@@ -5,7 +5,7 @@ import { cue } from '@/lib/cues'
 import { FLOAT } from '@/lib/float'
 import { collectApi, stopCollect, useCollecting, type Collecting } from '@/lib/collect'
 import { newLiftNow } from './blur-edge'
-import { controlsIn, Tip, toast, Typed } from './ui'
+import { controlsIn, refuse, Tip, toast, Typed, whyFailed } from './ui'
 
 /** Said once ever, the first time it is on: what to do now. */
 const TOLD = 'mf-collect-told'
@@ -154,6 +154,9 @@ export function CollectPill(): React.JSX.Element | null {
 
 // A copy came in: this window is the one that speaks for the app (main picks one), so its cue sounds once.
 window.addEventListener('haligtree:collect-cue', () => cue('collect-item'))
+
+// A copied picture that could not be kept, and why.
+window.addEventListener('haligtree:collect-missed', (event) => refuse(`That picture was not collected: ${whyFailed((event as CustomEvent<string>).detail)}.`, 'error'))
 
 // Stopped: what was kept, with Open and Undo, said by the one window main chose.
 window.addEventListener('haligtree:collect-stopped', (event) => {
