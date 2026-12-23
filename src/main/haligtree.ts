@@ -6457,8 +6457,8 @@ export function registerHaligtree(): void {
   db.function('kept_tags', (fields) => JSON.stringify(tagsKept(fields)))
   // Made in turns, the first time it is asked for: filling it reads every note's words (150 ms of main's one thread
   // on a book of 95 MB, every window waiting behind it). Its triggers come first, so a note written while it fills
-  // is kept true by them; each turn then clears and fills forty notes, and lets the thread go once it has been
-  // held 8 ms. Whoever asks waits for the whole of it.
+  // is kept true by them; each turn then clears and fills eight notes (forty held it 24 ms, and up to 41, a turn), and lets the thread go
+  // once it has been held 8 ms. Whoever asks waits for the whole of it.
   let indexing: Promise<void> | null = null
   const index = (): Promise<void> => (indexing ??= (async () => {
     // The tables these rules change are named without `temp.`: a rule of this connection's own finds them there
@@ -6479,14 +6479,14 @@ export function registerHaligtree(): void {
       create temp trigger note_tag_gem_out after delete on main.nuggets begin ${out}; end;`)
     let since = performance.now()
     for (const [table, type] of [['captures', "'capture'"], ['nuggets', 't.tier']]) {
-      const next = db.prepare(`select max(rowid) as upTo from (select rowid from ${table} where rowid > ? order by rowid limit 40)`)
+      const next = db.prepare(`select max(rowid) as upTo from (select rowid from ${table} where rowid > ? order by rowid limit 8)`)
       const clear = db.prepare(`delete from temp.note_tag where id in (select id from ${table} where rowid > ? and rowid <= ?)`)
       const add = db.prepare(`insert into temp.note_tag select t.id, ${type}, j.value from ${table} t, json_each(note_tags(t.title, t.body)) j where t.rowid > ? and t.rowid <= ?`)
       const addKept = db.prepare(`insert into temp.note_tag select t.id, ${type}, j.value from ${table} t, json_each(kept_tags(t.fields)) j where t.rowid > ? and t.rowid <= ? and j.value not in (select value from json_each(note_tags(t.title, t.body)))`)
       for (let at = 0; ;) {
         const { upTo } = next.get(at) as { upTo: number | null }
         if (upTo === null) break
-        timed('related: forty notes indexed', () => (clear.run(at, upTo), add.run(at, upTo), addKept.run(at, upTo)))
+        timed('related: eight notes indexed', () => (clear.run(at, upTo), add.run(at, upTo), addKept.run(at, upTo)))
         at = upTo
         if (performance.now() - since < 8) continue
         await new Promise((done) => setImmediate(done))
