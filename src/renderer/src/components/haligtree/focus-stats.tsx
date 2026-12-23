@@ -175,13 +175,13 @@ export function TaskFocusNumbers({ taskId, estimate }: { taskId: string; estimat
               tips={focus.recent.map((one) => `${timeSaid(one.minutes)}, ${SAID[one.outcome]} · ${moment(one.at)}`)}
               tint={(index) => TINT[focus.recent[index].outcome]}
               peak={timeSaid}
-              ends={[`One bar a session, from ${short(focus.recent[0].at, false)}`, short(focus.recent[focus.recent.length - 1].at, false)]}
+              ends={[short(focus.recent[0].at, false), short(focus.recent[focus.recent.length - 1].at, false)]}
             />
             <p className="text-control leading-snug text-foreground">
               <strong className="font-semibold">Last session</strong> {when(focus.lastAt!, false)}
             </p>
             <Ends counts={{ finished: focus.finished, early: focus.early, abandoned: focus.abandoned }} className="text-control" />
-            {ran > focus.recent.length && <p className="text-xs text-muted-foreground">The bars are the last {num(focus.recent.length)} of {num(ran)}.</p>}
+            <p className="text-xs text-muted-foreground">One bar a session{ran > focus.recent.length && `, the last ${num(focus.recent.length)} of ${num(ran)}`}.</p>
           </>
         )}
       </div>
