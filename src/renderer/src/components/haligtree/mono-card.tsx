@@ -40,7 +40,7 @@
  */
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { motion, useReducedMotion, MotionGlobalConfig } from 'motion/react'
-import { Rolling } from './ui'
+import { Fades, Rolling } from './ui'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { line as path, area as fill, curveMonotoneX } from 'd3-shape'
 import { Chips } from './display'
@@ -108,7 +108,7 @@ export function MonoCard({ name, title, value, unit, chips, side, point, trend, 
   return (
     <motion.section data-mono-card={name} aria-label={title} className="mf-chart flex min-w-0 flex-col gap-2"
       initial={still ? false : { opacity: 0, scale: 0.98, y: 6 }} animate={arrived ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.98, y: 6 }} transition={{ duration: 0.25, ease: EASE }}>
-      <p className="mf-chart-title">{title}</p>
+      <p className="mf-chart-title"><Fades>{title}</Fades></p>
       {/* The number, what it counts, its chips, and the switch at the right. Where the card is too narrow for one line, the
           chips go under the number and then the switch under both, never cut ("29 of 30 da" under the switch: the owner,
           20 Dec). While a mark is pointed at, its readout lies over the number's place, whose room is kept by the words at
@@ -119,19 +119,24 @@ export function MonoCard({ name, title, value, unit, chips, side, point, trend, 
             <span className="mf-big-number text-2xl leading-none">{atRest}</span>
             {unit && <span className="min-w-0 truncate text-sm">{unit}</span>}
           </span>
-          <span className="absolute inset-x-0 top-0 flex items-baseline gap-2">
-            <span data-mono-value={value} data-mono-shown={swap ? swap[1] : value} className="mf-big-number text-2xl leading-none text-foreground"><Rolling text={swap ? swap[1] : atRest} /></span>
-            {(swap ? swap[2] : unit) && <span className="min-w-0 truncate text-sm text-muted-foreground">{swap ? swap[2] : unit}</span>}
+          {/* Another mark's readout, or another span's (its unit names it), fades in over the one before; at rest a number that grew rolls. */}
+          <span className="absolute inset-x-0 top-0">
+            <Fades by={swap ? hovered! : `rest ${unit}`} className="w-full">
+              <span className="flex items-baseline gap-2">
+                <span data-mono-value={value} data-mono-shown={swap ? swap[1] : value} className="mf-big-number text-2xl leading-none text-foreground"><Rolling text={swap ? swap[1] : atRest} /></span>
+                {(swap ? swap[2] : unit) && <span className="min-w-0 truncate text-sm text-muted-foreground">{swap ? swap[2] : unit}</span>}
+              </span>
+            </Fades>
           </span>
-          {chips && <span className={`flex flex-wrap gap-1 ${swap ? 'invisible' : ''}`}>{chips}</span>}
+          {chips && <span inert={!!swap} className={`flex flex-wrap gap-1 transition-opacity duration-200 ease-(--mf-ease) ${swap ? 'opacity-0' : ''}`}>{chips}</span>}
         </div>
         {side}
       </div>
       {enough && children && <div ref={stage} data-mono-stage className="relative py-1">{children}</div>}
       {/* Too little to draw: the one sentence takes the point's place, which would only describe marks that are not there. */}
-      {enough || !sparse ? <p data-mono-point className="flex min-h-5 items-center gap-1.5 text-sm font-medium text-foreground">{point}{trend && <Arrow role="img" aria-label={trend === 'up' ? 'up' : 'down'} className="size-4 shrink-0" />}</p>
-        : <p data-mono-point data-chart-sparse className="min-h-5 text-sm font-medium text-foreground">{sparse}</p>}
-      {note && enough && <p data-mono-note className="-mt-1.5 text-xs text-muted-foreground">{note}</p>}
+      {enough || !sparse ? <p data-mono-point className="flex min-h-5 items-center gap-1.5 text-sm font-medium text-foreground"><Fades>{point}</Fades>{trend && <Arrow role="img" aria-label={trend === 'up' ? 'up' : 'down'} className="size-4 shrink-0" />}</p>
+        : <p data-mono-point data-chart-sparse className="min-h-5 text-sm font-medium text-foreground"><Fades>{sparse}</Fades></p>}
+      {note && enough && <p data-mono-note className="-mt-1.5 text-xs text-muted-foreground"><Fades>{note}</Fades></p>}
     </motion.section>
   )
 }
@@ -157,12 +162,12 @@ export function PillBars({ values, keys, say, onHover, className = 'h-20', unit 
     <div data-focus-bars data-hovered={on ?? undefined} className={`relative ${className}`} onPointerLeave={() => (setOn(null), onHover(null))}>
       {/* The scale: a hairline at the tallest bar with its value, and the baseline. */}
       <span aria-hidden data-bars-top className="pointer-events-none absolute inset-x-0 top-0 border-t border-foreground/10" />
-      <span aria-hidden className="pointer-events-none absolute top-0 right-0 -translate-y-full pb-0.5 text-[0.5882rem] leading-none text-muted-foreground tabular-nums">{Math.round(most).toLocaleString()}{unit && ` ${unit}`}</span>
+      <span aria-hidden className="pointer-events-none absolute top-0 right-0 -translate-y-full pb-0.5 text-[0.5882rem] leading-none text-muted-foreground tabular-nums"><Fades>{`${Math.round(most).toLocaleString()}${unit && ` ${unit}`}`}</Fades></span>
       <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 border-t border-foreground/20" />
       <div className="absolute inset-0 flex items-end">
         {values.map((n, at) => (
           <span key={keys?.[at] ?? at} data-bar={at} data-say={say(at)} onPointerEnter={() => (setOn(at), onHover(say(at)))}
-            className={`flex h-full flex-1 items-end justify-center rounded-[2px] ${on === at ? 'bg-foreground/[0.06]' : ''}`}>
+            className={`flex h-full flex-1 items-end justify-center rounded-[2px] transition-colors duration-[120ms] ${on === at ? 'bg-foreground/[0.06]' : ''}`}>
             {n > 0 && (
               <motion.span initial={still ? false : { scaleY: 0 }} animate={{ scaleY: arrived ? 1 : 0, opacity: on === null || on === at ? 1 : 0.35 }}
                 transition={{ scaleY: { duration: still ? 0 : DRAW, ease: RECHARTS_EASE, delay: still ? 0 : Math.min(0.3, at * 0.012) }, opacity: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
@@ -236,7 +241,7 @@ export function Spline({ lines, say, onHover }: { lines: { values: number[]; das
       ))}
       {full && labelled && full.values.map((n, at) => (
         <span key={`v${at}`} aria-hidden data-mono-label className="pointer-events-none absolute text-[0.5882rem] leading-none text-muted-foreground tabular-nums"
-          style={{ left: `${(x(at) / w) * 100}%`, top: `${(y(n) / h) * 100}%`, translate: '-50% -14px' }}>{Math.round(n).toLocaleString()}</span>
+          style={{ left: `${(x(at) / w) * 100}%`, top: `${(y(n) / h) * 100}%`, translate: '-50% -14px' }}><Fades>{Math.round(n).toLocaleString()}</Fades></span>
       ))}
       <div className="absolute inset-0 flex">
         {Array.from({ length: count }, (_, at) => <span key={at} data-say={say(at)} className="h-full flex-1" onPointerEnter={() => (setOn(at), onHover(say(at)))} />)}
@@ -261,7 +266,7 @@ export function ToneBar({ parts }: { parts: { name: string; n: number }[] }): Re
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {parts.map((one, at) => (
-          <span key={one.name} data-tone={one.name} className="inline-flex items-center gap-1.5"><span className="size-2 rounded-[2px]" style={{ background: INK, opacity: TONES[at] ?? INK_FLOOR }} />{one.name} <strong className="font-semibold text-foreground tabular-nums">{one.n.toLocaleString()}</strong></span>
+          <span key={one.name} data-tone={one.name} className="inline-flex items-center gap-1.5"><span className="size-2 rounded-[2px]" style={{ background: INK, opacity: TONES[at] ?? INK_FLOOR }} />{one.name} <strong className="font-semibold text-foreground tabular-nums"><Fades>{one.n.toLocaleString()}</Fades></strong></span>
         ))}
       </div>
     </div>
@@ -283,7 +288,7 @@ export function Funnel({ rows, say, onHover }: { rows: { name: string; n: number
             <motion.span className="block h-full origin-left rounded-full" style={{ width: `${Math.max(4, (one.n / most) * 100)}%`, background: INK }}
               initial={still ? false : { scaleX: 0.85, opacity: 0 }} animate={arrived ? { scaleX: 1, opacity: 1 } : { scaleX: 0.85, opacity: 0 }} transition={{ delay: still ? 0 : at * 0.05, duration: 0.25, ease: [0.42, 0, 0.58, 1] as const }} />
           </span>
-          <strong className="font-semibold text-foreground tabular-nums">{one.n.toLocaleString()}</strong>
+          <strong className="font-semibold text-foreground tabular-nums"><Fades>{one.n.toLocaleString()}</Fades></strong>
         </div>
       ))}
     </div>
@@ -292,5 +297,5 @@ export function Funnel({ rows, say, onHover }: { rows: { name: string; n: number
 
 /** Two words at each end of a chart's axis. */
 export function Ends({ left, right }: { left: string; right: string }): React.JSX.Element {
-  return <p className="mt-1.5 flex justify-between text-xs text-muted-foreground"><span>{left}</span><span>{right}</span></p>
+  return <p className="mt-1.5 flex justify-between text-xs text-muted-foreground"><Fades>{left}</Fades><Fades>{right}</Fades></p>
 }

@@ -963,6 +963,29 @@ const YearDemo: Demo = ({ live }) => {
   )
 }
 
+const FROM = [{ name: 'Books', tint: 'orange', share: 46 }, { name: 'PDFs', tint: 'blue', share: 32 }, { name: 'Web pages', tint: 'green', share: 22 }]
+const CameFromDemo: Demo = ({ live }) => {
+  const at = useSteps([1100, 900, 2600], live, 2)
+  const open = at > 1
+  return (
+    <div className="relative flex w-full max-w-[17rem] items-center gap-4">
+      <svg aria-hidden viewBox="0 0 100 100" className="size-24 shrink-0 -rotate-90">
+        {FROM.map((one, i) => (
+          <motion.circle key={one.name} cx="50" cy="50" r="41" fill="none" stroke={`var(--tt-color-text-${one.tint})`} strokeWidth="13" pathLength={100} initial={false}
+            animate={{ strokeDasharray: open ? (i ? '0 100' : '100 0') : `${one.share - 2} ${102 - one.share}`, strokeDashoffset: open ? (i ? -100 : 0) : -FROM.slice(0, i).reduce((sum, each) => sum + each.share, 0) }} transition={{ duration: 0.5, ease: EASE }} />
+        ))}
+      </svg>
+      <div className="h-[4.75rem] min-w-0 flex-1 text-meta">
+        <AnimatePresence mode="wait">
+          {open ? <motion.div key="book" {...rise} className="flex flex-col gap-1.5 text-foreground"><span className="text-muted-foreground">Books › Walden</span><span>“Things do not change; we change.”</span><span className="text-muted-foreground">Page 328</span></motion.div>
+            : <motion.div key="all" {...rise} className="flex flex-col gap-2 text-foreground">{FROM.map((one) => <span key={one.name} className="flex items-center gap-2"><span className="size-2 shrink-0 rounded-full" style={{ background: `var(--tt-color-text-${one.tint})` }} />{one.name}<span className="ml-auto text-muted-foreground tabular-nums">{one.share}%</span></span>)}</motion.div>}
+        </AnimatePresence>
+      </div>
+      {live && !open && <Pointer x={at > 0 ? 82 : 140} y={at > 0 ? 50 : 84} press={at === 1} />}
+    </div>
+  )
+}
+
 const MARKED = [{ name: 'Exam', d: 0.18, tint: 'red' }, { name: 'Launch', d: 0.46, tint: 'blue' }, { name: "Mum's birthday", d: 0.92, tint: 'pink' }]
 const MilestonesDemo: Demo = ({ live }) => {
   const at = useSteps([800, 800, 800, 2400], live, 3)
@@ -2772,6 +2795,7 @@ export const DEMOS: Record<string, Demo> = {
   board: BoardDemo, versions: VersionsDemo, find: FindDemo, aliases: AliasesDemo, calc: CalcDemo, fold: FoldDemo, bit: BitDemo, glossary: GlossaryDemo,
   review: ReviewDemo, cloze: ClozeDemo, context: ContextDemo, queue: QueueDemo, wrong: WrongDemo, suspend: SuspendDemo, questions: QuestionsDemo,
   checkback: CheckBackDemo, properties: PropertiesDemo, kinds: KindsDemo, practiseit: PractiseItDemo, goals: GoalsDemo, matrix: MatrixDemo, overdays: OverDaysDemo, routines: RoutinesDemo, focus: FocusDemo, later: LaterDemo,
+  camefrom: CameFromDemo,
   pages: PagesDemo, year: YearDemo, milestones: MilestonesDemo, book: BookDemo, wrapped: WrappedDemo, map: MapDemo,
   stickies: StickiesDemo, recordings: RecordingsDemo, window: WindowDemo, safe: SafeDemo, lock: LockDemo,
   vault: VaultDemo, files: FilesDemo, embeds: EmbedsDemo,

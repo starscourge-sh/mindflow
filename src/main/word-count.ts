@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import { dayKey } from './dates.ts'
+
 /**
  * Words, and nothing else (no Electron in it): what a word is, and the one record of the words you wrote (`word_days`).
  * Which words those are is said where they are typed (the editor, extensions/typed-words.ts): only the editor knows a
@@ -19,20 +21,29 @@ export const wordsOf = (text: string): { at: number; word: string }[] => [...tex
  * words themselves in the order they were typed (`typed`, a space between each), and the time spent at it (`seconds`).
  * About six letters a word: 1,000 words written every day of a year is about 2 MB. Rows from before 22 Dec 2026 have no
  * `typed`, and count pasted words as the app then did.
+ *
+ * `journal_hours` is the hours you wrote in your journal (a day's, week's or month's page), each once: by the day and
+ * hour it was written, never the page's own day, so last Sunday's page filled in on Tuesday evening is Tuesday evening's.
+ * Kept from 23 Dec 2026; nothing before it says when a page was written.
  */
 export function makeWordDays(db: DatabaseSync): void {
   db.exec("create table if not exists word_days (day text not null, id text not null, kind text not null, words integer not null default 0, primary key (day, id))")
+  db.exec('create table if not exists journal_hours (day text not null, hour integer not null, primary key (day, hour))')
   for (const [name, shape] of [['seconds', 'integer not null default 0'], ['typed', "text not null default ''"]])
     if (!db.prepare('select 1 from pragma_table_info(?) where name = ?').get('word_days', name)) db.exec(`alter table word_days add column ${name} ${shape}`)
 }
 
-/** Words written in one note or page on a day, added to what was written there before. */
-export function addWords(db: DatabaseSync, one: { day: string; id: string; kind: string; typed: string; seconds?: number }): void {
+/** An hour you wrote in your journal. A second time in the same hour finds its row and writes nothing. */
+export const journaled = (db: DatabaseSync, at: Date): void => void db.prepare('insert or ignore into journal_hours (day, hour) values (?, ?)').run(dayKey(at), at.getHours())
+
+/** Words written in one note or page at a moment, added to what was written there before that day. */
+export function addWords(db: DatabaseSync, one: { at: Date; id: string; kind: string; typed: string; seconds?: number }): void {
   const words = wordsOf(one.typed).length
   if (!words) return
   db.prepare(`insert into word_days (day, id, kind, words, typed, seconds) values (?, ?, ?, ?, ?, ?)
     on conflict (day, id) do update set words = words + excluded.words, typed = trim(typed || ' ' || excluded.typed), seconds = seconds + excluded.seconds`)
-    .run(one.day, one.id, one.kind, words, one.typed.trim(), one.seconds ?? 0)
+    .run(dayKey(one.at), one.id, one.kind, words, one.typed.trim(), one.seconds ?? 0)
+  if (one.kind !== 'capture') journaled(db, one.at)
 }
 
 /** How many words you wrote from one day to another ('YYYY-MM-DD', both counted): the one sum of them. */

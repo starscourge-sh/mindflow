@@ -9,7 +9,9 @@ import { chime, installTicks, setPack, setVolume, soundOn } from './sound'
 import { useEditorSetup } from './editor-setup'
 import { watchBands } from './video-bands'
 import type { Bucket } from '../../../main/study'
+import type { KeptFlow, KeptSpan, KeptWords, WeekHours } from '../../../main/book-charts'
 import type { Counts, SpanName } from '../../../main/counts'
+import { dayKey } from '../../../main/dates'
 import { nameWithoutTags, tagsIn as tagWords } from '../../../main/tag-words'
 // The main process's own shapes, read from where they are made: type only, no code of main's comes along.
 // Settings is every setting as main keeps them (DEFAULTS), GiphyPin a GIF from Giphy kept downloaded.
@@ -20,6 +22,7 @@ import type { LogEntry } from '../../../main/session-log'
 import type { Pin as GiphyPin, Settings } from '../../../main/haligtree'
 import type { FutureNote, FutureStamp } from '../../../main/future-notes'
 import { wearBarHidden } from './bar-hidden'
+import { spanBefore } from './span-before'
 export type { GiphyMedia, GiphyPin, GiphyWhy, LogEntry, MomentKind, Mood, Scene, Settings }
 
 /**
@@ -28,6 +31,8 @@ export type { GiphyMedia, GiphyPin, GiphyWhy, LogEntry, MomentKind, Mood, Scene,
  */
 export const call = <T>(channel: string, ...args: unknown[]): Promise<T> => window.api.haligtree<T>(channel, ...args)
 
+/** The month, year or week a chart counts, by its first and last day, as a digest names it. */
+export type ChartSpan = { period: 'week' | 'month' | 'year'; from: string; to: string }
 /** Something made in the last few days, for the Recent panel. */
 /** How the backups stand; `checked`: what was proven about the newest copy when it was made (main/copy-worker.ts), null when never checked. */
 export type BackupStatus = {
@@ -645,6 +650,11 @@ export const haligtree = {
   /** Imported notes kept as they are (sorted), or put back to sort again. */
   sorted: (ids: string[], sorted: boolean) => call<boolean>('imports:sorted', ids, sorted),
   stats: () => call<Stats>('stats'),
+  /** A span's 168 hours of the week, beside the same days of the span before (main/book-charts.ts). */
+  weekHours: ({ period, from, to }: ChartSpan) => { const prior = spanBefore(period, from, to, dayKey()); return call<WeekHours>('charts:week', { from, to }, { from: prior.from, to: prior.till }) },
+  /** Where gems were kept from and where notes went, by part; and one part's newest gems in their own words. */
+  kept: () => call<KeptFlow>('charts:kept'),
+  keptWords: (id: string, span: KeptSpan, many: number) => call<KeptWords>('charts:words', id, span, many),
   /** The one count of a span (main/counts.ts): 'today', 'week', 'month', 'year', or between two times. */
   counts: (span: SpanName | { from: string; to: string }) => call<Counts>('counts', span),
   /** The folder written to; with `pictures: false` when the notes went but their pictures and files could not be copied. */

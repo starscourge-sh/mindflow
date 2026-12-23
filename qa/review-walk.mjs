@@ -371,7 +371,26 @@ try {
     }
     const card = h.locator('[data-mono-card="minutes"]')
     const tall = () => card.evaluate((one) => Math.round(one.getBoundingClientRect().height))
+    // Pointed at, the readout fades: the old words and the new are both part way for a moment (the owner, 23 Dec: "when i
+    // hover a portion of a pie chart, new values and label just pops in"). Held at 120 ms into the fade as it begins, so a
+    // busy Mac that draws few frames reads the same.
+    await h.mouse.move(5, 5); await wait(500)
+    await card.evaluate((one) => {
+      window.__faded = []
+      const end = performance.now() + 3000
+      const look = () => {
+        const both = ['was', 'now'].map((part) => one.querySelector(`[data-mono-head] .mf-fades-${part}`))
+        const moves = both.flatMap((el) => el?.getAnimations() ?? [])
+        if (moves.length < 2) return void (performance.now() < end && requestAnimationFrame(look))
+        for (const move of moves) { move.pause(); move.currentTime = 120 }
+        window.__faded = both.map((el) => [el.textContent, Number(getComputedStyle(el).opacity)])
+        for (const move of moves) move.play()
+      }
+      look()
+    })
     const rest = await tall(); await card.locator('[data-mono-stage]').hover(); await wait(500); const pointed = await tall()
+    const faded = await h.evaluate(() => window.__faded)
+    check('Stats: pointed at, a chart’s old value and its new one fade over each other, neither pops', faded.length === 2 && faded[0][0] !== faded[1][0] && faded.every(([, seen]) => seen > 0 && seen < 1), JSON.stringify(faded))
     await h.mouse.move(5, 5); await c.size(1300, 860); await wait(700)
     check('Stats: every chart card says its chips whole beside its switch, in a narrow window too, and pointing at a bar moves nothing', Object.values(cutAt).every((one) => !one.length) && rest === pointed, JSON.stringify({ cutAt, rest, pointed }))
     // One count of what is due: Stats' "N cards are due today" is the number the sidebar's "Review" shows (gate 13 Dec:
@@ -495,6 +514,29 @@ try {
       { type: 'paragraph', content: [{ type: 'text', text: 'Which river runs through Vienna? :: The Danube' }] }
     ] } }), note)
     check('the note\'s two lines are cards', await waitFor(async () => (await v('items', 'card')).filter((one) => one.lineOf === `capture:${note}`).length === 2))
+    // One of the two has words behind its answer, the other nothing.
+    const rises = 'It rises in the Black Forest'
+    const vienna = (await v('items', 'card')).find((one) => one.lineOf === `capture:${note}` && /Vienna/.test(JSON.stringify(one))).id
+    await v('item:save', vienna, { context: rises })
+    /** The card in front turned over: what its answer side says is behind the answer, and any field left empty there. */
+    const behindIt = async () => {
+      const told = () => h.evaluate(() => ({ said: document.querySelector('[data-card-context]')?.innerText ?? '', empty: [...document.querySelectorAll('[data-review-sheet] input, [data-review-sheet] textarea')].filter((one) => one.checkVisibility() && !one.value).map((one) => one.placeholder || one.getAttribute('aria-label') || one.tagName) }))
+      const now = await told()
+      if (!/Vienna/.test(await asked())) {
+        check('a card with nothing behind its answer asks “Why is it so?” on one line', !now.said && now.empty.join() === 'Because…', JSON.stringify(now))
+        // Written and left with no ↵, as a person goes on to the grades: it is kept (23 Dec, lost before).
+        await h.locator('[data-why] input').click({ force: !!process.env.QA_HIDE })
+        await h.keyboard.type('It was the city’s port')
+        await h.evaluate(() => document.activeElement?.blur())
+        return check('a line written there and left is kept, and shows behind the answer', await waitFor(async () => (await told()).said.includes('the city’s port')) && (await v('items', 'card')).some((one) => one.lineOf === `capture:${note}` && /city’s port/.test(JSON.stringify(one))), JSON.stringify(await told()))
+      }
+      check('a card with words behind its answer shows them', now.said.includes(rises) && !now.empty.length, JSON.stringify(now))
+      await h.locator('[data-why-saved]').click({ force: !!process.env.QA_HIDE })
+      await h.keyboard.type(' and ends in the Black Sea')
+      await h.keyboard.press('Enter')
+      const kept = await waitFor(async () => (await v('item', vienna)).context === `${rises} and ends in the Black Sea`)
+      check('clicked, those words are changed where they stand', kept && (await told()).said.includes('Black Sea'), JSON.stringify(await told()))
+    }
     await go('review', ':today')
     check('Review asks a card written in the note', await waitFor(async () => /Which river/.test(await asked())))
     // QA_HIDE=1: the main window hidden for the rest of the walk, as a locked screen leaves it (no frame drawn).
@@ -524,6 +566,7 @@ try {
     await h.evaluate(() => document.activeElement?.blur())
     await h.keyboard.press('Space')
     await waitFor(shown)
+    await behindIt()
     await h.keyboard.press('1')
     await frames('frames-missed', 14, { x: 260, y: 140, width: 1040, height: 260 })
     const reread = await waitFor(() => h.evaluate(() => /Missed that one/.test(document.querySelector('[data-review-page], main, body')?.textContent ?? '')))
@@ -562,6 +605,10 @@ try {
       console.log(`  Esc trace: active ${esc.active}`)
       for (const one of esc.path) console.log(`  Esc trace: ${one.what} at ${one.at ?? ''} phase ${one.phase ?? ''}${one.taken !== undefined ? ` taken ${one.taken}` : ''}${one.stack ? `\n      ${one.stack.join('\n      ')}\n      code: ${around(one.stack[0])}` : ''}`)
       check('Esc: back on the card', await waitFor(async () => /Which river/.test(await asked())))
+      await h.evaluate(() => document.activeElement?.blur())
+      await h.keyboard.press('Space')
+      await waitFor(shown)
+      await behindIt()
     }
   }
   check('no page errors', c.errors.length === 0, c.errors.slice(0, 3).join(' | '))

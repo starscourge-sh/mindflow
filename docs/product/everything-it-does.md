@@ -2183,7 +2183,7 @@ Not a page of its own since 15 Dec (cut list #121): Today or All tasks drawn as 
 9. “YEAR so far”, “Your busiest month” `:334-338`
 10. “When you capture” (busiest hour) `:343`
 11. “What you capture” `:364`
-12. “Where captures go” `:387`
+12. “Where captures go” `:387`; “Where your notes went”, a ring that opens (the same ring over Gems says where your gems came from) `h/kept-ring.tsx`
 13. “People and sources” `:158`
 14. More stats: “Tasks, on time or late”, “Sorting the Inbox”, “Cards you keep forgetting”, “Pages left untouched”, “Steps toward your goals” `h/more-stats.tsx:24-146`
 15. Writing stats: words today, this week, in all `h/writing-stats.tsx:34-42`
@@ -2316,7 +2316,7 @@ Paths are under `src/renderer/src/components/` (`haligtree/…` or `pdf/…`). "
 - Rewrite the question in place: E, or click the question (Enter keeps, Esc drops). :609, :787
 - Undo the last grade: ⌘Z. :516
 - Type the answer first: field “Type the answer first, if you like: ⌘↵ checks it”; checked word for word or by meaning (Apple Intelligence). :984
-- Say why: “Because…” field after a grade, and “Click to change it”. :1417, :1435
+- Say why: “Because…” under the answer, kept when you leave it, and “Click to change it”; with words there already, or a thought of yours, those show instead.
 - Read the answer aloud again: P. :623
 - A thought on the card: ; once the answer shows. :634
 - Open the line a line-card came from: R; or the source page for a missed card: R. :572, :576

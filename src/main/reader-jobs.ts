@@ -9,6 +9,7 @@ import { bookRepeats } from './book-repeats'
 import { bookMentions } from './book-mentions'
 import { bookTags, noteTags } from './book-tags'
 import { bookMap } from './book-map'
+import { bookCharts, type Days, type KeptSpan } from './book-charts'
 import { linesOf } from './kept-words'
 import { firstPictures } from './first-pictures'
 import { pdfIn } from './pdf-in'
@@ -55,6 +56,7 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
     // Longer than a card shows, it ends in “…”: cut at its 280th letter, a gem's card stopped mid-word as if it ended there.
     return clip((typeof read === 'string' ? mdWords(read, true) : plain(read, true)).replace(/\n{2,}/g, '\n').trim(), 280)
   }
+  const charts = bookCharts(db, glance)
   type Gone = () => boolean
   return {
     jobs: {
@@ -138,6 +140,10 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
       'grown:days': (_gone: Gone, today: string) => rememberedByDay(db, today),
       /** Review's year and the Stats page's Remembering (haligtree.ts `study:stats`). */
       'study:stats': (_gone: Gone) => studyReadInParts(db, breathe),
+      /** A month's or a year's week, hour by hour; where gems came from and notes went, and one part's gems in their own words (book-charts.ts). */
+      'charts:week': (_gone: Gone, span: Days, prior: Days) => charts.week(span, prior),
+      'charts:kept': (_gone: Gone, stamp: number) => charts.kept(stamp),
+      'charts:words': (_gone: Gone, stamp: number, id: string, span: KeptSpan, many: number) => charts.words(stamp, id, span, many),
       /** The Map (book-map.ts). */
       map: (_gone: Gone, stamp: number) => map(stamp),
       /** The "question :: answer" lines of a note an editor has just saved, from its words as stored (line-cards.ts `lineCardsSoon`). */

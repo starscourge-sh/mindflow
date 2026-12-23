@@ -73,6 +73,7 @@ import { Aliases, KindFields, LocalGraph, NoteHeader, PlaceChip, WritingSpent } 
 import { NoteSize } from '@/components/count/note-size'
 import { writerMenu } from './writer-tools'
 import { Proofread } from './proofread'
+import { GemsCameFrom } from './kept-sections'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
 import { archive, notes, pinMany, lockMany, privateMany, refuseLocked, writesKey, publishSite, saveAttachments, stageOf, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { bringBackLine } from '@/lib/archive'
@@ -868,6 +869,8 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
           )
         }
       >
+        {/* What all your gems were made from, over the list; out of the way of a search, a folder and a group. */}
+        {gems && !terms && !inFolder && !opened && !folder && !query.trim() && <div className="list-edge mb-6 empty:hidden"><GemsCameFrom /></div>}
         <div data-kind-chips className="list-over">
           {said}
           {questionsOnly && <QuestionsSaid />}

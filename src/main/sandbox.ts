@@ -11,7 +11,7 @@ import { readTheDays } from './day-moods'
 import { dayKey, dayjs, startOfDay } from './dates'
 import { plain } from './haligtree'
 import { PDF_PAGES, readUpTo } from './pdf-highlights'
-import { addWords, wordsOf } from './word-count'
+import { addWords, journaled, wordsOf } from './word-count'
 import { refuseRun } from './real-folder'
 import { moveOldIn } from './old-data'
 import type { SandboxLay } from './reading-store'
@@ -506,7 +506,7 @@ export function registerSandbox(): void {
       if (notes.length) {
         // So many of a note's own words, from the start again when it runs out.
         const put = (ago: number, note: (typeof notes)[number], words: number): void =>
-          addWords(db, { day: dayjs().subtract(ago, 'day').format('YYYY-MM-DD'), id: note.id, kind: 'capture', typed: Array.from({ length: words }, (_, at) => note.words[(ago * 31 + at) % note.words.length]).join(' ') })
+          addWords(db, { at: dayjs().subtract(ago, 'day').toDate(), id: note.id, kind: 'capture', typed: Array.from({ length: words }, (_, at) => note.words[(ago * 31 + at) % note.words.length]).join(' ') })
         for (let ago = 1; ago <= 28; ago++) {
           // Most days, not every day: a rest now and then, and a run of a few without.
           if (ago % 5 === 3 || (ago >= 16 && ago <= 18)) continue
@@ -516,6 +516,9 @@ export function registerSandbox(): void {
           put(ago, notes[(ago + 2) % notes.length], words - Math.round(words * 0.7))
         }
       }
+      // Their journal, most nights before bed and now and then with the morning's coffee.
+      const pages = db.prepare('select day from day_pages where day < ? order by day').all(dayKey()) as { day: string }[]
+      pages.forEach(({ day }, i) => journaled(db, dayjs(day).hour([21, 22, 21, 7][i % 4]).toDate()))
     } catch {
       // Not counted yet.
     }

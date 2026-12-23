@@ -62,6 +62,7 @@ const STATS: { table: string; what: [string, string]; where?: string }[] = [
   { table: 'session_log', what: ['line of focus history', 'lines of focus history'] },
   { table: 'session_blocks', what: ['site kept off in a session', 'sites kept off in sessions'] },
   { table: 'word_days', what: ['day of words written', 'days of words written'] },
+  { table: 'journal_hours', what: ['hour you journaled in, as counted', 'hours you journaled in, as counted'] },
   { table: 'task_done', what: ['task finished, as counted', 'tasks finished, as counted'] },
   { table: 'feed_days', what: ['day of the Feed', 'days of the Feed'] },
   { table: 'shown_days', what: ['day a note was shown to you', 'days notes were shown to you'] },

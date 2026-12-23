@@ -2403,6 +2403,15 @@ html[data-card-focus] [data-cursor] {
 }
 :root[data-motion='off'] .mf-tick-leave { animation: none; display: none; }
 
+/* What a chart says, changing (ui.tsx `Fades`): the old and the new in one place, the old fading out as the new fades in. */
+.mf-fades { display: inline-grid; grid-template-columns: minmax(0, auto); max-width: 100%; }
+.mf-fades > * { grid-area: 1 / 1; min-width: 0; }
+.mf-fades.truncate > * { overflow: hidden; text-overflow: ellipsis; }
+.mf-fades-was { pointer-events: none; animation: mf-fades-out 160ms cubic-bezier(0.42, 0, 0.58, 1) forwards; }
+.mf-fades-now { animation: mf-fades-in 260ms cubic-bezier(0.42, 0, 0.58, 1) 60ms backwards; }
+@keyframes mf-fades-in { from { opacity: 0; } }
+@keyframes mf-fades-out { from { opacity: var(--from, 1); } to { opacity: 0; } }
+
 /* Rolling text (Rolling in ui.tsx). Digits all one width, so a count never
    changes width as it turns. A changed character sits in a cell clipped top
    and bottom (clip-path keeps the text's baseline, overflow would not); its

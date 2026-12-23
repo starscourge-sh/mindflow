@@ -37,8 +37,8 @@ export function keepTyped(table: string, id: string, typed: string): void {
   const kind = KINDS.get(table)
   // A thought can be on a card or a task too, which is not a note: only what is one counts.
   if (!kind || !typed || (kind === 'capture' && !database().prepare('select 1 from captures where id = ?').get(id))) return
-  const at = Date.now()
-  quietly(() => addWords(database(), { day: dayKey(at), id, kind, typed, seconds: writingSeconds(id, at) }))
+  const at = new Date()
+  quietly(() => addWords(database(), { at, id, kind, typed, seconds: writingSeconds(id, at.getTime()) }))
 }
 
 export function registerWordLog(): void {

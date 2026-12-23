@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
+import type { LucideIcon } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
 import { still } from '@/lib/motion'
@@ -56,7 +57,11 @@ export function Tiles<T extends string>({ label, options, value, onPick, columns
 }
 
 /** One tab: its words, and, where a tab is a list, how many are in it. */
-export type TabChip<T extends string> = { value: T; label: string; count?: number; tip?: string }
+export type TabChip<T extends string> = {
+  value: T; label: string; count?: number; tip?: string
+  /** A chart's tabs, each thing it counts in a colour of its own, as its marks are (the week, hour by hour). */
+  icon?: LucideIcon; tint?: string
+}
 
 /**
  * A page's own tabs, the one switch every page uses (Review, Stats, Goals,
@@ -82,6 +87,7 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
   quiet?: boolean
 }): React.JSX.Element {
   const ink = useInkPlace(name, float, value, tabs)
+  const lit = tabs.find((one) => one.value === value)?.tint
   return (
     <span ref={ink.ref} role="tablist" data-chips={name} onKeyDown={(event) => {
       // ← and → move the choice along the row from a tab reached by Tab, as a Mac segmented control does; the new tab takes
@@ -101,7 +107,8 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
           <button type="button" role="tab" data-chip={one.value} {...(data ? { [`data-${data}`]: one.value } : {})} aria-selected={value === one.value}
             aria-label={!one.count ? one.label : `${one.label} ${num(one.count)}`} data-row-drop={drops?.[one.value]}
             onClick={() => void (quiet ? onChange(one.value) : value !== one.value && (chime('tap'), onChange(one.value)))}
-            className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', 'rounded-full', ' transition-[color,transform,scale] duration-[120ms] ease-in-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? 'text-foreground' : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))}>
+            className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', 'rounded-full', ' transition-[color,transform,scale] duration-[120ms] ease-in-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, one.icon && 'inline-flex items-center gap-1.5', value === one.value ? 'text-foreground' : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))}>
+            {one.icon && <one.icon aria-hidden className="size-3.5 shrink-0" style={{ color: one.tint }} />}
             {one.label}
             {/* On the floating bar's dark chosen pill the count takes the pill's own ink (an alpha on it would fade the words): in the grey it had, "Goals 6"
                 read "Goals" with the 6 lost in the pill (UI pass, 3 Dec). */}
@@ -118,8 +125,8 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
           floating one does. A shared-layout glide measured it on the page, so a page that scrolled or moved as the part
           changed sent it in from below the row (the owner, 16 Dec, the year's questions: "is my laptop just slow"). */}
       {!float && ink.at && (
-        <motion.span aria-hidden data-chip-ink className="pointer-events-none absolute top-0.5 bottom-0.5 -z-10 rounded-full bg-accent"
-          initial={false} animate={{ left: ink.at.left, width: ink.at.width }} transition={INK_GLIDE} />
+        <motion.span aria-hidden data-chip-ink className="pointer-events-none absolute top-0.5 bottom-0.5 -z-10 rounded-full bg-accent transition-colors duration-[380ms] ease-(--mf-ease)"
+          style={lit ? { background: `color-mix(in oklab, ${lit} 19%, var(--card))` } : undefined} initial={false} animate={{ left: ink.at.left, width: ink.at.width }} transition={INK_GLIDE} />
       )}
       {float && ink.at && (
         <motion.span aria-hidden data-chip-ink className="pointer-events-none absolute top-0 bottom-0 overflow-hidden rounded-full bg-foreground shadow-sm"

@@ -1438,65 +1438,67 @@ function masked(prompt: string, answer: string | null): string {
  */
 function Behind({ card }: { card: Due }): React.JSX.Element {
   const [behind, setBehind] = useState(() => behindOf(card))
-  // Words taken back to change (a click on a one-line one) or with Undo: in the field again, the caret at its end.
-  const [again, setAgain] = useState('')
-  // One line of words is changed where it is read; a longer one, or one with pictures, on the card's page ("Edit this card beside").
-  const oneLine = !!behind && !behind.includes('\n') && !picturesIn(behind).length
-  const keep = (line: string | null): void => {
-    card.context = line
+  const [changing, setChanging] = useState(false)
+  const keep = (line: string): Promise<unknown> => {
+    card.context = line || null
     card.why = null
-    setBehind(line ?? '')
+    setBehind(line)
+    return haligtree.saveBehind(card.id, line)
   }
-  if (behind)
-    return (
-      <div data-card-context className="-mt-2 flex flex-col gap-0.5 text-sm leading-relaxed">
-        <span className="text-control font-medium text-(--mf-muted-strong)">Behind the answer</span>
-        {oneLine ? (
-          <Tip label="Click to change it">
-            <button type="button" data-why-saved className="self-start rounded text-left text-muted-foreground hover:bg-accent" onClick={() => { chime('tap'); setAgain(behind); setBehind('') }}>{behind}</button>
-          </Tip>
-        ) : <div className="text-muted-foreground"><WithPictures text={behind} /></div>}
-      </div>
-    )
-  if (card.gloss && !again)
-    return (
+  // Left (↵ too), what the field says is kept, as on the card's page; emptied, the words are off the card.
+  const left = (field: HTMLInputElement): void => {
+    const line = field.value.trim()
+    setChanging(false)
+    if (line === behind) return
+    chime(line ? 'noted' : 'away')
+    void keep(line).then(() => toast(!line ? 'Taken off the card' : behind ? 'Changed: it shows behind the answer' : 'Saved: it shows behind the answer', () => void keep(behind)))
+  }
+  const leaves: React.ComponentProps<typeof Input> = {
+    ref: whenTaken(left),
+    onBlur: (event) => left(event.currentTarget),
+    onKeyDown: (event) => {
+      if (event.key !== 'Escape' && (event.key !== 'Enter' || event.nativeEvent.isComposing)) return
+      event.preventDefault()
+      // Esc leaves it as it was.
+      if (event.key === 'Escape') event.currentTarget.value = behind
+      event.currentTarget.blur()
+    }
+  }
+  if (!behind)
+    return card.gloss ? (
       <p className="-mt-2 text-sm leading-relaxed">
         <span className="text-muted-foreground">Why, in your own words: </span>{card.gloss}
       </p>
+    ) : (
+      <label data-why className="-mt-2 flex flex-col gap-1 text-sm">
+        <span><strong className="font-semibold">Why is it so?</strong> One line, shown behind the answer next time.</span>
+        {/* A ruled line written on in the serif, as the typed answer above it: not a grey box. The app's one ruled line (mf-ruled). */}
+        <Input placeholder="Because…" {...leaves}
+          className="mf-ruled h-9 rounded-none border-0 bg-transparent px-0.5 font-serif text-body shadow-none placeholder:font-sans placeholder:text-sm placeholder:italic placeholder:text-muted-foreground focus-visible:ring-0 dark:bg-transparent" />
+      </label>
     )
-  // The one field under the answer, named: a thought on the card is kept here too (; opens a dated one).
+  // One line of words is changed where it is read; a longer one, or one with pictures, on the card's page.
+  const oneLine = !behind.includes('\n') && !picturesIn(behind).length
   return (
-    <label data-why className="-mt-2 flex flex-col gap-1 text-sm">
-      <span><strong className="font-semibold">Why is it so?</strong> One line, shown behind the answer next time.</span>
-    <Input
-      key={again}
-      placeholder="Because…"
-      defaultValue={again}
-      autoFocus={!!again}
-      onFocus={(event) => event.currentTarget.setSelectionRange(event.currentTarget.value.length, event.currentTarget.value.length)}
-      // A ruled line written on in the serif, as the typed answer above it: not a grey box. The app's one ruled line (mf-ruled).
-      className="mf-ruled h-9 rounded-none border-0 bg-transparent px-0.5 font-serif text-body shadow-none placeholder:font-sans placeholder:text-sm placeholder:italic placeholder:text-muted-foreground focus-visible:ring-0 dark:bg-transparent"
-      // Opened to change it and left as it was: it stays saved and shown.
-      onBlur={(event) => { if (again && event.currentTarget.value.trim() === again) setBehind(again) }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') return event.currentTarget.blur()
-        const line = event.currentTarget.value.trim()
-        if (event.key !== 'Enter' || !line) return
-        event.preventDefault()
-        // One being changed goes back to what it said before; a new one back to the empty field.
-        const before = again || null
-        keep(line)
-        chime('noted')
-        void haligtree.saveBehind(card.id, line).then(() =>
-          toast(before ? 'Changed: it shows behind the answer' : 'Saved: it shows behind the answer', () => {
-            keep(before)
-            if (!before) setAgain(line)
-            void haligtree.saveBehind(card.id, before)
-          }))
-        event.currentTarget.blur()
-      }}
-    />
-    </label>
+    <div data-card-context className="-mt-2 flex flex-col gap-0.5 text-sm leading-relaxed">
+      <span className="text-control font-medium text-(--mf-muted-strong)">Behind the answer</span>
+      {changing ? (
+        <Input
+          aria-label="Behind the answer"
+          defaultValue={behind}
+          autoFocus
+          onFocus={(event) => event.currentTarget.setSelectionRange(behind.length, behind.length)}
+          // The words where they stood, on the app's one ruled line (mf-ruled), drawn in the room under them: nothing moves
+          // as they are taken up.
+          className="mf-ruled -mb-[calc(0.25rem+1px)] h-auto rounded-none border-0 bg-transparent p-0 !pb-1 text-sm leading-relaxed text-foreground shadow-none focus-visible:ring-0 md:text-sm md:leading-relaxed dark:bg-transparent"
+          {...leaves}
+        />
+      ) : oneLine ? (
+        <Tip label="Click to change it">
+          <button type="button" data-why-saved className="self-start rounded text-left text-muted-foreground hover:bg-accent" onClick={() => { chime('tap'); setChanging(true) }}>{behind}</button>
+        </Tip>
+      ) : <div className="text-muted-foreground"><WithPictures text={behind} /></div>}
+    </div>
   )
 }
 

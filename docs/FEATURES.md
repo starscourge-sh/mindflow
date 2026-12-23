@@ -55,7 +55,7 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-121 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 121 pass every code check; 0 are flagged in the last column.
+122 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 122 pass every code check; 0 are flagged in the last column.
 
 ### Writing (21)
 
@@ -123,13 +123,14 @@ Books and the questions you are holding open.
 | #book: stars and a takeaway `book` | Tag a note #book to give it a reading status, a rating out of five and what you will keep from it. | Tag a note #book, then give it stars under “Details” at the top right. |  |  | wired |
 | A map of what links to what `map` | Every note you have linked, drawn as dots and lines. | Open the map and click a dot. | G X |  | wired |
 
-### Remembering (26)
+### Remembering (27)
 
 What you keep comes back, so it stays with you.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
 | Gems come back to you `review` | Give a gem a question and it returns as you start to forget it, and waits longer each time you remember it. | Answer from memory, then say how well it came back. |  |  | wired |
+| Where your gems came from `camefrom` | Over your gems, a ring shows what they were kept from: PDFs, books, web pages, people. Press a part and it opens, down to one book and the lines you kept from it. | Open Gems and press a part of the ring at the top, then a book in it. |  |  | wired |
 | Lines that could be gems `gempicks` | A folder offers the lines in it worth keeping, and ↵ keeps one as a gem while ⌫ lets it go. | Open a folder in Writing: when lines in it could be gems, its head offers to show them. | ↵ ⌫ |  | wired |
 | Cards written in a note `linecards` | Write a line as question :: answer in any note and it becomes a review card, kept in step as you edit it. | Type a line like Capital of Peru :: Lima in any note. |  |  | wired |
 | Paste a list, get cards `listcards` | Paste lines of “term - meaning” into any note and a notice offers to make each one a card. | Paste a few lines like Ephemeral - lasting a very short time. |  |  | wired |

@@ -181,6 +181,13 @@ const SPELLED = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'e
 export const spelled = (n: number): string => SPELLED[n] ?? num(n)
 /** An hour said as the Mac's clock says it: "midnight", "9:00", "noon", "15:00", or "9 am" and "3 pm" on a 12-hour Mac (never "around 12:00", work list 303). */
 export const hourWords = (hour: number): string => (hour === 0 ? 'midnight' : hour === 12 ? 'noon' : !twelveHour ? `${hour}:00` : hour < 12 ? `${hour} am` : `${hour - 12} pm`)
+/** The same hour as an axis marks it, every hour in one form: "0:00" and "15:00", or "12 am" and "3 pm". */
+export const hourMark = (hour: number): string => (twelveHour ? `${hour % 12 || 12} ${hour < 12 ? 'am' : 'pm'}` : `${hour}:00`)
+/** An hour from its start to its end: "9:00 to 10:00", "10 to 11 pm", "11 pm to midnight". */
+export const hourSpan = (hour: number): string => {
+  const [from, to] = [hourWords(hour), hourWords((hour + 1) % 24)]
+  return `${/ [ap]m$/.test(from) && from.slice(-3) === to.slice(-3) ? from.slice(0, -3) : from} to ${to}`
+}
 /**
  * The number of the week a day is in, Monday to Sunday, as the Mac's Calendar counts it (ISO 8601): the week that holds
  * the year's first Thursday is week 1. The one count: the Calendar, the month's page, the digest and Milestones all read it.
