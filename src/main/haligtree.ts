@@ -6457,10 +6457,10 @@ export function registerHaligtree(): void {
   // to look for its tags, once any note's related ones had been asked for.
   db.function('note_tags', (title, body) => JSON.stringify(noteTags(title, body)))
   db.function('kept_tags', (fields) => JSON.stringify(tagsKept(fields)))
-  // Made in turns, the first time it is asked for: filling it reads every note's words (150 ms of main's one thread
-  // on a book of 95 MB, every window waiting behind it). Its triggers come first, so a note written while it fills
-  // is kept true by them; each turn then clears and fills eight notes (forty held it 24 ms, and up to 41, a turn), and lets the thread go
-  // once it has been held 8 ms. Whoever asks waits for the whole of it.
+  // Made the first time it is asked for, its tags read by the reading thread too: that is every note's words, and read
+  // here, eight notes a turn, the first note opened of the day held every window 110 ms in one go at one note of 4 MB, 270 in all (23 Dec).
+  // Its triggers come first, so a note written while it is read is kept true by them: one made since has its tags
+  // already, one saved again is due. The rows go in a few at a time, never over 8 ms at once. Whoever asks waits for all of it.
   let indexing: Promise<void> | null = null
   const index = (): Promise<void> => (indexing ??= (async () => {
     // The tables these rules change are named without `temp.`: a rule of this connection's own finds them there
@@ -6479,21 +6479,15 @@ export function registerHaligtree(): void {
       create temp trigger note_tag_gem_in after insert on main.nuggets begin ${fill('new.tier', 'new')}; end;
       create temp trigger note_tag_gem_edit after update of title, body, tier, fields on main.nuggets begin ${due('new.tier')}; end;
       create temp trigger note_tag_gem_out after delete on main.nuggets begin ${out}; end;`)
+    const all = await askReader('related:all', [])
+    const add = db.prepare(`insert into temp.note_tag (id, type, tag) select ?1, ?2, value from json_each(?3)
+      where not exists (select 1 from temp.note_tag where id = ?1) and not exists (select 1 from temp.note_tag_due where id = ?1)`)
     let since = performance.now()
-    for (const [table, type] of [['captures', "'capture'"], ['nuggets', 't.tier']]) {
-      const next = db.prepare(`select max(rowid) as upTo from (select rowid from ${table} where rowid > ? order by rowid limit 8)`)
-      const clear = db.prepare(`delete from temp.note_tag where id in (select id from ${table} where rowid > ? and rowid <= ?)`)
-      const add = db.prepare(`insert into temp.note_tag select t.id, ${type}, j.value from ${table} t, json_each(note_tags(t.title, t.body)) j where t.rowid > ? and t.rowid <= ?`)
-      const addKept = db.prepare(`insert into temp.note_tag select t.id, ${type}, j.value from ${table} t, json_each(kept_tags(t.fields)) j where t.rowid > ? and t.rowid <= ? and j.value not in (select value from json_each(note_tags(t.title, t.body)))`)
-      for (let at = 0; ;) {
-        const { upTo } = next.get(at) as { upTo: number | null }
-        if (upTo === null) break
-        timed('related: eight notes indexed', () => (clear.run(at, upTo), add.run(at, upTo), addKept.run(at, upTo)))
-        at = upTo
-        if (performance.now() - since < 8) continue
-        await new Promise((done) => setImmediate(done))
-        since = performance.now()
-      }
+    for (const { id, type, tags } of all) {
+      add.run(id, type, JSON.stringify(tags))
+      if (performance.now() - since < 8) continue
+      await new Promise((done) => setImmediate(done))
+      since = performance.now()
     }
   })())
   // Ranked by the tags they share, a rare tag worth more than a common one

@@ -144,11 +144,11 @@ port.on('message', (said: ToThread) => {
 // every list, file and first-line read queued before it (8.6 s for the first key on a big book). A read already
 // running is never cut short.
 const TYPED = new Set<string>(['find', 'search', 'items', 'named'])
-// The whole-book reads behind Review (every card, every review: 100 to 500 ms each on a 30,000-card deck) go after every
-// other ask, so a page they are not for never waits behind them: after an import or a session of study, Home's own
+// The whole-book reads behind Review (every card, every review: 100 to 500 ms each on a 30,000-card deck), and every
+// note's tags (`related:all`), go after every other ask, so a page they are not for never waits behind them: after an import or a session of study, Home's own
 // short reads (50 ms) queued behind every card, the year of study, Review's end and the first lines, and Home came
 // seconds late. The one already running still finishes first.
-const WHOLE = new Set<string>(['cards:all', 'cards:own', 'study:stats', 'grown:proofs', 'grown:days', 'glance'])
+const WHOLE = new Set<string>(['cards:all', 'cards:own', 'study:stats', 'grown:proofs', 'grown:days', 'glance', 'related:all'])
 const asked: Extract<ToThread, { kind: unknown }>[] = []
 let pumping = false
 // Nothing is picked until the emoji table has loaded (answer waits for it too): picked before, every ask would start

@@ -151,6 +151,24 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
       'related:tags': (_gone: Gone, table: string, id: string) => {
         const row = db.prepare(`select title, body, fields from ${table === 'nuggets' ? 'nuggets' : 'captures'} where id = ?`).get(id) as { title: string | null; body: string | null; fields: string | null } | undefined
         return row ? noteTags(row.title, row.body, row.fields) : null
+      },
+      /** The same of every note that has any, read a part at a time: what the notes related by tag are first found from, asked for once (haligtree.ts `index`). */
+      'related:all': async (_gone: Gone) => {
+        const all: { id: string; type: string; tags: string[] }[] = []
+        for (const [table, type] of [['captures', "'capture'"], ['nuggets', 'tier']]) {
+          const part = db.prepare(`select rowid as at, id, ${type} as type, title, body, fields from ${table} where rowid > ? order by rowid limit 20`)
+          for (let at = 0; ;) {
+            const rows = part.all(at) as { at: number; id: string; type: string; title: string | null; body: string | null; fields: string | null }[]
+            if (!rows.length) break
+            for (const { id, type, title, body, fields } of rows) {
+              const tags = noteTags(title, body, fields)
+              if (tags.length) all.push({ id, type, tags })
+            }
+            at = rows[rows.length - 1].at
+            await breathe()
+          }
+        }
+        return all
       }
     },
     /** New words were read in a picture: search's list is read again. */
