@@ -5231,11 +5231,13 @@ export function registerHaligtree(): void {
   // The first five links in its notes (videos, bookmark cards, linked words), in order, each with its title, the site's
   // icon and the page's picture: drawn on its row as one chip, or as a stack of circles when there are more (the owner,
   // 9 Dec: a video added to a task's notes showed nothing on its row; then "show the first four like this").
+  // Found by the name each block and mark says of itself, then read where it stands: every object in the notes taken out
+  // whole to ask it its name was two thirds of what a list of tasks costs main, after every tick (8.6 ms, 2.9 now).
+  const LINK_SAYS = (what: string): string => `json_extract(tasks.notes, j.path || '.attrs.${what}')`
   const NOTE_LINKS = `case when json_valid(tasks.notes) then (select json_group_array(json_object('href', href, 'title', title, 'icon', icon, 'image', image)) from (
-      select coalesce(json_extract(j.value, '$.attrs.href'), json_extract(j.value, '$.attrs.src')) as href, json_extract(j.value, '$.attrs.title') as title,
-        json_extract(j.value, '$.attrs.icon') as icon, json_extract(j.value, '$.attrs.image') as image
-      from json_tree(tasks.notes) j where j.type = 'object' and json_extract(j.value, '$.type') in ('youtube', 'bookmark', 'link')
-      and coalesce(json_extract(j.value, '$.attrs.href'), json_extract(j.value, '$.attrs.src')) like 'http%' order by j.id limit 20)) end as noteLinks`
+      select coalesce(${LINK_SAYS('href')}, ${LINK_SAYS('src')}) as href, ${LINK_SAYS('title')} as title, ${LINK_SAYS('icon')} as icon, ${LINK_SAYS('image')} as image
+      from json_tree(tasks.notes) j where j.key = 'type' and j.atom in ('youtube', 'bookmark', 'link')
+      and coalesce(${LINK_SAYS('href')}, ${LINK_SAYS('src')}) like 'http%' order by j.id limit 20)) end as noteLinks`
   const TASK = `id, number, title, status, due_at as dueAt, all_day as allDay, recurrence, origin_capture_id as captureId,
     created_at as createdAt, completed_at as completedAt, waiting_on as waitingOn, estimate, sort_order as sortOrder, repeat_until as repeatUntil,
     important, deadline_at as deadline, deadline_timed as deadlineTimed, blocker, reschedules, notify, priority, plan_for as planFor, snoozed_until as snoozedUntil, get_ready as getReady, rollovers, skips, held_at as heldAt, span_end as spanEnd, touched, goal_id as goal, sites_through as sitesThrough,
