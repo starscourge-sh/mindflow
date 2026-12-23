@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { animate, AnimatePresence, motion } from 'motion/react'
 import { Plus } from 'lucide-react'
 import { still } from '@/lib/motion'
@@ -9,9 +9,11 @@ import { useAppearance } from '@/lib/haligtree'
 import { Rolling, Toaster } from './ui'
 import { GoalCard, GoalsCard } from './goal-beacon'
 import { useToday } from './goals-view'
+import { TimerHere } from './focus-pill'
+import { StripRoom, type Strip } from './timer-shell'
 import { nameLines, type NotchRing, type NotchState, type RingWords } from '../../../../main/goal-glance'
 import { dayKey } from '../../../../main/dates'
-import { holdsOut, NOTCH, NOTCH_WINDOW, notchSpan, notchTall, STEP } from '../../../../main/notch-place'
+import { holdsOut, NOTCH, NOTCH_WINDOW, notchSpan, notchTall, STEP, TIMER_ROOM } from '../../../../main/notch-place'
 
 /** Quick away, settling at its end: the notch's one motion, as it swells, shuts and stretches. */
 const GLIDE = { duration: 0.42, ease: [0.22, 1, 0.36, 1] } as const
@@ -39,6 +41,8 @@ function outline({ wide, top: t, bottom: b, round: r }: Shape, right: boolean): 
  * a new note (main's index.ts says what it holds and where it stands). Pointed at, a ring says its name beside it. A
  * goal pressed swells the glass itself into its card, its ring staying where it was and turning gold; another ring
  * switches to that goal; “–”, Esc or a click away folds it. Pressed and carried, the whole of it slides along the edge.
+ * The session timer put on it stands at its top, over a faint line, and the glass swells round its card the same way; the
+ * rings never move for it. Carried by its own ring, it comes off the strip as the floating pill (timer-shell.tsx).
  */
 export function Notch(): React.JSX.Element | null {
   useAppearance()
@@ -58,8 +62,16 @@ export function Notch(): React.JSX.Element | null {
   const open = now?.open ?? null
   const rings = now?.rings ?? []
   const right = now?.side !== 'left'
-  const span = notchSpan(MIDDLE, rings.length, open ? tallOf(open) : 0, now?.room ?? null)
-  const shape: Shape = { wide: open ? NOTCH.wide + NOTCH.card : NOTCH.wide, ...span, round: open ? 26 : 20 }
+  // The session timer on it, or carried over it now: its room at the top, and what it says it needs (timer-shell.tsx).
+  const above = now?.timer ? TIMER_ROOM : 0
+  const [timer, setTimer] = useState({ open: false, tall: 0, up: false })
+  const swollen = open !== null || timer.open
+  // The screen's ends, and never past the window's own.
+  const ends: [number, number] | null = now && [Math.max(now.room[0], 0), Math.min(now.room[1], NOTCH_WINDOW.height)]
+  const span = notchSpan(MIDDLE, rings.length, open ? tallOf(open) : 0, swollen ? ends : null, above, timer.open ? timer.tall + 28 : 0)
+  const shape: Shape = { wide: swollen ? NOTCH.wide + NOTCH.card : NOTCH.wide, ...span, round: open ? 26 : timer.open ? 22 : 20 }
+  // One card at a time: the timer pressed open folds the goal's (and the timer folds for a goal, focus-pill.tsx).
+  useEffect(() => void (timer.open && window.api.notchPress(null)), [timer.open])
 
   // The outline, drawn from wherever it now is: a change of mind midway turns round from there. Its shape is said on its
   // element too, for the Mac's blur to follow (lib/glass.ts). Carried, it keeps up with the hand.
@@ -71,6 +83,8 @@ export function Notch(): React.JSX.Element | null {
     const draw = (one: Shape): void => {
       drawn.current = one
       for (const path of el.querySelectorAll(':scope > svg path')) path.setAttribute('d', outline(one, right))
+      // The timer's lime paper is cut to the same shape (timer.css).
+      el.style.setProperty('--strip-shape', `path("${outline(one, right)}Z")`)
       el.dataset.glassShape = [right ? NOTCH_WINDOW.width - one.wide : 0, one.top, one.wide, one.bottom - one.top, one.round, right ? NOTCH.flare : -NOTCH.flare].join(' ')
     }
     const from = drawn.current
@@ -80,7 +94,7 @@ export function Notch(): React.JSX.Element | null {
     const between = (a: number, b: number, t: number): number => a + (b - a) * t
     const run = animate(0, 1, { ...GLIDE, onUpdate: (t) => draw({ wide: between(from.wide, shape.wide, t), top: between(from.top, shape.top, t), bottom: between(from.bottom, shape.bottom, t), round: between(from.round, shape.round, t) }) })
     return () => run.stop()
-  }, [!now, shape.wide, shape.top, shape.bottom, right, carried]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [!now, shape.wide, shape.top, shape.bottom, shape.round, right, carried]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const key = (event: KeyboardEvent): void => {
@@ -97,12 +111,12 @@ export function Notch(): React.JSX.Element | null {
 
   // The pointer on it: told to the page even while clicks pass through its clear room (lib/clear-room.ts).
   useEffect(() => {
-    const move = (event: PointerEvent): void => setNear((out) => holdsOut(out, right ? innerWidth - event.clientX : event.clientX, Math.abs(event.clientY - MIDDLE), rings.length))
+    const move = (event: PointerEvent): void => setNear((out) => holdsOut(out, right ? innerWidth - event.clientX : event.clientX, event.clientY - MIDDLE, rings.length, above))
     const gone = (event: PointerEvent): void => void (event.relatedTarget === null && setNear(false))
     document.addEventListener('pointermove', move)
     document.addEventListener('pointerout', gone)
     return () => (document.removeEventListener('pointermove', move), document.removeEventListener('pointerout', gone))
-  }, [right, rings.length])
+  }, [right, rings.length, above])
 
   // Pressed on its glass or a ring and moved a little, the whole notch is carried (main's carryNotch); let go where it was, a ring is clicked.
   const press = useRef<PointerEvent | null>(null)
@@ -110,7 +124,7 @@ export function Notch(): React.JSX.Element | null {
   const hands = {
     onPointerDown: (event: React.PointerEvent): void => {
       slid.current = false
-      press.current = event.button === 0 && !(event.target as Element).closest('[data-notch-card]') ? event.nativeEvent : null
+      press.current = event.button === 0 && !(event.target as Element).closest('[data-notch-card], [data-timer]') ? event.nativeEvent : null
     },
     onPointerMove: (event: React.PointerEvent): void => {
       const down = press.current
@@ -123,13 +137,14 @@ export function Notch(): React.JSX.Element | null {
     onLostPointerCapture: (): void => void ((press.current = null), setCarried(false)),
     onClickCapture: (event: React.MouseEvent): void => void (slid.current && ((slid.current = false), event.stopPropagation()))
   }
-  if (!now) return null
   const edge = right ? 'right' : 'left'
   const first = MIDDLE - notchTall(rings.length) / 2 + NOTCH.pad
+  const strip = useMemo<Strip>(() => ({ edge, first, top: span.top, bottom: span.bottom, open, tell: setTimer }), [edge, first, span.top, span.bottom, open])
+  if (!now) return null
   const flat = wornStyle() === 'paper' ? '' : undefined
   return (
-    <div ref={host} data-clear data-notch={now.side} data-open={open ?? undefined} data-carried={carried ? '' : undefined} data-flat={flat}
-      data-tucked={now.fills && !near && !open && !carried ? '' : undefined} {...hands} className="pointer-events-none fixed inset-0 font-sans">
+    <div ref={host} data-clear data-notch={now.side} data-open={open ?? (timer.open ? 'timer' : undefined)} data-carried={carried ? '' : undefined} data-flat={flat}
+      data-tucked={now.fills && !near && !swollen && !carried && !timer.up && now.timer !== 'near' ? '' : undefined} {...hands} className="pointer-events-none fixed inset-0 font-sans">
       <svg aria-hidden data-clear width={NOTCH_WINDOW.width} height={NOTCH_WINDOW.height} className="absolute inset-0 overflow-visible">
         <defs>
           <clipPath id="notch-inside"><path /></clipPath>
@@ -150,6 +165,8 @@ export function Notch(): React.JSX.Element | null {
         <path data-notch-glass fill="none" />
         <path data-notch-light fill="none" />
       </svg>
+      <StripRoom.Provider value={strip}><TimerHere on="strip" /></StripRoom.Provider>
+      {above > 0 && <span aria-hidden data-timer-parts className="pointer-events-none absolute h-px w-[26px] animate-in bg-foreground/20 duration-300 fade-in" style={{ [edge]: (NOTCH.wide - 26) / 2, top: first - 9 }} />}
       <AnimatePresence initial={false}>
         {open && (
           <motion.div key={open} data-clear data-notch-card={open} className="pointer-events-auto absolute"

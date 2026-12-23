@@ -60,7 +60,7 @@ export const GROUPS: { id: Group; line: string }[] = [
 /** The first row of a list on the page. */
 const ROW = '[data-row]'
 
-/** The powers of the focus timer and its bubble: left out while it is turned off (Settings, Tasks). */
+/** The powers of the focus timer: left out while it is turned off (Settings, Tasks). */
 export const FOCUS_POWERS = new Set(['timer', 'rounds', 'focus', 'pickup', 'countin', 'notch'])
 
 /** Files opened on one shelf: on All its kinds sit in piles, and the tiles Try it points at are drawn on their own shelf. */
@@ -268,9 +268,9 @@ export const POWERS: Power[] = [
     show: { view: 'settings', settings: 'What comes back to you', find: 'Welcome back', at: '[data-setting]', text: 'On, unless you turn it off here.' } },
   { id: 'timer', group: 'Tasks and time', name: 'Timers in plain words', line: 'Type 5m tea in quick capture, or start 25m email, and a timer starts, with a bell when it is done.', keys: ['⌘.'],
     show: { box: true, text: 'Type 5m tea and press ⌘↵.' } },
-  { id: 'focus', group: 'Tasks and time', name: 'Focus on one task', line: 'Start a session on a task, and the session bubble floats over your screen until you are done.',
+  { id: 'focus', group: 'Tasks and time', name: 'Focus on one task', line: 'Start a session on a task, and its timer stays on your screen until you are done. Press the timer and it opens.',
     show: { view: 'today', at: ROW, text: 'Open a task, choose “Start a focus session”, then “Start”.' }, used: (s) => s.steps.focus },
-  { id: 'rounds', group: 'Tasks and time', name: 'Focus rounds', line: 'Type 4x25 in quick capture for four 25-minute rounds with breaks between, a dot for each in the session bubble; 4x25/10 makes each break ten minutes.', keys: ['⌘.'],
+  { id: 'rounds', group: 'Tasks and time', name: 'Focus rounds', line: 'Type 4x25 in quick capture for four 25-minute rounds with breaks between, a dot for each on the timer; 4x25/10 makes each break ten minutes.', keys: ['⌘.'],
     show: { box: true, text: 'Type 4x25 essay and press ⌘↵.' } },
   { id: 'pickup', group: 'Tasks and time', name: 'Where you pick up', line: 'As a focus session ends, say where you will pick up, and the task shows it when you next open it.',
     show: { view: 'today', at: ROW, text: 'Finish a focus session, and answer “Where do you pick up next time?”' } },
@@ -314,8 +314,8 @@ export const POWERS: Power[] = [
     show: { view: 'settings', settings: 'What comes back to you', find: 'Hide from recordings', at: '[data-setting]', text: 'Every window stays out of a shared screen while this is on. Some recorders still show it, so try yours once.' } },
   { id: 'safe', group: 'Windows and your Mac', name: 'Safe mode', line: 'One key stops hints, old captures and favorites coming up on their own, for when someone is looking over your shoulder.', keys: ['⌥⌘S'],
     show: { view: 'inbox', at: ROW, text: 'Press ⌥⌘S, and again to come back.' } },
-  { id: 'notch', group: 'Windows and your Mac', name: 'The bubble in the notch', tryIt: 'Start a focus session on a Mac with a notch.', line: 'On a Mac with a notch, the session bubble sits tucked around it and opens when you point at it. Right-click it to have it float free instead.',
-    show: { view: 'today', at: ROW, text: 'Open a task, choose “Start a focus session”, then “Start”. On a Mac without a notch, the bubble floats where you put it.' } },
+  { id: 'notch', group: 'Windows and your Mac', name: 'The timer where you want it', tryIt: 'Start a focus session, then drag its timer to the edge of the screen.', line: 'Drag the session timer onto the strip at the screen’s edge, up into the Mac’s notch, or leave it floating. Right-click it to send it there.',
+    show: { view: 'today', at: ROW, text: 'Open a task, choose “Start a focus session”, then “Start”, and drag the timer.' } },
   { id: 'lock', group: 'Windows and your Mac', name: 'Lock a note', line: 'Lock a note as read only, so a stray key cannot change it. It stays locked in every window until you unlock it.',
     show: { box: true, text: 'In a kept note’s ⋯ menu choose “Lock this note”. In quick capture, open the gear menu at the top right and choose “Lock”.' } },
   { id: 'bin', group: 'Windows and your Mac', name: 'One Bin, with Restore', tryIt: 'Press G D.', line: 'What you move to the Bin waits in one place, each with “Restore”, until you hold to empty it.', keys: ['G D'],

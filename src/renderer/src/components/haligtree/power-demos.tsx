@@ -4,8 +4,11 @@ import { num, weekNumber } from '../../../../main/dates'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { Bell, BellOff, Check, ChevronRight, Eye, FileText, FlagTriangleRight, Folder, Link2, Lock, Pause, Repeat, ScanText, Share, Sparkles, Star, Unlock } from 'lucide-react'
 import { EASE, spring } from '@/lib/motion'
+import { useSurface } from '@/lib/use-alive'
 import { timerFrom } from '@/lib/timer'
 import { clock } from './focus-pill'
+import { BentMark } from './timer-mark'
+import './timer.css'
 import { Flip } from './review-view'
 import { ProgressBar } from './progress-bar'
 import { Struck } from './marks'
@@ -25,7 +28,7 @@ import { when } from '@/lib/clock'
 /**
  * The small moving pictures on the What Haligtree can do page, one per power, by
  * its id (lib/powers.ts). Each is the real thing in miniature, fed example
- * words: the box's own tag colours, the focus pill's clock, Review's card
+ * words: the box's own tag colours, the session timer's clock, Review's card
  * that turns over, the bars and pen marks the app draws. Each plays its few
  * steps once when it comes on screen (`live`) and then rests on its last step,
  * which shows what the power gives you; off screen, or with Motion off or Reduce
@@ -1789,32 +1792,27 @@ const DigestDemo: Demo = ({ live }) => {
   )
 }
 
-const NotchDemo: Demo = ({ live }) => {
-  // The bubble floats; then sits tucked round the notch, ring on one side, time on the other; pointed at, it opens.
-  const at = useSteps([1300, 1500, 2200], live, 1)
-  const tucked = at >= 1
-  const open = at === 2
+const TimerPlacesDemo: Demo = ({ live }) => {
+  // It floats; carried up it takes the notch's shape, its mark at one side and its time at the other; then onto the strip, over its goals.
+  const at = useSteps([1500, 1700, 2000], live, 2)
+  const look = useSurface()
+  const mark = <BentMark kind="ring" share={0.6} bold className="size-[15px] shrink-0" />
+  const glide = { duration: 0.42, ease: [0.22, 1, 0.36, 1] as const }
   return (
     <div className="relative h-[7rem] w-full max-w-[17rem] overflow-hidden rounded-lg border bg-foreground/[0.025]">
       <div aria-hidden className="absolute inset-x-0 top-0 flex h-[18px] items-center justify-between border-b border-foreground/[0.06] px-2.5"><span className="flex gap-2"><span className="h-1.5 w-5 rounded-full bg-foreground/15" /><span className="h-1.5 w-7 rounded-full bg-foreground/10" /></span><span className="flex gap-2"><span className="h-1.5 w-4 rounded-full bg-foreground/10" /><span className="h-1.5 w-6 rounded-full bg-foreground/15" /></span></div>
-      {/* One box the size of the island open; the shape seen is a clip of it and
-          its wings move by transform, so nothing is laid out while it springs. */}
-      <motion.div className="absolute top-0 left-1/2 h-16 w-[208px] -translate-x-1/2 overflow-hidden bg-black text-[0.6471rem] text-white" initial={false}
-        animate={{ clipPath: tucked ? `inset(0px ${open ? 0 : 20}px ${open ? 0 : 46}px ${open ? 0 : 20}px round 0px 0px 12px 12px)` : 'inset(36px 16px 0px 16px round 14px 14px 14px 14px)' }}
-        transition={spring.moderate}>
-        <motion.div className="flex h-[18px] items-center justify-between" initial={false} animate={{ transform: `translateY(${tucked ? 0 : 41}px)` }} transition={spring.moderate}>
-          <motion.span className="flex items-center gap-1" initial={false} animate={{ transform: `translateX(${tucked ? (open ? 10 : 30) : 26}px)` }} transition={spring.moderate}><span className="size-2.5 rounded-full shrink-0 border-[1.5px] border-white/30 border-t-[var(--tt-brand-color-400)] border-r-[var(--tt-brand-color-400)]" />{!tucked && <span className="ml-1 font-medium">Dune, chapter 9</span>}</motion.span>
-          <motion.span className="font-semibold tabular-nums" initial={false} animate={{ transform: `translateX(${tucked ? (open ? -10 : -30) : -26}px)` }} transition={spring.moderate}>18:24</motion.span>
-        </motion.div>
-        <motion.div initial={false} animate={{ opacity: open ? 1 : 0 }} transition={{ duration: 0.2, delay: open ? 0.12 : 0, ease: [0.42, 0, 0.58, 1] as const }} className="px-2.5 pt-1.5">
-          <div className="font-medium">Dune, chapter 9</div>
-          <div className="mt-1 h-1 rounded-[2px] bg-white/20"><div className="h-1 w-1/3 rounded-[2px]" style={{ background: 'var(--tt-brand-color-400)' }} /></div>
-        </motion.div>
+      <div className="absolute inset-x-3 bottom-3 flex flex-col gap-1.5"><Line w="50%" /><Line w="65%" /><Line w="35%" /></div>
+      {/* The notch, wider while the timer is in it. */}
+      <motion.div data-timer="sample" data-look="dark" className="absolute top-0 left-1/2 flex h-[18px] -translate-x-1/2 items-center justify-between overflow-hidden rounded-b-[8px] bg-black px-2 text-[10px] font-semibold text-white tabular-nums" initial={false} animate={{ width: at === 1 ? 148 : 72 }} transition={glide}>
+        <span className={`flex w-full items-center justify-between transition-opacity duration-200 ${at === 1 ? 'opacity-100' : 'opacity-0'}`}>{mark}18:24</span>
       </motion.div>
-      {/* The notch itself, between the bubble's two wings. */}
-      <div className="absolute top-0 left-1/2 h-[18px] w-[72px] -translate-x-1/2 rounded-b-[8px] bg-black" />
-      <div className="absolute inset-x-3 bottom-3 flex flex-col gap-1.5"><Line w="70%" /><Line w="85%" /><Line w="50%" /></div>
-      {live && <Pointer x={open ? 150 : 200} y={open ? 10 : 80} />}
+      <div data-timer="sample" data-look={look} className={`absolute top-[32px] left-1/2 flex h-7 w-[140px] -translate-x-1/2 items-center gap-1.5 rounded-[9px] border bg-popover px-2 text-[11px] font-semibold shadow-sm transition-[opacity,translate] duration-300 ${at === 0 ? '' : at === 1 ? '-translate-y-4 opacity-0' : 'translate-x-0 opacity-0'}`}>{mark}<span className="min-w-0 flex-1 truncate">Dune, chapter 9</span><span className="tabular-nums">18:24</span></div>
+      {/* The strip at the screen's edge: it grows upward for the timer, over a faint line, and its goals stay where they are. */}
+      <motion.div data-timer="sample" data-look={look} className="absolute right-0 bottom-[14px] flex w-7 flex-col items-center justify-end gap-1.5 overflow-hidden rounded-l-[9px] border border-r-0 bg-popover pb-1.5" initial={false} animate={{ height: at === 2 ? 80 : 48 }} transition={glide}>
+        <span className={`flex flex-col items-center gap-1.5 transition-opacity duration-200 ${at === 2 ? 'opacity-100' : 'opacity-0'}`}>{mark}<span className="h-px w-3.5 bg-foreground/20" /></span>
+        {[0.7, 0.35].map((gone) => <svg key={gone} viewBox="0 0 16 16" className="size-[15px] shrink-0 -rotate-90 text-foreground"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeOpacity="0.18" strokeWidth="2" /><circle cx="8" cy="8" r="6.5" pathLength="1" fill="none" stroke="var(--tt-brand-color-400)" strokeWidth="2" strokeLinecap="round" strokeDasharray={`${gone} 2`} /></svg>)}
+      </motion.div>
+      {live && <Pointer x={at === 0 ? 176 : at === 1 ? 150 : 246} y={at === 0 ? 46 : at === 1 ? 12 : 34} />}
     </div>
   )
 }
@@ -2782,5 +2780,5 @@ export const DEMOS: Record<string, Demo> = {
   rounds: RoundsDemo, lengths: LengthsDemo, writeday: WriteDayDemo, linetasks: LineTasksDemo, closeday: CloseDayDemo, frog: FrogDemo, '135': OneThreeFiveDemo, pickup: PickupDemo, countin: CountInDemo,
   drawings: DrawingsDemo, collect: CollectDemo, videotext: VideoTextDemo, pinch: PinchDemo, gempicks: GemPicksDemo, letgo: LetGoDemo, projectpicker: ProjectPickerDemo, prioritytick: PriorityTickDemo, projectboard: ProjectBoardDemo,
   books: CoversDemo,
-  calendar: MonthDemo, maccalendar: MacCalendarDemo, digest: DigestDemo, notch: NotchDemo, news: NewsDemo, bin: BinDemo
+  calendar: MonthDemo, maccalendar: MacCalendarDemo, digest: DigestDemo, notch: TimerPlacesDemo, news: NewsDemo, bin: BinDemo
 }

@@ -100,7 +100,8 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
-import { AccentSwatches, barChoices, BlurSample, boxHintChoices, boxPlaceChoices, boxScreenChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, FoldSample, handChoices, LineJumpSample, LineNumbersSample, ListPictureSample, LockSample, meaningChoices, MotionSample, OffersSample, paperChoices, pictureSizeChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, timerShowsChoices, TimeGoneSample, TempusSample, TitleTopSample, TranscribeSample, TypePauseSample, TypewriterSample, widthChoices, Win, Words, WritingViewChoice } from './settings-show'
+import { AccentSwatches, barChoices, BlurSample, boxHintChoices, boxPlaceChoices, boxScreenChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, FoldSample, handChoices, LineJumpSample, LineNumbersSample, ListPictureSample, LockSample, meaningChoices, MotionSample, OffersSample, paperChoices, pictureSizeChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, timerMarkChoices, timerShowsChoices, TimeGoneSample, TempusSample, TitleTopSample, TranscribeSample, TypePauseSample, TypewriterSample, widthChoices, Win, Words, WritingViewChoice } from './settings-show'
+import { markOf } from './timer-mark'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Quill, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -814,9 +815,11 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Progress bars" note="How every bar that fills is drawn, from goals to Getting started." keywords="progress bar line plain lightsaber saber dino dinosaur run fun playful style"
             below={<Choices label="Progress bars" options={barChoices} on={(id) => id === (settings.progressBars ?? 'line')} pick={(progressBars) => set({ progressBars: progressBars as Settings['progressBars'] })} />} />
           {focus && <>
-          <Setting title="Session timer shows in" note="Where a focus session's time shows." more="In the note, it is a quiet line at its foot: time left, dots that light up, words written. With the note alone, there is no bubble and no count in." keywords="focus session timer footer note foot dots words count bubble pill where"
+          <Setting title="Session timer shows in" note="Where a focus session's time shows." more="In the note, it is a quiet line at its foot: time left, dots that light up, words written. On the desktop, drag it where you want it: onto the strip at the screen’s edge, up into the Mac’s notch, or left floating. With the note alone, nothing floats and there is no count in." keywords="focus session timer footer note foot dots words count bubble pill where strip notch float drag"
             below={<Choices label="Session timer shows in" options={timerShowsChoices} on={(id) => id === (settings.focusShows ?? 'bubble')} pick={(focusShows) => set({ focusShows: focusShows as Settings['focusShows'] })} />} />
-          <Setting title="Count in a session" note="A session counts down from 5, a tick each, before its clock starts." more="Off, it starts at once." keywords="five second rule count countdown 5 4 3 2 1 start session focus tick launch" below={<CountSample on={settings.countIn !== false} />}>
+          <Setting title="Session timer is drawn as" note="A ring of ticks, or your own progress bar, bent into a circle that closes as the time goes." keywords="focus session timer ring ticks circle dial progress bar lightsaber saber dino dinosaur mark look"
+            below={<Choices label="Session timer is drawn as" min="11rem" options={timerMarkChoices(settings.progressBars ?? 'line')} on={(id) => (id === 'ring') === (markOf(settings) === 'ring')} pick={(timerMark) => set({ timerMark: timerMark as 'ring' | 'bar' })} />} />
+          <Setting title="Count in a session" note="A session counts down from 5, a tick each, before its clock starts." more="Off, it starts at once." keywords="five second rule count countdown 5 4 3 2 1 start session focus tick launch" below={<CountSample on={settings.countIn !== false} kind={markOf(settings)} />}>
             <Switch checked={settings.countIn !== false} onCheckedChange={(countIn) => set({ countIn })} />
           </Setting>
           </>}
@@ -1225,7 +1228,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             off={<span data-quiet-seen>Now: {desk?.quiet ?? 'Outside quiet hours'}</span>}>
             <Switch checked={settings.quietDesk === true} onCheckedChange={(quietDesk) => set({ quietDesk })} />
           </Setting>
-          <Setting title="Safe mode" note="Nothing comes up unasked at all, for screen shares; ⌥⌘S in any Haligtree window." more="No hints, old captures coming back or pins on Home, and sticky notes, goal cards, the session bubble and notes in their own windows hide.">
+          <Setting title="Safe mode" note="Nothing comes up unasked at all, for screen shares; ⌥⌘S in any Haligtree window." more="No hints, old captures coming back or pins on Home, and sticky notes, goal cards, the session timer and notes in their own windows hide.">
             <Switch checked={settings.safeMode} onCheckedChange={(safeMode) => {
               set({ safeMode })
               // The switch and its note say it; ⌥⌘S keeps its toast.
@@ -1240,7 +1243,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.openAtLogin !== false} onCheckedChange={(openAtLogin) => set({ openAtLogin })} />
           </Setting>
           <AeroSpaceSetting />
-          <Setting title="Hide from recordings" note="Leaves Haligtree's windows out of a shared screen, while you still see them." more="Every window: the main one and notes in their own, quick capture, sticky notes and goal cards, and the session bubble with its glow. Screenshots and some recorders still show them, so try yours once. ⌘K hides or shows them too." keywords="hide from screen recordings and shares record recording screen share sharing zoom loom demo screenshot capture hide show main window quick capture sticky notes goal cards session bubble">
+          <Setting title="Hide from recordings" note="Leaves Haligtree's windows out of a shared screen, while you still see them." more="Every window: the main one and notes in their own, quick capture, sticky notes and goal cards, and the session timer with its glow. Screenshots and some recorders still show them, so try yours once. ⌘K hides or shows them too." keywords="hide from screen recordings and shares record recording screen share sharing zoom loom demo screenshot capture hide show main window quick capture sticky notes goal cards session bubble">
             <AliveIcon icon={RECORDING_KINDS.some((kind) => !recorded[kind]) ? CameraOffIcon : CameraIcon} size={16} className="text-muted-foreground" />
             <Switch data-recording="all" checked={RECORDING_KINDS.some((kind) => !recorded[kind])} onCheckedChange={(hide) => recordAll(!hide, recorded)} />
           </Setting>
@@ -1318,7 +1321,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         </Group>
         <Group section="Tasks" title="Focus timer">
           <Setting title="Focus timer and site blocking" note="Focus sessions on a task, timers like “5m tea”, rounds like “4x25”, and websites blocked while you focus."
-            more="Off, none of it shows anywhere: no session bubble, no ⌘K commands, no timers in quick capture, nothing to start on a task. What you did before is kept, and comes back when you turn it on."
+            more="Off, none of it shows anywhere: no session timer, no ⌘K commands, no timers in quick capture, nothing to start on a task. What you did before is kept, and comes back when you turn it on."
             keywords="focus timer session pomodoro rounds bubble pill break website blocker block sites distraction tea">
             <Switch checked={focus} onCheckedChange={(focusTools) => set({ focusTools })} aria-label="Focus timer and site blocking" />
           </Setting>
@@ -1352,7 +1355,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
 
         {focus && <>
         <Group section="Tasks" title="Breaks and sleep">
-          <Setting title="Start the next round by itself" note="When a break ends, the session before it starts again, with no click." more="Off, the bubble asks with “Go again”. On, it still asks if nobody has touched the Mac for two minutes as the break ends. Rounds set as “4x25” go on by themselves the same way, and ask the same way when nobody is there." keywords="auto start next round session after break pomodoro automatic again focus continue">
+          <Setting title="Start the next round by itself" note="When a break ends, the session before it starts again, with no click." more="Off, the timer asks with “Back to work”. On, it still asks if nobody has touched the Mac for two minutes as the break ends. Rounds set as “4x25” go on by themselves the same way, and ask the same way when nobody is there." keywords="auto start next round session after break pomodoro automatic again focus continue">
             <Switch checked={settings.autoNextRound === true} onCheckedChange={(autoNextRound) => set({ autoNextRound })} />
           </Setting>
           <Setting title="When the Mac sleeps" note="What happens to a focus session if the Mac goes to sleep during it." more={`“Finish” counts it up to the moment the Mac slept. “Abandon” keeps it in the log but counts it nowhere. “Do nothing” keeps the timer on real time, so a lid closed overnight counts the night. ${APP_NAME} says which once the Mac wakes.`} keywords="sleep mac lid close suspend wake focus session timer abandon finish end">

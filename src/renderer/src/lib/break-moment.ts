@@ -16,6 +16,8 @@ export type BreakMoment = {
   text: string
   /** Where a click on it opens it in the main window, if anywhere. */
   open?: { type: string; id: string }
+  /** A practice still to come: started from here by a button with these words. */
+  start?: { id: string; words: string }
   /** The hint event it was logged as, so how long it stayed is kept as a hint's is. */
   event?: number
 }

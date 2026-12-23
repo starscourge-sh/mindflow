@@ -116,7 +116,7 @@ export function usePracticeActions(): { label: string; hint: string; cue: null; 
 
 /**
  * A break's one card can be a practice (lib/break-moment.ts): one still to
- * come today, said with its time, opening the Practices page. Asked first,
+ * come today, said with its time, with a button that starts it. Asked first,
  * and only ever when there is one left today, so most breaks still get a gem.
  */
 addBreakSource(async () => {
@@ -125,5 +125,5 @@ addBreakSource(async () => {
   const minute = now.getHours() * 60 + now.getMinutes()
   const next = all.filter((one) => !one.ranToday && one.days.includes(now.getDay()) && minutesOf(one.at) > minute && !offerDue(one, now, { ranToday: false, skippedToday: false, laterAt: null }))
     .sort((a, b) => minutesOf(a.at) - minutesOf(b.at))[0]
-  return next ? { label: 'Later today', text: `${next.name} at ${timeSaid(next.at)}, ${START_MIN} minutes to start`, open: { type: 'practice', id: next.id } } : null
+  return next ? { label: `Later today, ${timeSaid(next.at)}`, text: next.name, open: { type: 'practice', id: next.id }, start: { id: next.id, words: `Start ${START_MIN} min` } } : null
 }, true)

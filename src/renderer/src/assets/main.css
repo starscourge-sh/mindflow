@@ -476,33 +476,11 @@
   /* Practice gold: a practice's first five minutes, its tick and its glow. */
   --mf-gold: oklch(0.8 0.15 82);
   --mf-gold-ink: oklch(0.25 0.05 80);
-  /* A break's mint (focus-pill.tsx): the pill turns these while you rest, the light and dark sets side by side; and the sparks as a break arrives. */
-  --mf-mint-ink-light: oklch(0.3 0.06 168);
-  --mf-mint-muted-light: oklch(0.45 0.07 168);
-  --mf-mint-rule-brutal-light: oklch(0.2 0.04 168);
-  --mf-mint-rule-light: oklch(0.85 0.05 165);
-  --mf-mint-accent-light: oklch(0.89 0.06 165);
-  --mf-mint-brand-light: oklch(0.58 0.14 160);
-  --mf-mint-ink-dark: oklch(0.96 0.03 165);
-  --mf-mint-muted-dark: oklch(0.8 0.06 165);
-  --mf-mint-rule-brutal-dark: oklch(0.92 0.05 165);
-  --mf-mint-rule-dark: oklch(0.44 0.06 170);
-  --mf-mint-accent-dark: oklch(0.38 0.06 170);
-  --mf-mint-brand-dark: oklch(0.82 0.15 158);
   /* A sticky's four stocks, as a pad of them is sold: each colour's dot in the menu is the paper the note gets. */
   --mf-sticky-butter: oklch(0.9 0.14 95);
   --mf-sticky-rose: oklch(0.86 0.09 2);
   --mf-sticky-sage: oklch(0.88 0.1 145);
   --mf-sticky-sky: oklch(0.87 0.075 235);
-  --mf-mint-on-brand-dark: oklch(0.22 0.05 170);
-  --mf-mint-fill-paper-light: oklch(0.95 0.04 160);
-  --mf-mint-fill-paper-dark: oklch(0.3 0.05 168);
-  --mf-mint-fill-light: oklch(0.9 0.12 158);
-  --mf-mint-fill-dark: oklch(0.4 0.09 165);
-  --mf-mint-soft-top-light: oklch(0.975 0.035 140);
-  --mf-mint-soft-foot-light: oklch(0.93 0.06 168);
-  --mf-mint-soft-top-dark: oklch(0.31 0.055 172);
-  --mf-mint-soft-foot-dark: oklch(0.24 0.05 195);
   --mf-spark-mint: oklch(0.72 0.15 160);
   --mf-spark-gold: oklch(0.82 0.16 80);
   --mf-spark-coral: oklch(0.7 0.17 25);
@@ -2599,17 +2577,6 @@ input[type='number']::-webkit-outer-spin-button {
   filter: drop-shadow(0 0 1px var(--tt-brand-color-500)) drop-shadow(0 0 6px color-mix(in oklab, var(--tt-brand-color-500) 55%, transparent)) drop-shadow(0 8px 12px rgb(0 0 0 / 0.22)) var(--mf-grey,);
 }
 
-/* The session bubble: the light a goal's card has inside its top edge (.mf-glance), over the bubble's own solid. */
-.mf-pill-lit::after { content: ''; position: absolute; inset: 0; z-index: 6; border-radius: inherit; pointer-events: none; box-shadow: var(--glance-light); }
-/* Its keys: a shade of the ink, a hairline, and the same light on the top edge; pointed at or reached by key, a shade more. */
-.mf-pill-key {
-  background-color: color-mix(in oklab, var(--foreground) 9%, transparent);
-  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.16), 0 0 0 0.5px color-mix(in oklab, var(--foreground) 24%, transparent);
-}
-.mf-pill-key:is(:hover, :focus-visible) { background-color: color-mix(in oklab, var(--foreground) 16%, transparent); }
-/* Said once as it comes (its light passes twice), then it holds still and waits for you. */
-[data-island] .mf-glint::before { animation-iteration-count: 2; }
-
 /* An island is a tray, not a printed box: a hair of light along its top
    inside edge, as on a machined part. Every theme wears `dark`, so the light
    pages are named: there the hair is brighter and a faint lift sits under the
@@ -4471,9 +4438,9 @@ html:not([data-light]) {
 
 /* A goal's card on the desktop (goal-beacon.tsx): the float colour, whole, a hairline in the ink, a hairline of light
    inside its top edge, and its shadow. No tape, lean or grain: those are a note's. */
-/* Its light, edge and depth are the session bubble's and the notch's too, so the three read as one material. */
-.mf-glance, .mf-pill-lit, [data-notch] { --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.6); }
-.mf-glance, [data-notch] {
+/* Its light, edge and depth are the session timer's and the notch's too, so the three read as one material. */
+.mf-glance, [data-timer='free'], [data-notch] { --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.6); }
+.mf-glance, [data-timer='free'], [data-notch] {
   --glance-edge: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 16%, transparent);
   /* A tight dark line of shadow at the edge, then a wide soft one: it stands off any desktop. All of it falls within the
      20 points of clear room a card's window leaves round it (goal-beacon.tsx). */
@@ -4483,16 +4450,17 @@ html:not([data-light]) {
   background-color: var(--mf-float, var(--popover));
   box-shadow: var(--glance-light), var(--glance-edge), var(--glance-depth);
 }
-:root.dark :is(.mf-glance, .mf-pill-lit, [data-notch]) { --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.14); }
+:root.dark :is(.mf-glance, [data-timer='free'], [data-notch]) { --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.14); }
 :root.dark :is(.mf-glance, [data-notch]) { --glance-depth: 0 1px 2.5px rgb(0 0 0 / 0.45), 0 5px 18px -4px rgb(0 0 0 / 0.7); }
 /* Paper prints everything flat: no shadow, its hairline only (data-flat is set by the worn look). */
 .mf-glance[data-flat] { box-shadow: var(--glance-edge); }
 /* The notch (notch.tsx): frosted glass flush with the screen's edge, the Mac's blur under its very shape (lib/glass.ts).
    Dark it is smoked, light it is paper held to the light. A strip and a name are as clear as their words can bear, 4.5:1
    over a black and a white desktop, so their inks are near black and near white; open, it holds a card to read, and is
-   thicker. With Reduce Transparency there is no data-glass, and it is the theme's own solid paper and ink. */
+   thicker. With Reduce Transparency there is no data-glass, and it is the theme's own solid paper and ink. The session
+   timer floating free is a piece of the same glass (timer.css). */
+[data-notch], [data-timer='free'] { --notch-glass: var(--mf-float, var(--popover)); }
 [data-notch] {
-  --notch-glass: var(--mf-float, var(--popover));
   --notch-gold: #86591d;
   --mf-accent-words: var(--notch-gold);
   --notch-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -4501,10 +4469,10 @@ html:not([data-light]) {
   transition: transform 0.34s var(--notch-out) 0.12s;
 }
 :root.dark [data-notch] { --notch-gold: #e2b36c; }
-:root[data-glass='light'] [data-notch] { --notch-glass: rgb(250 244 232 / 0.62); --notch-gold: #86591d; --foreground: #2a231c; --muted-foreground: #372f27; --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.75); }
-:root[data-glass='dark'] [data-notch] { --notch-glass: rgb(20 15 12 / 0.64); --notch-gold: #e2b36c; --foreground: #fdf8ee; --muted-foreground: #eee5d5; }
-:root[data-glass='light'] [data-notch][data-open] { --notch-glass: rgb(239 230 212 / 0.79); }
-:root[data-glass='dark'] [data-notch][data-open] { --notch-glass: rgb(36 28 23 / 0.77); }
+:root[data-glass='light'] :is([data-notch], [data-timer='free']) { --notch-glass: rgb(250 244 232 / 0.62); --notch-gold: #86591d; --foreground: #2a231c; --muted-foreground: #372f27; --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.75); }
+:root[data-glass='dark'] :is([data-notch], [data-timer='free']) { --notch-glass: rgb(20 15 12 / 0.64); --notch-gold: #e2b36c; --foreground: #fdf8ee; --muted-foreground: #eee5d5; }
+:root[data-glass='light'] :is([data-notch], [data-timer='free'])[data-open] { --notch-glass: rgb(239 230 212 / 0.79); }
+:root[data-glass='dark'] :is([data-notch], [data-timer='free'])[data-open] { --notch-glass: rgb(36 28 23 / 0.77); }
 /* An app fills the screen: all but 9 points of it in the edge, until the pointer comes near. */
 [data-notch][data-tucked] { transition-delay: 0s; }
 [data-notch='right'][data-tucked] { transform: translateX(45px); }
@@ -4524,13 +4492,16 @@ html:not([data-light]) {
 :root [data-notch][data-flat] { --glance-light: inset 0 0 0 transparent; --glance-depth: 0 0 0 transparent; }
 /* A ring's name, a piece of glass of its own: it fades in and rises beside its ring, and goes at once, so two never show. */
 [data-notch-pill] { corner-shape: round; background: var(--notch-glass); box-shadow: var(--glance-light), var(--glance-edge), var(--glance-depth); opacity: 0; transform: translateY(10px); transition: opacity 0.1s ease-out, transform 0.1s ease-out; }
-[data-notch]:not([data-open], [data-carried]) [data-notch-ring]:is(:hover, :focus-visible) [data-notch-pill] { opacity: 1; transform: none; transition: opacity 0.2s ease-out 0.03s, transform 0.28s var(--notch-out) 0.03s; }
+[data-notch]:not([data-open], [data-carried]) :is([data-notch-ring]:is(:hover, :focus-visible), [data-timer-ring]:is(:hover, :has(:focus-visible))) [data-notch-pill],
+/* The session timer's says itself when its time is up, or it asks something. */
+[data-notch]:not([data-open], [data-carried]) [data-notch-pill][data-tells] { opacity: 1; transform: none; transition: opacity 0.2s ease-out 0.03s, transform 0.28s var(--notch-out) 0.03s; }
 /* One name at a time: the pointer's, over the one the keys are on, whose name is all its focus shows. */
 [data-notch]:has([data-notch-ring]:hover) [data-notch-ring]:focus-visible:not(:hover) [data-notch-pill] { opacity: 0; }
 [data-notch-ring] > span:first-child { border-radius: 9999px; corner-shape: round; transition: transform 0.12s, background-color 0.12s; }
 /* The “+” has no ring of its own to show it is pointed at: a shade of the ink where one would be. */
 [data-notch-ring='plus']:is(:hover, :focus-visible) > span:first-child { background-color: color-mix(in oklab, var(--foreground) 9%, transparent); }
 [data-notch-ring]:active > span:first-child { transform: scale(0.95); }
+[data-timer-ring]:active > span:nth-child(2) { transform: scale(0.95); transition: transform 0.12s; }
 /* The goal open in it: the notch's own glass is its paper. */
 [data-notch-card] > .mf-glance { background: none; box-shadow: none; border-radius: 0; padding: 22px 14px 20px 24px; }
 [data-notch='left'] [data-notch-card] > .mf-glance { padding: 22px 24px 20px 14px; }

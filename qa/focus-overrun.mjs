@@ -1,8 +1,8 @@
 // Time's up, and you kept working without seeing it (owner, 3 Dec). An everyday user turns the focus timer on in
 // Settings, types a task where Today's tasks are typed, and starts a one-minute session from the task's own page,
 // double-clicking “Start” as many people do: one session. Time runs out; they keep "working" (made-up activity through
-// main's QA hook, qa:over-active: never real input), and the pill counts the minutes past the end quietly beside
-// Time's up. On the Journal, open beside it, the Now line moves under the session and the session says it ran past its
+// main's QA hook, qa:over-active: never real input), and the timer turns to lime paper, “Time’s up” on it, and once
+// pressed open counts the minutes past the end quietly. On the Journal, open beside it, the Now line moves under the session and the session says it ran past its
 // time.
 // They press “Done”: the pill asks once, “You kept going 23 min past time. Count it?”. They press “Leave it out” by
 // mistake, take it back with Undo, and close the question to decide later. The minutes wait as a dashed draft in Today
@@ -51,9 +51,16 @@ const both = async (name, take) => {
   await look('light'); await wait(300)
 }
 const spentMs = async (id) => (await v('sessions:spent')).spent[id]?.[0] ?? 0
+/** Tells a page which keys are filled with the ink, the one the timer hopes for: the others are only a shade of it. */
+const teach = (page) => page.evaluate(() => void (window.filledKey = (one) => { const c = getComputedStyle(one).backgroundColor; return c !== 'rgba(0, 0, 0, 0)' && !/(\/ |rgba\([^)]*, )0?\.\d+\)$/.test(c) }))
+/** The timer opened as a person opens it: a press on it, left of the middle, clear of “+10 min”. */
+const press = async (page) => {
+  if ((await page.$eval('[data-island]', (one) => one.getAttribute('data-island')).catch(() => null)) === 'open') return
+  await page.click('[data-timer-small] [data-timer-press]', { position: { x: 14, y: 14 }, timeout: 5000 }).catch(() => {}); await wait(800)
+}
 /** The filled buttons on the pill's end screen, the pointer resting on the question's words (a button under it is only
  * pointed at, not filled): their words. */
-const filled = async (pill) => (await pill.hover('[data-over-question]').catch(() => {}), await wait(300), pill.evaluate(() => [...document.querySelectorAll('[data-end-screen] button')].filter((one) => getComputedStyle(one).backgroundColor !== 'rgba(0, 0, 0, 0)').map((one) => one.textContent.trim())))
+const filled = async (pill) => (await teach(pill), await pill.hover('[data-over-question]').catch(() => {}), await wait(300), pill.evaluate(() => [...document.querySelectorAll('[data-end-screen] button')].filter(window.filledKey).map((one) => one.textContent.trim())))
 /** A sidebar row, clicked as a person does (Tasks through its own view's door when the row is out of reach). */
 const side = async (name) => {
   const row = h.locator('aside [data-side-row]', { hasText: name }).first()
@@ -178,26 +185,30 @@ try {
   await until(() => pill.evaluate(() => !!document.querySelector('[data-timeup]')))
   const counted = await v('qa:over-active', 23 * MIN)
   check('only the minutes the Mac was in use count past the end', Math.round(counted / MIN) === 23, `${counted / MIN} min`)
+  // Small still: “Time’s up” on lime paper, the one look for it wherever the timer sits (the owner, 23 Dec: "greenish limeish").
+  const up = await pill.evaluate(() => { const one = document.querySelector('[data-timer]'); const sheet = document.querySelector('[data-timer-sheet]'); return { tone: one?.getAttribute('data-tone'), paper: sheet ? getComputedStyle(sheet).opacity : null, small: one?.hasAttribute('data-open') === false } })
+  check('time up, the small timer turns to lime paper', up.tone === 'up' && up.paper === '1' && up.small, JSON.stringify(up))
+  await both('1-pill-small', (path) => pill.screenshot({ path }))
+  await press(pill)
   const said = await until(() => pill.evaluate(() => /\+23 min over/.test(document.querySelector('[data-over-counting]')?.textContent ?? '')), 120)
-  check('the pill says it quietly beside Time’s up: “+23 min over”', said, await pill.evaluate(() => document.querySelector('[data-over-counting]')?.textContent ?? 'none'))
+  check('pressed open, it says it quietly under Time’s up: “+23 min over”', said, await pill.evaluate(() => document.querySelector('[data-over-counting]')?.textContent ?? 'none'))
   // In its own look: the small muted line under Time's up, never larger or in the accent.
   const ink = await pill.evaluate(() => { const one = document.querySelector('[data-over-counting]'); const s = getComputedStyle(one); return { size: Math.round(parseFloat(s.fontSize)), muted: !!one.closest('.text-muted-foreground') || one.classList.contains('text-muted-foreground') } })
-  check('in the pill’s own small, muted words', ink.size === 12 && ink.muted, JSON.stringify(ink))
+  check('in the timer’s own small, muted words', ink.size === 13 && ink.muted, JSON.stringify(ink))
   // One quiet accent: the words and the ring say it; no button is filled with it (the owner, 20 Dec: "first draft of claude").
   const filledLoud = await pill.evaluate(() => {
     const swatch = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'background: var(--tt-brand-color-400)' }))
     const accent = getComputedStyle(swatch).backgroundColor; swatch.remove()
     return [...document.querySelectorAll('[data-island] button')].filter((one) => getComputedStyle(one).backgroundColor === accent).map((one) => one.textContent.trim())
   })
-  check('at time up only its words and ring are in the accent, no button', filledLoud.length === 0, filledLoud.join(' | '))
+  check('at time up no button is in the accent', filledLoud.length === 0, filledLoud.join(' | '))
   await both('1-pill-over', (path) => pill.screenshot({ path }))
 
   // Looked at and left, it shuts, and a name of three words still has its room beside “+10 min” and “Time's up” (22 Dec:
   // larger words beside it cut “Hang the washing”). A longer one ends in “…”, as a name does anywhere.
-  await pill.hover('[data-island]').catch(() => {}); await wait(700)
-  await pill.mouse.move(-40, -40); await wait(1200)
+  await pill.keyboard.press('Escape'); await wait(900)
   const room = await pill.evaluate(() => {
-    const one = document.querySelector('[data-session-goal]')
+    const one = document.querySelector('[data-timer-name]')
     if (!one || !document.querySelector('[data-more-chip]')) return null
     const copy = Object.assign(one.cloneNode(), { textContent: 'Hang the washing' }); copy.style.cssText = 'position:fixed;width:max-content'
     one.parentElement.append(copy); const needs = copy.getBoundingClientRect().width; copy.remove()
@@ -206,8 +217,7 @@ try {
   check('shut, at Time’s up, the pill has room for “Hang the washing” beside “+10 min”', !!room && room.needs > 60 && room.needs <= room.has, JSON.stringify(room))
 
   // Done, from the open pill.
-  await pill.hover('[data-island]').catch(() => {})
-  await wait(900)
+  await press(pill)
   await pill.locator('[data-island-panel] button', { hasText: /^Done$/ }).first().click()
   const asked = await until(() => pill.evaluate(() => !!document.querySelector('[data-over-ask]')))
   check('closing it asks once, in the pill', asked && /You kept going 23 min past time/.test(await pill.locator('[data-over-ask]').innerText()), asked ? await pill.locator('[data-over-ask]').innerText() : 'no ask')

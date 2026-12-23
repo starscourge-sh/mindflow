@@ -20,8 +20,9 @@
 [data-timer][data-look='light'][data-tone='break'] { --timer-blade: #1f9f5e; }
 [data-timer][data-look='light'][data-tone='up'] { --timer-blade: #5b8c0c; }
 /* On the lime paper its words are as dark, or as light, as the sheet asks: 4.5:1 and more on both. */
-[data-timer][data-look='light'][data-tone='up'] { --foreground: #2a2618; --muted-foreground: #454a26; }
-[data-timer][data-look='dark'][data-tone='up'] { --foreground: #fbf8ea; --muted-foreground: #e9ecd2; }
+/* (Said a step stronger than the glass's own inks in main.css.) */
+:root [data-timer][data-look='light'][data-tone='up'] { --foreground: #2a2618; --muted-foreground: #454a26; }
+:root [data-timer][data-look='dark'][data-tone='up'] { --foreground: #fbf8ea; --muted-foreground: #e9ecd2; }
 /* In the notch it is the notch's black, whatever the theme. */
 [data-timer='notch'] { --foreground: #f5f5f5; --muted-foreground: #a9a9a9; --timer-on: #141414; }
 
@@ -33,6 +34,9 @@
   transition: opacity 0.5s ease-in-out;
 }
 [data-tone='up'] > [data-timer-sheet], [data-tone='up'] [data-timer-glass] > [data-timer-sheet] { opacity: 1; }
+
+/* On the strip it is cut to the strip's shape as that swells (notch.tsx). */
+[data-timer-sheet][data-cut] { clip-path: var(--strip-shape); }
 
 /* Floating: the strip's glass, lifted a little further off the desktop. */
 [data-timer-glass] {
@@ -48,7 +52,7 @@
 [data-timer-small][data-gone], [data-timer-card][data-gone] { opacity: 0; visibility: hidden; transition: opacity 0.12s, visibility 0s 0.12s; }
 
 /* Its marks (timer-mark.tsx). */
-[data-timer-mark] [data-tick], [data-timer-mark] [data-ticks] path { stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; opacity: 0.2; transition: opacity 0.4s, stroke 0.4s; }
+[data-timer-mark] [data-ticks] path { stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; opacity: 0.2; transition: opacity 0.4s, stroke 0.4s; }
 [data-timer-mark] [data-ticks='bold'] path { stroke-width: 3.4; }
 [data-timer-mark] [data-ticks='dial'] path { stroke-width: 1.15; }
 [data-timer-mark] [data-ticks] path[data-tick='gone'] { opacity: 1; stroke: var(--timer-lit, var(--tt-brand-color-400)); }
@@ -66,26 +70,44 @@
 [data-timer-mark][data-moving] [data-pose='two'] { opacity: 1; animation: timer-pose 0.36s steps(1) -0.18s infinite; }
 @keyframes timer-pose { 50% { opacity: 0; } }
 
+/* It comes down into its place and goes back up out of it. */
+.mf-timer-in { animation: timer-in 0.42s var(--timer-out) backwards; }
+.mf-timer-out { animation: timer-out 0.26s cubic-bezier(0.42, 0, 0.58, 1) forwards; }
+@keyframes timer-in { from { opacity: 0; transform: translateY(-14px); } }
+@keyframes timer-out { to { opacity: 0; transform: translateY(-14px); } }
+
+/* The hours and minutes of an open ring, in its middle. */
+[data-timer-dial] { position: relative; display: grid; place-items: center; width: 112px; height: 112px; margin-left: -3px; }
+[data-timer-dial] > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* A break's cup: its steam curls up while the break runs. */
+[data-steaming] [data-steam] { animation: timer-steam 2.6s ease-in-out infinite; }
+[data-steaming] [data-steam='late'] { animation-delay: 1.3s; }
+@keyframes timer-steam { 0% { opacity: 0; transform: translateY(1.5px); } 35% { opacity: 1; } 100% { opacity: 0; transform: translateY(-2px); } }
+[data-break-line] { animation: timer-line 0.42s cubic-bezier(0.42, 0, 0.58, 1); }
+@keyframes timer-line { from { opacity: 0; transform: translateY(5px); } }
+
 /* Its keys: the one it hopes for filled in the ink, the rest a shade of it. */
-[data-timer-key] {
+.timer-key {
   display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border-radius: 7px;
   font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; outline: none;
   color: var(--foreground); background: color-mix(in oklab, var(--foreground) 9%, transparent);
   box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.16), 0 0 0 0.5px color-mix(in oklab, var(--foreground) 22%, transparent);
   transition: background-color 0.16s, transform 0.12s;
 }
-[data-timer-key]:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--foreground) 17%, transparent); }
-[data-timer-key]:active { transform: scale(0.97); }
-[data-timer-key='main'] { background: var(--foreground); color: var(--timer-on); box-shadow: none; }
-[data-timer-key='main']:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--foreground) 88%, transparent); }
+.timer-key:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--foreground) 17%, transparent); }
+.timer-key:active { transform: scale(0.97); }
+.timer-key.timer-main { background: var(--foreground); color: var(--timer-on); box-shadow: none; }
+.timer-key.timer-main:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--foreground) 88%, transparent); }
 /* The same on the small pill, in the last minute: “+10 min”. */
-[data-timer-key][data-small] { height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12.5px; }
-[data-timer-icon] {
+.timer-key.timer-small { height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12.5px; }
+.timer-icon {
   display: grid; flex-shrink: 0; place-items: center; width: 26px; height: 26px; border-radius: 7px; cursor: pointer; outline: none;
   color: var(--muted-foreground); transition: background-color 0.16s, color 0.16s;
 }
-[data-timer-icon]:is(:hover, :focus-visible, [aria-expanded='true'], [aria-pressed='true']) { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 10%, transparent); }
-[data-timer-icon] svg { width: 15px; height: 15px; }
+.timer-icon:is(:hover, :focus-visible, [aria-expanded='true'], [aria-pressed='true']) { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 10%, transparent); }
+.timer-icon svg { width: 15px; height: 15px; }
+/* A question it asks, in the place of its keys, and what it says under it. */
 [data-timer-rule] { border-top: 1px solid color-mix(in oklab, var(--foreground) 13%, transparent); }
 
 /* The Mac's notch grown (timer-shell.tsx, the notch's shell): black, flaring into the top of the screen as the strip does into its side. */

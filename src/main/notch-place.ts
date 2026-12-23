@@ -11,9 +11,9 @@ export type Side = 'left' | 'right'
  * over the button that pointer was on its way to (a video's own menu; the owner, 22 Dec: "opens too early").
  */
 export const TUCK = { shows: 9, leave: 16 }
-/** Whether the pointer keeps the notch out of the edge: `inward` from the screen's edge, `off` its distance from the notch's middle. */
-export const holdsOut = (out: boolean, inward: number, off: number, rings: number): boolean =>
-  inward <= (out ? NOTCH.wide + TUCK.leave : TUCK.shows) && off <= notchTall(rings) / 2 + (out ? TUCK.leave : 0)
+/** Whether the pointer keeps the notch out of the edge: `inward` from the screen's edge, `off` how far below the notch's middle (above it, less than none); `above`: the session timer's room at its top. */
+export const holdsOut = (out: boolean, inward: number, off: number, rings: number, above = 0): boolean =>
+  inward <= (out ? NOTCH.wide + TUCK.leave : TUCK.shows) && off <= notchTall(rings) / 2 + (out ? TUCK.leave : 0) && -off <= notchTall(rings) / 2 + above + (out ? TUCK.leave : 0)
 
 /** The strip of glass: this wide, its rings 40 points across and 8 apart, 8 from its ends, its flares where it meets the edge 14. */
 export const NOTCH = { wide: 54, ring: 40, gap: 8, pad: 8, flare: 14, card: 336 }
@@ -25,22 +25,26 @@ export const NOTCH = { wide: 54, ring: 40, gap: 8, pad: 8, flare: 14, card: 336 
 export const NOTCH_WINDOW = { width: 460, height: 800 }
 /** How far a ring's top is from the one above it. */
 export const STEP = NOTCH.ring + NOTCH.gap
+/** What the session timer adds at the top of the strip: its ring, and a faint line between it and the goals. The rings under it stay where they are. */
+export const TIMER_ROOM = 58
 /** The notch's height with this many rings and the “+” under them. */
 export const notchTall = (rings: number): number => (rings + 1) * STEP - NOTCH.gap + 2 * NOTCH.pad
 
 /** The notch's middle, held where the whole of it (its flares too) is on the screen. Never carried: the screen's middle. */
-export function notchMiddle(wanted: number | null, rings: number, area: Box): number {
+export function notchMiddle(wanted: number | null, rings: number, area: Box, above = 0): number {
   const half = notchTall(rings) / 2 + NOTCH.flare
-  return Math.round(Math.max(area.y + half, Math.min(wanted ?? area.y + area.height / 2, area.y + area.height - half)))
+  return Math.round(Math.max(area.y + half + above, Math.min(wanted ?? area.y + area.height / 2, area.y + area.height - half)))
 }
 
 /**
  * From where to where the glass reaches, swollen to hold a card this tall: about the same middle, so no ring moves, and
- * slid along only as far as the screen's ends (`room`, in the same measure as `middle`) ask.
+ * slid along only as far as the screen's ends (`room`, in the same measure as `middle`) ask. With the session timer on
+ * it (`above`), its room is on top of that; its own card, open (`timer`, how tall), hangs down from there.
  */
-export function notchSpan(middle: number, rings: number, card: number, room: [number, number] | null): { top: number; bottom: number } {
-  const tall = Math.max(notchTall(rings), card)
-  const top = middle - tall / 2
+export function notchSpan(middle: number, rings: number, card: number, room: [number, number] | null, above = 0, timer = 0): { top: number; bottom: number } {
+  const half = notchTall(rings) / 2
+  const top = Math.min(middle - Math.max(half, card / 2), middle - half - above)
+  const tall = Math.max(middle + Math.max(half, card / 2) - top, timer)
   const held = room ? Math.max(room[0] + NOTCH.flare, Math.min(top, room[1] - NOTCH.flare - tall)) : top
   return { top: held, bottom: held + tall }
 }

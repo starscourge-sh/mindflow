@@ -187,8 +187,8 @@ Tasks, timers and goals that check in on you.
 | Close the day `closeday` | Each evening, a short look back sends each open task to tomorrow, next week or away, and picks tomorrow’s first. | Press ⌘K and choose “Close the day”. | ⌘K |  | wired |
 | Welcome back `away` | Back after hours away, one line says what came due, and a day your Mac slept never breaks a streak. | On, unless you turn it off here. |  |  | wired |
 | Timers in plain words `timer` | Type 5m tea in quick capture, or start 25m email, and a timer starts, with a bell when it is done. | Type 5m tea and press ⌘↵. | ⌘. |  | wired |
-| Focus on one task `focus` | Start a session on a task, and the session bubble floats over your screen until you are done. | Open a task, choose “Start a focus session”, then “Start”. |  |  | wired |
-| Focus rounds `rounds` | Type 4x25 in quick capture for four 25-minute rounds with breaks between, a dot for each in the session bubble; 4x25/10 makes each break ten minutes. | Type 4x25 essay and press ⌘↵. | ⌘. |  | wired |
+| Focus on one task `focus` | Start a session on a task, and its timer stays on your screen until you are done. Press the timer and it opens. | Open a task, choose “Start a focus session”, then “Start”. |  |  | wired |
+| Focus rounds `rounds` | Type 4x25 in quick capture for four 25-minute rounds with breaks between, a dot for each on the timer; 4x25/10 makes each break ten minutes. | Type 4x25 essay and press ⌘↵. | ⌘. |  | wired |
 | Where you pick up `pickup` | As a focus session ends, say where you will pick up, and the task shows it when you next open it. | Finish a focus session, and answer “Where do you pick up next time?” |  |  | wired |
 | The five-second rule `countin` | A session counts 5, 4, 3, 2, 1 with a tick each before its clock starts. “Count in a session” in Settings turns it off. | Start a session on a task, and be at it by the time the count is done. |  |  | wired |
 
@@ -222,7 +222,7 @@ Haligtree outside its own window.
 | Send files from Finder `finder` | Right-click any file in Finder and “Send files to Haligtree” puts it in Files, or makes Markdown and text a note. | In Finder, right-click any file, then Quick Actions or Services, “Send files to Haligtree”. |  |  | wired |
 | Hidden from screen recordings `recordings` | Hidden, Haligtree is left out of a shared screen while you still see it: one switch for every window. | Before you share your screen, turn on “Hide from recordings” in Settings, or from ⌘K. |  |  | wired |
 | Safe mode `safe` | One key stops hints, old captures and favorites coming up on their own, for when someone is looking over your shoulder. | Press ⌥⌘S, and again to come back. | ⌥⌘S |  | wired |
-| The bubble in the notch `notch` | On a Mac with a notch, the session bubble sits tucked around it and opens when you point at it. Right-click it to have it float free instead. | Start a focus session on a Mac with a notch. |  |  | wired |
+| The timer where you want it `notch` | Drag the session timer onto the strip at the screen’s edge, up into the Mac’s notch, or leave it floating. Right-click it to send it there. | Start a focus session, then drag its timer to the edge of the screen. |  |  | wired |
 | Lock a note `lock` | Lock a note as read only, so a stray key cannot change it. It stays locked in every window until you unlock it. | In a kept note’s ⋯ menu choose “Lock this note”. In quick capture, open the gear menu at the top right and choose “Lock”. |  |  | wired |
 | One Bin, with Restore `bin` | What you move to the Bin waits in one place, each with “Restore”, until you hold to empty it. | Press G D. | G D |  | wired |
 | What’s new `news` | After an update, Home shows what changed once, and ⌘K opens the whole list any time. | Press ⌘K and choose “What's new”. | ⌘K |  | wired |

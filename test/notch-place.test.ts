@@ -3,7 +3,8 @@
 // the edge only for an app that really fills the screen there.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-const { fillsEdge, holdsOut, notchMiddle, notchSpan, notchTall } = await import('../src/main/notch-place.ts')
+const { NOTCH, TIMER_ROOM, fillsEdge, holdsOut, notchMiddle, notchSpan, notchTall } = await import('../src/main/notch-place.ts')
+const { timerDrop } = await import('../src/main/timer-place.ts')
 
 const area = { x: 0, y: 30, width: 1440, height: 870 }
 
@@ -41,4 +42,30 @@ test('a full window steps it into the edge, tiled or not; a small one, one on th
   assert.equal(fillsEdge([{ x: 10, y: 40, width: 800, height: 850 }], area, 'left'), true)
   assert.equal(fillsEdge([{ x: 300, y: 200, width: 1140, height: 500 }], area, 'right'), false)
   assert.equal(fillsEdge([{ x: 1439, y: 899, width: 1440, height: 870 }], area, 'right'), false)
+})
+
+test('the timer put on it adds its room at the top: no goal’s ring moves, all of it stays on the screen, and its ring is held out like the rest', () => {
+  const goals = notchSpan(400, 2, 0, null)
+  assert.deepEqual(notchSpan(400, 2, 0, null, TIMER_ROOM), { top: goals.top - TIMER_ROOM, bottom: goals.bottom })
+  // Its card open is taller than the rings: it hangs down from the timer’s ring.
+  assert.deepEqual(notchSpan(400, 2, 0, null, TIMER_ROOM, 420), { top: goals.top - TIMER_ROOM, bottom: goals.top - TIMER_ROOM + 420 })
+  assert.equal(notchMiddle(-500, 2, area, TIMER_ROOM), notchMiddle(-500, 2, area) + TIMER_ROOM)
+  const above = -(notchTall(2) / 2 + 30)
+  assert.equal(holdsOut(true, 20, above, 2, TIMER_ROOM), true)
+  assert.equal(holdsOut(true, 20, above, 2), false)
+})
+
+test('let go at the Mac’s notch it goes in; on the strip once its own edge reaches it; anywhere else it floats where it is', () => {
+  const strip = { side: 'right' as const, area, top: 300, bottom: 600 }
+  const notch = { middle: 720, top: 0 }
+  const at = (x: number, y: number): string => timerDrop({ x, y }, { x: x - 158, y: y - 20, width: 316, height: 46 }, notch, strip)
+  assert.equal(at(740, 12), 'notch')
+  assert.equal(at(740, 60), 'free')
+  assert.equal(at(1000, 12), 'free')
+  assert.equal(at(1440 - NOTCH.wide - 150, 450), 'strip')
+  assert.equal(at(1440 - NOTCH.wide - 170, 450), 'free')
+  assert.equal(at(1430, 800), 'free')
+  // A Mac with no notch, and a hand on another screen.
+  assert.equal(timerDrop({ x: 740, y: 12 }, { x: 600, y: 0, width: 316, height: 46 }, null, strip), 'free')
+  assert.equal(timerDrop({ x: 1600, y: 450 }, { x: 1500, y: 430, width: 316, height: 46 }, notch, strip), 'free')
 })

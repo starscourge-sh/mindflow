@@ -30,8 +30,9 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // A note's own menu (the owner's, 19 Dec): its kind, where it goes, study and questions, each its own drawing.
   [/^kind$/i, Shapes],
   [/^keep the answer as a note$/i, StickyNote],
-  // The session bubble's own menu (main's focus:menu).
-  [/^under the notch$/i, PanelTop],
+  // The session timer's own menu (main's focus:menu).
+  [/^in the notch$/i, PanelTop],
+  [/^on the strip at the edge$/i, PanelRight],
   [/^floating free$/i, SquareSquare],
   [/^back to its place$/i, Undo2],
   [/^end the break$/i, X],

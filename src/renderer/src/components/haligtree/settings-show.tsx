@@ -9,11 +9,12 @@ import { useThemesWorn, wornFor } from '@/lib/theme-worn'
 import { chime, step } from '@/lib/sound'
 import { EASING, still } from '@/lib/motion'
 import { PICTURE_SIZES } from '@/lib/picture-size'
-import { useAlive } from '@/lib/use-alive'
+import { useAlive, useSurface } from '@/lib/use-alive'
 import { Weighted } from './glide'
 import { ProgressBar, type BarStyle } from './progress-bar'
 import { DotMatrix } from './dot-matrix'
-import { Ring, SHADOW, SOLID } from './focus-pill'
+import { BentMark, type TimerMark } from './timer-mark'
+import './timer.css'
 import { drawingFor } from './grain'
 import { Chips } from './display'
 import { Button } from '@/components/ui/button'
@@ -337,12 +338,8 @@ export const saveStarterTheme = (): void =>
 
 // --- Progress bars ------------------------------------------------------------
 
-/**
- * A bar in one style filling on a loop, calmly: from empty to full in about
- * five seconds, its 100% moment (the saber's flare, the dinosaur's hop by its
- * flag, the plain line's and bar's glow), a rest, and again. Silent. Still, it is full.
- */
-export function LoopBar({ style }: { style: BarStyle }): React.JSX.Element {
+/** Filling on a loop, calmly: from empty to full in about five seconds, a rest, and again (`round`). Still, it is full. */
+function useLoop(): { at: number; round: number; moving: boolean } {
   const moving = useAlive()
   const [at, setAt] = useState(moving ? 0.04 : 1)
   const [round, setRound] = useState(0)
@@ -359,6 +356,11 @@ export function LoopBar({ style }: { style: BarStyle }): React.JSX.Element {
     timer = setTimeout(grow, 600)
     return () => clearTimeout(timer)
   }, [moving, round])
+  return { at, round, moving }
+}
+/** A bar in one style, with its 100% moment (the saber's flare, the dinosaur's hop by its flag, the plain line's and bar's glow). Silent. */
+export function LoopBar({ style }: { style: BarStyle }): React.JSX.Element {
+  const { at, round, moving } = useLoop()
   return (
     <motion.span key={round} data-loop-bar={style} className="block w-full" initial={moving && round ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }}>
       <ProgressBar as={style} silent value={at} label={`${style} sample`} thick={3} fill="var(--primary)" />
@@ -373,48 +375,38 @@ export const barChoices = [
   { id: 'dino', label: 'Dino run' }
 ].map((one) => ({ ...one, show: <span className="absolute inset-0 flex items-center px-3"><LoopBar style={one.id as BarStyle} /></span> }))
 
-// --- The session bubble ---------------------------------------------------------
+// --- The session timer ---------------------------------------------------------
 
-/**
- * The session bubble in small, from its own parts: the ring, the dinosaur in
- * either of its ways, the clock or the count in.
- */
-export function MiniBubble({ kind = 'circle', count = null, time = '18:24', goal = 'Write the essay', className = '' }: {
-  kind?: 'circle' | 'runner' | 'progress' | 'saber'
-  count?: number | null
-  time?: string
-  goal?: string
-  className?: string
-}): React.JSX.Element {
-  const moving = useAlive()
+/** The session timer in small, from its own parts: its mark, its name and its time, or the count in. */
+export function MiniTimer({ kind, share, count = null, time = '18:24', className = '' }: { kind: TimerMark; share: number; count?: number | null; time?: string; className?: string }): React.JSX.Element {
   return (
-    <span data-mini-bubble={kind}
-      className={`relative isolate flex h-[34px] min-w-0 items-center gap-2 overflow-hidden rounded-[22px] border pr-3 pl-1.5 font-[system-ui,-apple-system,sans-serif] text-[0.7059rem] text-foreground ${SHADOW} ${className}`}
-      style={{ backgroundImage: SOLID, backgroundColor: 'Canvas' }}>
-      <Ring share={count !== null ? 0 : kind === 'circle' ? 0.62 : 0.62} over={false} paused={false} />
-      <span className="min-w-0 flex-1 truncate font-medium">{goal}</span>
-      {kind === 'saber' && count === null && (
-        // Its blade filling on a loop, as the real one does with the session's time.
-        <span className="pointer-events-none w-[52px] shrink-0"><LoopBar style="saber" /></span>
-      )}
-      {kind !== 'circle' && kind !== 'saber' && count === null && (
-        <span className={`shrink-0 ${moving ? 'mf-bubble-run' : 'mf-bubble-still'}`}>
-          <ProgressBar as="dino" silent value={kind === 'progress' ? 0.62 : 0} label="Sample" duration={0} className={kind === 'progress' ? 'w-[52px]' : 'w-[34px]'} />
-        </span>
-      )}
-      <span className="flex shrink-0 items-center gap-1.5 font-semibold whitespace-nowrap">
-        {count !== null ? <><span className="font-medium text-muted-foreground">Starting in</span><DotMatrix text={String(count)} className="h-[12px]" /></> : <DotMatrix text={time} className="h-[12px]" />}
+    <span data-timer="sample" data-tone={share >= 1 ? 'up' : 'work'} data-look={useSurface()}
+      className={`flex h-[36px] min-w-0 items-center gap-2 rounded-[11px] border bg-popover px-3 text-[13px] shadow-sm ${className}`}>
+      <BentMark kind={kind} share={share} bold moving={useAlive() && share < 1 && count === null} className="-mr-0.5 size-[18px] shrink-0" />
+      <span className="min-w-0 flex-1 truncate font-semibold">Write the essay</span>
+      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        {count !== null ? <><span className="text-muted-foreground">Starting in</span><DotMatrix text={String(count)} className="h-[10px]" /></> : <DotMatrix text={time} className="h-[10px]" />}
       </span>
     </span>
   )
 }
+/** Its mark in one of the two ways, closing on a loop beside the time it stands for. */
+function LoopMark({ kind }: { kind: TimerMark }): React.JSX.Element {
+  const { at } = useLoop()
+  const left = Math.round((1 - at) * 25 * 60)
+  return <span className="absolute inset-0 grid place-items-center px-2"><MiniTimer kind={kind} share={at} time={`${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`} className="w-full max-w-[13rem]" /></span>
+}
+export const timerMarkChoices = (bar: BarStyle): { id: string; label: string; show: ReactNode }[] => [
+  { id: 'ring', label: 'A ring of ticks', show: <LoopMark kind="ring" /> },
+  { id: 'bar', label: 'Your progress bar', show: <LoopMark key={bar} kind={bar} /> }
+]
 
 /**
  * The count in, played on asking: 5, 4, 3, 2, 1 with a tick each (heard with
  * Sounds on), then the clock starts. Off, it starts at once. Played once by
  * itself when the switch is turned on.
  */
-export function CountSample({ on }: { on: boolean }): React.JSX.Element {
+export function CountSample({ on, kind }: { on: boolean; kind: TimerMark }): React.JSX.Element {
   const [count, setCount] = useState<number | null>(null)
   const [time, setTime] = useState(0)
   const [running, setRunning] = useState(false)
@@ -448,7 +440,7 @@ export function CountSample({ on }: { on: boolean }): React.JSX.Element {
   }, [running, count, time])
   return (
     <div data-preview="count-in" className="mt-3 flex flex-wrap items-center gap-3">
-      <MiniBubble count={count} time={time ? `24:${String(60 - time).padStart(2, '0')}` : '25:00'} className="w-60 max-w-full" />
+      <MiniTimer kind={kind} share={0} count={count} time={time ? `24:${String(60 - time).padStart(2, '0')}` : '25:00'} className="w-60 max-w-full" />
       <Button variant="outline" size="sm" onClick={play} disabled={count !== null}>{count !== null ? 'Counting…' : on ? 'Play the count' : 'Play a start'}</Button>
     </div>
   )
@@ -915,10 +907,10 @@ export const boxScreenChoices = [
 ]
 
 
-/** A window with a note in it, and where the session's time shows: the bubble above, a line at the note's foot, or both. */
-const NoteWindow = ({ bubble, foot }: { bubble: boolean; foot: boolean }): React.JSX.Element => (
+/** A window with a note in it, and where the session's time shows: the timer above, a line at the note's foot, or both. */
+const NoteWindow = ({ timer, foot }: { timer: boolean; foot: boolean }): React.JSX.Element => (
   <Screen>
-    {bubble && <span className="absolute top-[9px] left-1/2 flex h-2.5 w-11 -translate-x-1/2 items-center gap-1 rounded-full bg-popover px-1 shadow-sm ring-1 ring-foreground/20"><span className="size-1.5 rounded-full shrink-0 border border-[var(--tt-brand-color-400)]" /><span className="h-[2px] flex-1 rounded-full bg-foreground/40" /></span>}
+    {timer && <span className="absolute top-[9px] left-1/2 flex h-2.5 w-11 -translate-x-1/2 items-center gap-1 rounded-[3px] bg-popover px-1 shadow-sm ring-1 ring-foreground/20"><span className="size-1.5 rounded-full shrink-0 border border-[var(--tt-brand-color-400)]" /><span className="h-[2px] flex-1 rounded-full bg-foreground/40" /></span>}
     <span className="absolute inset-x-5 top-[24px] flex flex-col gap-[0.1765rem]">
       <span className="block h-[2px] w-[80%] rounded-full bg-foreground/45" />
       <span className="block h-[2px] w-[65%] rounded-full bg-foreground/30" />
@@ -927,9 +919,9 @@ const NoteWindow = ({ bubble, foot }: { bubble: boolean; foot: boolean }): React
   </Screen>
 )
 export const timerShowsChoices = [
-  { id: 'bubble', label: 'The bubble', show: <NoteWindow bubble foot={false} /> },
-  { id: 'note', label: 'The note', show: <NoteWindow bubble={false} foot /> },
-  { id: 'both', label: 'Both', show: <NoteWindow bubble foot /> }
+  { id: 'bubble', label: 'The desktop', show: <NoteWindow timer foot={false} /> },
+  { id: 'note', label: 'The note', show: <NoteWindow timer={false} foot /> },
+  { id: 'both', label: 'Both', show: <NoteWindow timer foot /> }
 ]
 /** A page in the window: its column narrow, wide, or edge to edge. */
 export const Column = ({ width, title = 'Notes' }: { width: string; title?: string }): React.JSX.Element => (

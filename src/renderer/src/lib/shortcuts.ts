@@ -247,8 +247,8 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Lists', keys: 'P', does: 'On a note in Writing: remember it. It shows on Gems and stays where it is', where: 'Lists' },
   { group: 'Lists', keys: '⌫', does: 'Move it to the Bin (D on a capture too); in Queue, take it out of the queue', where: 'Lists' },
   { group: 'Lists', keys: ';', does: 'Add a dated thought on the row, card or page in front of you; on a task it is kept with its logs', where: 'Lists' },
-  { group: 'Lists', keys: 'Esc', does: 'After a focus session, in its bubble: skip “How did it go?” (↵ keeps it as the recap)', where: 'The session bubble' },
-  { group: 'Lists', keys: '↵', does: 'Asked whether to keep going: carry on (S stops)', where: 'The session bubble' },
+  { group: 'Lists', keys: 'Esc', does: 'After a focus session, on its timer: skip “How did it go?” (↵ keeps it as the recap)', where: 'The session timer' },
+  { group: 'Lists', keys: '↵', does: 'Asked whether to keep going: carry on (S stops)', where: 'The session timer' },
   { group: 'Lists', keys: '⌘;', does: 'Add a thought while a field has the keys: the hint card, or the highlighted search result', where: 'Both windows' },
   { group: 'Lists', keys: 'E', does: 'Complete the task, or touch today on one that runs over days', where: 'Lists' },
   { group: 'Lists', keys: 'S', does: 'Add a subtask under the task (on a subtask, one more beside it), as the + beside its row does', where: 'Tasks' },
@@ -484,7 +484,7 @@ const MAIN_ONLY = ['Matrix', 'Board', 'Settings']
 export function whereSaid(one: Shortcut): string {
   if (one.where === 'Both windows' || one.where === 'Anywhere' || one.where === one.group) return ''
   if (one.where === 'Main window' && MAIN_ONLY.includes(one.group)) return ''
-  return ({ 'Main window': 'Main window only', 'Quick capture': 'In quick capture', Lists: 'In lists', Writing: 'While writing', Review: 'In Review', Reading: 'While reading', Tidy: 'While tidying', Deciding: 'While deciding', 'The session bubble': 'In the session bubble', 'A sticky': 'On a sticky', 'The call card': 'On the call card' } as Record<string, string>)[one.where] ?? one.where
+  return ({ 'Main window': 'Main window only', 'Quick capture': 'In quick capture', Lists: 'In lists', Writing: 'While writing', Review: 'In Review', Reading: 'While reading', Tidy: 'While tidying', Deciding: 'While deciding', 'The session timer': 'On the session timer', 'A sticky': 'On a sticky', 'The call card': 'On the call card' } as Record<string, string>)[one.where] ?? one.where
 }
 
 /** The list in its groups, in the order they first appear. */
@@ -498,7 +498,7 @@ export function grouped(list: Shortcut[] = SHORTCUTS): [string, Shortcut[]][] {
 /** The focus timer's keys and words: not listed while it is turned off (Settings, Tasks). */
 const FOCUS_KEYS = new Set(['⌃⌥⌘=', '⌃⌥⌘S', '5m', '4x25'])
 export function findShortcuts(query: string, keysOf = (keys: string): string => keys, every = SHORTCUTS): Shortcut[] {
-  const list = focusToolsShown() ? every : every.filter((one) => !FOCUS_KEYS.has(one.keys) && one.where !== 'The session bubble')
+  const list = focusToolsShown() ? every : every.filter((one) => !FOCUS_KEYS.has(one.keys) && one.where !== 'The session timer')
   const q = query.trim().toLowerCase()
   if (!q) return list
   return list.filter((one) => `${one.does} ${keysOf(one.keys)} ${one.where} ${one.group}`.toLowerCase().includes(q))

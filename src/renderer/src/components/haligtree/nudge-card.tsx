@@ -376,7 +376,7 @@ function Head({ icon, lead, words, mark, children }: { icon: Parameters<typeof A
 
 /**
  * A practice offered at its time: the one place it is asked, here with the
- * other asks. Start opens the bubble and what it loads; Not today and In 30
+ * other asks. Start opens the timer and what it loads; Not today and In 30
  * min say so with Undo. The card never takes the keys (this window never
  * takes them from what you are typing in), so it shows no keys to press.
  */

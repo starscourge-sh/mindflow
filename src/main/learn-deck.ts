@@ -19,7 +19,7 @@ export const LEARN_DECK: { question: string; answer: string }[] = [
   { question: 'How do you line up notes to read later, in order?', answer: 'Right-click a note and choose “Queue”, then “Add to queue”, or “Read next” to put it first. G B opens the queue.' },
   { question: 'How do you mark a day, like an exam or a birthday?', answer: 'Right-click any day on the year, month or week, or type “!milestone Exam on 3 Dec” in quick capture. It counts down on Home and in the menu bar.' },
   { question: 'How do you line your sticky notes up down the side of the screen?', answer: 'Open ⌘K and choose “Tidy stickies”: they line up down the right of the screen. ⌃⌥⌘N hides or shows them all.' },
-  { question: 'What is a session’s log?', answer: 'Thoughts and pictures you add from the session bubble while a session runs, each stamped with its time. Afterwards they read as a timeline in the task and on the day’s page.' },
+  { question: 'What is a session’s log?', answer: 'Thoughts and pictures you add on the session timer while a session runs, each stamped with its time. Afterwards they read as a timeline in the task and on the day’s page.' },
   { question: 'How do you link one note to another as you write?', answer: 'Type @ and the start of the other note’s name, then pick it. A nickname under “Also called” works too.' },
   { question: 'How do you keep a note blurred in every list?', answer: 'Tag it bit, with a # in front (written here without one, so this card is not tagged too). It stays blurred until you point at it, and never comes back as a hint.' },
   { question: 'Which key stops anything coming up on its own while you share your screen?', answer: '⌥⌘S, in any Haligtree window (or from the menu-bar icon): safe mode. Press it again to come back.' },

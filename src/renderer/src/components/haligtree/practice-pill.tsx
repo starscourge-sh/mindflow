@@ -1,75 +1,38 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { chime } from '@/lib/sound'
-import { still } from '@/lib/motion'
 import { offerUndo, takeBack } from '@/lib/float-undo'
 import { Check, X } from '@/components/ui/icons'
-import { IDLE_PAUSE_SEC, START_MIN, fillOf, type Fill } from '../../../../main/practice-rules'
+import { IDLE_PAUSE_SEC, START_MIN, type Fill } from '../../../../main/practice-rules'
 import { practices, type Ended } from '@/lib/practices'
 import { haligtree, type Focus } from '@/lib/haligtree'
 import { usePatience } from '@/lib/patience'
 import { Tip, Typed } from './ui'
 
 /**
- * A practice in the bubble: the pill's bar, the guard against a timer left
+ * A practice in the timer: what its stage is in words, the guard against a timer left
  * running, and "What stuck?" as it ends (main/practices.ts).
- * At 5 minutes it asks once whether to keep going (never stops you); at the
- * target the bar says it.
+ * At 5 minutes it asks once whether to keep going (never stops you).
  */
 
 /** Bright gold for the first 5 minutes, the part that counts most. */
 const GOLD = 'var(--mf-gold)'
-/** Past the 5: a calmer fill of the same gold, a bonus, not a must. */
-const CALM = 'color-mix(in oklab, var(--mf-gold) 42%, transparent)'
 /** The gold's glow, for the moment at 5 and the target met. */
 const GLOW = 'color-mix(in oklab, var(--mf-gold) 55%, transparent)'
-const TRACK = 'color-mix(in oklab, var(--foreground) 12%, transparent)'
-const CSS = `@keyframes mf-practice-five { 0% { box-shadow: 0 0 0 0 transparent } 30% { box-shadow: 0 0 0 3px color-mix(in oklab, var(--mf-gold) 45%, transparent), 0 0 10px 2px color-mix(in oklab, var(--mf-gold) 50%, transparent) } 100% { box-shadow: 0 0 0 0 transparent } }
-@keyframes mf-practice-tick { from { transform: scale(.4); opacity: 0 } to { transform: scale(1); opacity: 1 } }`
 
 /** What the stage is, in words, for the line under the time (never the only sign of it). */
 export const stageWords = (fill: Fill, target: number): string =>
   fill.stage === 'start' ? `${target} min target` : fill.stage === 'min' ? `${START_MIN} min done` : 'Target reached'
 
-/**
- * The bar: [█████|░░░░░░░░] gold to the notch at 5 minutes, a quiet tick and
- * one brief glow as it passes it (no sound, nothing to answer), a calmer fill
- * on to the target, and a soft glow past it. The notch and the tick say it as
- * well as the colour does.
- */
-export function PracticeBar({ ms, target, paused = false }: { ms: number; target: number; paused?: boolean }): React.JSX.Element {
-  const fill = fillOf(ms, target)
-  const calm = still()
-  // The glow at 5 is a moment, played once as the bar passes the notch, not every time it is drawn.
-  const [glowed, setGlowed] = useState(fill.stage !== 'start')
-  const [flash, setFlash] = useState(0)
-  useEffect(() => {
-    if (fill.stage === 'start' || glowed) return
-    setGlowed(true)
-    if (!calm) setFlash((n) => n + 1)
-  }, [fill.stage, glowed, calm])
-  const met = fill.stage === 'met' || fill.stage === 'long'
-  return (
-    <span data-practice-bar={fill.stage} data-practice-first={fill.first.toFixed(3)} data-practice-bonus={fill.bonus.toFixed(3)} data-practice-notch={fill.notch.toFixed(3)}
-      role="meter" aria-label="Practice so far" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.floor(ms / 60_000)} aria-valuetext={stageWords(fill, target)}
-      className="flex w-[58px] shrink-0 flex-col" style={{ opacity: paused ? 0.5 : 1 }}>
-      <style>{CSS}</style>
-      <span className="flex items-center gap-1.5">
-        <span className="relative h-[6px] flex-1 rounded-[2px]"
-          style={{ background: TRACK, boxShadow: met ? `0 0 7px 1px ${GLOW}` : undefined, transition: 'box-shadow 600ms var(--mf-ease, ease)' }}>
-          <span data-practice-gold className="absolute inset-y-0 left-0 rounded-[2px]" style={{ width: `${fill.first * 100}%`, background: GOLD, animation: flash ? 'mf-practice-five 1.2s ease-in-out 1' : undefined }} key={flash} />
-          {fill.bonus > 0 && <span data-practice-calm className="absolute inset-y-0 rounded-r-full" style={{ left: `${fill.first * 100}%`, width: `${fill.bonus * 100}%`, background: CALM }} />}
-          {/* The notch at 5 minutes: drawn over the bar, a hair taller than it. */}
-          {fill.notch < 1 && <span aria-hidden data-practice-notch-mark className="absolute -inset-y-[2px] w-[2px] -translate-x-1/2 rounded-full bg-foreground/60" style={{ left: `${fill.notch * 100}%` }} />}
-        </span>
-        {fill.stage !== 'start' && (
-          <span data-practice-tick aria-hidden className="flex shrink-0" style={{ color: GOLD, animation: calm ? undefined : 'mf-practice-tick 260ms var(--mf-ease, ease-in-out) 1' }}>
-            <Check strokeWidth={3} className="size-3" />
-          </span>
-        )}
-      </span>
-    </span>
-  )
+/** Whether this session is asked this for the first time, from now on no longer. */
+function firstAsk(what: string, id: string): boolean {
+  try {
+    if (localStorage.getItem(what) === id) return false
+    localStorage.setItem(what, id)
+  } catch {
+    // Nowhere to keep it: asked as if new.
+  }
+  return true
 }
 
 /**
@@ -96,29 +59,16 @@ export function usePracticeGuard(focus: Focus, ms: number): { asking: boolean; i
   }, [target])
   // Paused or resumed by hand meanwhile: that is yours, not the guard's.
   useEffect(() => void (!focus.pausedAt && setIdlePaused(false)), [focus.pausedAt])
-  const asked = useRef<string | null>(null)
+  // Each asked once a session, kept where both of the timer's pages see it: carried onto the strip, it does not ask again.
   const [asking, setAsking] = useState(false)
   useEffect(() => {
-    if (!target || asked.current === focus.id || ms < target * 2 * 60_000) return
-    asked.current = focus.id
-    setAsking(true)
+    if (target && ms >= target * 2 * 60_000 && firstAsk('practice-long', focus.id)) setAsking(true)
   }, [ms, target, focus.id])
-  // At 5 minutes, the short start done: asked once whether to keep going. Left
-  // alone it keeps running. Not asked again after a reload long past the 5.
-  const fived = useRef<string | null>(null)
+  // At 5 minutes, the short start done: asked once whether to keep going. Left alone it keeps running. Never for one
+  // first seen long past the 5.
   const [five, setFive] = useState(false)
   useEffect(() => {
-    if (!target || fived.current === focus.id || ms < START_MIN * 60_000) return
-    fived.current = focus.id
-    const key = `practice-five:${focus.id}`
-    let seen = false
-    try {
-      seen = sessionStorage.getItem(key) === '1'
-      sessionStorage.setItem(key, '1')
-    } catch {
-      // No storage: asked as if new.
-    }
-    if (!seen && ms < (START_MIN + 15) * 60_000) (setFive(true), chime('hint'))
+    if (target && ms >= START_MIN * 60_000 && firstAsk('practice-five', focus.id) && ms < (START_MIN + 15) * 60_000) (setFive(true), chime('hint'))
   }, [ms, target, focus.id])
   return { asking, idlePaused, keepGoing: () => (setAsking(false), chime('tap')), five, carryOn: () => (setFive(false), chime('tap')) }
 }

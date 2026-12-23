@@ -1,25 +1,22 @@
 import { Confetti } from './confetti'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Grabber } from './grabber'
-import { AnimatePresence, animate, motion, useMotionValue, useTransform, type MotionValue, type Transition } from 'motion/react'
-import { Coffee, Pause, Paperclip, Square, Volume2, VolumeX, X as XSmall } from 'lucide-react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Paperclip, Volume2, VolumeX, X as XSmall } from 'lucide-react'
 
 // The theme's colours: this window has no editor, which is what usually brings them.
 import '@/assets/styles/_variables.scss'
 import { TICKS, abandoned, alarm, chime, sessionClock, tickSample } from '@/lib/sound'
 import { bareSession, isSession, useAppearance, useLive, haligtree, type Elsewhere, type Focus, type LogEntry, type Settings } from '@/lib/haligtree'
-import { useAlive, useSurface } from '@/lib/use-alive'
-import './beam.css'
-import { Kbd, Tip, TipPlace, Typed } from './ui'
+import { useAlive } from '@/lib/use-alive'
+import { Kbd, Tip, Typed } from './ui'
 import { DotMatrix } from './dot-matrix'
 import { Selfie } from './selfie'
 import { ProgressBar } from './progress-bar'
 import { clock as clockTime } from '@/lib/clock'
-import { SpanPill, sessionEnd } from './session-span'
+import { sessionEnd } from './session-span'
 import { sleptSaid } from '@/lib/slept'
 import { lengthSaid as timerSaid, nextStretch, stretchMs, type RoundsAt } from '@/lib/timer'
 import { usePatience } from '@/lib/patience'
-import { ArrowUpRight, Camera, Check, Play, Screenshot, X } from '@/components/ui/icons'
+import { ArrowUpRight, Camera, Check, Screenshot, X } from '@/components/ui/icons'
 import { breakMoment, type BreakMoment } from '@/lib/break-moment'
 import { offerUndo, takeBack } from '@/lib/float-undo'
 import { still } from '@/lib/motion'
@@ -27,16 +24,22 @@ import { hueVar, type Hue } from '@/lib/books'
 import { said } from '@/lib/host'
 import { PICTURE_LOST, Unreadable, readBytes, saveClipboardImage } from '@/extensions/image-drop'
 import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
-import { PracticeBar, WhatStuck, stageWords, usePracticeGuard } from './practice-pill'
-import { practices, type Ended } from '@/lib/practices'
+import { WhatStuck, stageWords, usePracticeGuard } from './practice-pill'
+import { practices, startPractice, type Ended } from '@/lib/practices'
 import { START_MIN, fillOf } from '../../../../main/practice-rules'
-import { wornStyle, type Style } from '@/lib/theme'
-import { LIFT, SOLID } from '@/lib/float'
 import { APP_NAME } from '../../../../main/name'
 import { howLong } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
 import { InkDot } from './dot'
 import { PICTURE_END } from '../../../../main/media-words'
+import type { TimerPlace } from '../../../../main/timer-place'
+import { StripRoom, TimerShell } from './timer-shell'
+import { BentMark, Ticks, markOf, ticksOf } from './timer-mark'
+
+/** Its keys (timer.css): the one it hopes for filled in the ink, the rest a shade of it. */
+const KEY = 'timer-key'
+const MAIN = 'timer-key timer-main'
+const ICON = 'timer-icon'
 
 /** Where a set of rounds stands, work or a break; 'work' for anything that is not one. */
 const roundsPhase = (rounds: string | null | undefined): string => {
@@ -58,9 +61,6 @@ export const clock = (ms: number): string => {
 /** Time worked so far: pauses do not count. */
 export const worked = (focus: Focus, now = Date.now()): number =>
   now - new Date(focus.startedAt).getTime() - focus.pausedMs - (focus.pausedAt ? now - new Date(focus.pausedAt).getTime() : 0)
-
-/** Carried by Haligtree when its grabber is pressed (lib/carry.ts), as every floating card is. */
-const DRAG = { '--mf-drag': '1' } as CSSProperties
 
 const glowScreen = (...args: Parameters<typeof window.api.glow>): void => window.api.glow(...args)
 
@@ -94,17 +94,67 @@ export function ScreenGlow(): React.JSX.Element | null {
   )
 }
 
+/** The length and round a session is in now: what it rings for, once. */
+const stretchOf = (focus: Focus): string => {
+  try {
+    const rounds = focus.rounds ? (JSON.parse(focus.rounds) as RoundsAt) : null
+    return `${focus.id}:${rounds ? `${rounds.round}${rounds.phase}` : ''}:${focus.plannedMs}`
+  } catch {
+    return `${focus.id}::${focus.plannedMs}`
+  }
+}
 /**
- * The focus timer, floating over everything in a window of its own, hung
- * from the top of the screen the way the island hangs from the notch. A new
- * session drops in as a small black capsule and springs open to its task and
- * time, then settles into the pill. Under the pointer (or a file carried over
- * it) it opens again: the time large, Pause, Stop and Break early, the
- * session's log so far and a line to add to it. The grip drags it anywhere.
+ * What the timer still knows as it is carried from its own window to the strip's and back (two pages, one timer): what
+ * it has rung for with how often it has asked again since, and a thought half written.
+ */
+type Kept = { rang: [string, number][]; words?: [id: string, words: string] | null }
+const readKept = (): Kept => {
+  try {
+    return { rang: [], ...(JSON.parse(localStorage.getItem('timer-kept') ?? '{}') as Partial<Kept>) }
+  } catch {
+    return { rang: [] }
+  }
+}
+const keepAlong = (more: Partial<Kept>): void => {
+  try {
+    localStorage.setItem('timer-kept', JSON.stringify({ ...readKept(), ...more }))
+  } catch {
+    // Nowhere to keep it: it starts afresh in the other window, no more.
+  }
+}
+const rungFor = (): { has: (stretch: string) => boolean; times: (stretch: string) => number; add: (stretch: string, asked?: number) => void } => {
+  const all = new Map(readKept().rang)
+  return {
+    has: (stretch) => all.has(stretch),
+    times: (stretch) => all.get(stretch) ?? 0,
+    add: (stretch, asked = 0) => (all.delete(stretch), all.set(stretch, asked), keepAlong({ rang: [...all].slice(-8) }))
+  }
+}
+
+/**
+ * The session timer: small, your own mark bent into a circle that closes as the time goes, with its name and its time;
+ * pressed, it opens to the rest. It floats on the desktop, sits in the Mac's notch or at the top of the strip at the
+ * screen's edge, wherever it was put down (timer-shell.tsx draws each). Two pages can hold it, its own window's and the
+ * strip's; only the one it sits in draws it, so there is only ever one to count and to ring.
  */
 export function FocusPill(): React.JSX.Element | null {
   // Your Sounds, pack, volume and Motion here too: a window of its own still obeys them.
   useAppearance()
+  return <TimerHere on="pill" />
+}
+
+export function TimerHere({ on }: { on: 'pill' | 'strip' }): React.JSX.Element | null {
+  const [place, setPlace] = useState<TimerPlace | null>(null)
+  useEffect(() => {
+    const look = (): void => void window.api.focusPlace().then(setPlace)
+    look()
+    return window.api.onFocusPlaced(look)
+  }, [])
+  // Null until asked, so it never comes down in one place and then jumps to another.
+  return place && (place.where === 'strip') === (on === 'strip') ? <Here place={place} /> : null
+}
+
+function Here({ place }: { place: TimerPlace }): React.JSX.Element | null {
   // Asked again as the one underneath (a timer under a session, or a session under a timer) runs out: it shows then, and rings.
   const [ranOut, setRanOut] = useState(0)
   const focus = useLive(haligtree.focusNow, undefined as Focus | null | undefined, [ranOut])
@@ -114,11 +164,6 @@ export function FocusPill(): React.JSX.Element | null {
   const [now, setNow] = useState(Date.now())
   useEffect(() => void (focus?.nextEnd && now >= focus.nextEnd && setRanOut(focus.nextEnd)), [now, focus])
 
-  // A see-through window: only the pill is drawn.
-  useEffect(() => {
-    document.documentElement.style.background = 'transparent'
-    document.body.style.background = 'transparent'
-  }, [])
   // The session's clock, heard: ticking if asked for, the last ten seconds
   // tenser, nothing paused, over or in safe mode. Silenced as the pill goes.
   // A break is a rest: no clock ticks through it, however the session's is set.
@@ -135,16 +180,6 @@ export function FocusPill(): React.JSX.Element | null {
   }, [now, turn])
   useEffect(() => sessionClock({ running, left: timeLeft, turn, tick: !!settings?.sessionTick, level: settings?.sessionTickVolume ?? 0.5, sound: settings?.sessionTickSound, under: settings?.sessionTickUnder === true }), [running, timeLeft, settings?.sessionTick, settings?.sessionTickVolume, settings?.sessionTickSound, settings?.sessionTickUnder])
   useEffect(() => () => sessionClock({ running: false, left: null, tick: false, level: 0 }), [])
-  // Under the notch, where Settings puts it and the Mac has one: how tall and wide the notch is, 0 for none.
-  // Null until asked, so a pill never drops in at the top and then jumps to the notch.
-  const [placed, setPlaced] = useState<{ notch: number; notchWidth: number } | null>(null)
-  const notch = placed && placed.notch
-  const notchWidth = placed?.notchWidth ?? 0
-  useEffect(() => {
-    const place = (): void => void window.api.focusPlace().then(setPlaced)
-    place()
-    return window.api.onFocusPlaced(place)
-  }, [])
   // A session just ended: the pill stays a moment to ask how it went.
   const [asked, setAsked] = useState<string | null>(null)
   // Whether it was ended before its time: the band offers Keep going rather than Go again.
@@ -190,33 +225,33 @@ export function FocusPill(): React.JSX.Element | null {
   // Nothing running, nothing asked, nothing folding: the pill goes away.
   useEffect(() => void (focus === null && !elsewhere && !asked && !dropped && !away && !folding && window.api.showFocus(false)), [focus, elsewhere, asked, dropped, away, folding])
 
-  // After a session: one surface, morphing from the island it was into each stage in turn.
+  // After a session: the same shell, holding what is asked of it or said about it.
   const after = away && !focus ? 'away' : dropped && !focus ? 'abandoned' : asked ? 'ask' : null
-  if (after && notch !== null) {
+  if (after) {
     return (
-      <After stage={after} id={(after === 'away' ? away!.id : after === 'abandoned' ? dropped : asked)!} away={away} notch={notch} notchWidth={notchWidth} early={early} bare={askedBare} practice={practiceEnded} overMs={overAsk?.id === asked ? overAsk.ms : 0}
+      <After stage={after} id={(after === 'away' ? away!.id : after === 'abandoned' ? dropped : asked)!} away={away} place={place} early={early} bare={askedBare} practice={practiceEnded} overMs={overAsk?.id === asked ? overAsk.ms : 0}
         onBack={() => void (resuming.current = asked)}
-        // Left alone after ending early, the band folds away whole.
+        // Left alone after ending early, it folds away whole.
         onFold={() => (setFolding(true), setAsked(null))}
         // The end screen's one way out: Done, its cross and Esc all land here, and nothing else is asked after it.
         onDone={after === 'away' ? () => setAway(null) : after === 'abandoned' ? () => setDropped(null) : () => (setFolding(true), setAsked(null), setOverAsk(null), setPracticeEnded(undefined))} />
     )
   }
-  if (focus && notch !== null) {
-    // Each run its own pill, so each one drops in; one coming out of the band after a session grows from it instead.
-    return <Pill key={`${slot}:${notch}:${notchWidth}`} focus={focus} settings={settings} now={now} notch={notch} notchWidth={notchWidth} onEnded={(id, ended, bare, practice) => void haligtree.overOf(id).then((one) => one, () => null).then((one) => {
+  if (focus) {
+    // One timer from nothing running to nothing running: another run in it opens or shuts in place.
+    return <Timer key={slot} place={place} focus={focus} settings={settings} now={now} onEnded={(id, ended, bare, practice) => void haligtree.overOf(id).then((one) => one, () => null).then((one) => {
       setOverAsk(one?.state === 'draft' ? { id, ms: one.ms } : null)
       setEarly(ended)
       setAskedBare(bare)
       setPracticeEnded(practice)
       setAsked(id)
     })} onAbandoned={setDropped} onAway={(one) => (settings?.focusShows === 'note'
-      // The time kept in the note: no bubble on screen to say it, so Haligtree's nudge card does.
+      // The time kept in the note: no timer on screen to say it, so Haligtree's nudge card does.
       ? window.api.nudge({ kind: 'away', id: one.id, goal: one.goal, endedAt: one.endedAt, timer: one.timer, breakOf: one.kind === 'break', idle: one.how === 'idle' })
       : setAway(one))} />
   }
-  if (folding && notch !== null) return <After stage="bye" id="" notch={notch} notchWidth={notchWidth} onDone={() => setFolding(false)} />
-  if (elsewhere && notch !== null) return <InAnotherBook focus={elsewhere} now={now} notch={notch} />
+  if (folding) return <After stage="bye" id="" place={place} onDone={() => setFolding(false)} />
+  if (elsewhere) return <InAnotherBook focus={elsewhere} settings={settings} now={now} place={place} />
   return null
 }
 
@@ -225,31 +260,28 @@ export function FocusPill(): React.JSX.Element | null {
  * the book's name, its goal and time, and a click takes you back to it. Only
  * read from that book: nothing here pauses, ends or writes to it.
  */
-function InAnotherBook({ focus, now, notch }: { focus: Elsewhere; now: number; notch: number }): React.JSX.Element {
-  const left = focus.plannedMs ? focus.plannedMs - worked(focus, now) : null
-  const time = focus.pausedAt ? 'Paused' : left === null ? clock(worked(focus, now)) : left > 0 ? clock(left) : 'Time’s up'
+function InAnotherBook({ focus, settings, now, place }: { focus: Elsewhere; settings: Settings | null; now: number; place: TimerPlace }): React.JSX.Element {
+  const alive = useAlive()
+  const done = worked(focus, now)
+  const left = focus.plannedMs ? focus.plannedMs - done : null
+  const over = left !== null && left <= 0
+  const share = over ? 1 : focus.plannedMs ? done / focus.plannedMs : (done % 3600_000) / 3600_000
+  const time = focus.pausedAt ? 'Paused' : over ? 'Time’s up' : clock(left ?? done)
+  const mark = (big: boolean): React.JSX.Element => <BentMark kind={markOf(settings)} share={share} ms={focus.plannedMs} bold={!big} moving={alive && !focus.pausedAt && !over} className={big ? 'absolute inset-0 size-full' : '-mr-[3px] size-[22px] shrink-0'} />
   return (
-    <div data-clear className="mf-floating flex h-screen items-start justify-center overflow-hidden" style={{ paddingTop: notch ? notch + 4 : TOP }}>
-      <button type="button" data-focus-elsewhere={focus.book} onClick={() => (chime('tap'), void window.api.haligtree('books:go', focus.book))}
-        style={{ backgroundImage: SOLID, backgroundColor: 'Canvas', filter: lift() }}
-        className="flex h-[34px] max-w-[300px] items-center gap-2 rounded-full [corner-shape:superellipse(1.4)] border px-3 font-sans text-[0.7647rem] text-foreground transition-transform duration-150 active:scale-[0.97]">
-        <InkDot ink={focus.color ? hueVar(focus.color as Hue) : 'var(--tt-brand-color-400)'} size={2} />
-        <span className="shrink-0 font-semibold">In {focus.bookName}</span>
-        <span className="min-w-0 truncate">{focus.goal}</span>
+    <TimerShell place={place} tone={over ? 'up' : focus.kind === 'break' ? 'break' : 'work'} open={false} name={`In ${focus.bookName}: ${focus.goal}`} said={time}
+      label={`${focus.goal} is running in ${focus.bookName}. Click to go back there`} marks={{ 'data-focus-elsewhere': focus.book }}
+      onPress={() => (chime('tap'), void window.api.haligtree('books:go', focus.book))}
+      mark={mark(false)} time={time} ring={<span className="relative grid size-full place-items-center">{mark(true)}<InkDot ink={focus.color ? hueVar(focus.color as Hue) : 'var(--timer-lit)'} size={2} /></span>}
+      row={<>
+        {mark(false)}
+        <InkDot ink={focus.color ? hueVar(focus.color as Hue) : 'var(--timer-lit)'} size={2} />
+        <span className="max-w-[45%] shrink-0 truncate font-semibold">In {focus.bookName}</span>
+        <span className="private-text min-w-0 flex-1 truncate">{focus.goal}</span>
         <span className="shrink-0 font-semibold tabular-nums">{time}</span>
-      </button>
-    </div>
+      </>} />
   )
 }
-
-/** The bubble's one surface, whatever the stage: solid in every theme, so nothing behind shows through (lib/float.ts, the desk's pills wear it too). */
-export { SOLID }
-export const SHADOW = 'shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_3px_8px_-2px_color-mix(in_oklab,var(--mf-shadow-ink)_12%,transparent)]'
-/** Time up is said as a goal's days left are on its card (goals-view.tsx NeedBody): the heading face, the accent held
- *  towards the ink, a band of light over it as it comes. It is the one thing in the accent, so it says it alone. */
-const DUE = 'mf-glint font-heading font-semibold text-(--mf-accent-words)'
-/** How tall the island last was, so the stage after it starts from there. */
-const lastShape = { height: 44 }
 
 /** A planned length as said under the time: "25 min", or "30 sec" for one under a minute. */
 export const lengthSaid = (ms: number): string => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} sec` : timerSaid(Math.round(ms / 60_000) * 60_000))
@@ -271,8 +303,6 @@ const IDLE_OPEN = 45 * 60_000
 const AWAY_FROM_BREAK = 120
 /** Time's up and unanswered: asked again this many minutes after the end, a little more each time, then left be. */
 const NUDGES = [3, 6, 11]
-/** Set by Go again from the band: the next pill grows out of the band instead of dropping in. */
-let morphNext = false
 /** Inside quiet hours (Settings): a nudge shows but makes no sound. */
 const quietNow = (settings: Settings | null): boolean => {
   if (!settings?.quietStart || !settings.quietEnd || settings.quietStart === settings.quietEnd) return false
@@ -280,160 +310,21 @@ const quietNow = (settings: Settings | null): boolean => {
   return settings.quietStart <= settings.quietEnd ? time >= settings.quietStart && time < settings.quietEnd : time >= settings.quietStart || time < settings.quietEnd
 }
 
-/**
- * A break's own colours, opaque in every theme: a calm mint in a light one,
- * a deep sea green in a dark one, and in Brutal one flat, bright block (in
- * Paper a flat pale one). The
- * accent turns mint too, so the ring, the buttons and Time's up all follow.
- */
-const breakInks = (light: boolean, style: Style): CSSProperties => (light ? {
-  '--foreground': 'var(--mf-mint-ink-light)', '--muted-foreground': 'var(--mf-mint-muted-light)', '--border': style === 'brutal' ? 'var(--mf-mint-rule-brutal-light)' : 'var(--mf-mint-rule-light)',
-  '--accent': 'var(--mf-mint-accent-light)', '--tt-brand-color-400': 'var(--mf-mint-brand-light)'
-} : {
-  '--foreground': 'var(--mf-mint-ink-dark)', '--muted-foreground': 'var(--mf-mint-muted-dark)', '--border': style === 'brutal' ? 'var(--mf-mint-rule-brutal-dark)' : 'var(--mf-mint-rule-dark)',
-  '--accent': 'var(--mf-mint-accent-dark)', '--tt-brand-color-400': 'var(--mf-mint-brand-dark)', '--pill-on-accent': 'var(--mf-mint-on-brand-dark)'
-}) as unknown as CSSProperties
-const breakFill = (light: boolean, style: Style): string => style === 'paper'
-  ? (light ? 'var(--mf-mint-fill-paper-light)' : 'var(--mf-mint-fill-paper-dark)')
-  : style !== 'soft' ? (light ? 'var(--mf-mint-fill-light)' : 'var(--mf-mint-fill-dark)')
-  : light ? 'linear-gradient(165deg, var(--mf-mint-soft-top-light), var(--mf-mint-soft-foot-light))' : 'linear-gradient(165deg, var(--mf-mint-soft-top-dark), var(--mf-mint-soft-foot-dark))'
-/** Short lines a break says in turn, under its cup: playful, never an order. */
-const BREAK_LINES = ['Break time', 'Stretch a little', 'Look at something far away', 'Water, maybe?', 'Shoulders down', 'Breathe out slowly', 'Stand up, walk about', 'Unclench your jaw', 'Nothing to do for a bit']
-
-/**
- * The pill's width at rest and open, and the capsule it starts as: a slim band already its full width, so it drops in,
- * grows down and folds back up, never sideways (25 Nov: "the session focus pill still grows sideways").
- */
-const WIDE = 324
-const REST = 44
-const CAPSULE = { width: WIDE, height: 30 }
-/** Above the pill, inside its window: where it hangs from. */
-const TOP = 14
-/** Below it: room for its shadow (64 in all at rest, the window main.ts makes). */
-const BELOW = 12
-/**
- * The island's spring: about 4% past where it is going, settled in about
- * 450ms (a damping ratio of 0.72 at 12.3 rad/s).
- */
-const SPRING = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
-/** The drop from under the menu bar: quicker, with the same little give. */
-const DROP = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
-/** How long the new session's card stays open before it settles into the pill. */
-const SHOWN = 1900
-/** The lift under the bubble (lib/float.ts): none in Paper, which prints everything flat. */
-const lift = (): string | undefined => (wornStyle() === 'paper' ? undefined : LIFT)
-
-type Shape = { w: number; h: number }
-/**
- * The island's shape, sprung without laying anything out. Its box is set
- * once per change, to the larger of where it is and where it is going (and
- * to where it went once the spring settles); inside that box the shape seen
- * is a clip, and its 1px edge a second clip a pixel wider behind it. So each
- * frame of the spring moves a clip, never a width or a height, and nothing in
- * the pill is laid out again. Hung from the top, centred, as the pill hangs
- * under the menu bar or the notch.
- */
-function useShape(start: Shape, target: Shape, how: { w: Transition; h: Transition }, tucked: boolean): { box: Shape; clip: MotionValue<string>; edge: MotionValue<string>; w: MotionValue<number>; h: MotionValue<number> } {
-  const w = useMotionValue(start.w)
-  const h = useMotionValue(start.h)
-  const [box, setBox] = useState<Shape>(() => ({ w: Math.max(start.w, target.w), h: Math.max(start.h, target.h) }))
-  const clip = useMotionValue('')
-  const edge = useMotionValue('')
-  useLayoutEffect(() => {
-    // Under the notch it hangs from the notch: square on top, with no edge there.
-    // Paper is square everywhere else; Soft and Brutal keep the capsule.
-    const square = !tucked && wornStyle() === 'paper'
-    const round = tucked ? '0 0 18px 18px' : square ? '0px' : '22px'
-    const rim = tucked ? '0 0 19px 19px' : square ? '0px' : '23px'
-    const draw = (): void => {
-      const half = w.get() / 2
-      clip.set(`inset(0px calc(50% - ${half}px) calc(100% - ${h.get()}px) calc(50% - ${half}px) round ${round})`)
-      // The edge layer is a pixel larger all round, so the same shape there is a pixel out from it.
-      edge.set(`inset(${tucked ? 1 : 0}px calc(50% - ${half + 1}px) calc(100% - ${h.get() + 2}px) calc(50% - ${half + 1}px) round ${rim})`)
-    }
-    draw()
-    const off = [w.on('change', draw), h.on('change', draw)]
-    return () => off.forEach((one) => one())
-  }, [tucked]) // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => {
-    setBox((was) => {
-      const next = { w: Math.max(was.w, w.get(), target.w), h: Math.max(was.h, h.get(), target.h) }
-      return next.w === was.w && next.h === was.h ? was : next
-    })
-    let live = true
-    const moves = [animate(w, target.w, how.w), animate(h, target.h, how.h)]
-    const land = (): void => void (live && setBox((was) => (was.w === target.w && was.h === target.h ? was : { ...target })))
-    // Settled: the box comes in to the shape, once.
-    void Promise.all(moves).then(land)
-    // A spring that never got its frames (the Mac asleep or the window out of
-    // sight as it ran) would leave the shape caught halfway, its words cut
-    // off: once it should long have settled, it is put where it was going.
-    const stuck = setTimeout(() => {
-      if (!live || (w.get() === target.w && h.get() === target.h)) return
-      moves.forEach((one) => one.stop())
-      w.jump(target.w)
-      h.jump(target.h)
-      land()
-    }, 1600)
-    return () => {
-      live = false
-      clearTimeout(stuck)
-      moves.forEach((one) => one.stop())
-    }
-  }, [target.w, target.h]) // eslint-disable-line react-hooks/exhaustive-deps
-  return { box, clip, edge, w, h }
-}
-
-
-/** A file kept for the next thought: a picture shown small, anything else by its name. */
+/** What was dropped or pasted onto the timer, to go with the thought it is on. */
 type Attachment = { url: string; name: string; picture: boolean }
 const PICTURE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/svg+xml', 'image/heic'])
 
-/**
- * Under the notch, the pill is the notch's own black, a little wider than it:
- * the ring and the rounds at its left, the time at its right, the notch itself
- * between them. Pointed at, it opens down into the island. Its colours are a
- * dark theme's in every theme, light and Brutal too, since the notch is black.
- */
-const NOTCH_INKS = {
-  '--foreground': 'rgb(245 245 245)',
-  '--muted-foreground': 'rgb(163 163 163)',
-  '--border': 'rgb(255 255 255 / 0.12)',
-  '--popover': 'rgb(0 0 0)',
-  '--background': 'rgb(0 0 0)',
-  '--accent': 'rgb(255 255 255 / 0.1)'
-} as CSSProperties
-/** The room beside the notch for the ring at its left and the time at its right, both sides together. */
-const NOTCH_WINGS = 124
-/** How wide the pill is: its own width, or, under a notch (its width as the Mac says it, else 0), that and its two wings where wider. */
-const wideOf = (notchWidth: number): number => (notchWidth ? Math.max(WIDE, Math.ceil(notchWidth) + NOTCH_WINGS) : WIDE)
-/** The room a tip opening below needs, given to the window only while one is open (the window is only as tall as the pill). */
-const TIP_ROOM = 34
-/** How long a break's card holds the bubble open to be read, unless pointed at. */
+/** Short lines a break says in turn, under its cup: playful, never an order. */
+const BREAK_LINES = ['Break time', 'Stretch a little', 'Look at something far away', 'Water, maybe?', 'Shoulders down', 'Breathe out slowly', 'Stand up, walk about', 'Unclench your jaw', 'Nothing to do for a bit']
+
+/** How long a break's card holds the timer open to be read, unless pointed at. */
 const MOMENT_SHOWN = 8000
 
-function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, onAway }: { focus: Focus; settings: Settings | null; now: number; notch: number; notchWidth: number; onEnded: (id: string, early: boolean, bare: boolean, practice?: Ended | null) => void; onAbandoned: (id: string) => void; onAway: (away: Away) => void }): React.JSX.Element {
-  const tucked = notch > 0
-  const top = tucked ? 0 : TOP
-  const restH = tucked ? notch : REST
-  // The bubble's one look: the dinosaur running along a line that fills with the session (the owner's, cut list #54).
-  // Kept by stretch: back on the pill after the other's time was up, one already rung for does not ring again.
-  const rang = useRef(new Set<string>())
-  // Hover told by the pointer itself: a window's drag area never reports it.
-  const [hover, setHover] = useState(false)
-  // The beam and the goo run frame loops of their own: only with Motion on
-  // and the pill on screen.
+function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { focus: Focus; settings: Settings | null; now: number; place: TimerPlace; onEnded: (id: string, early: boolean, bare: boolean, practice?: Ended | null) => void; onAbandoned: (id: string) => void; onAway: (away: Away) => void }): React.JSX.Element {
+  // Kept by stretch: back on screen after the other's time was up, or carried to the strip, one already rung for does not ring again.
+  const [rang] = useState(rungFor)
+  // Its mark's flicker and run: only with Motion on and the timer on screen.
   const alive = useAlive()
-  const surface = useSurface()
-  const light = surface === 'light'
-  // The drop from above is the island's own; with Motion off (even before this
-  // window has applied the setting) or Reduce motion, it fades in place instead.
-  const calm = useRef(still() || settings?.motion === false).current
-  const style = wornStyle()
-  // Grown out of the band after a session (Go again), rather than dropped in from above.
-  const [morph] = useState(() => morphNext)
-  useEffect(() => void (morphNext = false), [])
-
   // The five-second rule (Settings): a session just begun counts 5, 4, 3, 2, 1
   // with a tick each, its clock held until the count is done. Asked again for
   // each run the pill shows, since one pill can go from a break to the session again.
@@ -451,31 +342,29 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
     return () => clearTimeout(next)
   }, [count]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // --- the island: dropped in, opened, settled, and opened again on hover
-  // 'above' is out of sight under the menu bar; 'capsule' has dropped in;
-  // 'shown' is the new session's card; 'rest' is the pill.
-  // Under the notch it comes straight out of it: no drop from the menu bar.
-  const [stage, setStage] = useState<'above' | 'capsule' | 'shown' | 'rest'>(calm || tucked ? 'rest' : morph ? 'shown' : 'above')
-  // Time's up asks out loud: the island opens on its choices until you answer, point at it and leave, or press Escape.
+  // --- small, or open. A press opens it, and it has the keys until you press its time again, press elsewhere or press
+  // Esc. It opens by itself to ask (time's up, a practice's 5 minutes, a break's card), without taking the keys.
+  const [pressed, setPressed] = useState(false)
   const [asking, setAsking] = useState(false)
   // How many times an unanswered Time's up has asked again (capped, see NUDGES).
-  const [nudged, setNudged] = useState(0)
-  // Another run in the same pill (a session's break, or the session again): it opens to say so, and asks afresh.
+  const [nudged, setNudged] = useState(() => rang.times(stretchOf(focus)))
+  const nudgedTo = (times: number): void => (setNudged(times), rang.has(stretch) ? rang.add(stretch, times) : undefined)
+  // Another run in the same timer (a session's break, or the session again): it asks afresh.
   const firstId = useRef(focus.id)
   useEffect(() => {
     if (focus.id === firstId.current) return
     firstId.current = focus.id
     setAsking(false)
     setNudged(0)
-    if (!calm) setStage('shown')
-  }, [focus.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Under the pointer for a moment (not only passing over), or a file carried onto it.
-  const [opened, setOpened] = useState(false)
+  }, [focus.id])
+  // A file held over it.
   const [carried, setCarried] = useState(false)
-  // Escape closes it, even with the pointer still on it, until the pointer leaves.
-  const [shut, setShut] = useState(false)
-  const [typing, setTyping] = useState(false)
-  const [words, setWords] = useState('')
+  // A thought half written goes with it from its window to the strip's.
+  const [words, setWords] = useState(() => {
+    const was = readKept().words
+    return was?.[0] === focus.id ? was[1] : ''
+  })
+  useEffect(() => keepAlong({ words: words.trim() ? [focus.id, words] : null }), [words, focus.id])
   const [attached, setAttached] = useState<Attachment | null>(null)
   const [denied, setDenied] = useState<false | 'refused' | 'asked' | 'restart' | 'blank'>(false)
   // While it says the screen cannot be seen, it asks again whenever the pill
@@ -504,166 +393,71 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
   // going (never a stop), a pause when nobody is at the Mac, and one ask at twice the target.
   const practiceTarget = focus.practiceTarget ?? null
   const guard = usePracticeGuard(focus, worked(focus, now))
-  const engaged = typing || !!words.trim() || !!attached || !!denied || selfie || carried || stopping || naming
-  const open = stage === 'shown' || (stage === 'rest' && !shut && (opened || engaged || asking || showing || guard.asking || guard.five))
-  const field = useRef<HTMLInputElement>(null)
-  // Closed, the camera goes off with it: never on out of sight.
-  useEffect(() => void (!open && setSelfie(false)), [open])
-  const intent = useRef<ReturnType<typeof setTimeout>>(undefined)
-
-  // How tall it is open: measured, since the log and an attachment change it.
-  const [inner, setInner] = useState<HTMLDivElement | null>(null)
-  const [full, setFull] = useState(0)
-  useEffect(() => {
-    if (!inner) return
-    // Its borders too: the shell is that much taller than what is inside it.
-    const measure = (): void => setFull(inner.offsetHeight + 2)
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(inner)
-    return () => watch.disconnect()
-  }, [inner])
-
-  // The window grows down before the pill opens, and goes back once it has
-  // closed: it is only ever as tall as the pill needs, so nothing around it
-  // stops taking clicks.
-  const target = open || stage === 'capsule' || stage === 'above' ? Math.max(restH, full) : restH
-  // Under the notch a tip opens below what it names (never up into the notch): room for it while one is open.
-  const [tipping, setTipping] = useState(false)
-  // Open, room for the spring to overshoot as well as for the shadow, and for a tip the whole time it is open: the
-  // window never changes size as tips come and go under the pointer. Grown for each tip, a pill at the bottom of the
-  // screen rose by the tip's height and dropped back, over and over (26 Nov: "the position of the pill jumps").
-  const tipRoom = tipping || target > restH ? TIP_ROOM : 0
-  const want = Math.ceil(Math.max(REST, target) + top + BELOW + (target > restH ? 16 : 0) + tipRoom)
-  // Asked for once as it mounts, whatever size an earlier session left it.
-  const [room, setRoom] = useState(0)
-  useEffect(() => {
-    if (want > room) return void window.api.focusSize(want).then(() => setRoom(want))
-    if (want === room) return
-    if (!room) return void window.api.focusSize(want).then(() => setRoom(want))
-    const later = setTimeout(() => void window.api.focusSize(want).then(() => setRoom(want)), calm ? 0 : 650)
-    return () => clearTimeout(later)
-  }, [want, room, calm])
-  const height = Math.max(restH, Math.min(target, room - top - BELOW - (target > restH ? 16 : 0) - tipRoom))
-
-  // A new session: up from under the menu bar as a capsule, then open, then
-  // after a moment the pill. With Motion off or Reduce motion, a fade.
-  useEffect(() => {
-    if (calm || !full) return
-    if (stage === 'above') return void requestAnimationFrame(() => setStage('capsule'))
-    if (stage === 'capsule') {
-      // Opened only once the window has grown to hold it.
-      if (room < want) return
-      const next = setTimeout(() => setStage('shown'), 170)
-      return () => clearTimeout(next)
-    }
-    if (stage === 'shown') {
-      const next = setTimeout(() => setStage('rest'), SHOWN)
-      return () => clearTimeout(next)
-    }
-    return undefined
-  }, [stage, full, calm, room, want])
-
-  // Over one of the folded bubble's own buttons (+10 min, Time's up's answers)
-  // it stays folded, so the button stays under the pointer to be pressed; it
-  // opens once the pointer rests on the bubble itself, or lingers on a button.
-  const onButton = (target: EventTarget | null): boolean => target instanceof Element && !!target.closest('button, [role=button], a')
-  const schedule = (target: EventTarget | null): void => {
-    clearTimeout(intent.current)
-    // Already open (Time's up asking), nothing would move: the pointer counts at once.
-    intent.current = setTimeout(() => setOpened(true), open ? 90 : onButton(target) ? 900 : 140)
-  }
-  const enter = (event: React.PointerEvent): void => {
-    setHover(true)
-    // Pointed at again after the bubble folded itself (below): open as ever.
-    setShut(false)
-    overButton.current = onButton(event.target)
-    schedule(event.target)
-  }
-  const overButton = useRef(false)
-  const roam = (event: React.PointerEvent): void => {
-    if (opened || open || !hover) return
-    // It opens where the pointer comes to rest, not as it passes over on its way to a button.
-    overButton.current = onButton(event.target)
-    schedule(event.target)
-  }
-  const leave = (): void => {
-    setHover(false)
-    setShut(false)
-    // Seen and passed by: Time's up stops holding the island open (it asks again later if still unanswered).
-    if (opened) setAsking(false)
-    clearTimeout(intent.current)
-    intent.current = setTimeout(() => setOpened(false), 220)
-  }
-  useEffect(() => () => clearTimeout(intent.current), [])
-  // Open after the pointer came, it folds once the pointer has been gone from
-  // its window a moment, whatever else is open (a tip, a menu, a note that the
-  // screen cannot be seen, the camera): heard from the window's own pointer
-  // events as they happen. A tip, the camera and the rest are drawn in this
-  // window, so the pointer on them is on it; the right-click menu has a window of its own,
-  // so while it is open the pointer counts as on the pill, and once it is put
-  // away the Mac is asked once where the pointer went. Words half typed wait in
-  // the field; only a thought being written, in a window you are in, keeps it
-  // open. Time's up opening by itself to ask is left to ask.
-  const pointed = useRef(false)
-  useEffect(() => void (hover && (pointed.current = true)), [hover])
-  /** The session's sounds, unfolded on the card. */
   const [sounds, setSounds] = useState(false)
-  const [away, setAway] = useState(false)
-  const [focused, setFocused] = useState(() => document.hasFocus())
-  const menuOpen = useRef(false)
+  // Folded while it asked: not opened again by the same ask.
+  const [hushed, setHushed] = useState(false)
+  useEffect(() => setHushed(false), [guard.asking, guard.five])
+  const strip = useContext(StripRoom)
+  const asks = asking || showing || carried || (!hushed && (guard.asking || guard.five))
+  // On the strip a goal's card may be open: it asks once that is folded, and says so beside its ring until then.
+  const open = pressed || (asks && !strip?.open)
+  const field = useRef<HTMLInputElement>(null)
+  // Shut, the camera goes off with it: never on out of sight.
+  useEffect(() => void (!open && setSelfie(false)), [open])
+  // Words half typed wait in the field.
+  const fold = (quietly = false): void => {
+    field.current?.blur()
+    for (const off of [setPressed, setAsking, setShowing, setDenied, setSelfie, setStopping, setNaming, setSounds] as ((on: false) => void)[]) off(false)
+    setHushed(true)
+    if (!quietly) chime('fold')
+  }
+  const press = (): void => (open ? fold() : (chime('open'), setPressed(true)))
+  // Another card opened on the strip: this one folds for it.
+  useEffect(() => void (strip?.open && pressed && fold(true)), [strip?.open]) // eslint-disable-line react-hooks/exhaustive-deps
+  // On the strip, whose window takes no keys of its own (main's makeNotch): only while it is open.
   useEffect(() => {
-    const over = (): void => void ((pointed.current = true), setAway(false))
-    const out = (event: PointerEvent): void => void (event.relatedTarget === null && !menuOpen.current && setAway(true))
-    const into = (): void => setFocused(true)
-    const from = (): void => setFocused(false)
-    document.addEventListener('pointerover', over, true)
-    document.addEventListener('pointerout', out, true)
-    window.addEventListener('focus', into)
-    window.addEventListener('blur', from)
-    return () => (document.removeEventListener('pointerover', over, true), document.removeEventListener('pointerout', out, true), window.removeEventListener('focus', into), window.removeEventListener('blur', from))
-  }, [])
-  /** The menu open over the pill: the pointer on it is on the pill; put away, where it went is asked once. */
+    if (place.where !== 'strip') return
+    window.api.timerKeys(open, pressed)
+    return () => window.api.timerKeys(false, false)
+  }, [place.where, open, pressed])
+  // The pointer on it, and whether it has been since it opened.
+  const [over_, setOver] = useState(false)
+  const seen = useRef(false)
+  useEffect(() => void (over_ && open && (seen.current = true)), [over_, open])
+  const menuOpen = useRef(false)
+  /** The right-click menu over it, a window of its own: pressing there is not pressing elsewhere. */
   const menuShown = <T,>(shown: Promise<T>): Promise<T> => {
     menuOpen.current = true
-    setAway(false)
     return shown.finally(() => {
       menuOpen.current = false
-      void window.api.focusPointer().then((inside) => setAway(!inside))
+      void window.api.focusPointer().then(setOver)
     })
   }
+  const shape = useRef({ open, pressed, stopping, fold, away: false })
+  shape.current = { open, pressed, stopping, fold, away: !!denied || selfie }
   useEffect(() => {
-    if (!open || stage !== 'rest' || !away || !pointed.current || (typing && focused)) return
-    const later = setTimeout(() => {
-      pointed.current = false
-      field.current?.blur()
-      setHover(false)
-      setOpened(false)
-      setShut(true)
-      setAsking(false)
-      setDenied(false)
-      setSelfie(false)
-      setStopping(false)
-      setNaming(false)
-      setSounds(false)
-    }, 1000)
+    // Pressed elsewhere, or another window brought forward: it folds, unless it is what sent you there (allowing the screen or the camera).
+    const elsewhere = (): void => void (shape.current.pressed && !shape.current.away && !menuOpen.current && shape.current.fold(true))
+    const key = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || !shape.current.open) return
+      event.preventDefault()
+      // Asking whether to count it: Esc keeps it running, and only then folds.
+      if (shape.current.stopping) return void (chime('fold'), setStopping(false))
+      shape.current.fold()
+    }
+    window.addEventListener('blur', elsewhere)
+    window.addEventListener('keydown', key)
+    return () => (window.removeEventListener('blur', elsewhere), window.removeEventListener('keydown', key))
+  }, [])
+  // Opened by itself and seen: it folds a second after the pointer has left it. Never while the keys are in it.
+  useEffect(() => {
+    if (!open || over_ || !seen.current || (pressed && document.hasFocus())) return
+    const later = setTimeout(() => ((seen.current = false), fold(true)), 1000)
     return () => clearTimeout(later)
-  }, [open, stage, away, typing, focused])
-  const collapse = (): void => {
-    field.current?.blur()
-    setDenied(false)
-    setShut(true)
-    setOpened(false)
-    setAsking(false)
-    chime('fold')
-  }
+  }, [open, over_, pressed]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The gleam: a light glides once round the pill as a nudge asks whether you are still at it. Each one is a new key,
-  // which plays it once.
-  const [gleam, setGleam] = useState(0)
   const done = worked(focus, now)
   const left = focus.plannedMs ? focus.plannedMs - done : null
-
   // This session's log, as it grows. A bare session (no task) has one too: only a timer, a break or rounds do not.
   const timer = !isSession(focus)
   const bare = bareSession(focus)
@@ -756,9 +550,9 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
   // Time is up: the screen's edge glows with a bell, once, and the pill opens to ask until you act.
   // A round that is not the last goes straight on to its break, or a break to the next round.
   // Its planned length is part of the stretch, so a session given ten more minutes rings again at its new end.
-  const stretch = `${focus.id}:${rounds ? `${rounds.round}${rounds.phase}` : ''}:${focus.plannedMs}`
-  if (over && !rang.current.has(stretch) && !woke) {
-    rang.current.add(stretch)
+  const stretch = stretchOf(focus)
+  if (over && !rang.has(stretch) && !woke) {
+    rang.add(stretch)
     const next = rounds && nextStretch(rounds)
     if (next) {
       // A break starts with its own sound, airy and soft; its end calls you back, bright.
@@ -769,13 +563,13 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
       }
       // A break over with nobody at the Mac (two minutes untouched): the next round waits and asks with “Go again”, as a session's does.
       if (next.phase !== 'work') go()
-      else void window.api.idleSeconds().then((idle) => (idle >= AWAY_FROM_BREAK ? (chime('breakOut'), glowScreen('done'), setHeldAt(stretch), setAsking(true), setNudged(0)) : go()), go)
+      else void window.api.idleSeconds().then((idle) => (idle >= AWAY_FROM_BREAK ? (chime('breakOut'), glowScreen('done'), setHeldAt(stretch), setAsking(true), nudgedTo(0)) : go()), go)
     } else if (focus.kind === 'break' && settings?.autoNextRound) {
       // “Start the next round by itself” (Settings): the break over, the session before it starts again, no click.
       // With nothing to go back to, or nobody at the Mac (two minutes untouched), it asks as it would have.
       chime('breakOut')
       glowScreen('done')
-      const ask = (): void => (setAsking(true), setNudged(0))
+      const ask = (): void => (setAsking(true), nudgedTo(0))
       void window.api.idleSeconds().then((idle) => (idle >= AWAY_FROM_BREAK ? ask() : haligtree.againSession().then((id) => void (!id && ask()))), ask)
     } else {
       // A break over calls you back brightly; the end of a session or countdown, the alarm clock's rings.
@@ -783,7 +577,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
       else alarm()
       glowScreen('done')
       setAsking(true)
-      setNudged(0)
+      nudgedTo(0)
     }
   }
 
@@ -805,8 +599,6 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
     void haligtree.nextRound(focus.id, { round: next.round, phase: next.phase, ms: stretchMs(next) })
   }
   overBy.current = over ? -(left ?? 0) : 0
-  // Its time is up: the beam goes once round, with the bell.
-  useEffect(() => void (over && setGleam((n) => n + 1)), [over])
   useEffect(() => {
     if (!over || paused || nudged >= NUDGES.length || (rounds && nextStretch(rounds) && !held)) return
     // A QA run can set window.haligtreeNudges to shorter minutes.
@@ -814,17 +606,15 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
     const wait = Math.max(1000, at[nudged] * 60_000 - overBy.current)
     const later = setTimeout(() => void window.api.idleSeconds().then((idle) => {
       if (idle >= 60) return void setTimeout(() => setRetry((n) => n + 1), 60_000)
-      setNudged((n) => n + 1)
+      nudgedTo(nudged + 1)
       setAsking(true)
-      setShut(false)
-      setGleam((n) => n + 1)
       if (!quietNow(settings)) chime(nudged === 0 ? 'nudge' : 'nudgeMore')
       if (nudged > 0) glowScreen('done')
     }), wait)
     return () => clearTimeout(later)
   }, [over, paused, nudged, retry]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // --- ten more minutes: the planned length grows, from anywhere (the pill,
+  // --- more time: the planned length grows, from anywhere (the pill,
   // its menu, ⌘K or ⌃⌥⌘=), and the time rolls up to it rather than jumping,
   // with a small wind of the crown.
   // Told in the render that brings the new length, so the roll starts from the time last shown.
@@ -836,14 +626,14 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
     setPlan({ id: focus.id, ms: focus.plannedMs, startedAt: focus.startedAt })
     if (plan.id === focus.id && plan.startedAt === focus.startedAt && plan.ms && focus.plannedMs && focus.plannedMs > plan.ms) {
       setGrew((n) => n + 1)
-      if (!calm) setRoll({ from: Math.max(0, shownLeft.current ?? 0), at: performance.now() })
+      if (!still()) setRoll({ from: Math.max(0, shownLeft.current ?? 0), at: performance.now() })
     }
   }
   useEffect(() => {
     if (!grew) return
     chime('more')
     setAsking(false)
-    setNudged(0)
+    nudgedTo(0)
   }, [grew])
   const [, setFrame] = useState(0)
   useEffect(() => {
@@ -861,38 +651,19 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
   const rolled = roll ? 1 - (1 - Math.min(1, (performance.now() - roll.at) / ROLL)) ** 3 : 1
   const leftShown = roll && left !== null ? roll.from + (left - roll.from) * rolled : left
   shownLeft.current = leftShown
-  const extend = (): void => void haligtree.extendSession(focus.id, MORE).then((planned) => planned === false && chime('nope'))
+  const extend = (ms = MORE): void => void haligtree.extendSession(focus.id, ms).then((planned) => planned === false && chime('nope'))
   // A break, or a session finished, can go again: the last session kept, same task and length.
   const lastKept = useLive(() => (focus.kind === 'break' ? haligtree.lastSession() : Promise.resolve(null)), null as Awaited<ReturnType<typeof haligtree.lastSession>>, [focus.kind])
   // A plain timer ("5m tea") or a set of rounds, over: started again as it first was, in the same pill.
   const timerAgain = (): void => void (rounds
     ? haligtree.startRounds(focus.goal, { rounds: rounds.rounds, workMs: rounds.workMs, breakMs: rounds.breakMs, longMs: rounds.longMs })
     : haligtree.startTimer(focus.goal, (focus.plannedMs ?? 0) - (focus.extendedMs ?? 0))).then(() => (chime('anew'), glowScreen('done')))
-  // --- a break arriving: a moment of its own, then calm. The pill springs a
-  // little and the cup pops into the ring with its steam starting. No sparks:
-  // they cheered the break. Once each time a break begins; nothing
-  // moves with Motion off or Reduce motion (the colours still change).
-  const [arrived, setArrived] = useState(0)
-  const island = useRef<HTMLDivElement>(null)
-  useEffect(() => void (onBreak && !over && setArrived((n) => n + 1)), [onBreak, focus.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!arrived || calm) return
-    const bounce = shell.current?.animate(
-      // One swell and back, on the app's own curve: never past where it rests, never a second wobble.
-      [{ transform: 'scale(1)' }, { transform: 'scale(1.035)', offset: 0.4 }, { transform: 'scale(1)' }],
-      { duration: 560, delay: 120, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' })
-    return () => bounce?.cancel()
-  }, [arrived]) // eslint-disable-line react-hooks/exhaustive-deps
   const again = (): void => void haligtree.againSession().then((id) => (id ? (chime('anew'), glowScreen('done')) : chime('nope')))
 
-  // How far through: the ring is the session itself, filled as it goes.
-  const share = focus.plannedMs ? Math.min(1, Math.max(0, 1 - (leftShown ?? 0) / focus.plannedMs)) : null
+  // How far through, its mark drawn to it: a practice goes toward its target, one with no length once round an hour.
+  const whole = focus.plannedMs ?? (practiceTarget ? practiceTarget * 60_000 : null)
+  const share = over ? 1 : focus.plannedMs ? Math.min(1, Math.max(0, 1 - (leftShown ?? 0) / focus.plannedMs)) : whole ? Math.min(1, done / whole) : (done % 3600_000) / 3600_000
   const last = left !== null && left > 0 && left <= 60000
-  // The dinosaur beside the ring: along a line that fills with the session, or
-  // running in place, hopping a cactus now and then. A session with no length
-  // has no line to fill, so it only runs.
-  const along = share !== null
-
   // --- the log: a thought, maybe with a picture or a file, stamped now
   // A file that will not open (Apple Notes hands over a pointer into its own
   // folder) is never the end of it: a paste takes the clipboard's own picture
@@ -955,38 +726,36 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
     if (name.trim() === (focus.goal === 'Focus' ? '' : focus.goal)) return
     void haligtree.nameSession(focus.id, name).then((ok) => chime(ok ? 'noted' : 'nope'))
   }
-  // The goal, as a link: its task opens at its Sessions part, the arrow on
-  // hover saying so. A bare session's is its name instead, given with a
-  // click, and the arrow opens the day's page, where its log is.
-  const goalLine = (words: React.ReactNode, className: string): React.JSX.Element => naming ? (
+  // What it is, at the top of the open card: a session's opens its task, a bare one's is given with a click.
+  const title = onBreak ? (rounds?.phase === 'long' ? 'Long break' : 'Break') : focus.goal || (timer ? 'Timer' : 'Focus')
+  const restWords = <BreakLine first={title} still={still() || paused || over} />
+  const named = (className: string): React.JSX.Element => naming ? (
     <input autoFocus data-bare-name-field aria-label="Name this session" value={name} placeholder="Name this session" onChange={(event) => setName(event.target.value)} onBlur={keepName}
       onKeyDown={(event) => {
         if (event.key === 'Enter' && !event.nativeEvent.isComposing) (event.preventDefault(), keepName())
         if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), setNaming(false), chime('fold'))
       }}
-      className={`${className} min-w-0 flex-1 rounded-md bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)] px-1.5 outline-none placeholder:text-muted-foreground`} />
-  ) : timer ? <span className={`${className} min-w-0 flex-1 truncate`}>{words}</span> : (
-    <span className="group/goal flex min-w-0 flex-1 items-center gap-1">
+      className="pointer-events-auto -mx-1.5 min-w-0 flex-1 rounded-md bg-foreground/[0.08] px-1.5 text-[15px] leading-[22px] font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground" />
+  ) : timer ? <span data-timer-name className={`private-text min-w-0 flex-1 text-[15px] leading-[19px] font-semibold tracking-[-0.01em] ${className}`}>{onBreak ? restWords : title}</span> : (
+    <span className="flex min-w-0 flex-1 items-start gap-0.5">
       <Tip label={practiceTarget ? 'Open this practice' : bare ? (focus.goal && focus.goal !== 'Focus' ? 'Rename this session' : 'Name this session') : 'Open the task'}>
         <button type="button" data-session-goal={practiceTarget ? 'practice' : bare ? 'bare' : 'task'} onClick={practiceTarget ? () => (chime('open'), window.api.openInHome('practice', focus.practiceId ?? 'new')) : bare ? startNaming : openSession}
-          className={`${className} -my-1 min-w-0 truncate py-1 text-left outline-none hover:underline decoration-foreground/30 underline-offset-2 focus-visible:underline`}>
-          {words}
+          className={`private-text pointer-events-auto min-w-0 cursor-pointer text-left text-[15px] leading-[19px] font-semibold tracking-[-0.01em] decoration-foreground/30 underline-offset-2 outline-none hover:underline focus-visible:underline ${className}`}>
+          {title}
         </button>
       </Tip>
-      <Tip label={bare ? "Open today's page" : 'Open the task'}>
-        <button type="button" data-session-open aria-label={bare ? "Open today's page" : 'Open the task'} onClick={openSession}
-          // Shut, nothing can be pointed at: unseen, it still took its room, and the task's name was cut to make it.
-          className={`${open ? 'grid' : 'hidden'} size-5 shrink-0 place-items-center rounded-full text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-in-out group-hover/goal:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100`}>
-          <ArrowUpRight className="size-3" />
-        </button>
-      </Tip>
+      {/* A bare session has no task to open: the day's page holds its log. */}
+      {bare && (
+        <Tip label="Open today's page">
+          <button type="button" data-session-open aria-label="Open today's page" onClick={openSession} className={`${ICON} pointer-events-auto -my-1`}><ArrowUpRight /></button>
+        </Tip>
+      )}
     </span>
   )
   const newest = [...entries].reverse().slice(0, 3)
   const more = entries.length - newest.length
 
-  const upSaid = onBreak ? "Break's over" : "Time's up"
-  const button = 'flex h-7 shrink-0 items-center whitespace-nowrap gap-1 rounded-md px-2 text-[0.7059rem] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground [&_svg]:size-3'
+  const upSaid = onBreak ? 'Break’s over' : 'Time’s up'
   // Past the end: how it went, and how long ago, once that is a minute or more. A session you keep working in says
   // instead how many minutes you have worked past it, counted only while the Mac is in use (main/overrun.ts).
   const overMin = over ? Math.floor(-(left ?? 0) / 60_000) : 0
@@ -1025,13 +794,6 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [guard.five])
-  // Asking whether to count it: Escape backs out, from anywhere on the pill.
-  useEffect(() => {
-    if (!stopping) return
-    const onKey = (event: KeyboardEvent): void => void (event.key === 'Escape' && (event.preventDefault(), chime('fold'), setStopping(false)))
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [stopping])
   // Time ran out while asking: Done is the only answer then.
   useEffect(() => void (over && setStopping(false)), [over])
   // Abandoned: kept in the log marked so, counted nowhere, with Undo for a few seconds.
@@ -1041,469 +803,253 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
     glowScreen('cancel')
     onAbandoned(focus.id)
   })
-  const shown = stage === 'capsule' || stage === 'above'
-  const spring = calm ? { duration: 0 } : SPRING
-  // Kept for the stage after it, which starts from this shape.
-  lastShape.height = shown ? CAPSULE.height : height
-  // Where it starts: dropped in as the capsule, grown from the band (Go again), or, still, at rest.
-  const [startShape] = useState<Shape>(() => calm ? { w: wideOf(notchWidth), h: restH } : morph ? { w: wideOf(notchWidth), h: Math.max(restH, lastShape.height) } : tucked ? { w: notchWidth, h: notch } : { w: CAPSULE.width, h: CAPSULE.height })
-  const shape = useShape(startShape, shown ? { w: CAPSULE.width, h: CAPSULE.height } : { w: wideOf(notchWidth), h: height }, { w: calm ? { duration: 0 } : SPRING, h: spring }, tucked)
-  const shell = useRef<HTMLDivElement>(null)
-  const edgeInk = tucked && onBreak && !over ? 'color-mix(in oklab, var(--mf-mint-brand-dark) 50%, transparent)' : 'var(--border)'
-
-  // Open: what the island shows. Kept drawn at rest (clipped away and
-  // unreachable), so its height is known before it opens; and kept as it was
-  // between the clock's ticks while closed, so a tick redraws only the pill.
-  const timeText = open ? clock(leftShown ?? done) : ''
-  // Break early is offered from halfway: kept apart so the panel redraws once, as it turns.
-  const halfway = focus.plannedMs ? done >= focus.plannedMs / 2 : done >= 15 * 60_000
-  // From when to when: "21:24 → 21:49" beside the large time, moved on by a pause or ten more minutes. To the minute, so a tick never redraws it.
-  const spanTo = sessionEnd(focus, now)
-  const endMinute = spanTo === null ? null : Math.floor(spanTo / 60_000) * 60_000
-  // A practice has no end to show: it never stops you. Its bar says how it stands.
-  // A timer under a minute, or one that starts and ends in the same minute ("21:04 → 21:04"), says nothing with it: left out.
-  const sameMinute = (focus.plannedMs !== null && focus.plannedMs < 60_000) || (endMinute !== null && Math.floor(Date.parse(focus.startedAt) / 60_000) * 60_000 === endMinute)
-  // An answer is due on the pill (Go again, or +10 min near or past the end): at rest it is a chip, and the track,
-  // open or not, steps out for it, so nothing pops in and out as the pill opens.
-  const chipDue = count === null && ((over && held) || (over && focus.kind === 'break' && !!lastKept) || ((last || over) && focus.plannedMs !== null))
-  const chipShown = !open && chipDue
-  const span = !over && count === null && !focus.practiceTarget && !sameMinute ? <SpanPill from={Date.parse(focus.startedAt)} to={endMinute} /> : null
+  // --- what it shows: small, its mark, its name and its time; open, one picture of the time (a dial of ticks, or your
+  // own bar), what it is, how it stands, and what can be done about it.
+  const kind = markOf(settings)
+  const moving = alive && !paused && !over && count === null
+  const time = clock(leftShown ?? done)
+  const nth = rounds && nextStretch(rounds)
+  const ends = sessionEnd(focus, now)
+  const at = ends === null ? '' : clockTime(new Date(ends).toISOString())
+  const gone = Math.floor(done / 60_000)
+  const planned = focus.plannedMs ?? 0
+  const so = count !== null ? 'Starting in a moment' : over ? overSaid : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused')
+    : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget)
+      : focus.plannedMs === null ? 'so far' : onBreak ? `${lengthSaid(planned)} break` : gone < 1 ? `of ${lengthSaid(planned)}`
+        : `${howLong(gone)} done of ${planned < 3600_000 ? Math.round(planned / 60_000) : lengthSaid(planned)}`
+  // A timer under a minute ends in the minute it began: nothing to say about when.
+  const until = over || paused || count !== null || !at || planned < 60_000 ? '' : onBreak ? `Back at ${at}` : `Ends at ${at}`
+  const small = <BentMark kind={kind} share={share} ms={whole} bold moving={moving} className={`-mr-[3px] size-[22px] shrink-0 transition-opacity duration-300 ${paused ? 'opacity-50' : ''}`} />
+  const tick = settings?.sounds && settings.sessionTick ? TICKS.find((one) => one.id === (settings.sessionTickSound ?? 'wall')) : undefined
   // The session's sound, chosen where it plays (the owner, 20 Dec: "would be convenient if i could select sounds from
   // here too"): what it is on pointing, and the rest unfold under the time. A break has none, nor time up.
-  const tick = settings?.sounds && settings.sessionTick ? TICKS.find((one) => one.id === (settings.sessionTickSound ?? 'wall')) : undefined
   const soundButton = !over && !onBreak && settings && (
-    <Tip label={`Sound: ${tick?.label ?? 'off'}`}><button type="button" data-session-sounds aria-label="The session's sound" aria-expanded={sounds} onClick={() => (chime(sounds ? 'fold' : 'open'), setSounds(!sounds))} className={`${ICON_BUTTON} [&_svg]:size-3.5 ${sounds ? 'bg-accent text-foreground' : ''}`}>
+    <Tip label={`Sound: ${tick?.label ?? 'off'}`}><button type="button" data-session-sounds aria-label="The session's sound" aria-expanded={sounds} onClick={() => (chime(sounds ? 'fold' : 'open'), setSounds(!sounds))} className={`${ICON} pointer-events-auto`}>
       {tick ? <Volume2 /> : <VolumeX />}
     </button></Tip>
   )
-  const panel = useMemo(() => (
-    <div
-      inert={!open}
-      data-island-panel
-      onMouseDown={(event) => event.target === event.currentTarget && !timer && (event.preventDefault(), field.current?.focus())}
-      className={`${tucked ? 'px-[0.8235rem] pb-[0.8235rem]' : 'px-3 pb-3'} transition-opacity duration-150 ${open ? 'opacity-100' : 'opacity-0'}`}
-    >
-      {/* Under the notch the ring and the time sit in the wings beside it, as
-          the island's own leading and trailing items do; below them, one line
-          says what this is and how it stands, on the same left edge as
-          everything under it. Time's up keeps “+10 min” on that line, quiet,
-          so the one filled button below is the only thing in the accent. */}
-      {tucked ? (
-        <div data-notch-head className="flex items-center gap-3 pt-1 pb-3">
-          <span className="min-w-0 flex-1">
-            <span data-timeup={over || undefined} className="flex min-w-0 text-[0.8824rem] leading-5 font-semibold">
-              {over ? <span data-text={upSaid} className={`${DUE} text-[1.0588rem]`}>{upSaid}</span> : onBreak ? <span className="min-w-0 truncate"><BreakLine first={resting && rounds!.phase === 'long' ? 'Long break' : 'Off the clock for a bit'} still={calm || paused} /></span> : goalLine(focus.goal || (timer ? 'Timer' : 'Focus'), '')}
-            </span>
-            <span className="block truncate text-[0.7059rem] leading-4 text-muted-foreground">
-              {over ? (onBreak ? overSaid : <span data-over-counting={counting ? overWorked : undefined}>{`${focus.goal || 'Timer'}${pastSaid}`}</span>) : count !== null ? 'Starting in a moment' : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused') : focus.plannedMs ? `of ${lengthSaid(focus.plannedMs)}${onBreak ? ' break' : ''}` : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget) : 'so far'}
-            </span>
-          </span>
-          {span}
-          {soundButton}
-          {over && focus.plannedMs !== null && (
-            <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more onClick={extend} className={`${button} tabular-nums`}>
-              +10 min
-            </button></Tip>
-          )}
-        </div>
-      ) : (
-      <div className="flex items-end justify-between gap-2 pt-0.5 pb-2">
-        <span className={`flex items-baseline gap-2 ${over || last ? 'text-(--mf-accent-words)' : paused ? 'text-muted-foreground' : ''}`}>
-          {over ? <span data-timeup data-text={upSaid} className={`${DUE} text-[1.5rem] leading-[1.4118rem]`}>{upSaid}</span> : <DotMatrix text={timeText || '00:00'} className="h-[24px]" />}
-          <span data-over-counting={counting ? overWorked : undefined} className={`text-[0.7059rem] text-muted-foreground ${practiceTarget ? 'whitespace-nowrap' : ''}`}>{count !== null ? 'Starting in a moment' : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused') : over ? overSaid : focus.plannedMs ? `of ${lengthSaid(focus.plannedMs)}${onBreak ? ' break' : ''}` : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget) : 'so far'}</span>
-        </span>
-        <span className="mb-px flex items-center gap-0.5">{span}{!tucked && soundButton}</span>
-      </div>
-      )}
-      {sounds && soundButton && settings && <SoundsIn settings={settings} playing={!paused && count === null} />}
-      {/* A practice's one bar is the pill's own, beside its name; the words beside the time say how it stands. */}
-      {/* The 5 minutes up: keep going toward the target, or stop there. Left alone it keeps running. */}
-      {practiceTarget !== null && guard.five && !guard.asking && (
-        <div data-practice-five role="group" aria-label="Keep going?" className="mb-2 flex flex-col gap-1.5 rounded-[12px] bg-[color-mix(in_oklab,var(--foreground)_7%,transparent)] py-2 pr-1.5 pl-3">
-          <span className="text-[0.7647rem] leading-[1.0588rem] font-semibold text-foreground">{START_MIN} minutes done. Keep going{practiceTarget > START_MIN ? ` to ${practiceTarget}` : ''}?</span>
-          {/* What leaving it does, on its own line: never squeezed into a column beside the buttons. */}
-          <span data-practice-five-said className="text-[0.7059rem] leading-4 text-muted-foreground">Leave it and the timer keeps running.</span>
-          <span className="flex items-center justify-end gap-1">
-            <button type="button" data-practice-five-stop onClick={() => end()} className={WORD_BUTTON}><Kbd className="mr-1">S</Kbd>Stop here</button>
-            <button type="button" data-practice-five-yes onClick={guard.carryOn} className={PRIMARY}><Kbd className="mr-1 border-current/30 bg-transparent text-current">↵</Kbd>Keep going</button>
-          </span>
-        </div>
-      )}
-      {/* Twice the target: one gentle ask, once, in case it was left running. Never at the target. */}
-      {practiceTarget !== null && guard.asking && (
-        <div data-practice-still className="mb-2 flex items-center gap-2 rounded-[12px] bg-[color-mix(in_oklab,var(--foreground)_7%,transparent)] py-1.5 pr-1.5 pl-3">
-          <span className="min-w-0 flex-1 text-[0.7647rem] leading-[1.0588rem] font-semibold text-foreground">Still going? {lengthSaid(done)} in.</span>
-          <button type="button" data-practice-still-stop onClick={() => end()} className={WORD_BUTTON}>Stop here</button>
-          <button type="button" data-practice-still-yes onClick={guard.keepGoing} className={PRIMARY}>Still going</button>
-        </div>
-      )}
-      {/* Stopped before its time: count it, or abandon it. Plain words, in place; Escape or Back keeps it running. */}
-      {/* A short Mac alert: the question in words (not a button), what it means
-          under it, the answer it expects filled and on the right, the other
-          one quiet beside it, and the way back apart, at the top. */}
-      {stopping && !over ? (
-        <div data-stop-ask role="alertdialog" aria-label="End early?" className={`${tucked ? 'ml-0' : 'ml-0.5'} flex flex-col gap-2`}>
-          <div className="flex items-start gap-2">
-            <span className="min-w-0 flex-1">
-              <span data-stop-question className="block text-[0.7647rem] leading-5 font-semibold text-foreground">End early?</span>
-              <span className="block text-[0.7059rem] leading-4 text-muted-foreground">{done < 60_000 ? 'Under a minute' : lengthSaid(done)} so far.</span>
-            </span>
-            <Tip label="Keep going  Esc"><button type="button" data-stop-back aria-label="Back: keep it running" onClick={() => (chime('fold'), setStopping(false))} className={`${ICON_BUTTON} -mt-1 -mr-1`}>
-              <X className="size-3.5" />
-            </button></Tip>
-          </div>
-          <div className="flex items-center justify-end gap-1">
-            <Tip label={'Stop, uncounted'}><button type="button" data-abandon onClick={() => (setStopping(false), abandon())} className={WORD_BUTTON}>
-              Don't count it
-            </button></Tip>
-            {/* No tip: it has the keys as it opens, and a tip shown for that would cover the words above. */}
-            <button type="button" data-end-early autoFocus onClick={() => (setStopping(false), end())} className={PRIMARY}>
-              Count it
-            </button>
-          </div>
-        </div>
-      ) : (
-      <div className={`${tucked ? (over ? 'ml-0 gap-1' : '-ml-2.5 gap-1') : '-ml-1.5 gap-0.5'} flex items-center`}>
-        {/* A break over: back to it is the answer it hopes for, so it comes first. */}
-        {over && held && rounds && (
-          <Tip label={`Start round ${rounds.round + 1} of ${rounds.rounds}`}><button type="button" data-rounds-on onClick={roundOn} className={PRIMARY}>
-            Go again
-          </button></Tip>
-        )}
-        {over && onBreak && lastKept && (
-          <Tip label={`Start ${quoted(lastKept.goal, 80)} again${lastKept.plannedMs ? `, ${lengthSaid(lastKept.plannedMs)}` : ''}`}><button type="button" data-again onClick={again} className={PRIMARY}>
-            Go again
-          </button></Tip>
-        )}
-        {/* A break is not paused: it is ended, or made longer. */}
-        {/* Counting in: not paused, only waiting; Start now skips the count (its end plays the one sound). */}
-        {!over && !onBreak && count !== null && (
-          <button type="button" data-start-now onClick={() => setCount(0)} className={button}>
-            <Play className="fill-current" /> Start now
-          </button>
-        )}
-        {!over && !onBreak && count === null && (
-          <button type="button" onClick={() => void (paused ? haligtree.resumeSession(focus.id) : haligtree.pauseSession(focus.id)).then(() => chime(paused ? 'on' : 'off'))} className={button}>
-            {paused ? <Play className="fill-current" /> : <Pause className="fill-current" />} {paused ? 'Resume' : 'Pause'}
-          </button>
-        )}
-        {/* Ten more minutes, for a session or a break with a length: the time rolls up to it. */}
-        {focus.plannedMs !== null && !(tucked && over) && (
-          <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more onClick={extend} className={`${button} tabular-nums`}>
-            +10 min
-          </button></Tip>
-        )}
-        {/* On a break with a session to go back to, “Back to work” is the way out; ending it without one is in the right-click menu. */}
-        {!(focus.kind === 'break' && !over && lastKept) && <Tip label={over && onBreak ? 'Stop here: no more rounds for now' : timer && !over ? (focus.kind === 'break' ? 'End the break' : 'Stop the timer') : timer ? undefined : practiceTarget ? 'Stop: every minute counts' : over ? 'Finish the session' : 'Stop: asks whether to count it'}><button
-            type="button"
-            // Past its time it has already glowed: ending it is only the tick.
-            // A session asks how it went before the pill goes; a timer just goes.
-            // One way to stop: the × beside it went. A timer just goes; ⌥ on a
-            // session abandons it, as the right-click menu does: kept, marked, counted nowhere.
-            onClick={(event) => (timer && !over ? void haligtree.cancelSession(focus.id).then(() => glowEnd('cancel')) : timer ? void haligtree.cancelSession(focus.id).then(() => chime('done')) : event.altKey ? abandon() : over || practiceTarget ? end() : (chime('tap'), setStopping(true)))}
-            className={`${over && !(onBreak && lastKept) && !held ? PRIMARY : button} ${over ? (tucked && !(onBreak && lastKept) && !held ? 'order-first' : 'order-2') : focus.kind === 'break' ? 'order-2' : ''}`}
-          >
-            {over ? (onBreak ? 'Done for now' : 'Done') : focus.kind === 'break' ? 'End break' : <><Square className="fill-current" /> Stop</>}
-          </button></Tip>}
-        {/* On a break: straight back to the session it came from, whenever you are ready. */}
-        {!over && focus.kind === 'break' && lastKept && (
-          <Tip label={`Back to ${quoted(lastKept.goal, 80)}${lastKept.plannedMs ? `, ${lengthSaid(lastKept.plannedMs)}` : ''}`}><button type="button" data-back-to-work onClick={again} className={PRIMARY}>
-            Back to work
-          </button></Tip>
-        )}
-        {/* A plain timer or a set of rounds over: the same again, as long as it first was. */}
-        {over && timer && focus.kind !== 'break' && !held && (
-          <Tip label={rounds ? 'The same rounds again' : `The same timer again, ${lengthSaid(focus.plannedMs! - (focus.extendedMs ?? 0))}`}><button type="button" data-timer-again onClick={timerAgain} className={`${button} order-1`}>
-            Again
-          </button></Tip>
-        )}
-        {/* Break early: this session kept, and five minutes away from it on the
-            clock. Only past halfway (or a quarter hour in, with no planned
-            length): before that it is a third button to read past. The
-            session turns into the break in place, one pill throughout. */}
-        {!timer && !practiceTarget && (over || halfway) && (
-          <Tip label="Break for 5 minutes"><button
-            type="button"
-            data-take-break
-            onClick={() => void haligtree.startBreak(focus.id, 5 * 60_000).then(() => (chime('breakIn'), glowScreen('done')))}
-            className={`${button} ${over ? 'order-1' : ''}`}
-          >
-            <Coffee /> {over ? 'Take a break' : 'Break early'}
-          </button></Tip>
-        )}
-      </div>
-      )}
-
-      {/* A break's one card: what it is, its words, a click opens it; the × lets it go. */}
-      {moment && onBreak && !over && (
-        <div data-break-moment className="mt-2 rounded-[14px] bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)] py-1.5 pr-1 pl-3">
-          <div className="flex items-center gap-2">
-            <span data-break-moment-label className="min-w-0 flex-1 truncate text-[0.7059rem] leading-5 font-semibold text-foreground">{moment.label}</span>
-            <Tip label="Not now"><button type="button" data-break-moment-skip aria-label="Not now" onClick={() => (chime('fold'), letMomentGo())} className={`${ICON_BUTTON} size-6`}>
-              <X className="size-3" />
-            </button></Tip>
-          </div>
-          <button type="button" data-break-moment-open disabled={!moment.open} onClick={() => moment.open && (chime('open'), window.api.openInHome(moment.open.type, moment.open.id), letMomentGo())}
-            className="line-clamp-3 w-full pr-2 pb-0.5 text-left text-[0.7647rem] leading-[1.0588rem] text-foreground enabled:hover:underline enabled:decoration-foreground/30 enabled:underline-offset-2">
-            {moment.text}
-          </button>
-        </div>
-      )}
-
-      {/* The session's log so far, newest first: the last three, then how many more. */}
-      {newest.length > 0 && (
-        <ol data-island-log className="mt-2 border-t border-border pt-1.5">
-          {newest.map((entry) => (
-            <li key={entry.id} className="group/entry flex h-[22px] items-center gap-2 text-[0.7059rem]">
-              <time dateTime={entry.at} className="min-w-9 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{clockTime(entry.at)}</time>
-              <span className="min-w-0 flex-1 truncate">{entry.text || entry.assetName || 'Picture'}</span>
-              {entry.asset && PICTURE_END.test(entry.asset)
-                ? <img src={entry.asset} alt="" draggable={false} className="size-4 shrink-0 rounded-[4px] border object-cover" />
-                : entry.asset ? <Paperclip className="size-3 shrink-0 text-muted-foreground" /> : null}
-              <button type="button" aria-label="Take this out of the log" onClick={() => void haligtree.unlogFromSession(entry.id).then(() => chime('away'))}
-                className="relative after:absolute after:-inset-1 after:rounded-full flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity group-hover/entry:opacity-100 hover:text-foreground focus-visible:opacity-100">
-                <XSmall className="size-3" />
-              </button>
-            </li>
-          ))}
-          {more > 0 && (
-            <li>
-              <button type="button" onClick={openSession} className="h-[18px] text-[0.7059rem] text-muted-foreground hover:text-foreground">
-                {more} more
-              </button>
-            </li>
-          )}
-        </ol>
-      )}
-
-      {/* Add a thought: Enter keeps it in this session's log, with the
-          picture or file pasted, dropped or shot for it. Esc closes. */}
-      {!timer && (
-        <div className="mt-2">
-          {/* On the bubble's own surface, as the time row is: no fill or box of its own, only a fine line under it while you type (or carry a file over). */}
-          <label className={`flex h-8 items-center gap-1.5 border-b pr-1 transition-colors ${carried ? 'border-[var(--tt-brand-color-400)]' : 'border-transparent focus-within:border-border'}`}>
-            <span className="relative min-w-0 flex-1">
-              {!words && <span aria-hidden className="pointer-events-none absolute inset-0 truncate text-[0.7647rem] leading-[1.1765rem] text-muted-foreground">{carried ? 'Drop it into the log' : attached ? 'Say what it is, or just press Enter' : 'Add a thought'}</span>}
-              <input
-                ref={field}
-                value={words}
-                aria-label="Add a thought to this session's log"
-                onChange={(event) => setWords(event.target.value)}
-                onFocus={() => (setTyping(true), setShut(false))}
-                onBlur={() => setTyping(false)}
-                onPaste={(event) => {
-                  const file = [...event.clipboardData.files].find((one) => PICTURE_TYPES.has(one.type)) ?? event.clipboardData.files[0]
-                  if (!file) return
-                  event.preventDefault()
-                  void keepFile(file, event.clipboardData.getData('text/plain'))
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) (event.preventDefault(), void add())
-                  if (event.key === 'Escape') (event.preventDefault(), collapse())
-                }}
-                className="block h-5 w-full bg-transparent text-[0.7647rem] outline-none"
-              />
-            </span>
-            <Tip label="Snap what you are holding"><button type="button" data-take-selfie aria-label="Snap what you are holding" aria-pressed={selfie} onClick={() => (chime(selfie ? 'fold' : 'tap'), setDenied(false), setSelfie(!selfie))} className={`flex size-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-3.5 ${selfie ? 'bg-accent text-foreground' : 'text-muted-foreground'}`}>
-              <Camera />
-            </button></Tip>
-            <Tip label="Screenshot"><button type="button" aria-label="Add a screenshot" onClick={() => void shoot()} className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-3.5">
-              <Screenshot />
-            </button></Tip>
-            {/* The keycap is the send button too: a click does what Enter does. */}
-            {/* Something to keep: filled in the accent, plainly a button. Nothing yet: quiet, and only then. */}
-            <Tip label="Add to the log"><button type="button" data-island-send data-ready={words.trim() || attached ? '' : undefined} aria-label="Keep it in the log" onClick={(event) => (event.preventDefault(), void add(), field.current?.focus())}
-              className={`flex h-6 shrink-0 items-center justify-center rounded-full transition-[background-color,opacity,filter] ${words.trim() || attached ? 'bg-[var(--tt-brand-color-400)] px-2 mf-on-accent hover:brightness-110' : 'px-0.5 hover:bg-accent'}`}>
-              {words.trim() || attached ? <span aria-hidden className="text-[0.7059rem] leading-none font-semibold">↵</span> : <Kbd>↵</Kbd>}
-            </button></Tip>
-          </label>
-          {attached && (
-            <span data-island-attached className="mt-1.5 flex h-7 items-center gap-2 pl-1 text-[0.7059rem] text-muted-foreground">
-              {attached.picture
-                ? <Tip label="Look at it"><button type="button" aria-label="Look at the picture" onClick={(event) => lookAtPicture(event.currentTarget.querySelector('img'))} className={`shrink-0 ${LOOKABLE}`}>
-                    <img src={attached.url} alt="" className="h-7 w-10 rounded-[4px] border object-cover" />
-                  </button></Tip>
-                : <Paperclip className="size-3.5 shrink-0" />}
-              <span className="min-w-0 flex-1 truncate">{attached.name}</span>
-              <button type="button" aria-label="Leave it out" onClick={() => (setAttached(null), chime('away'), field.current?.focus())} className="relative after:absolute after:-inset-1 after:rounded-full shrink-0 flex size-5 items-center justify-center rounded-full hover:bg-accent hover:text-foreground">
-                <XSmall className="size-3" />
-              </button>
-            </span>
-          )}
-          {selfie && <Selfie onKeep={selfieKept} onClose={() => (setSelfie(false), field.current?.focus())} primary={PRIMARY} plain={button} />}
-          {denied && (
-            <span role="status" data-screen-denied className="mt-1.5 flex items-center gap-2 pl-1 text-[0.7059rem] leading-4 text-muted-foreground">
-              {denied === 'restart' ? (
-                <>
-                  <span className="min-w-0 flex-1"><b className="font-semibold text-foreground">Allowed. Restart {APP_NAME} to use it</b>, as macOS asks.</span>
-                  <button type="button" data-screen-restart onClick={() => (chime('tap'), window.api.restart())} className="shrink-0 rounded-sm px-2 py-0.5 font-medium text-foreground hover:bg-accent">Restart {APP_NAME}</button>
-                </>
-              ) : (
-                <>
-                  <span className="min-w-0 flex-1"><b className="font-semibold text-foreground">{denied === 'asked' ? `Allow ${APP_NAME} in the window macOS opened` : denied === 'blank' ? 'The screenshot came out black, so it was not kept' : `${APP_NAME} can’t see the screen yet`}</b>{denied === 'asked' ? ', then try again.' : denied === 'blank' ? `. In “Privacy settings”, turn ${APP_NAME} off and on under Screen Recording, then restart it. Or paste or drop a picture.` : '. Paste or drop a picture instead. Already on? Turn it off and on, then restart.'}</span>
-                  <button type="button" onClick={() => window.api.privacySettings('screen')} className="shrink-0 rounded-sm px-2 py-0.5 font-medium text-foreground hover:bg-accent">Open Privacy settings</button>
-                </>
-              )}
-            </span>
-          )}
-        </div>
-      )}
-    </div>
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [open, timeText, over, last, paused, timer, focus.id, focus.plannedMs, focus.taskId, focus.goal, entries, words, attached, carried, denied, selfie, halfway, onBreak, lastKept, overSaid, rounds, tucked, stopping, count, focus.startedAt, endMinute, held, moment, naming, name, bare, practiceTarget, guard.asking, guard.idlePaused, guard.five, pastSaid, sounds, settings])
-
-  return (
-    // Under the notch, tips open below what they name and never into the notch's band.
-    <TipPlace.Provider value={tucked ? { side: 'bottom', clearTop: notch + 2, inset: 14, onShow: setTipping } : { side: 'bottom', inset: 14, onShow: setTipping }}>
-    {/* In pixels, not rem: the pill's window is a fixed 340 wide, and at Large
-        Interface size a rem-sized pill outgrew it and was cut off. */}
-    <div data-clear className="mf-floating flex h-screen items-start justify-center overflow-hidden" style={{ paddingTop: top, ...(tucked ? NOTCH_INKS : {}), ...(onBreak ? (tucked ? { '--tt-brand-color-400': 'var(--mf-mint-brand-dark)', '--pill-on-accent': 'var(--mf-mint-on-brand-dark)' } as CSSProperties : breakInks(light, style)) : {}) }}>
-      <motion.div
-        ref={shell}
-        className="group relative"
-        data-tucked={tucked || undefined}
-        style={{ width: shape.box.w, height: shape.box.h, filter: lift() }}
-        initial={calm ? { opacity: 0 } : morph ? { opacity: 1, y: 0 } : tucked ? false : { y: -(CAPSULE.height + TOP + 4) }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={calm ? { opacity: { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const }, default: { duration: 0 } } : { y: DROP, opacity: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
-      >
-      {/* The one place that moves the window: quick capture's grabber over its top edge, as on every floating card.
-          Hung from the notch, it stays where it is. */}
-      {!tucked && <Grabber label="Move the timer" style={DRAG} />}
-      {/* Its 1px edge: the same shape a pixel out, behind it, in the edge's colour over the pill's own. */}
-      <motion.span aria-hidden className="pointer-events-none absolute -inset-px" style={{ clipPath: shape.edge, backgroundImage: `linear-gradient(${edgeInk}, ${edgeInk}), ${SOLID}`, backgroundColor: 'Canvas' }} />
-      {/* Now and then the beam, once round: on the bubble's own outline (this box is its exact size), over everything in it. */}
-      {gleam > 0 && <Gleam key={gleam} light={light} size={{ w: shape.w, h: shape.h }} hung={tucked} round={tucked ? '0 0 18px 18px' : wornStyle() === 'paper' ? '0px' : '22px'} />}
-      <motion.div data-island-frame className="absolute inset-0" style={{ clipPath: shape.clip }}>
-      <div
-        ref={island}
-        data-arrived={arrived || undefined}
-        data-gleams={gleam}
-        data-island={stage === 'rest' ? (open ? 'open' : 'rest') : stage}
-        data-break={onBreak || undefined}
-        data-over={over || undefined}
-        onPointerEnter={enter}
-        onPointerMove={roam}
-        onPointerLeave={leave}
-        // A file carried over it opens it, ready to be dropped into the log.
-        onDragEnter={(event) => !timer && event.dataTransfer.types.includes('Files') && (event.preventDefault(), setCarried(true))}
-        onDragOver={(event) => !timer && event.dataTransfer.types.includes('Files') && event.preventDefault()}
-        onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setCarried(false)}
-        onDrop={(event) => {
-          setCarried(false)
-          const file = event.dataTransfer.files[0]
-          if (!file || timer) return
-          event.preventDefault()
-          void keepFile(file)
-        }}
-        // Right-click: what the card has no button for, in the app's own menu (main's focus:menu).
-        onContextMenu={(event) => {
-          event.preventDefault()
-          void menuShown(window.api.focusMenu(event.clientX, event.clientY, !timer && !bare && !onBreak && !practiceTarget, onBreak && !over && !!lastKept)).then((picked) =>
-            picked === 'finish' ? finishIt() : picked === 'end' ? void haligtree.cancelSession(focus.id).then(() => glowEnd('cancel'))
-              : picked && void haligtree.setSettings({ pillSits: picked }).then(() => chime('tap')))
-        }}
-        // Solid, whatever the theme: a glass theme's see-through colours let the
-        // window behind show through the pill, lines and text and all.
-        style={{ backgroundImage: SOLID, backgroundColor: 'Canvas' }}
-        className={`absolute inset-0 overflow-hidden ${tucked ? 'rounded-t-none rounded-b-[18px]' : 'rounded-[22px]'} font-sans text-[0.7647rem] text-foreground ${tucked ? '' : 'mf-pill-lit'}`}
-      >
-        {onBreak && <style>{BREAK_CSS}</style>}
-        {/* Under the notch the pill stays the notch's black; a break glows mint from its lower edge, breathing. */}
-        {tucked && onBreak && (
-          <span aria-hidden data-notch-break className="pointer-events-none absolute inset-x-[12%] bottom-0 h-[70%]"
-            style={{ background: 'radial-gradient(60% 100% at 50% 100%, color-mix(in oklab, var(--mf-mint-brand-dark) 42%, transparent), transparent 70%)', animation: alive && !paused ? 'mf-notch-breath 7s ease-in-out infinite' : undefined }} />
-        )}
-        {/* The glow wears the frame's film grain, held to the glow's own shape: a smooth gradient on black bands into
-            visible steps and reads as flat (the owner, 3 Dec: "missing texture?"). */}
-        {tucked && onBreak && (
-          // Laid on plainly, not in soft light: soft light does next to nothing over near-black, so the glow's dark tail,
-          // where the steps show most, kept its bands. Plain specks at this strength dither them away.
-          <span aria-hidden data-notch-grain className="pointer-events-none absolute inset-x-[12%] bottom-0 h-[70%] opacity-[0.45]"
-            style={{ backgroundImage: 'var(--frame-grain)', backgroundSize: '160px', maskImage: 'radial-gradient(60% 100% at 50% 100%, black, transparent 75%)' }} />
-        )}
-
-        {/* The capsule it drops in as: black, the island's own colour, fading to the theme's as it opens. */}
-        {!calm && !morph && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-black" initial={{ opacity: 1 }} animate={{ opacity: shown ? 1 : 0 }} transition={{ duration: 0.32, delay: shown ? 0 : 0.08, ease: [0.42, 0, 0.58, 1] as const }} />}
-        {/* A break: its own opaque material, faded over the work one (and back) so the pill morphs rather than swaps. */}
-        <AnimatePresence>
-          {onBreak && !tucked && (
-            <motion.span key="break" aria-hidden className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit' }}
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: calm ? 0.15 : 0.6, ease: [0.42, 0, 0.58, 1] as const }}>
-              <BreakSurface light={light} style={style} moving={alive && !paused} />
-            </motion.span>
-          )}
-        </AnimatePresence>
-        <motion.div
-          ref={setInner}
-          className="absolute top-0 left-1/2 -translate-x-1/2"
-          style={{ width: wideOf(notchWidth) - 2 }}
-          animate={{ opacity: shown ? 0 : 1 }}
-          transition={{ duration: calm ? 0 : 0.18, delay: shown || calm ? 0 : 0.1, ease: [0.42, 0, 0.58, 1] as const }}
-        >
-          {/* Under the notch: the ring and rounds in the left wing, the time in the right, the notch clear between. */}
-          {tucked && (
-            <div data-notch-band className="flex items-center justify-between px-[0.8235rem]" style={{ height: notch }}>
-              <span className="flex items-center gap-1.5">
-                {onBreak ? <BreakRing key={arrived} share={over ? 1 : share} paused={paused} moving={alive} pop={arrived > 0 && !calm} /> : practiceTarget ? <PracticeBar ms={done} target={practiceTarget} paused={paused} /> : <Ring share={over ? 1 : share} over={over} paused={paused} quiet={open && over} />}
-                {rounds && rounds.rounds > 1 && <RoundDots at={rounds} />}
-              </span>
-              {/* At rest the wing says it in the accent; open, the button below does, so the wing is plain. */}
-              <span className={`flex items-center text-[0.7059rem] font-semibold ${(over || last) && !open ? 'text-(--mf-accent-words)' : paused || (over && open) ? 'text-muted-foreground' : ''}`}>
-                {over ? 'Up' : <DotMatrix text={clock(leftShown ?? done)} className="h-[12px]" />}
-              </span>
-            </div>
-          )}
-          {/* Under the notch, the wings are the header: no second row repeating the ring. */}
-          {!tucked && <div className="flex h-[42px] items-center gap-2.5 pr-1.5 pl-2">
-            {onBreak ? <BreakRing key={arrived} share={over ? 1 : share} paused={paused} moving={alive} pop={arrived > 0 && !calm} /> : practiceTarget ? <PracticeBar ms={done} target={practiceTarget} paused={paused} /> : <Ring share={over ? 1 : share} over={over} paused={paused} />}
-            {/* The goal: a click opens its task (a bare session's: names it). */}
-            {onBreak
-              ? <span className="min-w-0 flex-1 truncate font-medium tracking-[-0.005em]"><BreakLine first={resting && rounds!.phase === 'long' ? 'Long break' : over ? 'Back to it?' : 'Off the clock for a bit'} still={calm || over || paused} /></span>
-              : goalLine(focus.goal || (timer ? 'Timer' : 'Focus'), 'font-medium tracking-[-0.005em]')}
-            {/* A dot a round: done ones filled, this one ringed, the rest to come. */}
-            {rounds && rounds.rounds > 1 && <RoundDots at={rounds} />}
-            {/* It runs all session, looked at or not, unlike the bars in the app,
-                which run only while their window is (main.css). Paused, or time up
-                in place, it stands; reaching the end of its line, it jumps for joy.
-                Paused, it steps out: "Paused" needs the room, and the goal keeps its words. */}
-            {/* A chip on the pill (+10 min, Go again) takes the track's room: the track gives way, never the goal,
-                which was cut to its first letter beside both (3 Dec, "r…"). The ring still shows how far along it is. */}
-            {!paused && !chipDue && (
-              <span className={`shrink-0 ${(over && !along) ? 'mf-bubble-still' : alive ? 'mf-bubble-run' : ''} ${over && along && alive ? 'mf-bubble-cheer' : ''}`}>
-                <ProgressBar as="dino" value={along ? (over ? 1 : share!) : 0} label="The session so far" duration={0} className={along ? 'w-[64px]' : 'w-[44px]'} />
+  const head = (className: string): React.JSX.Element => <span className="flex items-start gap-1">{named(className)}{place.where !== 'strip' && soundButton && <span className="-my-1 -mr-1.5">{soundButton}</span>}</span>
+  const counting_ = counting ? overWorked : undefined
+  const quiet = 'text-[13px] leading-[18px] text-muted-foreground tabular-nums'
+  const face = (
+    <div className="relative">
+      <button type="button" data-timer-press data-timer-fold aria-label="Fold the timer" onClick={() => fold()} className="absolute -inset-1 cursor-pointer rounded-[10px] outline-none focus-visible:bg-foreground/[0.07]" />
+      {kind === 'ring' ? (
+        <div className="pointer-events-none relative grid grid-cols-[112px_minmax(0,1fr)] items-center gap-[15px]">
+          <div data-timer-dial role="timer" aria-label={over ? upSaid : `${time}${left === null ? ' so far' : ' left'}`} className={paused ? 'opacity-60' : ''}>
+            <svg aria-hidden data-timer-mark="ring" viewBox="0 0 40 40" className="overflow-visible"><g data-ticks="dial"><Ticks n={ticksOf(whole, 60)} lit={over ? 60 : Math.floor(share * ticksOf(whole, 60))} outer={19.4} inner={15.2} /></g></svg>
+            {over ? <span data-timeup className="relative text-center text-[15px] leading-[17px] font-semibold">{onBreak ? <>Break’s<br />over</> : <>Time’s<br />up</>}</span> : (
+              <span className="relative grid justify-items-center gap-[5px]">
+                {onBreak && <Cup steaming={moving} className="-mt-[20px] size-[15px]" />}
+                <DotMatrix text={open ? time : '00:00'} className={time.length > 5 ? 'h-[13px]' : 'h-[17px]'} />
               </span>
             )}
-            {/* At rest: the time, in figures that do not jiggle as they count.
-                Open, it steps aside for the large one below, and gives its room
-                to the goal, so a goal cut short at rest reads whole once open. */}
-            {/* Nearly up, or up: the answer most wanted sits right on the pill, no need to open it. Both kept narrow: with
-                “Time's up” larger and the chip wider, a goal of three words was cut to “Hang the washi…”.
-                A break over offers to go again; a session or a timer, ten more minutes. */}
-            {chipShown && (over && held ? (
-              <Tip label="Start the next round"><button type="button" data-rounds-on-chip onClick={roundOn} className={CHIP_KEY}>Go again</button></Tip>
-            ) : over && focus.kind === 'break' && lastKept ? (
-              <Tip label={`Start ${quoted(lastKept.goal, 80)} again`}><button type="button" data-again-chip onClick={again} className={CHIP_KEY}>Go again</button></Tip>
-            ) : (last || over) && focus.plannedMs !== null ? (
-              <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more-chip onClick={extend} className={CHIP_KEY}>+10 min</button></Tip>
-            ) : null)}
-            <span
-              aria-live="off"
-              aria-hidden={open}
-              className={`flex shrink-0 items-center gap-1.5 overflow-hidden text-[0.7647rem] whitespace-nowrap font-semibold transition-[opacity,max-width,padding] duration-150 ease-[var(--mf-ease)] motion-reduce:transition-none ${open ? 'max-w-0 pr-0 opacity-0' : 'max-w-40 pr-1 opacity-100'} ${over || last ? 'text-(--mf-accent-words)' : paused ? 'text-muted-foreground' : ''}`}
-            >
-              {/* The time on a clock's dot grid, the one figure in the app that ticks. */}
-              {count !== null ? <span data-count-in className="flex items-center gap-1.5"><span className="font-medium text-muted-foreground">Starting in</span><DotMatrix text={String(Math.max(1, count))} className="h-[13px]" /></span> : over ? !onBreak && <span data-text={upSaid} className={`${DUE} text-[0.8235rem]`}>{upSaid}</span> : <>{paused && 'Paused ·'}<DotMatrix text={clock(leftShown ?? done)} className="h-[13px]" /></>}
+          </div>
+          <div className="min-w-0">
+            {head('line-clamp-2')}
+            <p data-over-counting={counting_} className={`mt-[5px] ${quiet}`}>{so}</p>
+            {until && <p className={quiet}>{until}</p>}
+            {rounds && rounds.rounds > 1 && <span className="mt-1.5 flex"><RoundDots at={rounds} /></span>}
+          </div>
+        </div>
+      ) : (
+        <div className="pointer-events-none relative">
+          {head('truncate')}
+          <div role="timer" aria-label={over ? upSaid : `${time}${left === null ? ' so far' : ' left'}`} className={`mt-[10px] mb-[9px] flex h-[36px] items-center gap-3 ${paused ? 'opacity-60' : ''}`}>
+            {over ? <span data-timeup className="text-[30px] leading-[36px] font-semibold tracking-[-0.02em]">{upSaid}</span> : <DotMatrix text={open ? time : '00:00'} className="h-[36px]" />}
+            {onBreak && !over && <Cup steaming={moving} className="size-[20px]" />}
+            {rounds && rounds.rounds > 1 && <span className="ml-auto"><RoundDots at={rounds} /></span>}
+          </div>
+          {/* Under it, your own bar at its full length: the same thing its small mark is bent from. With no length there is nothing to fill. */}
+          {whole !== null && (
+            <span data-timer-bar className={`flex h-[22px] items-center ${moving ? 'mf-bubble-run' : 'mf-bubble-still'}`}>
+              <ProgressBar as={kind} value={share} label="The session so far" silent duration={1000} thick={4} blade="var(--timer-blade)" fill="var(--timer-lit)" ink="var(--timer-lit)" className="w-full" />
             </span>
-          </div>}
-
-          {panel}
-        </motion.div>
-      </div>
-      </motion.div>
-      </motion.div>
+          )}
+          <p className={`mt-[3px] flex justify-between gap-3 ${quiet}`}><span data-over-counting={counting_} className="min-w-0 truncate">{so}</span><span className="shrink-0">{until}</span></p>
+        </div>
+      )}
     </div>
-    </TipPlace.Provider>
+  )
+  const take = (): void => void haligtree.startBreak(focus.id, 5 * 60_000).then(() => (chime('breakIn'), glowScreen('done')))
+  const cancel = (tone: 'cancel' | 'done'): void => void haligtree.cancelSession(focus.id).then(() => (tone === 'done' ? chime('done') : glowEnd('cancel')))
+  const more10 = focus.plannedMs !== null && <Tip key="more" label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more onClick={() => extend()} className={KEY}>+10 min</button></Tip>
+  /** Back to the session a break came from, or on to the next round. */
+  const backTo = onBreak && (rounds ? (nth ? { on: roundOn, tip: `Start round ${nth.round} of ${rounds.rounds}` } : null) : lastKept ? { on: again, tip: `${quoted(lastKept.goal, 80)}${lastKept.plannedMs ? `, ${lengthSaid(lastKept.plannedMs)}` : ''}` } : null)
+  const keys = onBreak ? (
+    <>
+      {backTo && <Tip label={backTo.tip}><button type="button" data-back-to-work data-again={over || undefined} data-rounds-on={rounds ? '' : undefined} onClick={backTo.on} className={MAIN}>Back to work</button></Tip>}
+      <Tip label="Five more minutes"><button type="button" data-more onClick={() => extend(5 * 60_000)} className={KEY}>+5 min</button></Tip>
+      {(over || !backTo || rounds) && <Tip label={rounds ? 'Stop here: no more rounds for now' : undefined}><button type="button" data-timer-stop onClick={() => cancel(over ? 'done' : 'cancel')} className={backTo ? KEY : MAIN}>{over ? 'Done for now' : rounds ? 'Stop' : 'End break'}</button></Tip>}
+    </>
+  ) : over ? (
+    <>
+      <Tip label={timer ? undefined : 'Finish the session'}><button type="button" data-timer-done onClick={(event) => (timer ? cancel('done') : event.altKey ? abandon() : end())} className={MAIN}>Done</button></Tip>
+      {timer
+        ? <Tip label={rounds ? 'The same rounds again' : `The same timer again, ${lengthSaid(planned - (focus.extendedMs ?? 0))}`}><button type="button" data-timer-again onClick={timerAgain} className={KEY}>Again</button></Tip>
+        : <Tip label="Break for 5 minutes"><button type="button" data-take-break onClick={take} className={KEY}>Take a break</button></Tip>}
+      {more10}
+    </>
+  ) : (
+    <>
+      {/* Counting in: not paused, only waiting; Start now skips the count (its end plays the one sound). */}
+      {count !== null
+        ? <button type="button" data-start-now onClick={() => setCount(0)} className={MAIN}>Start now</button>
+        : <button type="button" data-timer-pause onClick={() => void (paused ? haligtree.resumeSession(focus.id) : haligtree.pauseSession(focus.id)).then(() => chime(paused ? 'on' : 'off'))} className={MAIN}>{paused ? 'Resume' : 'Pause'}</button>}
+      {more10}
+      {!timer && !practiceTarget && <Tip label="Break for 5 minutes"><button type="button" data-take-break onClick={take} className={KEY}>Break</button></Tip>}
+      {/* One way to stop. A timer just goes; ⌥ on a session abandons it: kept, marked, counted nowhere. */}
+      <Tip label={timer ? 'Stop the timer' : practiceTarget ? 'Stop: every minute counts' : 'Stop: asks whether to count it'}><button type="button" data-timer-stop
+        onClick={(event) => (timer ? cancel('cancel') : event.altKey ? abandon() : practiceTarget ? end() : (chime('tap'), setPressed(true), setStopping(true)))} className={KEY}>Stop</button></Tip>
+    </>
+  )
+  /** Something it asks, in the place of its keys: the question, what each answer means, the answers. */
+  const ask = (question: React.ReactNode, means: React.ReactNode, answers: React.ReactNode, marks: Record<string, unknown>, back?: React.ReactNode): React.JSX.Element => (
+    <div {...marks} data-timer-rule className="mt-3 pt-2.5">
+      <div className="flex items-start gap-2">
+        <p className="min-w-0 flex-1 text-[14px] leading-[18px] font-semibold">{question}{means && <span className={`mt-0.5 block font-normal ${quiet}`}>{means}</span>}</p>
+        {back}
+      </div>
+      <div className="mt-2.5 flex items-center gap-1.5">{answers}</div>
+    </div>
+  )
+  // Nearly up, or up: the answer most wanted sits right on the pill, no need to open it.
+  const chip = `${KEY} timer-small pointer-events-auto`
+  const onPill = count !== null ? null : over && backTo ? (
+    <Tip label={backTo.tip}><button type="button" data-again-chip={rounds ? undefined : ''} data-rounds-on-chip={rounds ? '' : undefined} onClick={backTo.on} className={chip}>Back to work</button></Tip>
+  ) : (last || over) && focus.plannedMs !== null && !onBreak ? (
+    <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more-chip onClick={() => extend()} className={chip}>+10 min</button></Tip>
+  ) : null
+  const stands = over ? upSaid : count !== null ? `Starting in ${Math.max(1, count)}` : `${paused ? 'Paused, ' : ''}${time.replace(/^0/, '')} ${left === null ? 'so far' : 'left'}`
+
+  return (
+    <TimerShell place={place} tone={over ? 'up' : onBreak ? 'break' : 'work'} open={open} name={title} said={stands} tells={over || asks}
+      label={`${title}, ${stands}. Click to open`} onPress={press} onOver={setOver}
+      onFile={timer ? undefined : { over: setCarried, drop: (file) => (setPressed(true), void keepFile(file)) }}
+      // Right-click: what the card has no button for, in the app's own menu (main's focus:menu).
+      onMenu={(event) => void menuShown(window.api.focusMenu(event.clientX, event.clientY, !timer && !bare && !onBreak && !practiceTarget, onBreak && !over && !!lastKept)).then((picked) =>
+        picked === 'finish' ? finishIt() : picked === 'end' ? cancel('cancel') : picked && void haligtree.setSettings({ pillSits: picked }).then(() => chime('tap')))}
+      marks={{ 'data-island': open ? 'open' : 'rest', 'data-break': onBreak || undefined, 'data-over': over || undefined, 'data-paused': paused || undefined, 'data-practice-bar': practiceTarget ? fillOf(done, practiceTarget).stage : undefined }}
+      row={<>
+        {small}
+        <span data-timer-name className="private-text min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.01em]">{onBreak && !over ? restWords : title}</span>
+        {rounds && rounds.rounds > 1 && !onPill && <RoundDots at={rounds} />}
+        {onPill}
+        <span aria-live="off" className={`flex shrink-0 items-center gap-1.5 text-[14px] font-semibold whitespace-nowrap ${paused ? 'text-muted-foreground' : ''}`}>
+          {/* The time on a clock's dot grid, the one figure in the app that ticks. */}
+          {count !== null ? <span data-count-in className="flex items-center gap-1.5"><span className="font-normal text-muted-foreground">Starting in</span><DotMatrix text={String(Math.max(1, count))} className="h-[12px]" /></span>
+            : over ? <span data-timeup>{upSaid}</span> : <>{paused && <span className="font-normal">Paused</span>}<DotMatrix text={time} className="h-[12px]" /></>}
+        </span>
+      </>}
+      mark={small}
+      time={count !== null ? String(Math.max(1, count)) : over ? 'Up' : <span className={paused ? 'text-muted-foreground' : ''}>{time.replace(/^0/, '')}</span>}
+      ring={<span className={`relative grid size-full place-items-center transition-opacity duration-300 ${paused ? 'opacity-60' : ''}`}>
+        <BentMark kind={kind} share={share} ms={whole} moving={moving} className="absolute inset-0 size-full" />
+        <span data-ring-number className="relative text-[14px] leading-none font-semibold tabular-nums">{count !== null ? Math.max(1, count) : over ? 0 : left === null ? gone : Math.ceil(left / 60_000)}</span>
+      </span>}
+      aside={soundButton}
+      card={(
+        <div data-island-panel>
+          {face}
+          {sounds && soundButton && settings && <SoundsIn settings={settings} playing={!paused && count === null} />}
+          {/* The 5 minutes up: keep going toward the target, or stop there. Left alone it keeps running. */}
+          {practiceTarget !== null && guard.five && !guard.asking ? ask(`${START_MIN} minutes done. Keep going${practiceTarget > START_MIN ? ` to ${practiceTarget}` : ''}?`, <span data-practice-five-said>Leave it and the timer keeps running.</span>, <>
+            <button type="button" data-practice-five-yes onClick={guard.carryOn} className={MAIN}>Keep going<Kbd className="border-current/30 bg-transparent text-current">↵</Kbd></button>
+            <button type="button" data-practice-five-stop onClick={() => end()} className={KEY}>Stop here<Kbd className="border-current/30 bg-transparent text-current">S</Kbd></button>
+          </>, { 'data-practice-five': '', role: 'group', 'aria-label': 'Keep going?' })
+            // Twice the target: one gentle ask, once, in case it was left running. Never at the target.
+            : practiceTarget !== null && guard.asking ? ask('Still going?', `${lengthSaid(done)} so far.`, <>
+              <button type="button" data-practice-still-yes onClick={guard.keepGoing} className={MAIN}>Still going</button>
+              <button type="button" data-practice-still-stop onClick={() => end()} className={KEY}>Stop here</button>
+            </>, { 'data-practice-still': '' })
+              // Stopped before its time: count it, or not. Esc or the cross keeps it running.
+              : stopping && !over ? ask(<span data-stop-question>End early?</span>, `${done < 60_000 ? 'Under a minute' : lengthSaid(done)} so far.`, <>
+                <button type="button" data-end-early autoFocus onClick={() => (setStopping(false), end())} className={MAIN}>Count it</button>
+                <Tip label="Stop, uncounted"><button type="button" data-abandon onClick={() => (setStopping(false), abandon())} className={KEY}>Don’t count it</button></Tip>
+              </>, { 'data-stop-ask': '', role: 'alertdialog', 'aria-label': 'End early?' },
+              <Tip label="Keep going  Esc"><button type="button" data-stop-back aria-label="Back: keep it running" onClick={() => (chime('fold'), setStopping(false))} className={`${ICON} -mt-1 -mr-1.5`}><X /></button></Tip>)
+                : <div data-timer-keys className="mt-3 flex items-center gap-1.5">{keys}</div>}
+
+          {/* A break's one card: what is planned for later today with one button to start it, or something come back; the × lets it go. */}
+          {moment && onBreak && !over && (
+            <div data-break-moment data-timer-rule className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-px pt-[11px]">
+              <span data-break-moment-label className={`truncate ${quiet}`}>{moment.label}</span>
+              <Tip label="Not now"><button type="button" data-break-moment-skip aria-label="Not now" onClick={() => (chime('fold'), letMomentGo())} className={`${ICON} -my-1 -mr-1.5 justify-self-end [&_svg]:size-[13px]!`}><X /></button></Tip>
+              <button type="button" data-break-moment-open disabled={!moment.open} onClick={() => moment.open && (chime('open'), window.api.openInHome(moment.open.type, moment.open.id), letMomentGo())}
+                className={`private-text line-clamp-3 min-w-0 text-left text-[14.5px] leading-[19px] outline-none enabled:cursor-pointer enabled:decoration-foreground/30 enabled:underline-offset-2 enabled:hover:underline enabled:focus-visible:underline ${moment.start ? 'font-semibold' : 'col-span-2'}`}>
+                {moment.text}
+              </button>
+              {moment.start && <button type="button" data-break-moment-start onClick={() => (letMomentGo(), void startPractice(moment.start!.id))} className={KEY}>{moment.start.words}</button>}
+            </div>
+          )}
+
+          {/* The session's log so far, newest first: the last three, then how many more. */}
+          {newest.length > 0 && (
+            <ol data-island-log data-timer-rule className="mt-3 pt-2">
+              {newest.map((entry) => (
+                <li key={entry.id} className="group/entry flex h-[24px] items-center gap-2.5 text-[13px]">
+                  <time dateTime={entry.at} className="min-w-9 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{clockTime(entry.at)}</time>
+                  <span className="private-text min-w-0 flex-1 truncate">{entry.text || entry.assetName || 'Picture'}</span>
+                  {entry.asset && PICTURE_END.test(entry.asset)
+                    ? <img src={entry.asset} alt="" draggable={false} className="size-4 shrink-0 rounded-[4px] border object-cover" />
+                    : entry.asset ? <Paperclip className="size-3 shrink-0 text-muted-foreground" /> : null}
+                  <button type="button" aria-label="Take this out of the log" onClick={() => void haligtree.unlogFromSession(entry.id).then(() => chime('away'))}
+                    className="relative flex size-4 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity after:absolute after:-inset-1 after:rounded-full group-hover/entry:opacity-100 hover:text-foreground focus-visible:opacity-100">
+                    <XSmall className="size-3" />
+                  </button>
+                </li>
+              ))}
+              {more > 0 && <li><button type="button" onClick={openSession} className="h-[20px] cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">{more} more</button></li>}
+            </ol>
+          )}
+
+          {/* Add a thought: Enter keeps it in this session's log, with the picture or file pasted, dropped or shot for it. */}
+          {!timer && (
+            <div data-timer-rule className={`${newest.length ? 'mt-1.5' : 'mt-3'} pt-[7px] transition-colors ${carried ? 'border-(--timer-lit)!' : ''}`}>
+              <label className="flex h-[26px] cursor-text items-center gap-0.5">
+                <span className="relative min-w-0 flex-1">
+                  {!words && <span aria-hidden className="pointer-events-none absolute inset-0 truncate text-[14px] leading-5 text-muted-foreground">{carried ? 'Drop it into the log' : attached ? 'Say what it is, or press Enter' : 'Add a thought'}</span>}
+                  <input ref={field} value={words} aria-label="Add a thought to this session's log" onChange={(event) => setWords(event.target.value)} onFocus={() => setPressed(true)}
+                    onPaste={(event) => {
+                      const file = [...event.clipboardData.files].find((one) => PICTURE_TYPES.has(one.type)) ?? event.clipboardData.files[0]
+                      if (!file) return
+                      event.preventDefault()
+                      void keepFile(file, event.clipboardData.getData('text/plain'))
+                    }}
+                    onKeyDown={(event) => event.key === 'Enter' && !event.nativeEvent.isComposing && (event.preventDefault(), void add())}
+                    className="block h-5 w-full bg-transparent text-[14px] outline-none" />
+                </span>
+                <Tip label="Snap what you are holding"><button type="button" data-take-selfie aria-label="Snap what you are holding" aria-pressed={selfie} onClick={() => (chime(selfie ? 'fold' : 'tap'), setPressed(true), setDenied(false), setSelfie(!selfie))} className={ICON}><Camera /></button></Tip>
+                <Tip label="Screenshot"><button type="button" aria-label="Add a screenshot" onClick={() => (setPressed(true), void shoot())} className={ICON}><Screenshot /></button></Tip>
+                {/* The send button too: a click does what Enter does. Something to keep: plainly a button. */}
+                <Tip label="Add to the log"><button type="button" data-island-send data-ready={words.trim() || attached ? '' : undefined} aria-label="Keep it in the log" onClick={(event) => (event.preventDefault(), void add(), field.current?.focus())}
+                  className={words.trim() || attached ? `${MAIN} timer-small ml-1` : ICON}><Return /></button></Tip>
+              </label>
+              {attached && (
+                <span data-island-attached className="mt-1.5 flex h-7 items-center gap-2 text-[13px] text-muted-foreground">
+                  {attached.picture
+                    ? <Tip label="Look at it"><button type="button" aria-label="Look at the picture" onClick={(event) => lookAtPicture(event.currentTarget.querySelector('img'))} className={`shrink-0 ${LOOKABLE}`}>
+                        <img src={attached.url} alt="" className="h-7 w-10 rounded-[4px] border object-cover" />
+                      </button></Tip>
+                    : <Paperclip className="size-3.5 shrink-0" />}
+                  <span className="min-w-0 flex-1 truncate">{attached.name}</span>
+                  <button type="button" aria-label="Leave it out" onClick={() => (setAttached(null), chime('away'), field.current?.focus())} className={`${ICON} -mr-1.5 [&_svg]:size-3!`}><XSmall /></button>
+                </span>
+              )}
+              {selfie && <Selfie onKeep={selfieKept} onClose={() => (setSelfie(false), field.current?.focus())} primary={MAIN} plain={KEY} />}
+              {denied && (
+                <span role="status" data-screen-denied className="mt-2 block text-[13px] leading-[18px] text-muted-foreground">
+                  <b className="font-semibold text-foreground">{denied === 'restart' ? `Allowed. Restart ${APP_NAME} to use it` : denied === 'asked' ? `Allow ${APP_NAME} in the window macOS opened` : denied === 'blank' ? 'The screenshot came out black, so it was not kept' : `${APP_NAME} can’t see the screen yet`}</b>
+                  {denied === 'restart' ? ', as macOS asks.' : denied === 'asked' ? ', then try again.' : denied === 'blank' ? `. In “Privacy settings”, turn ${APP_NAME} off and on under Screen Recording, then restart it. Or paste or drop a picture.` : '. Paste or drop a picture instead. Already on? Turn it off and on, then restart.'}
+                  {denied === 'restart'
+                    ? <button type="button" data-screen-restart onClick={() => (chime('tap'), window.api.restart())} className={`${KEY} mt-2`}>Restart {APP_NAME}</button>
+                    : <button type="button" onClick={() => window.api.privacySettings('screen')} className={`${KEY} mt-2`}>Open Privacy settings</button>}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )} />
   )
 }
 
@@ -1518,25 +1064,24 @@ function SoundsIn({ settings, playing }: { settings: Settings; playing: boolean 
     else if (!playing) tickSample(id, settings.sessionTickVolume ?? 0.5, settings.sessionTickUnder === true)
     void haligtree.setSettings(id ? { sessionTick: true, sessionTickSound: id } : { sessionTick: false })
   }
-  const chip = (id: (typeof TICKS)[number]['id'] | null, label: string): React.JSX.Element => (
+  const one = (id: (typeof TICKS)[number]['id'] | null, label: string): React.JSX.Element => (
     <button key={label} type="button" data-session-sound={id ?? 'off'} aria-pressed={chosen === id} onClick={() => pick(id)}
-      className={`h-6 cursor-pointer rounded-full px-2 text-[0.7059rem] font-medium whitespace-nowrap transition-colors ${chosen === id ? 'bg-foreground/[0.14] text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}>
+      className={`h-6 cursor-pointer rounded-md px-2 text-[13px] whitespace-nowrap transition-colors ${chosen === id ? 'bg-foreground/[0.14] font-medium' : 'text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground'}`}>
       {label}
     </button>
   )
-  const box = 'mb-2 rounded-[12px] bg-[color-mix(in_oklab,var(--foreground)_7%,transparent)]'
   if (!settings.sounds) return (
-    <div data-session-sounds-in className={`${box} flex items-center gap-2 py-1.5 pr-1.5 pl-3`}>
-      <span className="min-w-0 flex-1 text-[0.7647rem] leading-[1.0588rem] font-semibold">{APP_NAME}'s sounds are off</span>
-      <button type="button" onClick={() => void haligtree.setSettings({ sounds: true }).then(() => chime('on'))} className={WORD_BUTTON}>Turn them on</button>
+    <div data-session-sounds-in data-timer-rule className="mt-3 flex items-center gap-2 pt-2.5">
+      <span className="min-w-0 flex-1 text-[14px] font-semibold">{APP_NAME}’s sounds are off</span>
+      <button type="button" onClick={() => void haligtree.setSettings({ sounds: true }).then(() => chime('on'))} className={KEY}>Turn them on</button>
     </div>
   )
   return (
-    <div data-session-sounds-in role="group" aria-label="The session's sound" className={`${box} flex flex-col gap-1 p-1.5`}>
+    <div data-session-sounds-in data-timer-rule role="group" aria-label="The session's sound" className="-mx-1 mt-3 flex flex-col gap-1 pt-2">
       {(['clock', 'cinematic'] as const).map((kind) => (
-        <span key={kind} className="flex flex-wrap items-center gap-y-0.5">
-          {kind === 'clock' && chip(null, 'Off')}
-          {TICKS.filter((one) => one.kind === kind).map((one) => chip(one.id, one.label))}
+        <span key={kind} className="flex flex-wrap items-center gap-0.5">
+          {kind === 'clock' && one(null, 'Off')}
+          {TICKS.filter((tick) => tick.kind === kind).map((tick) => one(tick.id, tick.label))}
         </span>
       ))}
     </div>
@@ -1544,106 +1089,37 @@ function SoundsIn({ settings, playing }: { settings: Settings; playing: boolean 
 }
 
 /**
- * After a session, the island stays one surface: from whatever shape it was
- * (open, or the pill) its height springs down to a band on the island's own
- * spring, while what it says crossfades: How did it go, then Where do you
- * pick up, or Session abandoned. At the end it folds back up into the capsule
- * it dropped in as (into the notch, under one), and only then does its window
- * go. With Motion off or Reduce motion, each change is a short fade.
+ * After a session, the same shell from whatever height it had: How did it go, or Session abandoned, or what became of it
+ * while you were away. At the end it folds and goes, and only then does its window.
  */
-function After({ stage, id, notch, notchWidth, onDone, away = null, early = false, bare = false, practice, onBack, onFold, overMs = 0 }: { stage: 'ask' | 'abandoned' | 'away' | 'bye'; id: string; notch: number; notchWidth: number; onDone: () => void; away?: Away | null; /** Worked past its time: the active minutes, asked about first. */ overMs?: number; /** A practice ended (not undefined): What stuck? asks instead. */ practice?: Ended | null; /** Ended before its time: Keep going is offered. */ early?: boolean; /** The session had no task: its log is the day's. */ bare?: boolean; /** The session is running again: the band gives way to the pill. */ onBack?: () => void; /** Left alone, the whole band folds away. */ onFold?: () => void }): React.JSX.Element {
-  const calm = useRef(still()).current
-  const tucked = notch > 0
-  const top = tucked ? 0 : TOP
-  // Under the notch the band hangs from it, as the pill does: the notch's own black above the line.
-  // Said after the Mac slept, it takes two lines: when it slept, then what became of the session.
-  const line = stage === 'ask' && practice === undefined ? endBand(overMs > 0) : stage === 'away' && away?.sleptAt ? SLEPT_BAND : REST
-  const band = tucked ? notch + line : line
-  // The island it was, read once: the shape it starts from.
-  const from = useRef({ ...lastShape }).current
-  // And what the next pill grows from, if Go again starts one from this band.
-  lastShape.height = band
+function After({ stage, id, place, onDone, away = null, early = false, bare = false, practice, onBack, onFold, overMs = 0 }: { stage: 'ask' | 'abandoned' | 'away' | 'bye'; id: string; place: TimerPlace; onDone: () => void; away?: Away | null; /** Worked past its time: the active minutes, asked about first. */ overMs?: number; /** A practice ended (not undefined): What stuck? asks instead. */ practice?: Ended | null; /** Ended before its time: Keep going is offered. */ early?: boolean; /** The session had no task: its log is the day's. */ bare?: boolean; /** The session is running again: this gives way to it. */ onBack?: () => void; /** Left alone, it folds away whole. */ onFold?: () => void }): React.JSX.Element {
   const [leaving, setLeaving] = useState(stage === 'bye')
   useEffect(() => void setLeaving(stage === 'bye'), [stage])
   // Leaving: the fold plays, then the window goes.
   useEffect(() => {
     if (!leaving) return
-    const gone = setTimeout(onDone, calm ? 200 : 420)
+    const gone = setTimeout(onDone, still() ? 0 : 420)
     return () => clearTimeout(gone)
   }, [leaving]) // eslint-disable-line react-hooks/exhaustive-deps
-  // A stage that is over: How did it go hands on to Pick up; the others fold away.
   const next = (): void => (stage === 'ask' ? onDone() : setLeaving(true))
-  // The window: grown at once if the band needs more, shrunk only once the spring has settled. Room for a tip the whole
-  // time, so it keeps one size as tips come and go under the pointer.
-  const room = TIP_ROOM
+  // Its fields and its Esc need the keys on the strip too.
   useEffect(() => {
-    const later = setTimeout(() => void window.api.focusSize(top + band + BELOW + room), calm || band + room >= from.height ? 0 : 650)
-    return () => clearTimeout(later)
-  }, [top, band, room]) // eslint-disable-line react-hooks/exhaustive-deps
-  const fold = tucked ? { w: notchWidth, h: notch } : { w: CAPSULE.width, h: CAPSULE.height }
-  const [startShape] = useState<Shape>(() => ({ w: wideOf(notchWidth), h: calm ? band : Math.max(from.height, tucked ? notch : 0) }))
-  const shape = useShape(startShape, leaving && !calm ? fold : { w: wideOf(notchWidth), h: band }, { w: calm ? { duration: 0 } : SPRING, h: calm ? { duration: 0 } : SPRING }, tucked)
+    if (place.where !== 'strip' || leaving) return
+    window.api.timerKeys(true, stage === 'ask')
+    return () => window.api.timerKeys(false, false)
+  }, [place.where, leaving, stage])
   return (
-    <TipPlace.Provider value={tucked ? { side: 'bottom', clearTop: notch + 2, inset: 14 } : { side: 'bottom', inset: 14 }}>
-    <div className="mf-floating flex h-screen items-start justify-center overflow-hidden" style={{ paddingTop: top, ...(tucked ? NOTCH_INKS : {}) }}>
-      <motion.div
-        className="relative"
-        style={{ width: shape.box.w, height: shape.box.h, filter: lift() }}
-        initial={calm ? { opacity: 0 } : { opacity: 1 }}
-        animate={leaving ? (calm ? { opacity: 0 } : { y: tucked ? 0 : -(CAPSULE.height + TOP + 4), opacity: tucked ? 0 : 1 }) : { opacity: 1, y: 0 }}
-        transition={calm ? { duration: 0.18, ease: [0.42, 0, 0.58, 1] as const } : leaving ? { y: DROP, opacity: { duration: 0.3, delay: 0.1, ease: [0.42, 0, 0.58, 1] as const } } : { y: SPRING, opacity: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
-      >
-      <motion.span aria-hidden className="pointer-events-none absolute -inset-px" style={{ clipPath: shape.edge, backgroundImage: `linear-gradient(var(--border), var(--border)), ${SOLID}`, backgroundColor: 'Canvas' }} />
-      <motion.div
-        data-island-frame
-        data-after={leaving ? 'leaving' : stage}
-        style={{ clipPath: shape.clip, backgroundImage: SOLID, backgroundColor: 'Canvas' }}
-        className={`absolute inset-0 overflow-hidden ${tucked ? 'rounded-t-none rounded-b-[18px]' : 'mf-pill-lit rounded-[22px]'} font-sans text-[0.7647rem] text-foreground`}
-      >
-        {/* Folding up, it goes back to the capsule's black, as it dropped in. */}
-        {!calm && !tucked && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-black" initial={{ opacity: 0 }} animate={{ opacity: leaving ? 1 : 0 }} transition={{ duration: 0.26, ease: [0.42, 0, 0.58, 1] as const }} />}
-        <AnimatePresence initial={!calm}>
-          {!leaving && (
-            <motion.div
-              key={stage}
-              className="absolute inset-x-0 flex items-center gap-2.5 pr-1.5 pl-2"
-              style={{ top: tucked ? notch : 0, height: line }}
-              initial={{ opacity: 0, y: calm ? 0 : 4 }}
-              animate={{ opacity: 1, y: 0, transition: { duration: calm ? 0.15 : 0.22, delay: calm ? 0 : 0.09, ease: [0.42, 0, 0.58, 1] as const } }}
-              exit={{ opacity: 0, y: calm ? 0 : -4, transition: { duration: calm ? 0.1 : 0.14, ease: [0.42, 0, 0.58, 1] as const } }}
-            >
-              {stage === 'ask' && practice !== undefined ? <WhatStuck id={id} ended={practice} onDone={next} /> : stage === 'ask' ? <EndScreen id={id} ms={overMs} onDone={next} early={early} bare={bare} onBack={onBack} onFold={onFold ? () => (chime('fold'), onFold()) : undefined} /> : stage === 'abandoned' ? <Abandoned id={id} onDone={next} /> : stage === 'away' && away ? <AwayBand away={away} onDone={next} /> : null}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
-      </motion.div>
-    </div>
-    </TipPlace.Provider>
+    <TimerShell place={place} tone="work" open={!leaving} leaving={leaving} name="" said="" label="The session is over" onPress={() => undefined} fixed marks={{ 'data-after': leaving ? 'leaving' : stage }}
+      card={(
+        <div key={stage} className="animate-in duration-200 fade-in">
+          {stage === 'ask' && practice !== undefined ? <WhatStuck id={id} ended={practice} onDone={next} /> : stage === 'ask' ? <EndScreen id={id} ms={overMs} onDone={next} early={early} bare={bare} onBack={onBack} onFold={onFold ? () => (chime('fold'), onFold()) : undefined} /> : stage === 'abandoned' ? <Abandoned id={id} onDone={next} /> : stage === 'away' && away ? <AwayBand away={away} onDone={next} /> : null}
+        </div>
+      )} />
   )
 }
 
 /** Ended early and left alone: how long the band waits before it folds away. */
 const EARLY_SHOWN = 8000
-/** The band's height when it says what the Mac's sleep did: two lines. */
-const SLEPT_BAND = 92
-
-/** The answer a band or Time's up hopes for: a key of the pill's own material, raised a hair by the light on its top edge.
- *  Never filled with the accent: that is kept for what the pill says (the owner, 20 Dec: "your usual a.i generated taste ui"). */
-const KEY = 'flex shrink-0 cursor-pointer items-center text-[0.7059rem] font-semibold whitespace-nowrap text-foreground tabular-nums outline-none transition-[background-color] duration-150 mf-pill-key'
-const PRIMARY = `${KEY} h-7 rounded-md px-3`
-/** The same on the pill at rest: “+10 min”, “Go again”. */
-const CHIP_KEY = `${KEY} h-6 rounded-float px-2`
-const ICON_BUTTON = 'flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground'
-const WORD_BUTTON = 'flex h-7 shrink-0 items-center rounded-md px-3 text-[0.7059rem] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground'
-/** A second answer that must read as a button, never as words: outlined (Keep going). */
-const OUTLINED = `${WORD_BUTTON} border border-[color-mix(in_oklab,var(--foreground)_32%,transparent)] text-foreground hover:border-[color-mix(in_oklab,var(--foreground)_50%,transparent)]`
-
-/** The over-time question's height on the end screen: its words, then its two answers. */
-const OVER_ROW = 62
-/** The end screen's height: a row for the recap, a row for the next step with Done, the over-time question above when there is one. */
-const endBand = (over: boolean): number => REST * 2 + (over ? OVER_ROW : 0)
-
 /**
  * The end of a session, one screen (the owner, 7 Dec: "there is another question after that"). Everything still asked
  * is here at once, each part optional: how it went, where to pick up next time, and, after working past the time,
@@ -1706,99 +1182,79 @@ function EndScreen({ id, ms, onDone, early = false, bare = false, onBack, onFold
   const before = (): Promise<void> => (typed ? save().then(() => undefined) : Promise.resolve())
   const nextField = useRef<HTMLInputElement>(null)
   const field = (value: string, set: (words: string) => void, question: string, onEnter: () => void, ref?: React.Ref<HTMLInputElement>, first = false): React.JSX.Element => (
-    <label className="relative min-w-0 flex-1">
+    <label className="relative block min-w-0 flex-1 cursor-text">
       {/* The question types itself in, standing in for the placeholder. */}
       {!value && <span aria-hidden className="pointer-events-none absolute inset-0 truncate text-muted-foreground"><Typed text={question} step={40} delay={first ? 250 : 700} /></span>}
       <input ref={ref} autoFocus={first} value={value} aria-label={question} onChange={(event) => set(event.target.value)}
         onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), onEnter())}
-        className="w-full bg-transparent font-medium outline-none" />
+        className="block w-full bg-transparent outline-none" />
     </label>
   )
+  const quiet = ms > 0 && !chose
   return (
-    <span data-end-screen {...wait} className="flex min-w-0 flex-1 flex-col self-start">
+    <div data-end-screen {...wait} className="text-[15px] leading-[22px]">
       {ms > 0 && (
-        <span data-over-ask={chose ?? ''} role={chose ? 'status' : 'group'} aria-label={chose ? undefined : 'Count the time past the end?'} className="flex flex-col justify-center gap-1.5" style={{ height: OVER_ROW }}>
-          <span className="block truncate leading-[1.0588rem] font-semibold" data-over-question>
+        <div data-over-ask={chose ?? ''} role={chose ? 'status' : 'group'} aria-label={chose ? undefined : 'Count the time past the end?'} className="pb-3">
+          <p data-over-question className="text-[14px] leading-[19px] font-semibold">
             {chose === 'counted' ? `${minutes} past time counted` : chose === 'left' ? `The ${minutes} past time are left out` : `You kept going ${minutes} past time. Count it?`}
-          </span>
-          <span className="flex items-center justify-end gap-1">
-            {chose ? (
-              <>
-                <span className="min-w-0 flex-1 truncate text-[0.7059rem] text-muted-foreground">{chose === 'counted' ? 'In your focus time now' : 'The rest of your focus time is as it was'}</span>
-                <button type="button" data-over-undo onClick={() => (chime('undo'), void takeBack())} className={`${WORD_BUTTON} text-foreground`}>Undo</button>
-              </>
-            ) : (
-              <>
-                <button type="button" data-over-leave onClick={() => choose('left')} className={WORD_BUTTON}>Leave it out</button>
-                <button type="button" data-over-count onClick={() => choose('counted')} className={PRIMARY}>Count {minutes}</button>
-              </>
-            )}
-          </span>
-        </span>
+          </p>
+          {chose
+            ? <p className="mt-1 flex items-center justify-between gap-2 text-[13px] text-muted-foreground"><span className="min-w-0 truncate">{chose === 'counted' ? 'In your focus time now' : 'Your focus time is as it was'}</span><button type="button" data-over-undo onClick={() => (chime('undo'), void takeBack())} className={`${KEY} timer-small`}>Undo</button></p>
+            : <p className="mt-2.5 flex items-center gap-1.5"><button type="button" data-over-count onClick={() => choose('counted')} className={MAIN}>Count {minutes}</button><button type="button" data-over-leave onClick={() => choose('left')} className={KEY}>Leave it out</button></p>}
+        </div>
       )}
-      <span data-how-did-it-go className="flex items-center gap-2.5" style={{ height: REST }}>
-        <span className="flex size-[1.2941rem] shrink-0 items-center justify-center rounded-full bg-[var(--tt-brand-color-400)] mf-on-accent">
-          <Check className="size-3" strokeWidth={3} />
-        </span>
+      <div data-how-did-it-go {...(ms > 0 ? { 'data-timer-rule': '' } : {})} className={`flex items-center gap-2 pb-2 font-medium ${ms > 0 ? 'pt-2.5' : ''}`}>
         {field(recap, setRecap, 'How did it go?', () => (bare ? closes() : nextField.current?.focus()), undefined, true)}
+        <Tip label="Done"><button type="button" aria-label="Done" data-end-close onClick={closes} className={`${ICON} -my-1 -mr-1.5`}><X /></button></Tip>
+      </div>
+      <div data-pickup data-timer-rule className="flex min-h-[26px] items-center pt-2">
+        {bare ? <span className="text-[13px] text-muted-foreground">Saved in today’s log</span> : field(next, setNext, task ? 'Next step?' : 'Where do you pick up next time?', closes, nextField)}
+      </div>
+      {task && (
+        <Tip label={finished ? 'Done will close this task' : 'Close the task as well'}>
+          <button type="button" data-finished-it role="checkbox" aria-checked={finished} onClick={() => (chime(finished ? 'off' : 'on'), setFinished(!finished))}
+            className={`mt-1 flex cursor-pointer items-center gap-2 py-1 text-[14px] outline-none hover:text-foreground focus-visible:underline ${finished ? '' : 'text-muted-foreground'}`}>
+            <span className={`flex size-[15px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors ${finished ? 'border-transparent bg-(--timer-break) text-(--timer-on)' : 'border-current'}`}><Check className={`size-2.5 transition-opacity ${finished ? 'opacity-100' : 'opacity-0'}`} strokeWidth={3} /></span>
+            Finished it
+          </button>
+        </Tip>
+      )}
+      <div className="mt-3 flex items-center gap-1.5">
+        {/* One filled key at a time: while "Count it?" waits for its answer, its "Count" is the one, and Done stays quiet
+            beside it; answered (or no time past the end), Done fills in (the owner, 13 Dec: "visual competition"). */}
+        <button type="button" data-end-done data-quiet={quiet ? '' : undefined} onClick={closes} className={quiet ? KEY : MAIN}>Done</button>
         {/* Ended early: Keep going puts the same session back for the time it had left (the undo of ending it).
             Ended at its time: Go again, the same session over, same task and length. What was typed is kept first. */}
         {early ? <KeepGoing id={id} onBack={onBack} before={before} /> : <GoAgain before={before} />}
-        <Tip label="Done"><button type="button" aria-label="Done" data-end-close onClick={closes} className={ICON_BUTTON}>
-          <X className="size-3.5" />
-        </button></Tip>
-      </span>
-      <span data-pickup className="flex items-center gap-2.5" style={{ height: REST }}>
-        <span className="size-[1.2941rem] shrink-0" />
-        {bare
-          ? <span className="min-w-0 flex-1 truncate text-muted-foreground">Saved in today’s log</span>
-          : field(next, setNext, task ? 'Next step?' : 'Where do you pick up next time?', closes, nextField)}
-        {task && (
-          <Tip label={finished ? 'Done will close this task' : 'Close the task as well'}>
-            <button type="button" data-finished-it role="checkbox" aria-checked={finished} onClick={() => (chime(finished ? 'off' : 'on'), setFinished(!finished))} className={`${WORD_BUTTON} gap-1.5 ${finished ? 'text-foreground' : ''}`}>
-              <span className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors ${finished ? 'border-transparent bg-[var(--tt-color-text-green)] text-background' : 'border-current'}`}><Check className={`size-2.5 transition-opacity ${finished ? 'opacity-100' : 'opacity-0'}`} strokeWidth={3} /></span>
-              Finished it
-            </button>
-          </Tip>
-        )}
-        {/* One filled button at a time: while "Count it?" waits for its answer, its "Count" is the one, and Done stays quiet
-            beside it; answered (or no time past the end), Done fills in, fading (the owner, 13 Dec: "visual competition"). */}
-        <button type="button" data-end-done data-quiet={ms > 0 && !chose ? '' : undefined} onClick={closes} className={ms > 0 && !chose ? `${WORD_BUTTON} text-foreground` : PRIMARY} style={{ transition: 'background-color 200ms, color 200ms, filter 120ms' }}>Done</button>
-      </span>
-    </span>
+      </div>
+    </div>
   )
 }
 
 /** Keep going, after ending early: the same session running again, the time since it ended not counted. */
 function KeepGoing({ id, before, onBack }: { id: string; before: () => Promise<void>; onBack?: () => void }): React.JSX.Element {
-  const go = (): void => void before().then(() => {
-    morphNext = !still()
-    return haligtree.unendSession(id)
-  }).then((back) => (back ? (chime('back'), onBack?.(), window.api.showFocus(true)) : (morphNext = false, chime('nope'))))
-  return (
-    // Outlined, so it reads as the button it is and not as a line of words.
-    <Tip label="Undo: keep going"><button type="button" data-keep-going onClick={go} className={OUTLINED}>
-      Keep going
-    </button></Tip>
-  )
+  const go = (): void => void before().then(() => haligtree.unendSession(id)).then((back) => (back ? (chime('back'), onBack?.(), window.api.showFocus(true)) : chime('nope')))
+  return <Tip label="Undo: keep going"><button type="button" data-keep-going onClick={go} className={KEY}>Keep going</button></Tip>
 }
 
-/**
- * Go again, in a band after a session: starts the last session kept over
- * (same task, same length), and the pill grows out of the band rather than
- * dropping in. Shown only when there is one to go again.
- */
+/** Go again, after a session: the last one kept, over again (same task, same length). Shown only when there is one. */
 function GoAgain({ before, primary = false }: { before?: () => Promise<void>; primary?: boolean }): React.JSX.Element | null {
   const last = useLive(haligtree.lastSession, null as Awaited<ReturnType<typeof haligtree.lastSession>>)
   if (!last) return null
-  const go = (): void => void (before?.() ?? Promise.resolve()).then(() => {
-    morphNext = !still()
-    return haligtree.againSession()
-  }).then((started) => (started ? (chime('anew'), window.api.showFocus(true)) : (morphNext = false, chime('nope'))))
+  const go = (): void => void (before?.() ?? Promise.resolve()).then(() => haligtree.againSession()).then((started) => (started ? (chime('anew'), window.api.showFocus(true)) : chime('nope')))
+  return <Tip label={`Start ${quoted(last.goal, 80)} again${last.plannedMs ? `, ${lengthSaid(last.plannedMs)}` : ''}`}><button type="button" data-again onClick={go} className={primary ? MAIN : KEY}>Go again</button></Tip>
+}
+
+/** Something said after a session: its words, and the keys under them. */
+function Says({ marks, said: line, more, children, onClose }: { marks: Record<string, unknown>; said: React.ReactNode; more?: React.ReactNode; children?: React.ReactNode; onClose?: () => void }): React.JSX.Element {
   return (
-    <Tip label={`Start ${quoted(last.goal, 80)} again${last.plannedMs ? `, ${lengthSaid(last.plannedMs)}` : ''}`}><button type="button" data-again onClick={go} className={primary ? PRIMARY : `${WORD_BUTTON} text-foreground`}>
-      Go again
-    </button></Tip>
+    <div role="status" {...marks}>
+      <div className="flex items-start gap-2">
+        <p className="min-w-0 flex-1 text-[15px] leading-[20px] font-semibold">{line}{more && <span className="mt-0.5 block text-[13px] leading-[18px] font-normal text-muted-foreground">{more}</span>}</p>
+        {onClose && <button type="button" aria-label="Close" onClick={() => (chime('fold'), onClose())} className={`${ICON} -mt-1 -mr-1.5`}><X /></button>}
+      </div>
+      {children && <div className="mt-3 flex items-center gap-1.5 empty:hidden">{children}</div>}
+    </div>
   )
 }
 
@@ -1817,92 +1273,28 @@ function AwayBand({ away, onDone }: { away: Away; onDone: () => void }): React.J
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const what = away.kind === 'break' ? 'Your break' : away.timer ? 'Your timer' : 'Your session'
   const keep = (): void => void haligtree.unawaySession(away.id).then((back) => (back ? chime('back') : (chime('nope'), onDone())))
+  const again = away.kind === 'break' || !away.timer ? <GoAgain primary /> : null
   // Ended by the Mac's sleep, as Settings says: when it slept, on a line of its own, then what that did.
-  if (away.sleptAt) return (
-    <span data-away data-slept={away.choice} role="status" className="flex min-w-0 flex-1 flex-col gap-2 pl-1.5">
-      {/* Cut short in a narrow bubble, the whole of it on hover. */}
-      <Tip label={sleptSaid(away).join(', ')}>
-        <span className="min-w-0 pt-0.5 pr-1 leading-[1.0588rem]">
-          <span data-slept-at className="block truncate font-semibold">{sleptSaid(away)[0]},</span>
-          <span data-slept-did className="block truncate">{sleptSaid(away)[1]}</span>
-        </span>
-      </Tip>
-      <span className="flex items-center justify-between">
-        {away.kind === 'break' || !away.timer ? <GoAgain primary /> : <span />}
-        <button type="button" aria-label="Close" onClick={() => (chime('fold'), onDone())} className={ICON_BUTTON}>
-          <X className="size-3.5" />
-        </button>
-      </span>
-    </span>
-  )
+  if (away.sleptAt) return <Says marks={{ 'data-away': '', 'data-slept': away.choice }} said={<span data-slept-at>{sleptSaid(away)[0]}</span>} more={<span data-slept-did>{sleptSaid(away)[1]}</span>} onClose={onDone}>{again}</Says>
   return (
-    <span data-away role="status" className="flex min-w-0 flex-1 items-center gap-2 pl-1.5">
-      <Tip label={`${what} ended at ${clockTime(away.endedAt)}, while you were ${away.how === 'asleep' ? 'away (the Mac was asleep)' : 'away'}`}>
-        <span className="min-w-0 flex-1 truncate font-medium">
-          Ended at {clockTime(away.endedAt)}<span className="font-normal text-muted-foreground">, while you were away</span>
-        </span>
-      </Tip>
-      {!away.timer && away.how === 'idle' && <Tip label="I was still at it"><button type="button" data-keep-going onClick={keep} className={OUTLINED}>Keep going</button></Tip>}
-      {away.kind === 'break' || !away.timer ? <GoAgain primary /> : null}
-      <button type="button" aria-label="Close" onClick={() => (chime('fold'), onDone())} className={ICON_BUTTON}>
-        <X className="size-3.5" />
-      </button>
-    </span>
+    <Says marks={{ 'data-away': '' }} said={`${what} ended at ${clockTime(away.endedAt)}`} more={away.how === 'asleep' ? 'The Mac was asleep.' : 'You were away.'} onClose={onDone}>
+      {again}
+      {!away.timer && away.how === 'idle' && <Tip label="I was still at it"><button type="button" data-keep-going onClick={keep} className={KEY}>Keep going</button></Tip>}
+    </Says>
   )
 }
 
-/**
- * A session just abandoned: the band says so, with Undo, for a few seconds,
- * then folds away. Undo puts it back running.
- */
+/** A session just abandoned: said, with Undo, for a few seconds, then it folds away. Undo puts it back running. */
 function Abandoned({ id, onDone }: { id: string; onDone: () => void }): React.JSX.Element {
-  // Five seconds, but never while the pointer rests on it or the bubble is hidden.
+  // Five seconds, but never while the pointer rests on it or the timer is hidden.
   const wait = usePatience(5000, onDone)
   // The same Undo for ⌘Z, here or in the main window: it puts the session back, or says it could not.
   // Its sound is the key's or the button's: “back” from here, “undo” from the main window's ⌘Z.
   useEffect(() => offerUndo('Session abandoned', () => haligtree.unabandonSession(id).then((back) => void (!back && (chime('nope'), onDone())))), [id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const undo = (): void => (chime('back'), void takeBack())
   return (
-    <span data-abandoned role="status" {...wait} className="flex min-w-0 flex-1 items-center gap-2.5 pl-1.5">
-      <span className="min-w-0 flex-1 truncate font-medium">Session abandoned<span className="font-normal text-muted-foreground">, not counted</span></span>
-      <button type="button" onClick={undo} className={`${WORD_BUTTON} text-foreground`}>Undo</button>
-    </span>
-  )
-}
-
-/**
- * Now and then, so a session left running is not forgotten: one beam of light once round the pill's edge, the
- * same beam that goes round the welcome's recommended card and a celebration's card (beam.css). A glare across
- * the glass read as tacky. Quick, faint, on transform alone. Motion off or reduced: none.
- */
-export function Gleam({ light, round = '22px', size, hung = false }: { light: boolean; round?: string; /** The bubble's shape now, in a box that may be wider: the beam takes that shape, centred and hung from the top. */ size?: { w: MotionValue<number>; h: MotionValue<number> }; /** Hung from the notch: no top edge, so the beam drops in from above at one side, runs down, along the bottom and up, and leaves above at the other. */ hung?: boolean }): React.JSX.Element {
-  const left = useTransform(() => (size ? `calc(50% - ${size.w.get() / 2}px)` : '0px'))
-  const ink = light ? 'var(--tt-brand-color-400)' : 'color-mix(in oklab, var(--tt-brand-color-400) 70%, white)'
-  const trail = useRef<SVGPathElement>(null)
-  const head = useRef<SVGPathElement>(null)
-  useEffect(() => {
-    if (!hung || still()) return
-    // From wholly above (its whole length before the path's start) to wholly gone again (past its end).
-    const runs = [
-      head.current?.animate([{ strokeDashoffset: 0.12 }, { strokeDashoffset: -1 }], { duration: 950, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', fill: 'forwards' }),
-      trail.current?.animate([{ strokeDashoffset: 0.3 }, { strokeDashoffset: -1 }], { duration: 950, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', fill: 'forwards' })
-    ]
-    return () => runs.forEach((run) => run?.cancel())
-  }, [hung])
-  if (hung && size) {
-    const w = size.w.get(), h = size.h.get(), r = 18, i = 1
-    // Clockwise, as every other beam turns: down the right from the screen's edge, round the bottom corners, up the left to the edge again.
-    const d = `M ${w - i} -2 L ${w - i} ${h - r} A ${r - i} ${r - i} 0 0 1 ${w - r} ${h - i} L ${r} ${h - i} A ${r - i} ${r - i} 0 0 1 ${i} ${h - r} L ${i} -2`
-    return (
-      <motion.svg aria-hidden data-gleam width={w} height={h} className="pointer-events-none absolute top-0 overflow-visible motion-reduce:hidden" style={{ left, zIndex: 5 }}>
-        <path ref={trail} d={d} pathLength={1} fill="none" stroke={ink} strokeOpacity={0.35} strokeWidth={2} strokeLinecap="round" strokeDasharray="0.3 1.3" strokeDashoffset={0.3} />
-        <path ref={head} d={d} pathLength={1} fill="none" stroke={ink} strokeWidth={2} strokeLinecap="round" strokeDasharray="0.12 1.12" strokeDashoffset={0.12} />
-      </motion.svg>
-    )
-  }
-  return (
-    <motion.span aria-hidden data-gleam className="mf-beam mf-beam-card mf-pill-beam"
-      style={{ ...(size ? { inset: 'auto', top: 0, left, width: size.w, height: size.h } : {}), borderRadius: round, zIndex: 5, '--mf-beam-color': ink } as never} />
+    <Says marks={{ 'data-abandoned': '', ...wait }} said="Session abandoned" more="Not counted.">
+      <button type="button" onClick={() => (chime('back'), void takeBack())} className={KEY}>Undo</button>
+    </Says>
   )
 }
 
@@ -1912,112 +1304,26 @@ function RoundDots({ at }: { at: RoundsAt }): React.JSX.Element {
   const said = `Round ${at.round} of ${at.rounds}${at.phase === 'work' ? '' : ', on a break'}`
   return (
     <Tip label={said}>
-    <span data-round-dots role="img" aria-label={said} className="flex shrink-0 items-center gap-[0.1765rem]">
-      {Array.from({ length: at.rounds }, (_, index) => {
-        const n = index + 1
-        const done = n < at.round || (n === at.round && at.phase !== 'work')
-        const now = n === at.round && at.phase === 'work'
-        return (
-          <span key={n} className="block size-[0.3529rem] rounded-full"
-            style={{
-              background: done ? 'var(--tt-brand-color-400)' : 'transparent',
-              border: `1.25px solid ${done || now ? 'var(--tt-brand-color-400)' : 'color-mix(in oklab, var(--muted-foreground) 55%, transparent)'}`
-            }} />
-        )
-      })}
-    </span>
+      <span data-round-dots role="img" aria-label={said} className="pointer-events-auto flex shrink-0 items-center gap-[4px]">
+        {Array.from({ length: at.rounds }, (_, index) => {
+          const n = index + 1
+          const done = n < at.round || (n === at.round && at.phase !== 'work')
+          const now = n === at.round && at.phase === 'work'
+          return <span key={n} className="block size-[6px] shrink-0 rounded-full border-[1.25px]" style={{ background: done ? 'var(--timer-lit)' : 'transparent', borderColor: done || now ? 'var(--timer-lit)' : 'color-mix(in oklab, var(--foreground) 35%, transparent)' }} />
+        })}
+      </span>
     </Tip>
   )
 }
 
-/**
- * The session as a ring: the track is the whole length, the arc how much of
- * it has gone. Open-ended sessions have no length, so they show a steady dot.
- */
-export function Ring({ share, over, paused, quiet = false }: { share: number | null; over: boolean; paused: boolean; /** In the ink, not the accent: the accent is for something else here. */ quiet?: boolean }): React.JSX.Element {
-  const r = 8
-  const around = 2 * Math.PI * r
-  // The pill's one colour: the accent while the time runs, grey while it waits.
-  const tone = quiet || (paused && !over) ? 'var(--foreground)' : 'var(--tt-brand-color-400)'
-  return (
-    <svg viewBox="0 0 22 22" className="size-[1.2941rem] shrink-0 -rotate-90" aria-hidden>
-      <circle cx="11" cy="11" r={r} fill="none" stroke="var(--border)" strokeWidth="2.5" />
-      {share === null ? (
-        <circle cx="11" cy="11" r="3" fill={tone} opacity={paused ? 0.35 : 0.8} />
-      ) : (
-        <circle
-          cx="11" cy="11" r={r} fill="none" stroke={tone} strokeWidth="2.5" strokeLinecap="round"
-          strokeDasharray={around} strokeDashoffset={around * (1 - share)}
-          opacity={paused ? 0.4 : over ? 1 : 0.8}
-          // No easing between ticks: a step is a fraction of a pixel, and a
-          // transition restarted twice a second redrew the pill every frame.
-        />
-      )}
-    </svg>
-  )
-}
+/** A break's cup, its steam curling up while the break runs. */
+const Cup = ({ steaming, className }: { steaming: boolean; className: string }): React.JSX.Element => (
+  <svg aria-hidden data-timer-cup data-steaming={steaming ? '' : undefined} viewBox="0 0 24 24" className={`${className} shrink-0`} fill="none" stroke="var(--timer-break)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1a3 3 0 0 1 0 6h-1" /><path data-steam d="M8 2v3" /><path data-steam="late" d="M12 2v3" />
+  </svg>
+)
 
-/**
- * A break's material: one opaque fill of its own (no blur, nothing behind
- * showing through), with a soft light that breathes in and out about as slowly
- * as you should, and now and then a gentle shimmer across it. Brutal wears it
- * flat, with a hard-edged band stepping across instead; Paper flat
- * and still, a plain block of colour with no ornament. Still with Motion off,
- * Reduce motion, or the pill paused or hidden.
- */
-const BREAK_CSS = `@keyframes mf-break-breath { 0%, 100% { transform: translateX(-8%) scale(.86); opacity: .55 } 50% { transform: translateX(14%) scale(1.12); opacity: 1 } }
-@keyframes mf-break-shimmer { 0% { transform: translateX(-140%) skewX(-18deg) } 22%, 100% { transform: translateX(330%) skewX(-18deg) } }
-@keyframes mf-steam { 0% { transform: translateY(1.2px); opacity: 0 } 35% { opacity: .9 } 100% { transform: translateY(-1.8px); opacity: 0 } }
-@keyframes mf-break-line { from { opacity: 0; transform: translateY(5px) } to { opacity: 1; transform: none } }
-@keyframes mf-cup-pop { 0% { transform: scale(.2) translateY(2px); opacity: 0 } 60% { opacity: 1 } 100% { transform: none } }
-@keyframes mf-notch-breath { 0%, 100% { opacity: .55; transform: scaleX(.9) } 50% { opacity: 1; transform: scaleX(1.06) } }`
-function BreakSurface({ light, style, moving }: { light: boolean; style: Style; moving: boolean }): React.JSX.Element {
-  const glow = light ? 'rgb(255 255 255 / 0.75)' : 'color-mix(in oklab, var(--mf-spark-mint) 28%, transparent)'
-  const brutal = style === 'brutal'
-  const sweep = brutal
-    ? `linear-gradient(90deg, transparent 30%, ${light ? 'rgb(255 255 255 / 0.7)' : 'rgb(255 255 255 / 0.22)'} 30%, ${light ? 'rgb(255 255 255 / 0.7)' : 'rgb(255 255 255 / 0.22)'} 58%, transparent 58%)`
-    : `linear-gradient(90deg, transparent, ${light ? 'rgb(255 255 255 / 0.55)' : 'rgb(255 255 255 / 0.12)'} 50%, transparent)`
-  return (
-    <span data-break-surface className="absolute inset-0 overflow-hidden" style={{ background: breakFill(light, style), borderRadius: 'inherit' }}>
-      {style === 'soft' && (
-        <span className="absolute" style={{
-          left: '-5%', top: '-40%', width: '70%', height: 120, background: `radial-gradient(closest-side, ${glow}, transparent)`,
-          animation: moving ? 'mf-break-breath 7s ease-in-out infinite' : undefined, opacity: moving ? undefined : 0.7, willChange: moving ? 'transform, opacity' : undefined
-        }} />
-      )}
-      {moving && (style === 'soft' || brutal) && (
-        <span className="absolute -inset-y-2 left-0 w-[40%]" style={{
-          background: sweep, transform: 'translateX(-140%) skewX(-18deg)',
-          animation: `mf-break-shimmer 9s ${brutal ? 'steps(8, end)' : 'cubic-bezier(0.42, 0, 0.58, 1)'} 1.5s infinite`, willChange: 'transform'
-        }} />
-      )}
-    </span>
-  )
-}
-
-/** A break's ring: the break so far around a small cup, its steam curling up while the break runs. */
-function BreakRing({ share, paused, moving, pop = false }: { share: number | null; paused: boolean; moving: boolean; /** Pops in, as a break arrives. */ pop?: boolean }): React.JSX.Element {
-  const r = 9.5
-  const around = 2 * Math.PI * r
-  const steam = (delay: number): CSSProperties => (moving && !paused ? { animation: `mf-steam 2.6s ease-in-out ${delay}s infinite`, transformBox: 'fill-box' } : { opacity: 0.6 })
-  return (
-    <svg data-break-ring viewBox="0 0 22 22" className="size-[1.2941rem] shrink-0 overflow-visible" aria-hidden>
-      <circle cx="11" cy="11" r={r} fill="none" stroke="var(--border)" strokeWidth="1.75" />
-      {share !== null && (
-        <circle cx="11" cy="11" r={r} fill="none" stroke="var(--tt-brand-color-400)" strokeWidth="1.75" strokeLinecap="round" transform="rotate(-90 11 11)"
-          strokeDasharray={around} strokeDashoffset={around * (1 - share)} opacity={paused ? 0.45 : 1} />
-      )}
-      <g style={pop ? { animation: 'mf-cup-pop 480ms cubic-bezier(0.42, 0, 0.58, 1) 160ms both', transformBox: 'fill-box', transformOrigin: '50% 80%' } : undefined}>
-      <g fill="none" stroke="var(--tt-brand-color-400)" strokeWidth="1.1" strokeLinecap="round">
-        <path d="M9 9.1c-.6-.65.6-1.15 0-1.8" style={steam(0)} />
-        <path d="M11.7 9.1c-.6-.65.6-1.15 0-1.8" style={steam(1.3)} />
-      </g>
-      <path d="M6.5 10.4h7.6v2.9a3 3 0 0 1-3 3H9.5a3 3 0 0 1-3-3Z" fill="var(--tt-brand-color-400)" />
-      <path d="M14.1 11.3h.75a1.45 1.45 0 0 1 0 2.9h-.85" fill="none" stroke="var(--tt-brand-color-400)" strokeWidth="1.2" strokeLinecap="round" />
-      </g>
-    </svg>
-  )
-}
+const Return = (): React.JSX.Element => <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-[15px]"><path d="M19 6v6a2 2 0 0 1-2 2H6m4-4-4 4 4 4" /></svg>
 
 /**
  * What a break says in place of a goal: its first words, then every nine
@@ -2039,5 +1345,6 @@ function BreakLine({ first, still }: { first: string; still: boolean }): React.J
     const soon = setTimeout(() => (next(), (turn = setInterval(next, 8000))), 4500)
     return () => (clearTimeout(soon), clearInterval(turn))
   }, [first, still])
-  return <span key={line} data-break-line className="block truncate" style={still ? undefined : { animation: 'mf-break-line 420ms var(--mf-ease)' }}>{line}</span>
+  return <span key={line} data-break-line className="block truncate">{line}</span>
 }
+

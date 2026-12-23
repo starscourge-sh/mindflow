@@ -106,5 +106,5 @@ export type RingWords = {
 }
 /** One ring in the notch: its card's key and words; `more`: how many cards the last one stands for, past the notch's six. */
 export type NotchRing = { key: string; words: RingWords; more?: number }
-/** What main tells the notch's page: its edge, its rings in order, the goal open in it, the screen's ends while one is, and whether an app fills the screen. */
-export type NotchState = { side: 'left' | 'right'; rings: NotchRing[]; open: string | null; room: [number, number] | null; fills: boolean }
+/** What main tells the notch's page: its edge, its rings in order, the goal open in it, the screen's ends, whether an app fills the screen, and the session timer: on it, or carried over it now and room made for it. */
+export type NotchState = { side: 'left' | 'right'; rings: NotchRing[]; open: string | null; room: [number, number]; fills: boolean; timer: 'here' | 'near' | null }

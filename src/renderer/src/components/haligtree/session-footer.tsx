@@ -24,7 +24,7 @@ const pulsed = new Set<string>()
  * puts the timer there: the time left on the left, a row of dots across that
  * light up as the session goes, and on the right the words written in this
  * note since the session began. With no session running, or the timer kept to
- * the bubble, it is the plain word count as before.
+ * the timer, it is the plain word count as before.
  */
 export function SessionFooter({ editor, note, whole }: { editor: Editor | null; note: string; /** The whole note's count under it (WordCount): not where the note's bar says its size. */ whole?: boolean }): React.JSX.Element {
   const focus = useLive(haligtree.focusNow, null as Focus | null)
@@ -81,7 +81,7 @@ function Foot({ editor, focus, note }: { editor: Editor | null; focus: Focus; no
 
   return (
     <div className="mf-session-foot pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-9 items-center gap-4 px-5 text-meta text-muted-foreground tabular-nums select-none">
-      {/* The time is also how to pause: with the time in the note alone, the bubble's buttons are not there. */}
+      {/* The time is also how to pause: with the time in the note alone, the timer's buttons are not there. */}
       <button
         type="button"
         disabled={over}
@@ -92,14 +92,14 @@ function Foot({ editor, focus, note }: { editor: Editor | null; focus: Focus; no
       >
         {focus.kind === 'break' && !over ? 'Break · ' : ''}{over ? (focus.kind === 'break' ? "Break's over" : "Time's up") : paused ? 'Paused' : clock(left ?? done)}
       </button>
-      {/* Up, with the time kept in the note: ten more minutes from here too, as the bubble offers. */}
+      {/* Up, with the time kept in the note: ten more minutes from here too, as the timer offers. */}
       {over && (
         <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-foot-more onClick={() => void haligtree.extendSession(focus.id, MORE).then((ok) => ok === false && chime('nope'))}
           className="pointer-events-auto -mx-1 shrink-0 rounded px-1 font-semibold text-foreground transition-colors hover:bg-accent">
           +10 min
         </button></Tip>
       )}
-      {/* And the way to finish it: the bubble is not on screen to answer its bell. */}
+      {/* And the way to finish it: the timer is not on screen to answer its bell. */}
       {over && (
         <Tip label={focus.kind === 'break' ? 'End the break' : isSession(focus) ? 'Finish the session' : 'Stop the timer'}><button type="button" data-foot-done
           onClick={() => void (isSession(focus) ? haligtree.endSession(focus.id, '', false) : haligtree.cancelSession(focus.id)).then(() => chime('done'))}

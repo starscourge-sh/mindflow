@@ -3285,11 +3285,11 @@ export function AskWho({ id, initial = '', onDone }: { id: string; initial?: str
  * button does, and its key if it has one.
  */
 /**
- * Where the tips inside open, when a place says so: the session bubble under
+ * Where the tips inside open, when a place says so: the session timer under
  * the notch opens them below, and keeps them out of the notch's band at the
  * top of the screen (`clearTop`), where they could not be read.
  */
-export const TipPlace = createContext<{ side?: 'top' | 'bottom'; clearTop?: number; /** Room kept from the edges, for a window whose edge is a card's (the session bubble): a tip sits inside it, never against it. */ inset?: number; /** Told as a tip opens and closes, for a window to make room for it. */ onShow?: (open: boolean) => void }>({})
+export const TipPlace = createContext<{ side?: 'top' | 'bottom'; clearTop?: number; /** Room kept from the edges, for a window whose edge is a card's (the session timer): a tip sits inside it, never against it. */ inset?: number; /** Told as a tip opens and closes, for a window to make room for it. */ onShow?: (open: boolean) => void }>({})
 
 /**
  * What a trigger around a tip hands it (a right-click menu's `asChild`, a popover's): its handlers and its ref, passed

@@ -281,7 +281,7 @@ Code: `tomorrow-lines.tsx`.
 _Avoid_: brain dump, worry list
 
 **Focus session**:
-A timed stretch of work on one task, shown in the session bubble, with breaks between.
+A timed stretch of work on one task, shown on the session timer, with breaks between.
 Code: `focus-pill.tsx`, `sessions`, `focus`.
 _Avoid_: pomodoro, timer (a timer has no task), pill (in the UI: it is the "bubble")
 

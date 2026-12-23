@@ -3741,7 +3741,7 @@ function Sessions({ taskId, title }: { taskId: string; title: string }): React.J
         toast(close ? 'Done, with this session as how' : 'Session saved', undefined, 'success', offer))
     })
 
-  // Sent here from the bubble (its task's name clicked): the panel scrolls to this part.
+  // Sent here from the timer (its task's name clicked): the panel scrolls to this part.
   const here = useRef<HTMLDivElement>(null)
   useEffect(() => sessionsAsked(taskId, () => here.current?.scrollIntoView({ block: 'start', behavior: glideWay() })), [taskId])
   return (
@@ -3773,7 +3773,7 @@ function Sessions({ taskId, title }: { taskId: string; title: string }): React.J
 }
 
 /**
- * The bubble asking for a task's Sessions part (main window, `home:open` with
+ * The timer asking for a task's Sessions part (main window, `home:open` with
  * heading 'sessions'): kept a moment, so a panel still opening finds it too.
  */
 let sessionsWanted: { id: string; at: number } | null = null

@@ -21,7 +21,7 @@ const TIP_ROOM = 34
 const WINGS = 124
 
 /** Where the timer is on the strip at the screen's edge, as the strip draws itself (notch.tsx), and how it tells the strip what room it needs. */
-export type Strip = { edge: 'left' | 'right'; first: number; top: number; bottom: number; open: boolean; tell: (now: { open: boolean; tall: number }) => void }
+export type Strip = { edge: 'left' | 'right'; first: number; top: number; bottom: number; open: string | null; tell: (now: { open: boolean; tall: number; up: boolean }) => void }
 export const StripRoom = createContext<Strip | null>(null)
 
 export type ShellProps = {
@@ -43,6 +43,8 @@ export type ShellProps = {
   card?: ReactNode
   /** Going: it slides away before its window does. */
   leaving?: boolean
+  /** What is asked after a session: it stays where it is until it is answered. */
+  fixed?: boolean
   /** What a press on it does, said for who cannot see it. */
   label: string
   onPress: () => void
@@ -92,16 +94,16 @@ function useRoom(want: number): number {
 /**
  * One press, two things: let go where it was, it opens (or folds) the timer; moved a little first, it carries it. The hand
  * is held by the page itself (#root), which stays while the timer changes shape under it, from the strip to a pill to the
- * Mac's notch. `lift`: told as a carry begins, before the first move.
+ * Mac's notch. `lift`: told as a carry begins, before the first move; null, it is not carried.
  */
-function useHands(lift?: () => void): Pick<React.HTMLAttributes<HTMLElement>, 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onClickCapture'> {
+function useHands(lift?: (() => void) | null): Pick<React.HTMLAttributes<HTMLElement>, 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onClickCapture'> {
   const press = useRef<PointerEvent | null>(null)
   const slid = useRef(false)
   return {
     onPointerDown: (event) => {
       slid.current = false
       const on = event.target as Element
-      press.current = event.button === 0 && !on.closest('input, textarea, video, a, button:not([data-timer-press])') ? event.nativeEvent : null
+      press.current = lift !== null && event.button === 0 && !on.closest('input, textarea, video, a, button:not([data-timer-press])') ? event.nativeEvent : null
     },
     onPointerMove: (event) => {
       const down = press.current
@@ -143,7 +145,7 @@ export function TimerShell(props: ShellProps): React.JSX.Element {
 }
 
 /** What every shell's own element carries. */
-const useShared = ({ tone, open, onMenu, onOver, onFile, marks }: ShellProps, lift?: () => void): Record<string, unknown> => ({
+const useShared = ({ tone, open, onMenu, onOver, onFile, marks }: ShellProps, lift?: (() => void) | null): Record<string, unknown> => ({
   'data-look': useSurface(), 'data-tone': tone, 'data-open': open ? '' : undefined, 'data-flat': wornStyle() === 'paper' ? '' : undefined,
   ...marks, ...useHands(lift), ...fileHands(onFile),
   onPointerEnter: () => onOver?.(true), onPointerLeave: () => onOver?.(false),
@@ -253,11 +255,13 @@ function InNotch(props: ShellProps): React.JSX.Element {
  */
 function OnStrip(props: ShellProps): React.JSX.Element | null {
   const strip = useContext(StripRoom)
-  const { open, name, said, tells, ring, aside, card, leaving, label, onPress } = props
+  const { open, name, said, tells, tone, ring, aside, card, leaving, fixed, label, onPress } = props
   const [inner, tall] = useTall()
   const tell = strip?.tell
-  useLayoutEffect(() => tell?.({ open, tall }), [tell, open, tall])
-  const shared = useShared(props, () => window.api.liftTimer())
+  const up = tone === 'up' || !!tells
+  useLayoutEffect(() => tell?.({ open, tall, up }), [tell, open, tall, up])
+  useLayoutEffect(() => () => tell?.({ open: false, tall: 0, up: false }), [tell])
+  const shared = useShared(props, fixed ? null : () => window.api.liftTimer())
   if (!strip) return null
   const { edge, first, top, bottom } = strip
   const at = first - TIMER_ROOM
@@ -280,7 +284,6 @@ function OnStrip(props: ShellProps): React.JSX.Element | null {
           </span>
         )}
         {aside && open && <span className="pointer-events-auto absolute" style={{ [edge]: (NOTCH.wide - 26) / 2, top: top + 15 }}>{aside}</span>}
-        <span aria-hidden data-timer-parts className="absolute h-px w-[26px] bg-foreground/20" style={{ [edge]: (NOTCH.wide - 26) / 2, top: first - 9 }} />
         {card && <div data-timer-card data-gone={open ? undefined : ''} inert={!open} className="pointer-events-auto absolute" style={{ [edge]: NOTCH.wide + 8, width: CARD, top: top + 14 }}><div ref={inner}>{card}</div></div>}
       </div>
     </TipPlace.Provider>

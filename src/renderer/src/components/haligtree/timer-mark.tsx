@@ -3,6 +3,9 @@ import { SAT_INK, SAT_SCARF, STRIP_INK, STRIP_SCARF, type BarStyle } from './pro
 
 /** What the timer is drawn as: a ring of ticks, or one of Settings' progress bars. */
 export type TimerMark = 'ring' | BarStyle
+/** As Settings has it (“Your timer is drawn as”): not chosen, your own bar, and the ring while that is the plain line. */
+export const markOf = (settings: { timerMark?: 'ring' | 'bar' | null; progressBars: BarStyle } | null): TimerMark =>
+  !settings || settings.timerMark === 'ring' || (!settings.timerMark && settings.progressBars === 'line') ? 'ring' : settings.progressBars
 
 /**
  * Each progress bar of Settings bent into a circle, so the small timer and the open one are the same thing: the

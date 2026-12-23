@@ -1,4 +1,5 @@
 import type { NotchState, RingWords } from '../main/goal-glance'
+import type { TimerPlace } from '../main/timer-place'
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { channels } from './hear'
 import { heardOf, toldMore, toldNone, type Told } from './told'
@@ -326,13 +327,17 @@ const api = {
   /** How long the computer has gone untouched, in seconds. */
   idleSeconds: (): Promise<number> => ipcRenderer.invoke('idle:seconds'),
   /** The focus pill's right-click menu: resolves to what was chosen, or null. */
-focusMenu: (x: number, y: number, finish: boolean, endBreak: boolean): Promise<'finish' | 'end' | 'notch' | 'free' | null> => ipcRenderer.invoke('focus:menu', x, y, finish, endBreak),
+  focusMenu: (x: number, y: number, finish: boolean, endBreak: boolean): Promise<'finish' | 'end' | TimerPlace['where'] | null> => ipcRenderer.invoke('focus:menu', x, y, finish, endBreak),
   /** The pill's window, as tall as the island needs: it grows down from where it hangs. */
   focusSize: (height: number): Promise<boolean> => ipcRenderer.invoke('focus:size', height),
   /** Whether the pointer is over the pill's window right now, asked of the Mac rather than the page. */
   focusPointer: (): Promise<boolean> => ipcRenderer.invoke('focus:pointer'),
-  /** Put the pill where Settings says it sits; the notch's height, or 0 where it is not under one. */
-  focusPlace: (): Promise<{ notch: number; notchWidth: number }> => ipcRenderer.invoke('focus:place'),
+  /** Put the timer where it was last put, and say where that is; the Mac's notch's height and width while it sits there. */
+  focusPlace: (): Promise<TimerPlace> => ipcRenderer.invoke('focus:place'),
+  /** On the strip: its card open, and whether it was pressed for (the strip has the keys then). */
+  timerKeys: (open: boolean, pressed: boolean): void => ipcRenderer.send('timer:keys', open, pressed),
+  /** On the strip: about to be carried off it, so the hand's moves are the timer's. */
+  liftTimer: (): void => ipcRenderer.send('timer:lift'),
   /** Told when where the pill sits has changed, or the screens have (`again`: woken, or a screen changed). */
   onFocusPlaced: (listen: (why?: 'again') => void): (() => void) => {
     const relay = (_event: unknown, why?: 'again'): void => listen(why)

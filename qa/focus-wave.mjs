@@ -1,12 +1,13 @@
-// Focus sessions, the bubble and the site blocker, end to end on sandbox data:
+// Focus sessions, the timer on the desktop and the site blocker, end to end on sandbox data:
 // ticking on to start and quiet in breaks; a bare session (no task) from ⌘K's
 // “Start focus” with a length picked or typed, and from ⌃⌥⌘S's ask; named in
-// the bubble and on the day's page; the bubble's goal opening its task at its
+// the timer and on the day's page; the timer's goal opening its task at its
 // Sessions part; End early laid out as a Mac alert; the send button plainly a
-// button once there is something to keep; the bubble folding once the pointer
-// has gone; a break's one card; Go again and Done for now after a break; under
-// the notch tips opening below and Keep going outlined and folding away; the
-// pill put back on waking; the glow never full screen and rounded on a Mac's
+// button once there is something to keep; the timer opening on a press, never as
+// the pointer passes, and folding on a click elsewhere; a break's one card; Back to
+// work and Done for now after a break; the timer carried by the hand into the Mac's
+// notch, onto the strip at the screen's edge and off again, a thought half written
+// going with it; tips opening below in the notch; the pill put back on waking; the glow never full screen and rounded on a Mac's
 // own screen; “Try it for 5 minutes”; the Sessions panel's room, its sites read
 // as on or offered, Manage, and “Block the big three”.
 //
@@ -43,9 +44,17 @@ const windowOf = async (part) => {
 }
 const heard = (win) => win.evaluate(() => [...(window.haligtreeHeard ?? [])])
 const island = (pill) => pill.$eval('[data-island]', (one) => one.getAttribute('data-island')).catch(() => null)
-// The pointer gone from the pill's window: moved out past its corner, so its page hears it leave (focus-pill.tsx);
-// back on it, the probe moves onto it next.
+// The pointer gone from the timer's window: moved out past its corner, so its page hears it leave (focus-pill.tsx).
 const pointer = async (inside) => void (!inside && (await (await windowOf('view=focus')).mouse.move(-40, -40)))
+/** Tells a page which keys are filled with the ink, the one the timer hopes for: the others are only a shade of it. */
+const teach = (page) => page.evaluate(() => void (window.filledKey = (one) => { const c = getComputedStyle(one).backgroundColor; return c !== 'rgba(0, 0, 0, 0)' && !/(\/ |rgba\([^)]*, )0?\.\d+\)$/.test(c) }))
+/** Opened as a person opens it: a press on it, left of the middle, clear of any key on it. */
+const press = async (page) => {
+  if ((await island(page)) !== 'open') await page.click('[data-timer-small] [data-timer-press]', { position: { x: 14, y: 14 }, timeout: 5000 })
+  await page.waitForTimeout(700)
+}
+/** A click on something else: its window loses the keys. */
+const elsewhere = (part) => electron.evaluate(({ BrowserWindow }, part) => void BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes(part))?.webContents.executeJavaScript("window.dispatchEvent(new Event('blur'))"), part)
 const theme = async (name) => {
   await h.evaluate((t) => localStorage.setItem('theme', t), name)
   await h.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'theme' })))
@@ -105,10 +114,16 @@ try {
   // --- 2, 38: the clock ticks in the session.
   check('2: the session ticks', (await heard(pill)).some((one) => one.startsWith('clock-tick')), (await heard(pill)).join(','))
 
-  // --- 25: named in the bubble.
-  await pill.hover('[data-island]')
-  await pill.waitForTimeout(600)
-  check('25: the bubble offers to name a bare session', !!(await pill.$('[data-session-goal="bare"]')))
+  // --- Passed over, it stays small (the owner, 23 Dec: "opens on hover" was in the way); pressed, it opens. A bare
+  // session is named in it.
+  await pill.hover('[data-island]', { position: { x: 60, y: 20 } })
+  await pill.waitForTimeout(900)
+  check('The pointer passing over the timer leaves it small', (await island(pill)) === 'rest', await island(pill))
+  await pill.screenshot({ path: `${SHOT}/01-small.png` })
+  await press(pill)
+  check('Pressed, it opens', (await island(pill)) === 'open', await island(pill))
+  await pill.screenshot({ path: `${SHOT}/01-open.png` })
+  check('25: the timer offers to name a bare session', !!(await pill.$('[data-session-goal="bare"]')))
   await pill.click('[data-session-goal="bare"]')
   await pill.waitForTimeout(300)
   await pill.fill('[data-bare-name-field]', 'Draft the talk')
@@ -130,41 +145,47 @@ try {
   await pill.waitForTimeout(600)
   check('25: a bare session keeps a log', (await v('session-log', now.id)).some((one) => one.text === 'Outline first, then slides'))
 
-  // --- 37: open, then the pointer gone: it folds, whatever else is open.
+  // --- 37: opened by a press it stays while the pointer is away, and folds on a click elsewhere or Esc. What sent you
+  // elsewhere (allowing the screen in System Settings) keeps it open, to come back to.
   await electron.evaluate(({ ipcMain }) => { ipcMain.removeHandler('focus:shot'); ipcMain.handle('focus:shot', () => ({ denied: true })) })
   await pill.click('[aria-label="Add a screenshot"]')
   await pill.waitForTimeout(500)
-  check('37: the note that the screen cannot be seen holds it open', !!(await pill.$('[data-screen-denied]')) && (await island(pill)) === 'open')
-  await pill.evaluate(() => document.activeElement?.blur())
+  await elsewhere('view=focus')
+  await pill.waitForTimeout(500)
+  check('37: the note that the screen cannot be seen stays open while you are away allowing it', !!(await pill.$('[data-screen-denied]')) && (await island(pill)) === 'open')
+  await pill.keyboard.press('Escape')
+  await pill.waitForTimeout(600)
+  const escaped = await island(pill)
+  await press(pill)
   await pointer(false)
-  await pill.waitForTimeout(3500)
-  check('37: the pointer gone a moment, it folds anyway', (await island(pill)) === 'rest', await island(pill))
-  await pointer(true)
-  await pill.mouse.move(1, 1)
-  await pill.waitForTimeout(300)
+  await pill.waitForTimeout(1800)
+  const kept = await island(pill)
+  await elsewhere('view=focus')
+  await pill.waitForTimeout(700)
+  check('37: Esc folds it; opened again it stays open while the pointer is away, and a click elsewhere folds it', escaped === 'rest' && kept === 'open' && (await island(pill)) === 'rest', JSON.stringify({ escaped, kept, now: await island(pill) }))
 
   // --- 13: End early, as a short Mac alert.
-  await pill.hover('[data-island]')
-  await pill.waitForTimeout(600)
+  await press(pill)
   await pill.click('[data-island-panel] button:has-text("Stop")')
   await pill.waitForTimeout(500)
+  await teach(pill)
   const ask = await pill.evaluate(() => {
     const box = document.querySelector('[data-stop-ask]')
     const question = box?.querySelector('[data-stop-question]')
-    const filled = [...(box?.querySelectorAll('button') ?? [])].filter((one) => getComputedStyle(one).backgroundColor !== 'rgba(0, 0, 0, 0)').map((one) => one.textContent.trim())
+    const filled = [...(box?.querySelectorAll('button') ?? [])].filter(window.filledKey).map((one) => one.textContent.trim())
     const count = box?.querySelector('[data-end-early]')?.getBoundingClientRect()
     const skip = box?.querySelector('[data-abandon]')?.getBoundingClientRect()
-    return { question: question?.tagName, inButton: !!question?.closest('button'), filled, countRight: count && skip ? count.left > skip.left : false, text: box?.textContent }
+    return { question: question?.tagName, inButton: !!question?.closest('button'), filled, countFirst: count && skip ? count.left < skip.left : false, text: box?.textContent }
   })
   check('13: “End early?” is words, not a button', ask.question === 'SPAN' && !ask.inButton, JSON.stringify(ask))
-  check('13: “Count it” is the one filled button, on the right', ask.filled.length === 1 && ask.filled[0] === 'Count it' && ask.countRight, ask.filled.join(','))
+  check('13: “Count it” is the one filled key, first in the row as the main key always is', ask.filled.length === 1 && ask.filled[0] === 'Count it' && ask.countFirst, ask.filled.join(','))
   await (await pill.$('[data-island]'))?.screenshot({ path: `${SHOT}/13-end-early.png` })
   await pill.click('[data-end-early]')
   await pill.waitForTimeout(1200)
   const ended = (await v('session-log:day', new Date().toLocaleDateString('en-CA'))).find((one) => one.id === now.id)
   check('25: counted, a bare session is on the day’s page', !!ended && !ended.abandonedAt && ended.title === 'Draft the talk', JSON.stringify(ended && { title: ended.title }))
-  check('14: Keep going, after ending early, is outlined', await pill.$eval('[data-keep-going]', (one) => parseFloat(getComputedStyle(one).borderTopWidth) >= 1).catch(() => false))
-  await (await pill.$('[data-island-frame]'))?.screenshot({ path: `${SHOT}/14-keep-going.png` })
+  check('14: Keep going, after ending early, is a quiet key', await pill.evaluate(() => { const one = document.querySelector('[data-keep-going]'); return !!one && !window.filledKey(one) }))
+  await pill.screenshot({ path: `${SHOT}/14-keep-going.png` })
   await pointer(true)
   await pill.mouse.move(1, 1)
   await pill.waitForTimeout(9500)
@@ -297,12 +318,11 @@ try {
   now = await v('focus:now')
   check('33: “Try it for 5 minutes” is a five minute session', now?.plannedMs === 5 * 60000 && now.taskId === task.id, String(now?.plannedMs))
 
-  // --- 67: the goal in the bubble opens its task, at its Sessions part.
+  // --- 67: the goal in the timer opens its task, at its Sessions part.
   await c.go('inbox')
   await h.waitForTimeout(800)
   await pill.waitForTimeout(2500)
-  await pill.hover('[data-island]')
-  await pill.waitForTimeout(500)
+  await press(pill)
   check('67: the goal is a link with an arrow', !!(await pill.$('[data-session-goal="task"]')) && !!(await pill.$('[data-session-open]')))
   await pill.click('[data-session-goal="task"]')
   await h.waitForTimeout(1800)
@@ -347,16 +367,15 @@ try {
   }
   await pill.waitForTimeout(7500)
   const after = await pill.$$eval('[data-island-panel] button', (all) => all.map((one) => one.textContent.trim()).filter(Boolean))
-  check('38: a break over offers “Go again” and “Done for now”', after.includes('Go again') && after.includes('Done for now'), after.join(' | '))
+  check('38: a break over offers the way back to work and “Done for now”', after.includes('Back to work') && after.includes('Done for now'), after.join(' | '))
   await (await pill.$('[data-island]'))?.screenshot({ path: `${SHOT}/38-break-over.png` })
-  await pill.hover("[data-island]")
-  await pill.waitForTimeout(500)
+  await press(pill)
   await pill.click('[data-island-panel] button:has-text("Done for now")', { timeout: 8000 })
   await pill.waitForTimeout(1500)
   check('38: “Done for now” ends it there', !(await v('focus:now')))
 
-  // A notch stood in from here on, so the notch's ways and the rounded glow can be seen on any Mac: the bubble sits
-  // under a notch wherever there is one (its one place since cut list #54), and the steps above are walked without.
+  // A notch stood in from here on, so the notch's ways and the rounded glow can be seen on any Mac: the timer sits
+  // in it until it is put anywhere else, and the steps above are walked without.
   await electron.evaluate(() => { process.env.HALIGTREE_QA_NOTCH = '1' })
   // As a Mac tells the app when its screens change: the pill, open since the start, measures the notch again.
   await electron.evaluate(({ screen }) => void screen.emit('display-metrics-changed'))
@@ -372,24 +391,28 @@ try {
   const edge = await glow.$eval('.mf-glow', (one) => ({ rounded: one.hasAttribute('data-rounded'), inset: getComputedStyle(one).top, radius: getComputedStyle(one).borderTopLeftRadius, line: /0px 0px 0px 2px/.test(getComputedStyle(one).boxShadow) })).catch(() => null)
   check('49: on a Mac’s own screen the light reaches the very top, its top corners rounded as the screen’s, with no line to leave a gap', edge?.rounded && parseFloat(edge.inset) === 0 && parseFloat(edge.radius) >= 12 && !edge.line, JSON.stringify(edge))
 
-  // --- 14, 17: under the notch.
-  const tasked = await v('session:start', task.id, 'Under the notch', 25 * 60000)
+  // --- 14, 17: in the notch.
+  const tasked = await v('session:start', task.id, 'In the notch', 25 * 60000)
   await h.evaluate(() => window.api.showFocus(true))
   await pill.waitForTimeout(2500)
-  await pill.hover('[data-island]')
+  const wing = await pill.evaluate(() => Math.round(document.querySelector('[data-notch-band]')?.getBoundingClientRect().width ?? 0))
+  await pill.screenshot({ path: `${SHOT}/14-notch-small.png` })
+  await pill.hover('[data-notch-band]')
   await pill.waitForTimeout(700)
-  await pill.hover('[data-span-pill]')
+  check('In the notch, pointed at, it grows a little lower and says its name and the time left, still small', (await island(pill)) === 'rest' && /In the notch.*left/.test(await pill.$eval('[data-notch-says]', (one) => (getComputedStyle(one).opacity === '1' ? one.textContent : ''))))
+  await pill.screenshot({ path: `${SHOT}/14-notch-named.png` })
+  await press(pill)
+  await pill.hover('[data-timer-stop]')
   await pill.waitForTimeout(1300)
   const tip = await pill.evaluate(() => {
     const one = document.querySelector('[data-slot=tooltip-content]')
-    const span = document.querySelector('[data-span-pill]')?.getBoundingClientRect()
-    return one && span ? { side: one.getAttribute('data-side'), top: Math.round(one.getBoundingClientRect().top), below: one.getBoundingClientRect().top >= span.bottom } : null
+    const key = document.querySelector('[data-timer-stop]')?.getBoundingClientRect()
+    return one && key ? { side: one.getAttribute('data-side'), top: Math.round(one.getBoundingClientRect().top), below: one.getBoundingClientRect().top >= key.bottom, whole: one.getBoundingClientRect().bottom <= innerHeight } : null
   })
-  check('14: under the notch, a tip opens below, never into the notch', tip?.side === 'bottom' && tip.below, JSON.stringify(tip))
+  check('14: in the notch, a tip opens below, whole, never into the notch', tip?.side === 'bottom' && tip.below && tip.whole, JSON.stringify(tip))
   await pill.screenshot({ path: `${SHOT}/14-notch-tip.png` })
-  check('67: under the notch, the goal is a link too', !!(await pill.$('[data-notch-head] [data-session-goal="task"]')))
+  check('67: in the notch, the goal is a link too', !!(await pill.$('[data-session-goal="task"]')))
   // The session's sound, chosen on the card (the owner, 20 Dec: "would be convenient if i could select sounds from here too").
-  await pill.mouse.move(170, 60)
   await pill.click('[data-session-sounds]')
   await pill.waitForSelector('[data-session-sounds-in]', { timeout: 3000 }).catch(() => {})
   await pill.waitForTimeout(500)
@@ -405,12 +428,13 @@ try {
   check('The card picks the session’s sound, and “Off” stops it, every choice whole on the card', !!other && picked.sessionTickSound === other && picked.sessionTick === true && silent.sessionTick === false && !cut.length, JSON.stringify({ other, picked: picked.sessionTickSound, silent: silent.sessionTick, cut }))
   await pill.click(`[data-session-sound="${fresh.sessionTickSound ?? 'wall'}"]`)
   await pill.click('[data-session-sounds]')
-  // Under the notch or floating free, switched in the pill's own menu (the owner, 20 Dec: "what happened to the switch to
-  // notch?"), and the pill leaves the notch's middle clear at the width the Mac gives it.
+  // In the notch or floating free, switched in the timer's own menu (the owner, 20 Dec: "what happened to the switch to
+  // notch?"), and it leaves the notch's middle clear at the width the Mac gives it.
   const sits = () => electron.evaluate(() => globalThis.pillPlaced)
-  const wing = await pill.evaluate(() => Math.round(document.querySelector('[data-island]').getBoundingClientRect().width))
+  await pill.keyboard.press('Escape')
+  await pill.waitForTimeout(700)
   const menuLine = async (name) => {
-    await pill.click('[data-island]', { button: 'right', position: { x: 20, y: 12 } })
+    await pill.click('[data-timer-small] [data-timer-press]', { button: 'right', position: { x: 20, y: 12 } })
     const menu = await windowOf('view=menu')
     const line = menu.getByRole('menuitem', { name })
     await line.waitFor({ timeout: 4000 }).catch(() => {})
@@ -424,17 +448,72 @@ try {
   const lines = await menuLine('Floating free')
   const free = { ...(await sits()), kept: (await v('settings')).pillSits }
   await pill.screenshot({ path: `${SHOT}/pill-free.png` })
-  const again = await menuLine('Under the notch')
+  const again = await menuLine('In the notch')
   const back = await sits()
-  check('The pill’s menu sends it from the notch to floating free and back, the one in use ticked', lines.includes('Finish it and its task') && lines.includes('Under the notch ✓') && again.includes('Floating free ✓') && free.notch === 0 && free.kept === 'free' && free.at.y > 0 && back.notch > 0,
+  check('The timer’s menu sends it from the notch to floating free and back, the one in use ticked', lines.includes('Finish it and its task') && lines.includes('On the strip at the edge') && lines.includes('In the notch ✓') && again.includes('Floating free ✓') && free.notch === 0 && free.kept === 'free' && free.at.y > 0 && back.notch > 0,
     JSON.stringify({ lines, again, free, back }))
-  check('Under the notch it is as wide as the notch and a wing at each side', back.notchWidth === 200 && wing >= 200 + 124, JSON.stringify({ wing, notch: back.notchWidth }))
+  check('In the notch it is as wide as the notch and a wing at each side', back.notchWidth === 200 && wing >= 200 + 124, JSON.stringify({ wing, notch: back.notchWidth }))
   // Woken: put back where it sits and laid out again.
   await electron.evaluate(() => void (globalThis.pillPlaced = null))
   await electron.evaluate(({ powerMonitor }) => powerMonitor.emit('resume'))
   await pill.waitForTimeout(600)
   const placed = await electron.evaluate(() => globalThis.pillPlaced)
   check('17: on waking, the pill is put back beside the notch', !!placed && placed.notch > 0, JSON.stringify(placed))
+
+  // --- The hand: down out of the notch it is a pill again under the pointer; carried to the screen's edge the strip makes
+  // room and takes it, a thought half written with it; off the strip it is a pill again; back up at the notch it goes in.
+  // Kept where it was put (the owner, 23 Dec: "i like that i can drag it into and out of that side notch, is there a
+  // reason i cant do the same to put it into the macos notch?").
+  await press(pill)
+  await pill.fill('[aria-label="Add a thought to this session\'s log"]', 'Half a thought')
+  await pill.keyboard.press('Escape')
+  await pill.waitForTimeout(700)
+  const screenArea = await electron.evaluate(({ screen }) => screen.getPrimaryDisplay().workArea)
+  const notchAt = await electron.evaluate(() => { const { at } = globalThis.pillPlaced; return { x: at.x + at.width / 2, y: at.y + 8 } })
+  const hold = (page, at) => page.evaluate(([x, y]) => window.api.grab(x, y), [at.x, at.y])
+  const carry = async (page, from, to, steps = 24) => { for (let n = 1; n <= steps; n++) { await page.evaluate(([x, y]) => window.api.carry(x, y), [Math.round(from.x + ((to.x - from.x) * n) / steps), Math.round(from.y + ((to.y - from.y) * n) / steps)]); await wait(16) } }
+  const drop = async (page) => (await page.evaluate(() => window.api.letGo()), await wait(900))
+  const drawn = (page) => page.evaluate(() => document.querySelector('[data-timer]')?.getAttribute('data-timer') ?? null).catch(() => null)
+  const place = async () => ({ pill: await drawn(pill), strip: await drawn(await windowOf('view=notch')), kept: (await v('settings')).pillSits, at: (await sits()).at })
+  const open = { x: notchAt.x + 60, y: notchAt.y + 320 }
+  await hold(pill, notchAt)
+  await carry(pill, notchAt, open)
+  await wait(400)
+  const inHand = await place()
+  await drop(pill)
+  const loose = await place()
+  await pill.screenshot({ path: `${SHOT}/hand-1-free.png` })
+  check('Carried down out of the notch it is the pill again, under the hand, and stays there let go', inHand.pill === 'free' && loose.pill === 'free' && loose.kept === 'free' && open.x >= loose.at.x && open.x <= loose.at.x + loose.at.width && Math.abs(open.y - loose.at.y) <= 88, JSON.stringify({ inHand, loose, open }))
+  const strip = await windowOf('view=notch')
+  strip.on('pageerror', (error) => c.errors.push('STRIP PAGEERROR ' + error.message))
+  const byEdge = { x: screenArea.x + screenArea.width - 8, y: screenArea.y + screenArea.height / 2 - 40 }
+  await hold(pill, open)
+  await carry(pill, open, byEdge)
+  await wait(600)
+  await strip.screenshot({ path: `${SHOT}/hand-2-near.png` })
+  const near = await place()
+  await drop(pill)
+  const onStrip = await place()
+  await strip.screenshot({ path: `${SHOT}/hand-3-strip.png` })
+  check('Carried to the screen’s edge and let go, the strip takes it: its ring there, the pill gone, the choice kept', near.pill === 'free' && onStrip.strip === 'strip' && !onStrip.pill && onStrip.kept === 'strip', JSON.stringify({ near, onStrip }))
+  await press(strip)
+  await strip.screenshot({ path: `${SHOT}/hand-4-strip-open.png` })
+  check('Pressed there it opens, the thought half written still in its field', (await island(strip)) === 'open' && (await strip.inputValue('[aria-label="Add a thought to this session\'s log"]')) === 'Half a thought')
+  await strip.keyboard.press('Escape')
+  await strip.waitForTimeout(700)
+  const folded = await island(strip)
+  await strip.evaluate(() => window.api.liftTimer())
+  await hold(strip, byEdge)
+  await carry(strip, byEdge, open)
+  await wait(400)
+  const off = await place()
+  await carry(strip, open, notchAt)
+  await wait(600)
+  const into = await place()
+  await drop(strip)
+  const home = await place()
+  await pill.screenshot({ path: `${SHOT}/hand-5-notch.png` })
+  check('Lifted off the strip it is the pill under the hand, and at the Mac’s notch it goes in', folded === 'rest' && off.pill === 'free' && !off.strip && into.pill === 'notch' && home.pill === 'notch' && home.kept === 'notch', JSON.stringify({ folded, off, into, home }))
   await v('session:cancel', tasked)
   await pill.waitForTimeout(1500)
 

@@ -22,6 +22,7 @@ import { reviewsADay } from './review-cost'
 import { StrategyMode, createEmptyCard, default_w, forgetting_curve, fsrs, generatorParameters, type Card, type Grade } from 'ts-fsrs'
 
 import { rollOver } from './held'
+import type { TimerWhere } from './timer-place'
 import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, keptNote, movedOn, owedNoMore, quietly, rememberedNote, saveNote, whenAnyChanged, type Change } from './captures'
 import { LOOKUP, MEANING } from './book-words'
 import { fileThings } from './folders'
@@ -331,9 +332,12 @@ const DEFAULTS = {
   // The digest's music, its own switch (the speaker in the digest's foot, and Settings › Sound): the app's Sounds and
   // Volume leave it alone.
   wrapMusic: true,
-  // Where the session bubble sits on a Mac with a notch: tucked under it, or floating free where it is put. Switched in
-  // the bubble's own right-click menu.
-  pillSits: 'notch' as 'notch' | 'free',
+  // Where the session timer sits: in the Mac's notch (where the Mac has one), at the top of the strip at the screen's
+  // edge, or floating free where it is put. Dragged there, or switched in its own right-click menu.
+  pillSits: 'notch' as TimerWhere,
+  // What the timer's time is drawn as: a ring of ticks, or your own progress bar bent into one. Not chosen yet, it is your
+  // own bar, and the ring while that is still the plain line.
+  timerMark: null as null | 'ring' | 'bar',
   // A clock ticking while a focus session runs (never in a break), and how
   // loud, under the Volume above. On to start; anyone who turned it off keeps
   // their own saved choice. Off, its last ten seconds are silent too.
@@ -542,8 +546,8 @@ const DEFAULTS = {
   progressBars: 'line' as 'line' | 'plain' | 'saber' | 'dino',
   // How many top tasks a day holds on Today, 1 to 5 (the owner, 9 Dec: "i might want a top 5 instead of 3").
   topTasks: 3,
-  // Where a session's time shows: the floating bubble, a quiet footer under
-  // the note being written in (the bubble then stays away), or both.
+  // Where a session's time shows: the timer on the desktop, a quiet footer under
+  // the note being written in (the timer then stays away), or both.
   focusShows: 'bubble' as 'bubble' | 'note' | 'both',
   // The five-second rule: a session counts 5, 4, 3, 2, 1 with a tick before its clock starts.
   // On to start; anyone who turned it off keeps their own saved choice.
@@ -930,8 +934,12 @@ export const appIcon = (): 'bronze' | 'gold' => settings().appIcon
 export const dockBadgeIs = (): 'cards' | 'tasks' | 'off' => settings().dockBadge
 /** Private notes open only after Touch ID (main/private-lock.ts). */
 export const privateLockOn = (): boolean => settings().privateLock === true
-/** The session bubble under the notch, where the Mac has one. */
-export const pillInNotch = (): boolean => settings().pillSits !== 'free'
+/** Where the session timer was last put (index.ts timerPlace says where it can sit now). */
+export const pillSits = (): TimerWhere => settings().pillSits
+/** Whether anything is being timed in this book: only then can the timer be carried somewhere else (never what it asks once it is over). */
+export const timerRuns = (): boolean => !!database().prepare('select 1 from sessions where ended_at is null limit 1').get()
+/** Put down somewhere by the hand: kept, as the setting is. */
+export const putPill = (where: TimerWhere): void => quietly(() => void database().prepare('insert or replace into settings (key, value) values (?, ?)').run('pillSits', JSON.stringify(where)))
 /** Whether the box puts itself away when it loses the focus. */
 export const boxAutoHide = (): boolean => settings().boxAutoHide !== false
 /** Quick capture opens as one line: no side panel, and as short as the line. */
