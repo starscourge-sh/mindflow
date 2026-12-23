@@ -7,6 +7,7 @@ import { bookInsights, type InsightAsk } from './book-insights'
 import { bookHome, type HomeAsk } from './book-home'
 import { bookRepeats } from './book-repeats'
 import { bookMentions } from './book-mentions'
+import { lineageOf } from './book-lineage'
 import { bookTags, noteTags } from './book-tags'
 import { bookMap } from './book-map'
 import { linesOf } from './kept-words'
@@ -171,6 +172,8 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
         }
         return all
       },
+      /** Where something came from and what it became (book-lineage.ts). */
+      lineage: (_gone: Gone, id: string) => lineageOf(db, id),
       /** The notes that hold a link that is looked for (link-rename.ts `LinkLook`): every note's words are gone through, a part at a time. */
       'links:in': async (_gone: Gone, look: LinkLook) => {
         const found: { tab: 'captures' | 'nuggets'; id: string }[] = []
