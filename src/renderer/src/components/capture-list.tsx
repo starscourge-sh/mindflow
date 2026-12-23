@@ -8,7 +8,8 @@ import { chime } from '@/lib/sound'
 
 import { CAPTURE_TYPES, kindOf } from './capture-kinds/capture-kind-picker'
 import { EXITS, exit, exitMany, forget, rememberLine, statusSaid } from '@/lib/capture-links'
-import { CAPTURES, landHeard, landRead, landSaid, splitTags, together, unread, haligtree, useLanded, whenLetGo } from '@/lib/haligtree'
+import { CAPTURES, splitTags, together, unread, haligtree, useLanded, whenLetGo } from '@/lib/haligtree'
+import { keepAnswer, landedBetween, numberOf, numbered } from '@/lib/landing'
 import { backSaid, makeTasks, oneTask } from '@/lib/tasks'
 import { Tip, refuse, toast, quietly } from './haligtree/ui'
 import { askTag } from '@/lib/ask-tag'
@@ -62,7 +63,7 @@ export const inInboxWindow = (capture: CaptureMeta, days: number): boolean => {
 }
 
 /** The list as last read, by whether it holds the archived: a page opened again starts on it, drawn whole at once. */
-const lastList: Record<'all' | 'kept', { json: string; list: CaptureMeta[] } | undefined> = { all: undefined, kept: undefined }
+const lastList: Record<'all' | 'kept', { json: string; list: CaptureMeta[]; /** When it was asked (landing.ts). */ sent: number } | undefined> = { all: undefined, kept: undefined }
 
 /**
  * Every capture, newest first, reloaded whenever any window writes. Archived
@@ -70,7 +71,7 @@ const lastList: Record<'all' | 'kept', { json: string; list: CaptureMeta[] } | u
  */
 export function useCaptures(archived = false, on = true): CaptureMeta[] {
   const which = archived ? 'all' : 'kept'
-  const [captures, setCaptures] = useState<CaptureMeta[]>(() => lastList[which]?.list ?? unread([]))
+  const [captures, setCaptures] = useState<{ list: CaptureMeta[]; sent: number }>(() => lastList[which] ?? { list: unread([]), sent: 0 })
   // The list the state was started on: once `archived` changes, what is shown is the other list.
   const startedOn = useRef(which)
   useEffect(() => {
@@ -81,33 +82,34 @@ export function useCaptures(archived = false, on = true): CaptureMeta[] {
     if (!on) return
     let last: string | undefined = startedOn.current === which ? lastList[which]?.json : undefined
     startedOn.current = which
+    let sent = last === undefined ? 0 : lastList[which]!.sent
     let held: CaptureMeta[] | undefined
     const take = (all: CaptureMeta[], read: Promise<unknown>): void => {
-      // A move in flight written before this read was asked is in it now: the list lets go of it (haligtree.ts `landing`).
-      landHeard(CAPTURES, read)
+      const at = numberOf(read)
       // The very list held already: the main process said nothing changed.
-      if (all === held) return
+      const now = all === held ? last! : JSON.stringify(all)
       held = all
-      const now = JSON.stringify(all)
-      if (now === last) return
+      // The same list, yet a move made since it was last asked for: taken as newer, so the move lets go of it (landing.ts).
+      if (now === last && !landedBetween(CAPTURES, sent, at)) return
       last = now
+      sent = at
       const list = archived ? [...all] : all.filter((one) => !one.archivedAt)
-      lastList[which] = { json: now, list }
-      landSaid(CAPTURES, which, list, now)
-      setCaptures(list)
+      lastList[which] = { json: now, list, sent }
+      keepAnswer(CAPTURES, which, { value: list, json: now, sent })
+      setCaptures({ list, sent })
     }
-    const first = landRead(window.api.captures.list())
+    const first = numbered(() => window.api.captures.list())
     void first.then((all) => take(all, first))
     // Captures only: a gem or a question saved leaves this list as it is.
     // Read again with every other read the same change starts, and shown with them (`together`); while a row is carried,
     // once it is let go (a capture saved from quick capture mid-carry grew the list under the hand).
     return window.api.captures.onChange(() => {
-      const read = landRead(window.api.captures.list())
+      const read = numbered(() => window.api.captures.list())
       together(read, (all) => whenLetGo(() => take(all, read)))
     }, ['capture'])
   }, [archived, on])
   // With every move in flight made: a note dropped in a folder leaves the Inbox in the frame it is let go.
-  return useLanded(CAPTURES, captures)
+  return useLanded(CAPTURES, captures.list, captures.sent)
 }
 
 /** How long ago, the way Linear writes it: 5m, 3h, 26d, 4mo, 2y. */

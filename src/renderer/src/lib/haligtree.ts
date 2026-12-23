@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { tagColors } from '@/extensions/tokens'
 import type { BlockColor } from '@/extensions/block-color'
 import { MotionGlobalConfig } from 'motion/react'
+import { answerOf, keepAnswer, landStamp, landedBetween, letGo as letMovesGo, numberOf, numbered, showing, withLanded, type Shows } from './landing'
 import { offline, whenOnline } from './offline'
 import { haunt } from './ghosts'
 import { chime, installTicks, setPack, setVolume, soundOn } from './sound'
@@ -812,17 +813,7 @@ const STAND_INS = new WeakSet<object>()
 export const unread = <T,>(initial: T): T => (initial && typeof initial === 'object' && STAND_INS.add(initial), initial)
 export const unloaded = (value: unknown): boolean => !!value && typeof value === 'object' && STAND_INS.has(value)
 
-/** What each read last said, by its deps: the start of the same page opened again (useLive). */
-type Said = Map<string, { value: unknown; json: string }>
-let saidByRead = new WeakMap<object, Said>()
-const saidByName = new Map<string, Said>()
-/** Kept by the read itself (forgotten with it) or by a name. */
-const said = {
-  get: (by: object | string): Said | undefined => (typeof by === 'string' ? saidByName.get(by) : saidByRead.get(by)),
-  set: (by: object | string, map: Said) => (typeof by === 'string' ? saidByName.set(by, map) : saidByRead.set(by, map), said)
-}
-/** Let go of every answer kept: after Start fresh, a page opened again began on the book just put away. */
-export const forgetSaid = (): void => ((saidByRead = new WeakMap()), saidByName.clear())
+export { CAPTURES, forgetSaid, landing, liveAll, liveNow, type Landing } from './landing'
 const keyOf = (deps: unknown[]): string | null => {
   try {
     return JSON.stringify(deps)
@@ -840,12 +831,7 @@ const keyOf = (deps: unknown[]): string | null => {
 const asking = new Map<unknown, Map<string, Promise<{ next: unknown; json: string }>>>()
 function readOnce<T>(by: unknown, key: string | null, read: () => Promise<T>): Promise<{ next: T; json: string }> {
   // Numbered as it is asked, so a move in flight knows whether this answer has it (`landing`).
-  const ask = (): Promise<{ next: T; json: string }> => {
-    const sent = ++sentCount
-    const asked = read().then((next) => ({ next, json: JSON.stringify(next) }))
-    sentOf.set(asked, sent)
-    return asked
-  }
+  const ask = (): Promise<{ next: T; json: string }> => numbered(() => read().then((next) => ({ next, json: JSON.stringify(next) })))
   if (key === null) return ask()
   let mine = asking.get(by)
   if (!mine) asking.set(by, (mine = new Map()))
@@ -902,110 +888,19 @@ export function together<T>(read: Promise<T>, apply: (value: T) => void): void {
   void read.then((value) => (mine.apply.push(() => apply(value)), settle()), settle)
 }
 
-/**
- * Moves in flight: a drop shows where it lands in the frame it is let go, and the book catches up behind it. A move
- * says, for each list that shows what moved (named as `useLive` names it: its `keep`, or the read itself), how that
- * list's last answer looks with the move made. Every list shows it at once; a list lets it go once it reads an answer
- * sent after the write (main answers in the order asked, so that answer has the move in it). A write that fails or is
- * refused lets go of all of it: every row goes back to where it was.
- *
- * Before, a drop changed nothing on screen until the write came back and every list in every window had read again,
- * a trip and a wave of reads late: the row was gone from where it was, the notice came, and only then did it appear
- * where it was dropped (the owner, 16 Dec: "it first disappears, then i see the toast ... and then i see it pop in").
- */
-export type Landing = [by: object | string, apply: (value: never) => unknown]
-type Flight = { lands: Map<object | string, (value: never) => unknown>; sent: number }
-const flights = new Set<Flight>()
-/** Everything asked of main, in order: a read numbered after a write is answered after it. */
-let sentCount = 0
-const sentOf = new WeakMap<Promise<unknown>, number>()
-/** Who shows each list now, told when a move in flight over it starts or ends. */
-const landWatch = new Map<object | string, Set<() => void>>()
-const landStamp = new Map<object | string, number>()
-const tellLanded = (by: object | string): void => {
-  landStamp.set(by, (landStamp.get(by) ?? 0) + 1)
-  landWatch.get(by)?.forEach((one) => one())
+/** A view of the list `by`: the answer it draws, asked at `sent`, with every move in flight that answer is too old for made (landing.ts). */
+export function useLanded<T>(by: object | string, value: T, sent: number): T {
+  const view = useRef<Shows | null>(null)
+  const drawn = useRef(sent)
+  const landed = useSyncExternalStore(useCallback((tell: () => void) => showing(by, (view.current = { sent: drawn.current, tell })), [by]), () => landStamp(by))
+  // Only once it is on screen: a move let go of before that was gone for the frames between.
+  useEffect(() => {
+    drawn.current = sent
+    if (view.current) view.current.sent = sent
+    letMovesGo()
+  }, [sent])
+  return useMemo(() => withLanded(by, value, sent), [by, value, sent, landed]) // eslint-disable-line react-hooks/exhaustive-deps
 }
-const watchLanding = (by: object | string, tell: () => void): (() => void) => {
-  const all = landWatch.get(by) ?? landWatch.set(by, new Set()).get(by)!
-  all.add(tell)
-  return () => void (all.delete(tell), all.size || landWatch.get(by) !== all || landWatch.delete(by))
-}
-/** A list's answer with every move in flight over it made. */
-const withLanded = <T,>(by: object | string, value: T): T => {
-  if (unloaded(value)) return value
-  let now: unknown = value
-  for (const flight of flights) {
-    const apply = flight.lands.get(by)
-    if (apply) now = (apply as (value: unknown) => unknown)(now)
-  }
-  return now as T
-}
-/** A list read an answer: a move it holds that was written before that read was asked is in it now, so let go. */
-const caughtUp = (by: object | string, sent: number): void => {
-  let any = false
-  for (const flight of flights) {
-    if (flight.sent >= sent || !flight.lands.delete(by)) continue
-    any = true
-    if (!flight.lands.size) flights.delete(flight)
-  }
-  if (any) tellLanded(by)
-}
-/**
- * Shows `lands` on every list at once, then writes. The write's answer says whether it moved anything: `kept(answer)`
- * false (refused, nothing changed) or a failed write, and every list goes back to its last answer.
- */
-export async function landing<T>(lands: Landing[], write: () => Promise<T>, kept: (answer: T) => boolean = () => true): Promise<T> {
-  if (!lands.length) return write()
-  const flight: Flight = { lands: new Map(lands), sent: ++sentCount }
-  flights.add(flight)
-  for (const by of flight.lands.keys()) tellLanded(by)
-  const off = (): void => {
-    flights.delete(flight)
-    for (const by of flight.lands.keys()) tellLanded(by)
-  }
-  try {
-    const answer = await write()
-    if (!kept(answer)) return (off(), answer)
-    // A list nobody shows now hears no change: its kept answer takes the move, so it opens on it, and it lets go.
-    for (const [by, apply] of [...flight.lands]) {
-      if (landWatch.get(by)?.size) continue
-      const kept = said.get(by)
-      kept?.forEach((one, key) => {
-        const next = (apply as (value: unknown) => unknown)(one.value)
-        kept.set(key, { value: next, json: JSON.stringify(next) })
-      })
-      flight.lands.delete(by)
-    }
-    if (!flight.lands.size) flights.delete(flight)
-    return answer
-  } catch (error) {
-    off()
-    throw error
-  }
-}
-/**
- * A list read outside `useLive` (the Inbox's captures, capture-list.tsx) takes part in moves the same way: its read is
- * numbered as it is asked (`landRead`), what it shows is drawn with every move over it made (`useLanded`), and once
- * it reads an answer asked after a move's write it lets go of that move (`landHeard`). `landSaid` keeps its answer
- * where a move can read it (`liveAll`).
- */
-/** The name moves give the captures' lists (capture-list.tsx `useCaptures`), kept and with the archived alike. */
-export const CAPTURES = 'captures'
-export function landRead<T>(read: Promise<T>): Promise<T> {
-  sentOf.set(read, ++sentCount)
-  return read
-}
-export const landHeard = (by: string, read: Promise<unknown>): void => caughtUp(by, sentOf.get(read) ?? 0)
-export const landSaid = (by: string, key: string, value: unknown, json: string): void => void (said.get(by) ?? said.set(by, new Map()).get(by)!).set(key, { value, json })
-export function useLanded<T>(by: string, value: T): T {
-  const landed = useSyncExternalStore(useCallback((tell: () => void) => watchLanding(by, tell), [by]), () => landStamp.get(by) ?? 0)
-  return useMemo(() => withLanded(by, value), [by, value, landed]) // eslint-disable-line react-hooks/exhaustive-deps
-}
-/** What a list named `by` (its name, or the read itself) last said, for each thing it was asked (its deps): for a move to work out how it lands there. */
-export const liveAll = <T,>(by: string | object): T[] => [...(said.get(by)?.values() ?? [])].map((one) => one.value as T)
-/** What a list named `by` asked of nothing else (no deps, or its one id in its name) last said. */
-export const liveNow = <T,>(by: string | object): T | undefined => liveAll<T>(by).at(-1)
 
 /** A row, a block or a tab is in hand: the marks every carry sets on the page (sortable.tsx, side-sections.ts, block-carry.ts, split-drop.tsx). */
 export const carrying = (): boolean => document.documentElement.hasAttribute('data-dragging') || document.documentElement.hasAttribute('data-split-drag')
@@ -1053,7 +948,9 @@ export function afterPaint(run: () => void): () => void {
 export function warmLive<T>(read: () => Promise<T>, deps: unknown[] = [], keep?: string): void {
   const key = keyOf(deps)
   const by = keep ?? read
-  if (key !== null) void readOnce(by, key, read).then(({ next, json }) => void (said.get(by) ?? said.set(by, new Map()).get(by)!).set(key, { value: next, json }), () => undefined)
+  if (key === null) return
+  const asking = readOnce(by, key, read)
+  void asking.then(({ next, json }) => keepAnswer(by, key, { value: next, json, sent: numberOf(asking) }), () => undefined)
 }
 
 /**
@@ -1111,28 +1008,28 @@ export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] =
   // an arrow is kept under the name `keep` gives it.
   const key = keyOf(deps)
   const by = keep ?? read
-  const keptFor = (): { value: unknown; json: string } | undefined => (key === null ? undefined : said.get(by)?.get(key))
+  const keptFor = (): ReturnType<typeof answerOf> => (key === null ? undefined : answerOf(by, key))
   // What is shown, the deps it was read for and its answer as said. Deps changed
   // (another week, another day) and something said for the new ones already,
   // it starts on that; with nothing said yet, it keeps the old until the answer.
   // An answer is dropped only as the same as what is shown for these deps: kept
   // on the old deps' answer and compared with the new deps' last one, an equal
   // answer was dropped and the old week's events stayed under the new week.
-  const [shown, setShown] = useState<{ key: string | null; value: T; json?: string }>(() => {
+  const [shown, setShown] = useState<{ key: string | null; value: T; json?: string; /** When it was asked (landing.ts). */ sent: number }>(() => {
     const kept = keptFor()
-    return { key, value: kept ? (kept.value as T) : unread(initial), json: kept?.json }
+    return { key, value: kept ? (kept.value as T) : unread(initial), json: kept?.json, sent: kept?.sent ?? 0 }
   })
   if (shown.key !== key) {
     const kept = keptFor()
-    if (kept) setShown({ key, value: kept.value as T, json: kept.json })
+    if (kept) setShown({ key, value: kept.value as T, json: kept.json, sent: kept.sent })
   }
   // With every move in flight over this list made (`landing`): a drop shows where it lands at once.
-  const landed = useSyncExternalStore(useCallback((tell: () => void) => watchLanding(by, tell), [by]), () => landStamp.get(by) ?? 0)
-  const value = useMemo(() => withLanded(by, shown.value), [by, shown.value, landed])
+  const value = useLanded(by, shown.value, shown.sent)
   useEffect(() => {
     // Every write anywhere reloads every list, a note being typed in included:
     // an answer the same as the last keeps the old value, so nothing redraws.
     let last: string | undefined = shown.key === key ? shown.json : undefined
+    let sent = shown.key === key ? shown.sent : 0
     // An answer that comes back after the deps changed (another day, another
     // id) is dropped: arriving after the new one, it would stay on screen
     // under the new header until something next changed.
@@ -1146,20 +1043,17 @@ export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] =
     const load = (changed = false): void => {
       const mine = ++asked
       const take = ({ next, json: now }: { next: T; json: string }): void => {
-        if (key !== null) (said.get(by) ?? said.set(by, new Map()).get(by)!).set(key, { value: next, json: now })
-        // Nobody shows it any more: what it said is kept for the next to open it, the move in it.
-        if (gone && !landWatch.get(by)?.size) caughtUp(by, sentOf.get(asking) ?? 0)
+        const at = numberOf(asking)
+        if (key !== null) keepAnswer(by, key, { value: next, json: now, sent: at })
         if (gone || mine !== asked) return
         // Nothing moves under the hand: a change met while a row is carried (a reminder come due, pinning itself at
         // the top of the sidebar; a capture saved in another window) is drawn once the row is let go.
         if (changed && now !== last && carrying()) return void onceLetGo(() => take({ next, json: now }))
-        // A move in flight written before this read was asked is in this answer: the list lets go of it, only as this answer
-        // is drawn. Let go of by an answer a newer read had overtaken, which is never drawn, the dropped row was gone from
-        // its list until that newer one came back (Favorites shut by a row and opened again, 17 Dec).
-        caughtUp(by, sentOf.get(asking) ?? 0)
-        if (now === last) return
+        // The same words, yet a move made since the last ones were asked: taken as newer, so the move lets go of them.
+        if (now === last && !landedBetween(by, sent, at)) return
         last = now
-        setShown({ key, value: next, json: now })
+        sent = at
+        setShown({ key, value: next, json: now, sent: at })
       }
       // Read again for a change: with every other read that change started (`together`), unless this
       // read is a slow one (a folder of pictures looked through), which would hold the rest back.
