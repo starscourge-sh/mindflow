@@ -52,13 +52,7 @@ export function FilmGrain({ className = '', opacity = GRAIN_OPACITY }: { classNa
     let last = 0
     let inView = false
     const draw = (): void => {
-      // One canvas pixel to a CSS pixel: each grain is 1px however sharp the screen.
-      const w = Math.max(1, Math.round(canvas.clientWidth))
-      const h = Math.max(1, Math.round(canvas.clientHeight))
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w
-        canvas.height = h
-      }
+      const { width: w, height: h } = canvas
       at = (at + 1) % all.length
       const pattern = ctx.createPattern(all[at], 'repeat')
       if (!pattern) return
@@ -69,13 +63,16 @@ export function FilmGrain({ className = '', opacity = GRAIN_OPACITY }: { classNa
       ctx.fillRect(dx, dy, w, h)
       ctx.setTransform(1, 0, 0, 1, 0, 0)
     }
-    draw()
-    if (still) {
-      // Drawn again only when its size changes.
-      const sized = new ResizeObserver(draw)
-      sized.observe(canvas)
-      return () => sized.disconnect()
-    }
+    // One canvas pixel to a CSS pixel: each grain is 1px however sharp the screen. Its size is told as it changes, the
+    // first time before it is painted: asked at every drawing, eighteen times a second, a digest's page was laid out in
+    // the middle of its own turn to answer (up to 76 ms, 23 Dec).
+    const sized = new ResizeObserver(([entry]) => {
+      canvas.width = Math.max(1, Math.round(entry.contentRect.width))
+      canvas.height = Math.max(1, Math.round(entry.contentRect.height))
+      draw()
+    })
+    sized.observe(canvas)
+    if (still) return () => sized.disconnect()
     const loop = awakeFrames((now) => {
       if (!inView || document.hidden) return false
       if (now - last >= 1000 / FPS) {
@@ -91,7 +88,7 @@ export function FilmGrain({ className = '', opacity = GRAIN_OPACITY }: { classNa
     seen.observe(canvas)
     const onShow = (): void => void (!document.hidden && loop.again())
     document.addEventListener('visibilitychange', onShow)
-    return () => (loop.stop(), seen.disconnect(), document.removeEventListener('visibilitychange', onShow))
+    return () => (loop.stop(), sized.disconnect(), seen.disconnect(), document.removeEventListener('visibilitychange', onShow))
   }, [still])
 
   return (
