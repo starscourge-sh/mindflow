@@ -157,7 +157,7 @@ function Week({ span, choices }: { span: ChartSpan; choices: WeekChoice[] }): Re
           <Button variant="secondary" size="sm" data-week-back inert={!moved} onClick={() => field?.home()} className={cn('absolute top-2.5 right-3 transition-opacity duration-200 ease-(--mf-ease)', !moved && 'opacity-0')}>
             <RotateCcw className="size-3.5" /> Reset view
           </Button>
-          <div ref={card} data-week-card aria-live="polite" className="mf-week-card">
+          <div ref={card} data-week-card aria-live="polite" aria-hidden={pick.at < 0} className="mf-week-card">
             {/* Shut, it is made ready unseen; open, only its words change, and they fade. */}
             <div key={pick.n}>
               <p className="flex justify-between gap-3"><strong><Fades>{day(at)}</Fades></strong><Fades>{hourSpan(at % 24)}</Fades></p>

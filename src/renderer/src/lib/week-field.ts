@@ -50,7 +50,7 @@ export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, { dayNa
   const names = { h: Array.from({ length: HOURS }, (_, h) => ({ a: h % 3 === 0 ? 1 : 0, c: 0 })), d: Array.from({ length: DAYS }, (_, d) => ({ a: d % 2 === 0 ? 1 : 0, c: 0 })) }
   let [W, H] = [0, 0]
   let fit = [1, 1]
-  let shift: Point[] = [[0, 0], [0, 0]]
+  const shift: Point[] = [[0, 0], [0, 0]]
   let worn: Worn | null = null
   // The colour now, the one it left and the one it goes to.
   let tint: { from: Rgb; to: Rgb; at: number } | null = null

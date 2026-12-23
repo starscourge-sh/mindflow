@@ -106,7 +106,12 @@ type Row = {
 /** A part being counted: its kids by key, who its gems name, and the gems themselves for the last step. */
 type Tally = Omit<KeptPart, 'kids'> & { kids: Map<string, Tally>; who: Map<string, number>; gems: { row: Row; place: string }[] }
 
-export function bookCharts(db: DatabaseSync, glance: (body: string) => string) {
+export function bookCharts(db: DatabaseSync, glance: (body: string) => string): {
+  week: (span: Days, prior: Days) => WeekHours
+  kept: (stamp: number) => KeptFlow
+  /** A part's newest gems in a span, in their own words. */
+  words: (stamp: number, id: string, span: KeptSpan, many: number) => KeptWords
+} {
   const readFlow = (): { flow: KeptFlow; parts: Map<string, Tally> } => {
     const fresh = freshSince(db)
     const froms = [sinceFresh(db, spanBounds('month').from), sinceFresh(db, spanBounds('year').from), fresh]
@@ -207,10 +212,9 @@ export function bookCharts(db: DatabaseSync, glance: (body: string) => string) {
     return read.value
   }
   return {
-    week: (span: Days, prior: Days) => weekHours(db, span, prior),
-    kept: (stamp: number): KeptFlow => flow(stamp).flow,
-    /** A part's newest gems in a span, in their own words. */
-    words: (stamp: number, id: string, span: KeptSpan, many: number): KeptWords => {
+    week: (span, prior) => weekHours(db, span, prior),
+    kept: (stamp) => flow(stamp).flow,
+    words: (stamp, id, span, many) => {
       const since = span === 'all' ? freshSince(db) : sinceFresh(db, spanBounds(span).from)
       const went = id.startsWith('went/')
       const body = db.prepare('select body from captures where id = ?')

@@ -109,8 +109,10 @@ export function KeptRing({ top, parts, start }: { top: { name: string; many: str
   const from = useRef<{ into?: Wedge; left?: string } | null>(null)
   const nav = useRef<HTMLElement>(null)
   const goal = useMemo(() => {
+    const goal = new Map<string, Wedge>()
     let sum = 0
-    return new Map(drawn.map((one) => [one.part.id, { a: sum / (whole || 1), b: (sum += one.n[s]) / (whole || 1) }]))
+    for (const one of drawn) goal.set(one.part.id, { a: sum / (whole || 1), b: (sum += one.n[s]) / (whole || 1) })
+    return goal
   }, [drawn, s, whole])
   useLayoutEffect(() => {
     const now = at.current
