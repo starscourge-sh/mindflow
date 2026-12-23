@@ -631,6 +631,14 @@ try {
   const says = await until(async () => !/Taken back/.test((await h.locator('[data-folder-words]').first().textContent()) ?? ''))
   await c.go('articles'); await wait(600)
   check('a folder’s words changed, then ⌘Z: the page shows them as they were, and leaving it keeps them so', added && undone && says && /Chapters for the thesis/.test(await frontOf()) && !/Taken back/.test(await frontOf()), JSON.stringify({ added, undone, says, front: (await frontOf()).slice(-160) }))
+  // Come back to later and pressed again: the first words it was given go, field and all, and stay gone. The field on its
+  // way out held the folder as it had been, and wrote them back in (24 Dec).
+  await h.keyboard.press('Meta+['); await wait(900)
+  await h.keyboard.press('Meta+z')
+  const emptied = await until(async () => !(await frontOf()))
+  const fieldGone = await until(async () => !(await h.locator('[data-folder-words]').count()))
+  await c.go('articles'); await wait(600)
+  check('…and ⌘Z on a later visit takes its first words back for good: the field goes, and nothing writes them in again', emptied && fieldGone && !(await frontOf()), JSON.stringify({ emptied, fieldGone, front: (await frontOf()).slice(-160) }))
 
   // The sidebar's tree, Notion's way: pointed at, a folder's icon gives way to its fold, "…" and "+" at its right.
   await c.v('folders:file', [{ type: 'capture', id: page }], thesis.id)
