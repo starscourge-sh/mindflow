@@ -1455,14 +1455,16 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
           </Prop>
         </Island>
 
+        {/* One field for what used to be Context and Why: people could not tell them apart. A study card's too: Review
+            sends a long one, or one with pictures, to the card's own page to be changed. */}
+        {(gem || keptType(item) === 'card') && (
+          <Island compact title="Behind the answer" filled={!!behindOf(item)}>
+            <Does does="The picture, the bigger story, why it is so. Shown after the answer in Review" set={!!behindOf(item)}>
+            <ContextField id={item.id} value={behindOf(item) || null} className={`resize-none text-control ${GHOST}`} />
+            </Does>
+          </Island>
+        )}
         {gem ? (
-          <>
-            {/* One field for what used to be Context and Why: people could not tell them apart. */}
-            <Island compact title="Behind the answer" filled={!!behindOf(item)}>
-              <Does does="The picture, the bigger story, why it is so. Shown after the answer in Review" set={!!behindOf(item)}>
-              <ContextField id={item.id} value={behindOf(item) || null} className={`resize-none text-control ${GHOST}`} />
-              </Does>
-            </Island>
             <Island compact title="Grow it">
               {/* Two hundred words of your own beside it is an article written
                   without noticing: said, never automated. */}
@@ -1476,7 +1478,6 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
               </Prop>
               <StudyThis item={item} />
             </Island>
-          </>
         ) : null}
         {later && <Lineage id={item.id} onOpen={onOpen} />}
         {later && <LocalGraph id={item.id} title={item.title} onOpen={onOpen} />}

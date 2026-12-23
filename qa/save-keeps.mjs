@@ -291,6 +291,10 @@ try {
     // “Behind the answer” is in the card's Details, beside it.
     const details = h.locator('[data-pane]:visible button[aria-label="Details"]').first()
     if (await details.getAttribute('aria-pressed') !== 'true') await details.click()
+    await h.locator('[data-pane]:visible [data-details-group="Behind the answer"]').first().waitFor({ timeout: 15000 })
+    // Empty, it is folded under its name.
+    const fold = h.locator('[data-pane]:visible [data-details-group="Behind the answer"] button[aria-expanded="false"]').first()
+    if (await fold.isVisible({ timeout: 5000 }).catch(() => false)) await fold.click()
     let how = await write(h.locator('[data-pane]:visible textarea[placeholder^="The picture, the bigger story"]').first(), 'keeps-behind')
     const behind = book('select context from nuggets where id = ?', card.id)[0].context
     check('“Behind the answer”, then ⌘[ with the caret in it: the words are kept', how.caret && how.left && behind === 'keeps-behind', JSON.stringify({ how, behind }))
