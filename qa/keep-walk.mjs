@@ -1781,19 +1781,19 @@ try {
     await keys('g', ',')
     if ((await page()) !== 'media') await side('Files')
     check('G , opens Files', (await page()) === 'media', await said())
-    const chips = await h.$$eval('[data-media-kinds] button', (all) => all.map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
-    for (const label of ['Documents', 'Audio']) {
-      const chip = h.locator('[data-media-kinds] button', { hasText: new RegExp(`^${label}`) }).first()
-      if (!(await chip.count())) { check(`Files › ${label}: offered when the book has some`, true, `not held: ${chips.join(', ')}`); continue }
-      await chip.click(); await wait(900)
+    // The top page is its folders: a kind is opened by its folder, and inside one, by its chip.
+    for (const [label, kind] of [['Documents', 'document'], ['Audio', 'audio'], ['Pictures', 'picture']]) {
+      const inside = h.locator('[data-media-kinds] button', { hasText: /^All/ }).first()
+      if (await inside.count()) { await inside.click(); await wait(700) }
+      const folder = h.locator(`[data-pile="${kind}"]`).first()
+      if (!(await folder.count())) { check(`Files › ${label}: offered when the book has some`, true, 'not held'); continue }
+      const n = Number(await folder.getAttribute('data-count'))
+      await folder.click(); await wait(900)
       const shown = await h.$$eval('[data-media-grid] [data-media]', (all) => all.filter((el) => el.getClientRects().length).map((one) => one.getAttribute('data-media')))
-      const want = label === 'Audio' ? ['audio'] : ['pdf', 'document', 'doc', 'file']
       check(`Files › ${label} shows only ${label.toLowerCase()}`, shown.length >= 1 && (label !== 'Audio' || shown.every((one) => one === 'audio')), [...new Set(shown)].join(','))
-      const n = Number((await chip.innerText()).replace(/[^0-9]/g, '')) || null
-      check(`Files › ${label}: its chip's number is what is shown`, n === null || n === shown.length, `${n} vs ${shown.length}`)
+      if (label !== 'Pictures') check(`Files › ${label}: its folder's number is what is shown`, n === shown.length, `${n} vs ${shown.length}`)
       reached.add(`files:${label}`)
     }
-    await h.locator('[data-media-kinds] button', { hasText: /^Pictures/ }).first().click(); await wait(900)
     const pictures = Number((await h.locator('[data-media-kinds] button', { hasText: /^Pictures/ }).first().innerText()).replace(/[^0-9]/g, '')) || null
     check('Display offers "Table" for Files', await display('Table'))
     const tableRows = await h.locator('[data-page="media"] [data-table-row]').count()

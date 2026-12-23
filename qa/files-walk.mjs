@@ -38,7 +38,11 @@ const noHand = (scope) => h.evaluate((scope) => {
 
 const countSaid = () => h.evaluate(() => document.querySelector('[data-list-count]')?.textContent.trim() ?? '')
 const chips = () => h.$$eval('[data-media-kinds] button', (all) => all.map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
-const chip = async (label) => { await h.locator('[data-media-kinds] button', { hasText: new RegExp(`^${label}`) }).first().click(); await wait(700) }
+/** A kind by the way a person has: its folder on the top page, its chip once inside one. */
+const chip = async (label) => {
+  const folder = h.locator(`[data-pile="${{ Pictures: 'picture', Documents: 'document', Audio: 'audio' }[label]}"]`)
+  await ((await folder.count()) ? folder.first() : h.locator('[data-media-kinds] button', { hasText: new RegExp(`^${label}`) }).first()).click(); await wait(700)
+}
 const menuRows = () => h.$$eval('[role="menu"] [role="menuitem"]', (all) => all.map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
 
 /**
@@ -58,7 +62,7 @@ async function looks() {
     await wait(700)
     for (const [page, view, then] of [['files-documents', 'media', 'Documents'], ['files-images', 'media', 'Pictures'], ['review-decks', 'review', null]]) {
       await go(view); await wait(1100)
-      if (then) await h.locator('[data-media-kinds] button', { hasText: new RegExp(`^${then}`) }).first().click().catch(() => {})
+      if (then) await chip(then).catch(() => {})
       await wait(800)
       const now = await fit()
       check(`${page}, ${style} at ${size}%: nothing runs sideways, nothing on the line cut short`, !now.sideways && !now.cut.length, JSON.stringify(now))
@@ -99,6 +103,19 @@ try {
   const total = all.filter((one) => !one.deck).length
   console.log(`  All: "${await countSaid()}", chips ${JSON.stringify(await chips())}`)
   check(`All's count says every file the book holds (${total})`, (await countSaid()).replace(/,/g, '').startsWith(String(total)), await countSaid())
+  // The top page is its folders, with no filters over them saying the same names again (the owner, 23 Dec: "i dont think we
+  // need filters on this top level page"). What is no folder is a line in the page's ⋯: the unlinked files, and back.
+  check('the top page has its folders and no filters over them', (await chips()).length === 0 && (await h.locator('[data-pile]').count()) > 0, JSON.stringify(await chips()))
+  if (unlinked) {
+    await h.locator('[data-page="media"] [data-fit-more]:visible').first().click(); await wait(500)
+    const row = h.locator('[data-fit-menu] [role="menuitem"]', { hasText: `${unlinked} unlinked file` })
+    check(`the page's ⋯ says how many files no note holds (${unlinked})`, (await row.count()) === 1, JSON.stringify(await menuRows()))
+    await shot('files-menu')
+    await row.click(); await wait(900)
+    check('its line shows them, with the way back over them', (await countSaid()).startsWith(String(unlinked)) && (await chips()).some((one) => /^All/.test(one)), `${await countSaid()} ${JSON.stringify(await chips())}`)
+    await chip('All'); await wait(600)
+    check('“All” goes back to the folders', (await h.locator('[data-pile]').count()) > 0 && (await chips()).length === 0)
+  }
   const pileCounts = await h.$$eval('[data-pile]', (all) => all.map((one) => [one.dataset.pile, Number(one.dataset.count), one.textContent.replace(/\s+/g, ' ').trim()]))
   for (const [shelf, n, said] of pileCounts) check(`the ${shelf} folder counts what the book holds (${by[shelf]})`, n === by[shelf], said)
   const hands = await noHand('[data-media-grid]')

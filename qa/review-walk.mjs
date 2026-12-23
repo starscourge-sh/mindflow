@@ -408,6 +408,7 @@ try {
     await go('review'); await wait(1200)
     await h.locator('[data-study-now]').click()
     check('"Study now": a card', await waitFor(async () => !!(await asked())))
+    check('while you study, the switch still says where you are: “Decks”', await h.evaluate(() => document.querySelector('[data-chips="review"] [data-chip="decks"]')?.getAttribute('aria-selected') === 'true'))
     await wait(900)
     await shot('review-front')
     const top = await topSaid()

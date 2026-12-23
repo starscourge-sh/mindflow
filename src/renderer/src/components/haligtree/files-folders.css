@@ -32,9 +32,6 @@
   cursor: pointer;
   outline: none;
 }
-.files-folder:first-child {
-  border-top: 1px solid var(--border);
-}
 .files-folder-art {
   position: relative;
   isolation: isolate;

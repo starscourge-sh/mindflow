@@ -114,9 +114,10 @@ export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen:
   // The tabs on the left of the page's line, where they stay put; "Study now", the page's one filled button, on the right.
   const tabs = (
     // The one tab switch (tab-chips.tsx); go() hears every press, so a tab pressed again still shuts a form open over it.
+    // Studying is a deck being gone through, so “Decks” stays lit and takes you back (the owner, 23 Dec: neither tab was).
     // Pill on the list's box edge and words on its ink edge, as Writing and Tasks (qa/list-edges.mjs; 24 Nov walk).
     <span data-review-tabs data-list-tabs className="flex" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
-      <FloatingSwitch><TabChips name="review" float data="review-tab" quiet tabs={TABS.map((one) => ({ value: one.id, label: one.label }))} value={tab} onChange={go} /></FloatingSwitch>
+      <FloatingSwitch><TabChips name="review" float data="review-tab" quiet tabs={TABS.map((one) => ({ value: one.id, label: one.label }))} value={tab === 'today' ? 'decks' : tab} onChange={go} /></FloatingSwitch>
     </span>
   )
   // Today's cards, in place of the old Today tab: pressed while you study. Offered once there is a card to study: on an

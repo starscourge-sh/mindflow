@@ -2109,7 +2109,8 @@ Not a page of its own since 15 Dec (cut list #121): Today or All tasks drawn as 
 18. Recordings rows `h/files-records.tsx:53`
 19. “Clear unused pictures…” (unused pictures and files) `h/unused-files.tsx:110-125`, `home.tsx:2843`
 - “Deck pictures” chip: the pictures kept for study decks, apart from the rest. (h/media-view.tsx:392) (added in review)
-- “Unlinked N” chip (files in no note) and, on it, “Move all to the Bin”. (h/media-view.tsx:396-414) (added in review)
+- Files' top page is its folders, with no filters over them; the chips are inside a folder, over a search and over Table.
+- “N unlinked files” in the top page's ⋯, or the “Unlinked N” chip inside a folder (files in no note), and, on it, “Move all to the Bin”. (h/media-view.tsx:396-414) (added in review)
 - What is in the pictures as chips (up to 8 things the Mac saw in two or more pictures, e.g. a dog): click to show only those. (h/media-view.tsx:372-400) (added in review)
 - “Near copies N” chip: only pictures that look like near copies of each other. (h/media-view.tsx:404) (added in review)
 - “Like “NAME”” chip after “More like this”, ✕ to clear it. (h/media-view.tsx:407) (added in review)

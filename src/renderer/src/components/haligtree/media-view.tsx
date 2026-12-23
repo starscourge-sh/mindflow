@@ -26,7 +26,7 @@ import { GRACE } from '@/components/pdf/pdf-peek'
 import { canSplit, openAside } from '@/lib/split'
 import { chime } from '@/lib/sound'
 import { pictureLines } from '@/lib/picture-actions'
-import { Kbd, NewButton, Page, refuse, toast, typing, useListKeys, VirtualList } from './ui'
+import { FoldItem, Kbd, MenuRows, NewButton, Page, refuse, toast, typing, useListKeys, VirtualList } from './ui'
 import { Example } from './example'
 import { EXAMPLE } from '@/lib/examples'
 import adamUrl from '@/assets/sandbox/creation-of-adam.webp'
@@ -44,7 +44,7 @@ import { ListSearch, tileClass } from './note-list'
 import { SoundPlayer } from './sound-player'
 import { RowMenu, type RowItem } from './row-menu'
 import { NOTE_ISLANDS, actsOn, pickLines, type Selecting } from '@/lib/one-or-many'
-import { num, whenInLine } from '../../../../main/dates'
+import { num, plural, whenInLine } from '../../../../main/dates'
 import { Folders } from './files-folders'
 import type { Media, MediaKind, MediaUse } from '../../../../main/media'
 import { quoted } from '../../../../main/clip'
@@ -402,7 +402,9 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   const newestFirst = (group: string[]): string[] => [...group].sort((a, b) => (all.find((one) => one.src === b)?.at ?? '').localeCompare(all.find((one) => one.src === a)?.at ?? ''))
   const spare = near.reduce((sum, group) => sum + group.length - 1, 0)
   const held = SHELVES.filter((one) => one.id === kind || all.some((item) => shelfOf(item) === one.id && !item.deck))
-  const kinds = held.length + (anyDeck ? 1 : 0) + (unlinkedCount || unlinkedOnly ? 1 : 0) < 2 ? null : (
+  // None over the folders: each folder is that way in already (the owner, 23 Dec: "i dont think we need filters on this
+  // top level page"). What is no folder, the unlinked files and the decks' pictures, is a line in the page's ⋯ there.
+  const kinds = (inFolders && !decks) || held.length + (anyDeck ? 1 : 0) + (unlinkedCount || unlinkedOnly ? 1 : 0) < 2 ? null : (
     <div data-media-kinds className="flex flex-wrap gap-1 pb-3 text-xs">
       {/* "All" is lit only when nothing narrows the view: on Unlinked, "All" and "Unlinked" lit together read as two choices at once. */}
       <Chip on={kind === 'all' && !unlinkedOnly} onClick={() => (kind !== 'all' || unlinkedOnly) && (chime('tap'), setKind('all'), setUnlinkedOnly(false))} mark={<LayoutGrid className="size-3.5" />}>All</Chip>
@@ -470,6 +472,12 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
         <span data-files-display className="contents">
           <Display view={view} onChange={setView} facets={table ? facets : []} items={table ? found : undefined} count={table ? found.length : undefined} sorts={table ? FILE_SORTS : []}
             density={table ? 'compact' : ownView} onDensity={(density) => setView({ ...view, density })} densities={[ownView, 'compact']} names={{ [ownView]: OWN_VIEW[kind], compact: 'Table' }} />
+          {inFolders && !decks && (unlinkedCount > 0 || anyDeck) && (
+            <MenuRows group="kinds">
+              {unlinkedCount > 0 && <FoldItem icon={Unlink} label={plural(unlinkedCount, 'unlinked file')} onSelect={() => (chime('on'), setUnlinkedOnly(true))} />}
+              {anyDeck && <FoldItem icon={Layers} label="Deck pictures" onSelect={() => (chime('on'), setDecks(true))} />}
+            </MenuRows>
+          )}
         </span>
       ) : undefined}>
       {all.length ? (
