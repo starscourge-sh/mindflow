@@ -650,7 +650,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
     if (!loaded) return
     const before = wasOne.current
     wasOne.current = oneDone
-    if (before === false && oneDone) (chime('done'), setGlint(Date.now()))
+    if (before === false && oneDone) void window.api.cardSeen().then((seen) => seen && (chime('done'), setGlint(Date.now())))
   }, [oneDone, loaded])
   if (note === undefined) return null
   // The note's own title, or else its first line alone: never the whole note run together.

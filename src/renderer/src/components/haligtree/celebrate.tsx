@@ -303,7 +303,7 @@ export function StickyCelebration({ moment, onDone }: { moment: Moment; onDone: 
   return (
     // A sticky's window has no tooltips of its own for the card's buttons to use.
     <TooltipProvider delayDuration={500}>
-    <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-[inherit]" style={STILL}>
+    <div data-sticky-cheer className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-[inherit]" style={STILL}>
       <AnimatePresence onExitComplete={onDone}>
         {shown && !shown.sprite && (
           <Card key="card" fill moment={moment} media={shown.media} origin="center" onDone={() => setShown(null)}

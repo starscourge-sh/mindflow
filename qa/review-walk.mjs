@@ -134,6 +134,8 @@ try {
     // Narrowing the window folds the ways over the decks into “More”, never one alone: a “More” of one row is a menu
     // of one, wider than the button it stood for.
     const [folds, days] = [[], []]
+    // With the pointer still on the year's last square: laid out again with fewer weeks, the page stood no more (23 Dec).
+    await h.locator('[data-review-page] [data-activity-heatmap] [data-today]').first().hover()
     for (const width of [1100, 960, 860, 760, 660]) {
       await size(width, 860); await wait(500)
       folds.push([width, await h.evaluate(() => [...document.querySelectorAll('[data-review-toolbar] [data-way]')].filter((one) => !one.offsetWidth).length)])

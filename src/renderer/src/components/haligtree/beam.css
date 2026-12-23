@@ -48,6 +48,10 @@
 @keyframes mf-beam-flash { 0% { opacity: 0; } 15% { opacity: 0.9; } 70% { opacity: 0.7; } 100% { opacity: 0; } }
 @keyframes mf-beam-flicker { 0%, 30% { opacity: 0.9; } 15%, 45% { opacity: 0.3; } 60% { opacity: 0.9; } 100% { opacity: 0; } }
 
+/* A sticky's window and the strip's are clear room round a card: the window's own edge is nothing you can see, and a
+   light run round it was a green frame in the air beside the strip (23 Dec). Their notices are said in words. */
+:root:is([data-sticky-window], [data-notch-window]) .mf-beam:not(.mf-beam-card) { display: none; }
+
 /* Round a celebration card, in the theme's own colour (Paper's warm brown, a
    dark theme's accent): once round as it arrives, then gone. */
 .mf-beam.mf-beam-card {

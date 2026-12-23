@@ -130,7 +130,7 @@ What you keep comes back, so it stays with you.
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
 | Gems come back to you `review` | Give a gem a question and it returns as you start to forget it, and waits longer each time you remember it. | Answer from memory, then say how well it came back. |  |  | wired |
-| Where your gems came from `camefrom` | Over your gems, a ring shows what they were kept from: PDFs, books, web pages, people. Press a part and it opens, down to one book and the lines you kept from it. | Open Gems and press a part of the ring at the top, then a book in it. |  |  | wired |
+| Where your gems came from `camefrom` | Over your gems, a ring shows what you made them from: PDFs, books, web pages, people. Press a part and it opens, down to one book and the gems you made from it. | Open Gems and press a part of the ring at the top, then a book in it. |  |  | wired |
 | Lines that could be gems `gempicks` | A folder offers the lines in it worth keeping, and ↵ keeps one as a gem while ⌫ lets it go. | Open a folder in Writing: when lines in it could be gems, its head offers to show them. | ↵ ⌫ |  | wired |
 | Cards written in a note `linecards` | Write a line as question :: answer in any note and it becomes a review card, kept in step as you edit it. | Type a line like Capital of Peru :: Lima in any note. |  |  | wired |
 | Paste a list, get cards `listcards` | Paste lines of “term - meaning” into any note and a notice offers to make each one a card. | Paste a few lines like Ephemeral - lasting a very short time. |  |  | wired |
@@ -216,7 +216,7 @@ Haligtree outside its own window.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
-| Sticky notes on your desktop `stickies` | Put a note or today’s tasks on your desktop like paper, and ⌃⌥⌘N hides or shows them all. | Right-click a note in Writing and choose “Stick on the desktop”; today’s page has “Stick on the desktop” for its tasks. | ⌃⌥⌘N |  | wired |
+| Sticky notes on your desktop `stickies` | Put a note or today’s tasks on your desktop like paper. Folded, each is a ring at the edge of the screen: press Today’s and tick your tasks right there. ⌃⌥⌘N hides or shows them all. | Right-click a note in Writing and choose “Stick on the desktop”; today’s page has “Stick on the desktop” for its tasks. | ⌃⌥⌘N |  | wired |
 | Splits and tabs `split` | Press ⌘\ to split the page, or ⌥⌘\ to pick what opens beside it, each side with its own tabs. | Press ⌥⌘\, type the name of a page, then ↵. | ⌘\ ⌥⌘\ ⌃Tab |  | wired |
 | A note in its own window `window` | ⌥⌘-click a note in a list to open it in a window of its own, beside whatever you are doing. | ⌥⌘-click a row to open it in its own window. |  |  | wired |
 | Your notes in Spotlight `spotlight` | ⌘Space finds your notes by their words from anywhere on your Mac, private and #bit notes never among them. | Press ⌘Space and type a few words from one of your notes. |  |  | wired |
