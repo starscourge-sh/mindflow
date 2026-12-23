@@ -15,8 +15,6 @@ const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|jul
 const MONTH_DAY = new RegExp(`\\b${MONTH}\\.?\\s+\\d|\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b`, 'i')
 const WRITTEN = /\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/
 const CLOCK = /\b\d{1,2}(?::\d{2})?\s?(?:am|pm)\b|\b\d{1,2}:\d{2}\b|\bnoon\b|\bmidnight\b/i
-/** Words a block must hold before the reader is asked at all: most lines of prose hold none. */
-const MAYBE = new RegExp(`\\d|${DAY.source.slice(2, -2)}|\\bnoon\\b|\\bmidnight\\b`, 'i')
 
 export type DateWord = {
   /** Offsets into the text. */
@@ -39,7 +37,9 @@ const sure = (text: string): boolean => DAY.test(text) || MONTH_DAY.test(text) |
  * written, and its tip says which day that was).
  */
 export function dateWords(text: string, at: Date, clock: (date: Date) => string): DateWord[] {
-  if (!MAYBE.test(text)) return []
+  // The whole line is asked what every date found in it must be before the reader is: it read each line with a number in
+  // it ("page 34", a year), and a long note's opening waited for them all (36 ms, 23 Dec).
+  if (!sure(text)) return []
   // "Today" alone is the day the words were written, which the note already says: only a time with it is lit.
   return datesIn(text, at).filter((found) => sure(found.text) && !named(text, found.index, found.text) && !/^(?:today|tonight|this (?:morning|afternoon|evening))$/i.test(found.text.trim())).map((found) => {
     const { start } = found
