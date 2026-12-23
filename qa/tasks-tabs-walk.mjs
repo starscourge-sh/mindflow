@@ -1064,7 +1064,7 @@ try {
   const doneAs = await states()
   const saidSo = await h.locator('[data-toast]').first().innerText().catch(() => '')
   await h.locator('[data-toast] button', { hasText: 'Undo' }).first().click({ timeout: 3000 }).catch(() => null); await h.waitForTimeout(900)
-  check('a task ticked on the matrix is done with its two subtasks, and one Undo opens all three', doneAs === 'done done done' && /Done, with its 2 subtasks/.test(saidSo) && (await states()) === 'open open open', JSON.stringify({ doneAs, saidSo, after: await states() }))
+  check('a task ticked on the matrix is done with its two subtasks, and one Undo opens all three', doneAs === 'done done done' && /Done, with its 2 open subtasks/.test(saidSo) && (await states()) === 'open open open', JSON.stringify({ doneAs, saidSo, after: await states() }))
   // A subtask given a priority stands on its own in the matrix, and in quick capture's lists: its row says whose it is
   // (22 Dec: "Ring the ferry office" stood there with no word of the task it was part of).
   await s.v('task:save', boxesIn[1], { priority: 1 }); await h.waitForTimeout(900)

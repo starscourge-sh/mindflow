@@ -597,9 +597,10 @@ export function completeTask(task: Task, heard = false): Promise<void> {
     if (today && !(await haligtree.tasks()).some(onToday)) return dayCleared(back, keep)
     // A routine says when it is back.
     if (task.recurrence) return toast(`Done · next ${whenInLine((await haligtree.task(task.id))?.dueAt ?? null)}`, back)
-    // Its subtasks were done with it (main's `finish`): said, and the one Undo opens them all again.
+    // Its open subtasks were done with it (main's `finish`): said as open ones, for the row beside it counts every one
+    // ("with its 6 subtasks" stood over 7/7). The one Undo opens them all again.
     const kids = was.kids?.length ?? 0
-    const said = kids ? `Done, with its ${kids === 1 ? 'subtask' : plural(kids, 'subtask')}` : 'Done'
+    const said = kids ? `Done, with its ${kids === 1 ? 'open subtask' : plural(kids, 'open subtask')}` : 'Done'
     if (keep) return toast(`${said}. There is writing in its notes`, back, 'success', keep)
     if (kids) return toast(said, back)
     quietly(back)
