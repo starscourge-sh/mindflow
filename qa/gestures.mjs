@@ -327,7 +327,9 @@ try {
   if (!digestOut) console.log(`SKIP  The digest in the sidebar's corner is never drawn over the foot row as it goes and comes back  (no digest out today, Home holds no ticket: ${JSON.stringify({ goingHome, leftHome })})`)
   else check('The digest in the sidebar\'s corner is never drawn over the foot row as it goes and comes back', goingHome.card + leftHome.card > 0 && !goingHome.over && !leftHome.over, JSON.stringify({ goingHome, leftHome }))
   // A copy of someone's own book may hold no goal yet: its page then shows the faded example, with nothing to pick.
-  if (process.env.OWNER_SETUP) for (const name of ['Learn the names of the stars', 'Read twelve classics']) await v('goal:new', name, null)
+  // With a day each: one without a day is under Someday, and the list still shows its example.
+  const inSixty = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10)
+  if (process.env.OWNER_SETUP) for (const name of ['Learn the names of the stars', 'Read twelve classics']) await v('goal:new', name, inSixty)
   for (const [name, id] of MAIN) {
     // An everyday user, a goal open beside the Goals list, clicks Tasks in the sidebar: Tasks comes. On the owner's book
     // (their Tasks tab pinned) a move to Tasks from an open goal once left the goal on show (14 Dec, "Full electric package").
