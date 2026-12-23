@@ -17,5 +17,6 @@ test('a task named by a link: the address comes out, the words stay, the name is
   assert.equal(linkName('https://example.com/'), 'example.com')
   assert.equal(linkShown('https://www.example.com/a%20b/?q=1'), 'example.com/a b')
   assert.equal(linkShown('https://example.com/%E0%A4%A'), 'example.com/%E0%A4%A')
+  assert.equal(linkShown('https://x.com/visakanv/'), 'twitter.com/visakanv')
   assert.equal(linkOut('call mum at 5').href, null)
 })

@@ -55,6 +55,7 @@ import { Button } from '@/components/ui/button'
 import { Orb } from './orb'
 import { LINGER } from './getting-started'
 import { browsersSaid } from '../../../../main/site-hosts'
+import { linkShown } from '../../../../main/task-links'
 import { tryCelebration } from './celebrate'
 import { drawingFor, GrainFill, PAINTED } from './grain'
 import { PageContents } from './page-contents'
@@ -176,16 +177,6 @@ function BoxPanelSetting({ oneLine }: { oneLine: boolean }): React.JSX.Element {
 /** A slider's value beside it: one width for every slider, so the sliders line up down a section. */
 const SLIDER_VALUE = 'w-24 text-right tabular-nums'
 
-/** A page's address said short: its site, then as much of its path as fits. */
-const shortPage = (url: string): string => {
-  try {
-    const { hostname, pathname } = new URL(url)
-    return `${hostname.replace(/^www\./, '')}${pathname === '/' ? '' : pathname}`
-  } catch {
-    return url
-  }
-}
-
 /** The apps and pages notes came from, most first: shown under "Where your notes come from" while it is on. */
 /**
  * Under “Keep the words you had picked”, once it is on: whether the Mac lets Haligtree read them. Asked once as it is
@@ -234,7 +225,7 @@ function FromStat(): React.JSX.Element {
   return (
     <div data-from-stat className="animate-in fade-in grid gap-x-8 gap-y-4 sm:grid-cols-2">
       {column('Apps', stat.apps.map((app) => ({ key: app.name, label: app.name, n: app.n })))}
-      {column('Pages', stat.pages.map((page) => ({ key: page.url, label: shortPage(page.url), n: page.n, href: page.url })))}
+      {column('Pages', stat.pages.map((page) => ({ key: page.url, label: linkShown(page.url), n: page.n, href: page.url })))}
     </div>
   )
 }

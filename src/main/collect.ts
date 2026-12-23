@@ -4,6 +4,7 @@ import { createHash } from 'crypto'
 import { pasteboard, whenWritten } from './pasteboard'
 import { addToNote, collectNote, lockedNote, noteNow, putNoteBack } from './captures'
 import { clock, dayMonth } from './dates'
+import { siteAt } from './site-hosts'
 
 /**
  * Collect what I copy: while it is on, everything copied anywhere on the Mac goes into one note, each copy once, as
@@ -217,12 +218,7 @@ async function blocksOf(copied: Copied): Promise<unknown[] | null> {
     for (const line of copied.text.replace(/\r\n?/g, '\n').split(/\n{2,}/))
       if (line.trim()) inside.push({ type: 'paragraph', content: [text(line.trim())] })
   if (!inside.length) return null
-  let site: string | null = null
-  try {
-    site = copied.url ? copied.title || new URL(copied.url).hostname.replace(/^www\./, '') : null
-  } catch {
-    site = null
-  }
+  const site = copied.url ? copied.title || siteAt(copied.url) : ''
   if (copied.app || site) {
     const from: unknown[] = [text(`From ${copied.app ?? ''}${copied.app && site ? ' · ' : ''}`)]
     if (site) from.push({ ...text(site), marks: [{ type: 'link', attrs: { href: copied.url } }] })

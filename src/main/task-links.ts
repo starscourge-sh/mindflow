@@ -67,5 +67,5 @@ export function linkName(href: string): string {
 /** The address as it is shown under the name: no scheme, no query, no last slash. */
 export const linkShown = (href: string): string => {
   const at = URL.parse(href)
-  return at ? `${at.hostname.replace(/^www\./, '')}${plainly(at.pathname).replace(/\/$/, '')}` : href
+  return at ? `${siteSaid(at.hostname)}${plainly(at.pathname).replace(/\/$/, '')}` : href
 }
