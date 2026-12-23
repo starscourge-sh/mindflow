@@ -2382,20 +2382,22 @@ html[data-card-focus] [data-cursor] {
 /* A task ticked off leaves in one motion (the owner, 30 Nov: "all states are visible to the user and are confusing"):
    the circle fills and the line draws (above), it holds a moment ticked, then fades as its room closes up, so the
    list under it eases up. It stays shut until the list is read back without it, so no in-between state ever shows.
-   With motion reduced it only fades; with Motion off it simply goes. */
+   With motion reduced it only fades; with Motion off it simply goes. The hold is a delay: as a keyframe with no height
+   of its own, it held nothing, and the room was closing while the tick was still being drawn (the owner, 23 Dec). A
+   long list keeps the row's whole height till it has gone (lib/room.ts `SHUTTING`). */
 .mf-tick-leave {
   interpolate-size: allow-keywords;
   overflow: clip;
   pointer-events: none;
-  animation: mf-tick-leave 640ms var(--mf-ease) both;
+  animation: mf-tick-leave 290ms var(--mf-ease) 350ms both;
 }
 @keyframes mf-tick-leave {
-  0%, 55% { opacity: 1; }
-  100% { opacity: 0; height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; border-width: 0; }
+  50% { opacity: 0; }
+  to { opacity: 0; height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; border-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mf-tick-leave { animation-name: mf-tick-fade; }
-  @keyframes mf-tick-fade { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes mf-tick-fade { to { opacity: 0; } }
 }
 :root[data-motion='off'] .mf-tick-leave { animation: none; display: none; }
 

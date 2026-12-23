@@ -94,7 +94,7 @@ import { Marked } from './shortcut-sheet'
 import { detent } from '@/lib/haptics'
 import { Hourglass as HourglassMark } from 'lucide-react'
 import { EASE, EASING, glideWay, shift, still } from '@/lib/motion'
-import { opens } from '@/lib/room'
+import { expectBack, opens } from '@/lib/room'
 import { notes, privateMany, useOpenOver, type Day } from '@/lib/notes'
 import { ISLANDS, privateLine } from '@/lib/one-or-many'
 import { ProgressBar } from './progress-bar'
@@ -528,7 +528,9 @@ export const moveTo = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, 
  * The line stays until the list read back no longer has the task open as it
  * was ticked (gone, done, or a routine moved on to its next day). Let go the
  * moment the save came back, the row stood unstruck for the read's length
- * (struck, unstruck, gone: 13 Nov). `tasks` is the list the rows are drawn from.
+ * (struck, unstruck, gone: 13 Nov). `listed` is the list the rows are drawn from; the tasks in Maybe are added here, as
+ * `haligtree.tasks` leaves them out: ticked in Maybe, a task was let go of at once as one already gone, and its row stood
+ * there again, whole and unstruck, until Maybe was read (the owner, 23 Dec).
  */
 /** How long a ticked row takes to leave: held ticked, then faded as its room closes (main.css .mf-tick-leave). */
 // Only a row that will be gone once done leaves: today's three keep a done task in its slot, ticked, so a row there that
@@ -536,7 +538,8 @@ export const moveTo = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, 
 export const TICK_LEAVE_MS = 640
 /** `tickOff` finishes a task (its menu's “Mark it done”); `press` is its circle and E (`pressTask`). */
 export type TickOff = { ticking: (id: string) => boolean; tickOff: (task: Task) => void; press: (task: Task) => void }
-export function useTickOff(ms: number, tasks: readonly Pick<Task, 'id' | 'status' | 'dueAt' | 'stepOf'>[]): TickOff {
+export function useTickOff(ms: number, listed: Task[]): TickOff {
+  const tasks = useEvery(listed)
   const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set())
   // Saved as done, waiting for the list to say so: each with the day it had when ticked.
   const saved = useRef(new Map<string, string | null>())
@@ -591,7 +594,8 @@ export function completeTask(task: Task, heard = false): Promise<void> {
   if (!heard) chime('done')
   const today = onToday(task)
   return haligtree.doneTask(task.id).then(async (was) => {
-    const back = (): void => void haligtree.undoneTask(task.id, was)
+    // Undone, its row opens out from nothing and the rows under it glide down (lib/room.ts), as one back from the Bin does.
+    const back = (): void => void (expectBack([task.id, ...(was.kids ?? []).map((kid) => kid.id)]), haligtree.undoneTask(task.id, was))
     const keep = await keepNotesOffer(task.id)
     // The last of today's, from any list or window: the day is clear, and it gets an ending.
     if (today && !(await haligtree.tasks()).some(onToday)) return dayCleared(back, keep)
