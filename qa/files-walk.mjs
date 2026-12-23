@@ -407,6 +407,52 @@ try {
     await wait(800)
   }
 
+  // ── A note put in the Bin from the Inbox, as anyone does all day, then one with a picture in it: Files' list stays true,
+  // and the notes that hold files are never all read again for it. They were, after every save, thought sent and note
+  // binned, a file in it or not: 60 ms of main on a book of 1,091 notes, 230 to 450 on one of 4,300 pictures, every
+  // window's keys and pointer waiting (23 Dec). Counted, so a busy Mac reads the same. ──
+  {
+    const files = await v('media:list')
+    const held = new Set(files.flatMap((one) => one.uses.map((use) => use.id)))
+    const alone = new Map(files.filter((one) => one.uses.length === 1 && !one.added && one.kind === 'picture').map((one) => [one.uses[0].id, one.src]))
+    const listed = async (src) => (await v('media:list')).some((one) => one.src === src)
+    await go('inbox'); await wait(1000)
+    const rowOf = async (wanted) => {
+      for (let i = 0; i < 30; i++) {
+        const ids = await h.$$eval('[data-page] [data-row][data-id]', (all) => all.filter((one) => { const at = one.getBoundingClientRect(); return at.height > 20 && at.top > 90 && at.bottom < innerHeight - 90 }).map((one) => one.dataset.id))
+        const id = ids.find(wanted)
+        if (id) return id
+        await h.mouse.move(700, 500); await h.mouse.wheel(0, 400); await wait(250)
+      }
+      return null
+    }
+    const binned = async (id) => {
+      await c.electron.evaluate(() => {
+        const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
+        const asked = (globalThis.__held = { whole: 0, some: 0, prepare: DatabaseSync.prototype.prepare })
+        DatabaseSync.prototype.prepare = function (sql) {
+          const said = /^select 'capture' as type, id, label.* from captures where body like '%:\/\/assets\/%'( and id in)?/.exec(String(sql))
+          if (said) asked[said[1] ? 'some' : 'whole']++
+          return asked.prepare.call(this, sql)
+        }
+      })
+      await h.locator(`[data-page] [data-row][data-id="${id}"]`).first().click({ modifiers: ['Meta'] }); await wait(300)
+      await h.keyboard.press('Backspace'); await wait(2400)
+      return c.electron.evaluate(() => { const { prepare, ...asked } = globalThis.__held; process.getBuiltinModule('node:sqlite').DatabaseSync.prototype.prepare = prepare; return asked })
+    }
+    const plain = await rowOf((id) => !held.has(id))
+    const first = plain && (await binned(plain))
+    check('a note with no file in it put in the Bin: no note is read again for Files', !!first && first.whole === 0 && first.some === 0, JSON.stringify({ plain, ...first }))
+    const pictured = await rowOf((id) => alone.has(id))
+    const src = alone.get(pictured)
+    const before = !!src && (await listed(src))
+    const then = pictured && (await binned(pictured))
+    const gone = !!src && !(await listed(src))
+    await h.keyboard.press('Meta+z')
+    const back = !!src && (await waitFor(() => listed(src), 4000))
+    check('a note with a picture put in the Bin: Files lists the picture no more, reading that note alone, and ⌘Z brings it back', before && gone && back && then.whole === 0 && then.some > 0, JSON.stringify({ pictured, before, gone, back, ...then }))
+  }
+
   // ── Beside its siblings: the header line stands as tall as theirs (where its words start is page-widths' business) ──
   const measure = () => h.evaluate(() => {
     const header = [...document.querySelectorAll('main header, section > header')].find((one) => one.getBoundingClientRect().width > 300 && one.offsetParent)
