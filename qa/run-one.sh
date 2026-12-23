@@ -88,6 +88,11 @@ elif [ $data = book ]; then
   # Mac's load to 300 on 12 Dec. Each run's own copy is made under qa/local.noindex/runs, skipped the same way.
   case "$master" in *.noindex/*) ;; *) echo "The book master must sit inside a folder whose name ends .noindex (qa/local.noindex/book-master, or \$TMPDIR/<name>.noindex/...): $master" >&2; exit 2;; esac
   cp -cRH "$master" "$D" 2>/dev/null || cp -RH "$master" "$D"; args=""
+  # The copy was made on a day of its own; the person opened their book yesterday. A copy over a week old opened as if
+  # they had been away (“Welcome back. 11 days away”, only three pages in the sidebar), which is not how they have it.
+  for one in "$D"/books/*/haligtree.db; do
+    [ -f "$one" ] && sqlite3 "$one" "insert into app_opens (opened_at, surface) values (strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day'), 'home')" 2>/dev/null
+  done
 else
   # -c clones on APFS (instant, no extra space); plain copy elsewhere.
   cp -cRH "$L/seed" "$D" 2>/dev/null || cp -RH "$L/seed" "$D"; args="--sandbox"

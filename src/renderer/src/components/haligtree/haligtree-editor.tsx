@@ -1271,16 +1271,23 @@ function Surface({
   // The editor the caller was last told of (onReady), and the one this surface draws. In a development
   // run (StrictMode) more than one is made for a surface and the one put away can say it was made last,
   // so the caller kept a gone editor: a page's board, asked of it, said "Nothing here to make a board of
-  // yet" while its menu ticked "Board view". Only the drawn one is told of, again when it changes.
+  // yet" while its menu ticked "Board view". Only one on the page is told of, as it comes on (the effect after the
+  // editor is made, below), again when it changes: the next note, drawn out of sight while the one before is still on
+  // show, was told of as it was made, so the one on show counted the next one's words, and that telling threw the
+  // half-drawn next one away and began it again.
   const toldOf = useRef<Editor | null>(null)
   const drawn = useRef<Editor | null>(null)
   // The caller's latest onGone: an editor goes after the render that gave it, often after this one is gone too.
   const goneNow = useRef(onGone)
   goneNow.current = onGone
   const tell = (instance: Editor): void => {
-    if (instance.isDestroyed || instance === toldOf.current || (drawn.current && drawn.current !== instance && !drawn.current.isDestroyed)) return
+    if (instance.isDestroyed || instance === toldOf.current) return
     toldOf.current = instance
+    // Let go of when it goes, or every editor ever opened stays in memory.
+    if (shape === "document") (readers.add(instance), instance.on("destroy", () => readers.delete(instance)))
     onReady?.(instance)
+    // A note opened again from the book is drawn: the notices' clock, held meanwhile, goes on (lib/same-words.ts `useWhole`).
+    window.dispatchEvent(new CustomEvent("haligtree:note-drawing", { detail: false }))
     instance.on("destroy", () => goneNow.current?.(instance))
   }
   const editor = useEditor({
@@ -2158,13 +2165,6 @@ function Surface({
         if (!caret.eq(selection)) instance.view.dispatch(instance.state.tr.setSelection(caret).setMeta("addToHistory", false).setMeta("preventUpdate", true))
       }
     },
-    onCreate: ({ editor: instance }) => {
-      // Let go of when it goes, or every editor ever opened stays in memory.
-      if (shape === "document") (readers.add(instance), instance.on("destroy", () => readers.delete(instance)))
-      tell(instance)
-      // A note opened again from the book is drawn: the notices' clock, held meanwhile, goes on (lib/same-words.ts `useWhole`).
-      window.dispatchEvent(new CustomEvent("haligtree:note-drawing", { detail: false }))
-    },
     onUpdate: ({ editor: instance, transaction }) => {
       // Any change, however made (the toolbar, a menu, a checkbox), makes ⌘Z this note's own, not a notice's.
       if (transaction.docChanged) edited()
@@ -2198,7 +2198,8 @@ function Surface({
   })
 
   drawn.current = editor
-  useEffect(() => {
+  // Before the page is painted, so its bar never shows a frame of the note before's count.
+  useLayoutEffect(() => {
     if (editor) tell(editor)
   }, [editor]) // eslint-disable-line react-hooks/exhaustive-deps
   // Which Inbox note this is, for a Look up made in it (its "Use as its meaning", the Lookup's way back).

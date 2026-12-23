@@ -305,7 +305,9 @@ try {
   check('Edited has no folder head over it ("Writing", "New folder")', (await h.locator('[data-page="articles"] [data-folders-title], [data-page="articles"] [data-folders-new-page]').count()) === 0)
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Notes/ }).first().click().catch(() => {}); await wait(600)
   const filedNow = await c.v('folders:of', 'captures')
-  const page = (await c.writing()).find((one) => !filedNow[one.id])?.id
+  // One not in Favorites yet: a later step puts it there.
+  const kept = new Set((await c.v('pins')).map((one) => one.id))
+  const page = (await c.writing()).find((one) => !filedNow[one.id] && !kept.has(one.id))?.id
   const row = await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)
   await menu(row, /^Move to…/)
   check('"Move to…" opens the picker', await h.locator('[data-folder-picker]').isVisible())
@@ -360,8 +362,22 @@ try {
     const inside = await h.evaluate(() => !!document.activeElement?.closest('.note-pane[data-open] .tiptap') && !document.activeElement.closest('[data-composer]'))
     await h.keyboard.press('Shift+Meta+m'); await wait(500)
     const up = await h.locator('[data-folder-picker]').isVisible()
-    await h.keyboard.type('thes'); await wait(200); await h.keyboard.press('Enter'); await wait(700)
+    await h.keyboard.type('thes'); await wait(200)
+    // Every frame from the ↵: which note's page is on show, and the count in its bar. The next note was told of as it was
+    // made, still out of sight, and the bar of the one on show said its lines and words (“55 lines” became “1 line”, 24 Dec).
+    await h.evaluate(() => {
+      const seen = (window.__sizes = []), from = performance.now()
+      const look = () => {
+        const open = document.querySelector('.note-pane[data-open]')?.dataset.open, said = [...document.querySelectorAll('[data-note-size]')].find((one) => one.checkVisibility())?.getAttribute('aria-label') ?? null
+        if (open && said && (seen.at(-1)?.open !== open || seen.at(-1)?.said !== said)) seen.push({ open, said, at: Math.round(performance.now() - from) })
+        if (performance.now() - from < 2500) requestAnimationFrame(look)
+      }
+      look()
+    })
+    await h.keyboard.press('Enter'); await wait(700)
     check('⇧⌘M with the caret in an open note: the folder picker opens, and the folder picked takes that note', inside && up && await until(async () => (await c.v('folders:of', 'captures'))[page] === thesis.id), JSON.stringify({ inside, up, at: (await c.v('folders:of', 'captures'))[page] ?? null }))
+    const sizes = await h.evaluate(() => window.__sizes)
+    check('…and while it goes, its bar never counts the next note\'s words', new Set(sizes.map((one) => one.open)).size === sizes.length, sizes.map((one) => `${one.at} ms ${one.open.slice(-6)}: ${one.said}`).join(' | '))
     await h.locator('[data-toast]').getByRole('button', { name: /Undo/ }).first().click(); await wait(700)
     check('…and Undo puts it back at Writing\'s top', await until(async () => !(await c.v('folders:of', 'captures'))[page]))
     await c.go('articles'); await wait(700)

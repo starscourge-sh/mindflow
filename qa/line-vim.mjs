@@ -77,7 +77,8 @@ try {
     await h.locator('[data-menu-line="Look"]').last().hover(); await h.waitForTimeout(500)
     await h.locator('[data-menu-line="Margin"]').last().click(); await h.waitForTimeout(600)
     for (let n = 0; n < 2 && await h.locator('[role="menu"]').count(); n++) { await h.keyboard.press('Escape'); await h.waitForTimeout(250) }
-    const at = await h.locator(`${NOTE} > p`).last().boundingBox(); await h.mouse.click(at.x + 10, at.y + 8); await h.keyboard.press('i'); await h.waitForTimeout(700)
+    // The note's own last line: the thought bar under it is an editor too, and its line comes after.
+    const at = await h.locator(NOTE).first().locator(':scope > p').last().boundingBox(); await h.mouse.click(at.x + 10, at.y + 8); await h.keyboard.press('i'); await h.waitForTimeout(700)
     const margin = await h.evaluate((sel) => {
       const ed = document.querySelector(sel), pads = getComputedStyle(ed), box = ed.getBoundingClientRect(), pill = ed.closest('[data-document]').querySelector('.tiptap-word-count')?.getBoundingClientRect()
       return { look: !!ed.closest('[data-look-margin]'), words: Math.round((box.left + parseFloat(pads.paddingLeft) + box.right - parseFloat(pads.paddingRight)) / 2), pill: pill && Math.round(pill.left + pill.width / 2) }
