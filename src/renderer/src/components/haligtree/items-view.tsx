@@ -135,9 +135,7 @@ export function FolderCue({ home }: { home: Folder }): React.JSX.Element {
   )
 }
 const rowOf = (item: KeptNote): Entry => {
-  // A gem with no source is a note of yours: drawn as one, until it says who or where from.
-  const unsourced = !!item.rememberedAt && !item.attribution?.trim() && !item.medium?.trim()
-  const kind = kindOf(unsourced && item.kind !== 'quote' ? 'note' : item.kind)
+  const kind = kindOf(item.kind)
   const { text, tags } = splitTags(item.title)
   const recall = !!item.prompt
   const due = recall && !!item.dueAt && new Date(item.dueAt) <= new Date()
@@ -159,7 +157,8 @@ const rowOf = (item: KeptNote): Entry => {
     // Still “Untitled”: its first line stands in, in muted ink (note-list's Named).
     ...(text.trim() === 'Untitled' && item.line?.trim() ? { title: '', line: splitTags(item.line).text || item.line } : { title: text }),
     tags,
-    // A plain gem wears the gem's own sign, as Gems' row in the sidebar and Recent draw it: the note sign read as a page.
+    // Its kind's own sign, the one it wears in Writing and Recent. A plain note among gems wears the gem's: the note sign
+    // read as a page. (A term or a passage with no source wore the gem's too, one thing with two signs.)
     icon: kind.id === 'note' ? Gem : kind.icon,
     tint: kind.tint,
     // Someone's words wear their face, as the Feed and Sources show them: the row's own mark, never a cover picked at
