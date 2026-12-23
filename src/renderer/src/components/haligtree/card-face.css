@@ -155,9 +155,12 @@
 .mf-card-pile > i > b { position: absolute; inset: 0; }
 .mf-card-pile > i > b::before { content: none; }
 .mf-ground { position: absolute; inset: auto 1.5% 0; height: 60%; z-index: -2; box-shadow: 0 8px 18px -4px rgb(var(--mf-cast) / calc(0.55 * var(--mf-cast-k))), 0 26px 50px -18px rgb(var(--mf-cast) / calc(0.6 * var(--mf-cast-k))); }
-/* A narrow window: the card stands up, its words, its picture, its foot. */
+/* A narrow window: the card stands up, its words, its picture, its foot; no taller than leaves its answers in sight. */
 @container mf-card (max-width: 34rem) {
-  .mf-side:not([data-small]) { aspect-ratio: 20 / 27; padding: 1.2rem; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.7rem; }
+  .mf-side:not([data-small]) { width: 100%; aspect-ratio: 20 / 27; max-height: 34rem; padding: 1.2rem; grid-template: fit-content(62%) minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.7rem; }
+  /* The words take the height they are, and the picture what is left; more of them, and it gives way as it does beside them. */
+  .mf-side:not([data-small]) > .mf-side-head > [data-fit-room] { flex-basis: auto; }
+  .mf-side:not([data-small])[data-gives]:not([data-lay='wide']) { grid-template: fit-content(74%) minmax(0, 1fr) auto / minmax(0, 1fr); }
   .mf-side:not([data-small]) > .mf-side-head { grid-area: 1 / 1; }
   .mf-side:not([data-small]) > .mf-side-panel { grid-area: 2 / 1; }
   .mf-side:not([data-small]) > .mf-side-foot { grid-area: 3 / 1; gap: 0.7rem; }
@@ -213,9 +216,10 @@
 .mf-cover { position: absolute; display: grid; place-items: center; }
 .mf-cover > b { font-family: var(--mf-print-font); font-size: min(9cqw, 62cqh * var(--tall), 90cqw * var(--broad)); font-weight: 700; line-height: 1; color: var(--mf-print-ink); opacity: 1; transition: opacity 200ms var(--mf-ease); }
 .mf-cover[data-cover-off] > b { opacity: 0; }
-/* A card made from a picture stands taller, so its picture is whole; its question and its answer in a line each under it. */
-.mf-picture-card[data-lay='cover'] { aspect-ratio: 40 / 31; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto; }
-.mf-picture-card[data-lay='cover'] > .mf-side-panel { border: 0; }
+/* A card made from a picture is as tall as its picture (`--pic`, its shape) lying whole from side to side asks, up to a limit;
+   its question and its answer in a line each under it. */
+.mf-picture-card.mf-side[data-lay='cover']:not([data-small]) { aspect-ratio: auto; grid-template: auto auto / minmax(0, 1fr) auto; }
+.mf-picture-card[data-lay='cover'] > .mf-side-panel { border: 0; align-self: start; width: 100%; aspect-ratio: max(var(--pic), 1.7); }
 .mf-side-panel[data-covers] { border: 0; }
 .mf-side-panel[data-covers] .mf-held::after { content: ''; position: absolute; inset: 0; z-index: 1; border: max(1px, 0.24cqw) solid var(--in); }
 .mf-side[data-small] > .mf-side-panel[data-covers] { border: 1.5px solid var(--in); }
@@ -253,6 +257,8 @@
   .mf-sheet { grid-template: repeat(1, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); gap: 6px; }
   .mf-sheet[data-many] { grid-template-rows: repeat(2, minmax(0, 1fr)); }
   .mf-picture-card.mf-side:not([data-small]) { aspect-ratio: 20 / 25; }
+  .mf-picture-card.mf-side[data-lay='cover']:not([data-small]) { grid-template: auto auto auto / minmax(0, 1fr); row-gap: 0.9rem; }
+  .mf-picture-card[data-lay='cover'] > .mf-side-panel { aspect-ratio: max(var(--pic), 1.2); }
 }
 
 /* --- “Choose picture…” (choose-picture.tsx): each choice printed as the card would wear it --- */

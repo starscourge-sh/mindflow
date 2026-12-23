@@ -676,6 +676,17 @@ try {
     ])
     await go('home'); await go('review', ':decks')
     await h.locator('[data-deck-row-study="zz-wall"]').click()
+    await waitFor(async () => /zz wall/.test(await asked()))
+    // A narrow window: the card stands up, and still asks its question whole, over its picture.
+    await size(640, 900); await wait(700)
+    const standing = await h.evaluate(() => {
+      const card = document.querySelector('[data-review-sheet] [data-card-face="front"]')
+      const [ask, room, picture, all] = [card.querySelector('h2'), card.querySelector('[data-fit-room]'), card.querySelector('.mf-side-panel'), card].map((one) => one.getBoundingClientRect())
+      return { asks: Math.round(ask.height), room: Math.round(room.height), over: Math.round(picture.top - room.bottom), wide: Math.round(all.width), tall: Math.round(all.height), foot: Math.round(innerHeight - all.bottom) }
+    })
+    await shot('review-standing')
+    check('In a narrow window the card asks its question whole, over its picture, and ends inside the window', standing.asks > 20 && standing.room >= standing.asks - 1 && standing.over >= 0 && standing.foot > 0, JSON.stringify(standing))
+    await size(1300, 860); await wait(500)
     const read = {}
     for (let n = 0; n < 2; n++) {
       const q = await waitFor(async () => /zz wall/.test(await asked())) && await asked()

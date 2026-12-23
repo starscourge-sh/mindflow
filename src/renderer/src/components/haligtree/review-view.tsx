@@ -784,7 +784,8 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
   const kept = withoutTags(textOf(card.body)).trim()
   // What is kept under it is that word, or the whole sentence with the word in its place: either way nothing more to read.
   const bare = (words: string): string => words.replace(/\s+/g, ' ').trim()
-  const fills = gaps === 1 && !!answer && answer.length <= 40 && !answer.includes('\n') && [bare(answer), '', bare(asked.replace('_____', answer.trim()))].includes(bare(kept)) ? answer.trim() : null
+  const word = (answer ?? kept).trim()
+  const fills = gaps === 1 && !!word && word.length <= 40 && !word.includes('\n') && ['', word, bare(asked.replace('_____', word))].includes(bare(kept)) ? word : null
   const place = round ? at + 1 : earlier + at + 1
   const of = round ? queue.length : earlier + queue.length
   // A picture that is only its answer's is on that side alone.

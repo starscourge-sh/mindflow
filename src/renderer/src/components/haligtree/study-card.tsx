@@ -15,7 +15,7 @@ import type { BlockColor } from '@/extensions/block-color'
 import { textOf } from '../rot-cards'
 import { cardStock } from './card-shelves'
 import { CardNumber, CardPanel, CardSide, DeckMark, layOf, longOf } from './card-face'
-import { coveredSrc } from './covered-picture'
+import { coveredSrc, shapeOf } from './covered-picture'
 import { deckTitle } from './decks'
 import { engraveAhead, engravedSrc, type Print } from './print'
 import { useStock } from '@/lib/stock'
@@ -180,7 +180,7 @@ export function PictureFace({ look, shown, answer, at: here, of, onReveal }: { l
   const lay = layOf({ occlusion })
   const others = occlusion.covers.some((one) => one.group !== occlusion.ask)
   return (
-    <CardSide stock={look.stock} lay={lay} data-picture-face={shown ? 'shown' : 'asked'} data-card-face="front" onClick={() => !shown && onReveal()} className={`mf-picture-card ${shown ? '' : 'cursor-pointer'}`}>
+    <CardSide stock={look.stock} lay={lay} data-picture-face={shown ? 'shown' : 'asked'} data-card-face="front" onClick={() => !shown && onReveal()} className={`mf-picture-card ${shown ? '' : 'cursor-pointer'}`} style={{ '--pic': shapeOf(occlusion.src) } as React.CSSProperties}>
       <CardPanel occlusion={occlusion} card={look.worn.id} shown={shown} all={all} print={null} lay={lay} stock={look.stock} />
       <div className="mf-side-head">
         {/* The picture's own question when it was given one (Anki's Header), on both sides; else the plain one. */}
