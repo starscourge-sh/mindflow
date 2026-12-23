@@ -190,6 +190,9 @@ try {
     // “skeuomorphis / m”; 16 Dec, of the same cards cut neatly after three lines: "whats even the point if i cant even
     // read the content").
     await size(700, 860); await wait(500)
+    // As a list too: a card often forgotten kept “Forgotten 2 times” whole and one letter of its question.
+    const asks = await h.evaluate(() => [...document.querySelectorAll('[data-card-list] [data-pick] [data-table-lead] + *')].map((one) => Math.round(one.getBoundingClientRect().width)))
+    check(`All cards as a list, narrow: every row keeps room for its question (${Math.min(...asks)}px at least)`, asks.length > 5 && Math.min(...asks) >= 120, JSON.stringify(asks.slice(0, 12)))
     // Display's “View as” buttons are a picture over their name (display.tsx): pressed by that name, then put away.
     const viewAs = async (name) => {
       await h.keyboard.press('f'); await wait(500)

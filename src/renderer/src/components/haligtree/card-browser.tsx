@@ -159,7 +159,7 @@ const GROUPING: Record<string, { of: (card: BrowsedCard) => string; rank: (name:
 }
 
 /** All cards' columns after the stage, the same in List and Table (and Table's heads over them). */
-const COLUMNS = { name: 'basis-0', answer: 'flex-1 basis-0', decks: 'w-32 text-right', when: 'w-[5.5rem]' }
+const COLUMNS = { name: 'basis-0', answer: 'flex-1 basis-0', decks: 'w-24 text-right @[36rem]/page:w-32', when: 'w-[5.5rem]' }
 
 /** When it is next asked, in words: "due now", "in 3 days", "new". */
 function dueSaid(card: BrowsedCard): string {
@@ -693,12 +693,18 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   const said = (card: BrowsedCard): string => [card.lapses >= 2 && `Forgotten ${num(card.lapses)} times${card.leech ? ', a leech' : ''}`, card.things > 4 && `${num(card.things)} answers to recall at once: more than 4 is hard to keep`, (card.seconds ?? 0) >= 40 && `takes ${num(card.seconds!)} seconds each time`].filter(Boolean).join('; ')
   // Grouped or filtered by it, the fixes line says it in words instead.
   const short = (card: BrowsedCard): string => [card.lapses >= 2 && `Forgotten ${num(card.lapses)} times`, card.things > 4 && `${num(card.things)} answers to recall at once`, (card.seconds ?? 0) >= 40 && `Slow: ${num(card.seconds!)}s`].filter(Boolean)[0] as string
-  const mark = (card: BrowsedCard, printed = false): React.JSX.Element | null => !needs(card).length || working ? null : (
-    <span data-card-needs={needs(card).join(' ')} data-card-big={needs(card).some((one) => one === 'big' || one === 'slow') || undefined} aria-label={said(card)}
-      className={printed ? 'text-xs leading-4 font-semibold' : 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-foreground/[0.06] px-1.5 text-xs leading-4 font-medium text-foreground'}>
-      {!printed && <TriangleAlert aria-hidden className="size-3 text-muted-foreground" />}{short(card)}
-    </span>
-  )
+  // In a narrow page a row keeps its question and says this with the mark alone, its words on the pointer.
+  const mark = (card: BrowsedCard, printed = false): React.JSX.Element | null => {
+    if (!needs(card).length || working) return null
+    const its = { 'data-card-needs': needs(card).join(' '), 'data-card-big': needs(card).some((one) => one === 'big' || one === 'slow') || undefined, 'aria-label': said(card) }
+    return printed ? <span {...its} className="text-xs leading-4 font-semibold">{short(card)}</span> : (
+      <Tip label={said(card)}>
+        <span {...its} className="inline-flex h-4 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-foreground/[0.06] px-1.5 text-xs leading-4 font-medium text-foreground">
+          <TriangleAlert aria-hidden className="size-3 text-muted-foreground" /><span className="hidden @[36rem]/page:inline">{short(card)}</span>
+        </span>
+      </Tip>
+    )
+  }
   const link = 'rounded px-1 font-medium text-foreground underline decoration-foreground/25 underline-offset-2 hover:decoration-foreground/60'
   const fixes = (card: BrowsedCard): React.JSX.Element | null => !working || !needs(card).length ? null : (
     <span data-card-fixes className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs" onPointerUp={(event) => event.stopPropagation()}>
