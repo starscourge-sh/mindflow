@@ -5,6 +5,7 @@ import { Paperclip, Volume2, VolumeX, X as XSmall } from 'lucide-react'
 // The theme's colours: this window has no editor, which is what usually brings them.
 import '@/assets/styles/_variables.scss'
 import { TICKS, abandoned, alarm, chime, sessionClock, tickSample } from '@/lib/sound'
+import { keySaid } from '@/lib/keys'
 import { bareSession, call, isSession, useAppearance, useLive, haligtree, type Elsewhere, type Focus, type LogEntry, type Settings } from '@/lib/haligtree'
 import { useAlive } from '@/lib/use-alive'
 import { Kbd, Tip, Typed } from './ui'
@@ -792,7 +793,7 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
       const into = event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(event.target.tagName))
       if (into) return
       if (event.key === 'Enter') (event.preventDefault(), guard.carryOn())
-      else if (event.key.toLowerCase() === 's') (event.preventDefault(), end())
+      else if (keySaid(event).toLowerCase() === 's') (event.preventDefault(), end())
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

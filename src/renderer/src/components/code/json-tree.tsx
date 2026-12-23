@@ -6,6 +6,7 @@ import { Highlight, useChosen, useFluidHover } from "@/components/haligtree/glid
 import { refuse, Tip, toast } from "@/components/haligtree/ui"
 import { ChevronDown, ChevronRight, ChevronUp, Copy, Link } from "@/components/ui/icons"
 import { chime } from "@/lib/sound"
+import { keySaid } from "@/lib/keys"
 import { EASE, glideWay, spring, still } from "@/lib/motion"
 import { plural } from "../../../../main/dates"
 
@@ -202,7 +203,7 @@ export const JsonTree = memo(function JsonTree({ value, onLeave, wake, onLaid }:
     const at = current ? rows.indexOf(current) : -1
     const entry = current ? entries.get(current) : undefined
     const more_ = current?.startsWith(MORE) ? current.slice(MORE.length) : null
-    const key = event.key
+    const key = keySaid(event)
     const copying = !!entry && key.toLowerCase() === "c" && event.metaKey && !window.getSelection()?.toString()
     if (!["ArrowDown", "ArrowUp", "Home", "End", "ArrowRight", "ArrowLeft", "Enter", " ", "Escape"].includes(key) && !(key === "/" && searchShown) && !copying) return
     event.preventDefault()

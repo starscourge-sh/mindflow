@@ -1,4 +1,5 @@
 import { small } from '@/lib/small-picture'
+import { keySaid, zoomOf } from '@/lib/keys'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
@@ -411,10 +412,10 @@ export function PictureCards({ deck: aimed, onClose, onShow }: { deck?: string |
     if (target.closest('[data-cover-answer-field]')) return
     if (event.key === 'Escape' && typing) return void (event.preventDefault(), onClose())
     if (typing) return
-    const key = event.key.toLowerCase()
+    const key = keySaid(event).toLowerCase()
     if (picture && event.metaKey && !event.altKey && !event.ctrlKey) {
       // ⌘+ ⌘− ⌘0 zoom the picture while the maker has it (the app's own size is taken by them everywhere else).
-      const way = event.code === 'Equal' || event.code === 'NumpadAdd' ? 1 : event.code === 'Minus' || event.code === 'NumpadSubtract' ? -1 : event.code === 'Digit0' || event.code === 'Numpad0' ? 0 : null
+      const way = zoomOf(event)
       if (way !== null) return void (event.preventDefault(), way === 0 ? zoomTo(1) : step(way))
       if (key === 'z') return void (event.preventDefault(), event.shiftKey ? redo() : undo())
       if (key === 'a') return void (event.preventDefault(), pickAll())

@@ -34,6 +34,7 @@ import { KEPT_SQL, foldOwnNames, ownName } from './property-words'
 import { PLACES, placeOf, saveWords, stillThere, versionKey } from './saved-words'
 import { readKept, type SavedWords } from './kept-words'
 import { PICTURE_END } from './media-words'
+import { isKey } from './key-press'
 
 /**
  * What a note carries beyond its words, for captures and gems alike: its
@@ -667,7 +668,7 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     })
     // ⌘W closes it: an accessory app has no menu to bind it.
     win.webContents.on('before-input-event', (event, input) => {
-      if (input.type === 'keyDown' && input.meta && !input.shift && !input.alt && input.key.toLowerCase() === 'w') {
+      if (input.type === 'keyDown' && isKey(input, '⌘W')) {
         event.preventDefault()
         win.close()
       }

@@ -1,5 +1,6 @@
 import { useRef, type ComponentType, type CSSProperties } from 'react'
 import { chime, click } from '@/lib/sound'
+import { keySaid } from '@/lib/keys'
 import { spring } from '@/lib/motion'
 import { Search as SearchIcon } from '@/components/ui/icons'
 import { Highlight, useChosen, useFluidHover, Weighted } from './glide'
@@ -35,7 +36,7 @@ export function SectionTabs({ sections, section, pick, searching = false, label,
       aria-label={label}
       className={`relative isolate flex flex-col gap-px overflow-y-auto px-2 ${className}`}
       onKeyDown={(event) => {
-        const by = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }[event.key]
+        const by = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }[keySaid(event)]
         if (!by || event.metaKey || event.ctrlKey || event.altKey) return
         event.preventDefault()
         const at = sections.findIndex((one) => one.title === section)

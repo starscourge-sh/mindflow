@@ -7,6 +7,7 @@ import drawingStyles from '@excalidraw/excalidraw/index.css?url'
 
 import type { DiagramScene } from '@/extensions/excalidraw'
 import { currentTheme, isLight } from '@/lib/theme'
+import { keySaid } from '@/lib/keys'
 import { chime, click, step } from '@/lib/sound'
 import { spring } from '@/lib/motion'
 import { Kbd, Rolling, Tip } from '@/components/haligtree/ui'
@@ -300,7 +301,7 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
 
   // ⌘Z and ⇧⌘Z sound like the buttons do, when there is something to take back.
   const onKeyDown = (event: React.KeyboardEvent): void => {
-    if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z' || event.repeat) return
+    if (!(event.metaKey || event.ctrlKey) || keySaid(event).toLowerCase() !== 'z' || event.repeat) return
     if (event.shiftKey ? seen.redo : seen.undo) chime(event.shiftKey ? 'redo' : 'undo')
   }
 

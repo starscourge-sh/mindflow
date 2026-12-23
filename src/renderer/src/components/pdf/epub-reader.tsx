@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { FitActions, Island, POP_ISLANDS, PanelRow, listEnd } from "@/components/haligtree/ui"
 import { Orb } from "@/components/haligtree/orb"
 import { BLANK } from "@/lib/blanks"
+import { isKey } from "@/lib/keys"
 import { chapterTitle, cleanTitle, sameName } from "@/lib/clean-title"
 import { call, haligtree, useLive, type Settings } from "@/lib/haligtree"
 import { named, useStudyAi } from "@/lib/study-ai"
@@ -1015,7 +1016,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
     const end = listEnd(event)
     if (event.defaultPrevented || !keysHere(pane)) return
     if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable=true], [role=menu], [role=dialog]")) return
-    if (event.metaKey && !event.shiftKey && event.key === "f") return void (event.preventDefault(), openFind())
+    if (isKey(event, "⌘F")) return void (event.preventDefault(), openFind())
     if (pickedNow.current && readKey(event, actions)) return void event.preventDefault()
     if (event.metaKey || event.ctrlKey || event.altKey) return
     // g g and G: the book's first page and its last, as in the PDF reader, a web page and every list (the owner, 6 Dec:

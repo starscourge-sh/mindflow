@@ -7,6 +7,7 @@ import { PICKED_ROW } from './task-pick'
 import { Layers, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { chime } from '@/lib/sound'
+import { keySaid } from '@/lib/keys'
 import { call, haligtree, useLive, type Due } from '@/lib/haligtree'
 import { canSplit, openAside, useHere } from '@/lib/split'
 import { ofTheWriting } from '@/lib/writing-floats'
@@ -613,7 +614,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
       }
       // ⇧J and ⇧K (⇧↓ ⇧↑ in the list) walk as J and K do, picking the cards they pass.
       const picks = pickStep(event)
-      const key = picks ? (picks > 0 ? 'j' : 'k') : event.key
+      const key = picks ? (picks > 0 ? 'j' : 'k') : keySaid(event)
       if (picks) {
         const to = Math.max(0, Math.min(items.length - 1, at < 0 ? 0 : at + picks))
         const said = (one: HTMLElement | undefined): { type: string; id: string } | undefined => {

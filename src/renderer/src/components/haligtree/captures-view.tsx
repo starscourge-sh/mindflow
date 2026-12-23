@@ -4,6 +4,7 @@ import { PropertyStrip } from './property-strip'
 import { SimilarNotes } from './similar-notes'
 import { SameBook, pdfIn } from '@/components/pdf/same-book'
 import { propertySorts } from '@/lib/property-sorts'
+import { isKey, keySaid } from '@/lib/keys'
 import { ReadsIn } from '@/lib/reads-in'
 import { cloneElement, Fragment, startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { menuIcon } from '@/components/ui/menu-icon'
@@ -496,7 +497,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     const onKey = (event: KeyboardEvent): void => {
       // On a note hung in an unfolded folder, or in the sidebar's List, those rows group it (inside-folders.tsx `useOwnRows`).
       if (document.activeElement?.closest('[data-folder-thing], [data-writing-list]')) return
-      if (!here() || typing() || !event.metaKey || event.ctrlKey || event.altKey || event.code !== 'KeyG' || !folding.rows) return
+      if (!here() || typing() || !isKey(event, '⌘G', '⇧⌘G') || !folding.rows) return
       event.preventDefault()
       event.stopPropagation()
       groupKeys.current(event.shiftKey)
@@ -509,7 +510,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     const onKey = (event: KeyboardEvent): void => {
       if (!here()) return
       if (!event.altKey || event.metaKey || event.ctrlKey || typing()) return
-      const by = event.key === 'ArrowUp' || event.code === 'KeyK' ? -1 : event.key === 'ArrowDown' || event.code === 'KeyJ' ? 1 : 0
+      const by = event.key === 'ArrowUp' || isKey(event, '⌥K') ? -1 : event.key === 'ArrowDown' || isKey(event, '⌥J') ? 1 : 0
       const row = shown[cursor]
       if (!by || !row) return
       event.preventDefault()
@@ -529,7 +530,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       if (event.key === 'Shift') return
       // The key after G finishes the pair, so G G does not also eat the next key.
       const afterG = lastKey.current === 'g'
-      lastKey.current = afterG ? '' : event.key.toLowerCase()
+      lastKey.current = afterG ? '' : keySaid(event).toLowerCase()
       if (afterG) return
       // Escape lets a selection go, the way Linear's does.
       // Taken first, so the list does not also close what is open.
@@ -540,7 +541,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       // P, W and D take that way out on the row under the cursor, as the menu says: P remembers a kept note (in the Inbox
       // it says to move it to Writing first), W moves it to Writing, D (⌫) bins it; ↵ opens it (R, “Done with it”, and H are gone). Shift alone is not an exit:
       // Shift+R is half of G R typed in capitals.
-      const one = !event.shiftKey && EXITS.find((e) => e.key === event.key)
+      const one = EXITS.find((e) => e.key === keySaid(event))
       // With rows picked, the key is the selection's, never the cursor's row: every picked capture still in the Inbox
       // takes it, as from the selection's menu, with one notice that counts them and one Undo. D is ⌫: whatever is picked.
       if (one && chosen.length) {
@@ -557,14 +558,14 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         return void exit(row.id, one.status)
       }
       // ↵ keeps a row still in the Inbox, so O opens it there, as the notices' “Open” does; anywhere else ↵ opens.
-      if (event.key === 'o' && !event.shiftKey && shown[cursor]?.status === 'open' && !shown[cursor].task) {
+      if (isKey(event, 'O') && shown[cursor]?.status === 'open' && !shown[cursor].task) {
         event.preventDefault()
         return pick(shown[cursor].id)
       }
       // E marks the task under the cursor done, as it does in Today.
       const doing = shown[cursor]?.task ?? (cursor < 0 ? taskOf(task?.id) : undefined)
-      if (event.key === 'e' && !event.shiftKey && doing) return void (doing.status === 'open' ? tick.press(doing) : chime('nope'))
-      if (event.key !== 'x') return
+      if (isKey(event, 'E') && doing) return void (doing.status === 'open' ? tick.press(doing) : chime('nope'))
+      if (!isKey(event, 'X')) return
       const capture = shown[cursor]
       if (capture) picking.toggle(capture.id)
     }

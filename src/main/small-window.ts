@@ -5,6 +5,7 @@ import { changed, database, emptyNote } from './captures'
 import { centredOn, glide, onScreen, stillNow } from './glide'
 import { pageColour, wearsPage } from './page-colour'
 import { writeWholeSync } from './write-whole'
+import { isKey } from './key-press'
 
 /**
  * A note in a small window of its own, apart from quick capture, as Raycast Notes is apart from Raycast's launcher:
@@ -235,7 +236,7 @@ export function registerSmallWindows({ load, guard, keepAside, passThrough, park
     })
     // ⌘W closes it, as the red light does: the note stays where it lives.
     win.webContents.on('before-input-event', (event, input) => {
-      if (input.type === 'keyDown' && input.meta && !input.shift && !input.alt && !input.control && input.key.toLowerCase() === 'w') {
+      if (input.type === 'keyDown' && isKey(input, '⌘W')) {
         event.preventDefault()
         win.close()
       }

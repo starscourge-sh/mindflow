@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { yearMarks } from '@/lib/liked-years'
+import { isKey } from '@/lib/keys'
 import { Orb } from './orb'
 import { Heart } from 'lucide-react'
 
@@ -131,7 +132,7 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here() || !posts?.length || typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-      const by = event.code === 'KeyJ' || event.key === 'ArrowDown' ? 1 : event.code === 'KeyK' || event.key === 'ArrowUp' ? -1 : 0
+      const by = isKey(event, 'J', '⇧J') || event.key === 'ArrowDown' ? 1 : isKey(event, 'K', '⇧K') || event.key === 'ArrowUp' ? -1 : 0
       if (by) {
         event.preventDefault()
         const next = Math.max(0, Math.min(posts.length - 1, cursor + by))
@@ -141,7 +142,7 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
       }
       const post = posts[cursor]
       if (!post) return
-      if (event.code === 'KeyL') (event.preventDefault(), void unlike(post))
+      if (isKey(event, 'L', '⇧L')) (event.preventDefault(), void unlike(post))
       else if (event.key === 'Enter' && !(event.target as HTMLElement | null)?.closest?.('button, a, [role="link"]')) (event.preventDefault(), open(post))
     }
     window.addEventListener('keydown', onKey)

@@ -28,7 +28,7 @@ import { touch } from "@/lib/open-today"
 import { host, said } from "@/lib/host"
 import { canSplit, isSplit, keysHere, usePane } from "@/lib/split"
 import { chime, pageTurn } from "@/lib/sound"
-import { writing } from "@/lib/keys"
+import { isKey, zoomOf, writing } from "@/lib/keys"
 import { cue } from "@/lib/cues"
 import { MarkMenu, PickedMenu, WhyAfter, blankOf, cited, lastColor, readKey, rememberColor, type MarkColor, type Picked, type ReadActions } from "./read-bar"
 import { NARROW, PdfSide, chapterAt, railWidth, usePdfOutline, type RailTab } from "./pdf-rail"
@@ -413,7 +413,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
       if (!keysHere(pane)) return
       // "/" finds too, and n and N step through what it found, as the web reader's do (web-reader.tsx).
       const plain = !event.metaKey && !event.ctrlKey && !event.altKey && !writing()
-      const stepping = plain && finding && (event.key === "n" || event.key === "N")
+      const stepping = plain && finding && isKey(event, "N", "⇧N")
       // G and g g go to the end and to the start, as in every list (ui.tsx listEnd), and as the web reader's do.
       const end = plain && !finding ? listEnd(event) : null
       if (end) {
@@ -423,21 +423,21 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
         return void box?.scrollTo({ top: end === "first" ? 0 : box.scrollHeight })
       }
       // ⌘D: the ribbon laid on the page you are on, as a browser's ⌘D keeps your place.
-      if (event.metaKey && !event.altKey && !event.shiftKey && !event.ctrlKey && event.code === "KeyD" && !writing() && doc) {
+      if (isKey(event, "⌘D") && !writing() && doc) {
         event.preventDefault()
         event.stopPropagation()
         return ribbonHere()
       }
       // ⇧⌘D: back to the ribbon.
-      if (event.metaKey && event.shiftKey && !event.altKey && !event.ctrlKey && event.code === "KeyD" && !writing() && doc) {
+      if (isKey(event, "⇧⌘D") && !writing() && doc) {
         event.preventDefault()
         event.stopPropagation()
         return ribbon ? goRibbon() : said("No ribbon is laid in this book yet: right-click a page, or press ⌘D", true, undefined, { cue: "nope" })
       }
-      if (!stepping && !(plain && event.key === "/") && !(event.metaKey && !event.altKey && !event.shiftKey && event.code === "KeyF")) return
+      if (!stepping && !(plain && isKey(event, "/")) && !isKey(event, "⌘F")) return
       event.preventDefault()
       event.stopPropagation()
-      if (stepping) return stepFind(event.key === "N")
+      if (stepping) return stepFind(isKey(event, "⇧N"))
       setFinding(true)
       requestAnimationFrame(() => findField.current?.select())
     }
@@ -776,8 +776,8 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
   useToolKeys(snipped && !carding ? (event) => {
     if (!keysHere(pane) || event.metaKey || event.ctrlKey || event.shiftKey) return false
     if (event.target instanceof HTMLElement && event.target.closest("input, textarea, [contenteditable=true]")) return false
-    if (event.code === "KeyC") return (void cardSnip(snipped, event.altKey), chime("open"), true)
-    if (event.code === "KeyK" && !event.altKey) return (void keepSnip(snipped), true)
+    if (isKey(event, "C", "⌥C")) return (void cardSnip(snipped, event.altKey), chime("open"), true)
+    if (isKey(event, "K")) return (void keepSnip(snipped), true)
     return false
   } : null)
   // "Make your marked cards": every passage marked for a card, one after another,
@@ -1207,9 +1207,8 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
       zoomBy((event as CustomEvent<number>).detail)
     }
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.altKey || !keysHere(pane)) return
-      const way = event.code === "Equal" || event.code === "NumpadAdd" ? 1 : event.code === "Minus" || event.code === "NumpadSubtract" ? -1 : event.code === "Digit0" || event.code === "Numpad0" ? 0 : null
-      if (way === null) return
+      const way = zoomOf(event)
+      if (way === null || !keysHere(pane)) return
       event.preventDefault()
       zoomBy(way)
     }
@@ -1229,7 +1228,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
       if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable=true], [role=menu], [role=dialog]")) return
       if (event.key === "Escape" && laser) return void (event.preventDefault(), toggleLaser())
       if (picked || carding || looking || whyFor || snipping) return
-      if ((event.key === "l" || event.key === "L") && !event.shiftKey) return void (event.preventDefault(), toggleLaser())
+      if (isKey(event, "L")) return void (event.preventDefault(), toggleLaser())
       if (end) {
         event.preventDefault()
         const last = doc?.numPages ?? 1

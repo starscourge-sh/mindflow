@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { step } from "@/lib/sound"
+import { keySaid } from "@/lib/keys"
 import { ChevronDown, Layers, Sparkles, SquareKanban, TextQuote, type LucideIcon } from "lucide-react"
 import { useIsBoard } from "@/lib/boards"
 
@@ -237,7 +238,7 @@ export function CaptureKindPicker({ value, onChange, suggested = false, asked, p
           // input sees it, or the digit is typed into the search instead - no
           // type has one in its name, so nothing is lost by claiming them.
           onKeyDown={(event) => {
-            const picked = /^[1-9]$/.test(event.key) ? CAPTURE_TYPES[Number(event.key) - 1] : undefined
+            const picked = /^[1-9]$/.test(keySaid(event)) ? CAPTURE_TYPES[Number(keySaid(event)) - 1] : undefined
             if (!picked) return
             event.preventDefault()
             onChange(picked.id)

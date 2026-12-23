@@ -1,4 +1,5 @@
 import { archiveFolders } from '@/lib/archive'
+import { isKey } from '@/lib/keys'
 import { runAt } from '@/lib/picked-run'
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { RoundRowsContext, SearchedContext, idsIn, named, onShowIn, useOwnRows, type Grouped, type Kept, type RoundRows } from './inside-folders'
@@ -201,7 +202,7 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
     // ⌃⌘N anywhere a list has not taken it for its picked rows (items-view.tsx): a new, empty folder.
     const key = (event: KeyboardEvent): void => {
       // One folder for one press, however many trees of this page are mounted (a row and the top tab's panel).
-      if (event.defaultPrevented || !(event.ctrlKey && event.metaKey && !event.altKey && !event.shiftKey && event.code === 'KeyN') || typing()) return
+      if (event.defaultPrevented || !isKey(event, '⌃⌘N') || typing()) return
       event.preventDefault()
       newFolderHere(null)
     }
@@ -732,7 +733,7 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit, noteIn }:
   const keys = (event: React.KeyboardEvent): void => {
     if (typing()) return
     const row = (event.target as HTMLElement).closest<HTMLElement>('[data-folder-open]')?.dataset.folderOpen
-    if (event.metaKey && event.key.toLowerCase() === 'a') return (event.preventDefault(), event.stopPropagation(), chime('tick'), setPicked(here.map((one) => one.id)))
+    if (isKey(event, '⌘A')) return (event.preventDefault(), event.stopPropagation(), chime('tick'), setPicked(here.map((one) => one.id)))
     if ((event.key === 'Backspace' || event.key === 'Delete') && (picked.length || row)) return (event.preventDefault(), event.stopPropagation(), removeAll(picked.length ? picked : [row!]))
     if (event.key === 'Escape' && picked.length) return (event.preventDefault(), event.stopPropagation(), chime('off'), setPicked([]))
   }

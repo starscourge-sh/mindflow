@@ -6,6 +6,7 @@ import { NodeSelection, Plugin, Selection, SelectionRange, TextSelection } from 
 import type { Mappable } from "@tiptap/pm/transform"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 import { edgeScroll } from "@/lib/edge-scroll"
+import { isKey } from "@/lib/keys"
 import { chime } from "@/lib/sound"
 import { LISTS } from "./columns"
 
@@ -232,9 +233,9 @@ export const PickedBlocks = Extension.create({
               return true
             }
             if (event.key === "Tab" && !event.metaKey && !event.ctrlKey && !event.altKey) return shift(view, selection, event.shiftKey)
-            if (event.code === "KeyD" && event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey) return duplicatePicked(view)
+            if (isKey(event, "⌘D")) return duplicatePicked(view)
             // ⇧⌘P, Notion's "Move to": the grip's menu asks which note (components/turn-into/block-menu.tsx).
-            if (event.code === "KeyP" && event.metaKey && event.shiftKey && !event.altKey && !event.ctrlKey) return view.dom.dispatchEvent(new CustomEvent(MOVE_TO)), true
+            if (isKey(event, "⇧⌘P")) return view.dom.dispatchEvent(new CustomEvent(MOVE_TO)), true
             return false
           },
         },

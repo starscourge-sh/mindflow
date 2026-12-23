@@ -30,7 +30,7 @@ import { host } from '@/lib/host'
 import { keysHere, usePane } from '@/lib/split'
 import { chime } from '@/lib/sound'
 import { useReaderInMenu } from '@/lib/menu-readers'
-import { writing } from '@/lib/keys'
+import { isKey, zoomOf, writing } from '@/lib/keys'
 import { cue } from '@/lib/cues'
 import { articleLink, articlePlaces, isReadable, openArticle, takeArticleFlash, takeArticleSection } from './pdf-reader'
 import { LookUpCard, type LookedUpIn } from './look-up'
@@ -681,11 +681,11 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
       // "/" finds too, and n and N step through what it found, as in a note with Vim's keys (vim-mode.ts): a reader
       // takes no typing, so its plain keys are free.
       const plain = !event.metaKey && !event.ctrlKey && !event.altKey && !writing()
-      const stepping = plain && finding && (event.key === 'n' || event.key === 'N')
-      if (stepping || (plain && event.key === '/') || (event.metaKey && !event.altKey && !event.shiftKey && event.code === 'KeyF')) {
+      const stepping = plain && finding && isKey(event, 'N', '⇧N')
+      if (stepping || (plain && isKey(event, '/')) || isKey(event, '⌘F')) {
         event.preventDefault()
         event.stopPropagation()
-        if (stepping) return stepFind(event.key === 'N')
+        if (stepping) return stepFind(isKey(event, '⇧N'))
         setFinding(true)
         return void requestAnimationFrame(() => findField.current?.select())
       }
@@ -697,26 +697,18 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
         const box = scroller.current
         return void box?.scrollTo({ top: end === 'first' ? 0 : box.scrollHeight })
       }
-      if (!event.metaKey || event.altKey) return
       // ⇧⌘C with no words picked: the page's link (with words picked it copies them with their citation, read-bar.tsx readKey).
-      if (event.code === 'KeyC' && event.shiftKey && !event.ctrlKey && !picked && !writing()) {
+      if (isKey(event, '⇧⌘C') && !picked && !writing()) {
         event.preventDefault()
         event.stopPropagation()
         return copyLink()
       }
-      if (event.code === 'KeyR'&& !event.shiftKey && !event.ctrlKey) {
+      if (isKey(event, '⌘R')) {
         event.preventDefault()
         event.stopPropagation()
         return readAgain()
       }
-      const way =
-        event.code === 'Equal' || event.code === 'NumpadAdd'
-          ? 1
-          : event.code === 'Minus' || event.code === 'NumpadSubtract'
-            ? -1
-            : event.code === 'Digit0' || event.code === 'Numpad0'
-              ? 0
-              : null
+      const way = zoomOf(event)
       if (way === null) return
       event.preventDefault()
       sizeBy(way)

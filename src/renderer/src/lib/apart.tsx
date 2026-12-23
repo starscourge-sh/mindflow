@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Pressed, Tip } from '@/components/haligtree/ui'
 import { PrivateShut, usePrivateGate } from '@/components/haligtree/private-gate'
 import { EASE, shift, still } from '@/lib/motion'
+import { isKey } from './keys'
 import { chime } from '@/lib/sound'
 import { keysHere, usePane } from '@/lib/split'
 import { quoted } from '../../../main/clip'
@@ -179,7 +180,7 @@ export function useCarriedHere(link: string): void {
   // ⌘O: back into the main window.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.altKey || event.ctrlKey || event.shiftKey || event.code !== 'KeyO') return
+      if (!isKey(event, '⌘O')) return
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
       event.preventDefault()
       event.stopPropagation()
@@ -229,7 +230,7 @@ export function Apart({ type, id, title, hidden = false, onBack, children }: {
   useEffect(() => {
     if (inWindow) return
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.altKey || event.ctrlKey || event.shiftKey || event.code !== 'KeyO' || event.repeat) return
+      if (!isKey(event, '⌘O') || event.repeat) return
       if (!keysHere(pane) || document.querySelector('[role="dialog"][aria-modal="true"]')) return
       const here = document.querySelector<HTMLElement>(`[data-apart-note="${CSS.escape(id)}"] > *`)
       if (!here?.offsetParent) return

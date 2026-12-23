@@ -3,6 +3,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
 
 import { cue } from "@/lib/cues"
+import { isKey } from "@/lib/keys"
 
 /**
  * Typing pauses the video (Mote's way). When a note's video is playing and
@@ -79,18 +80,18 @@ export const TypePause = Extension.create({
         props: {
           handleKeyDown: (view, event) => {
             // ⌥K, ⌥J, ⌥L: the video's play and skip keys, by the key's place, as ⌥ turns letters into signs.
-            if (event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey && /^Key[JKL]$/.test(event.code)) {
+            if (isKey(event, "⌥J", "⌥K", "⌥L")) {
               const player = playerIn(view)
               if (!player) return false
               event.preventDefault()
               paused = null
               clearTimeout(rest)
-              if (event.code === "KeyK") {
+              if (isKey(event, "⌥K")) {
                 const playing = player.playing()
                 if (playing) player.pause()
                 else player.play()
                 cue(playing ? "pause" : "play")
-              } else player.seek(event.code === "KeyJ" ? -SKIP_S : SKIP_S)
+              } else player.seek(isKey(event, "⌥J") ? -SKIP_S : SKIP_S)
               return true
             }
             if (paused) later()

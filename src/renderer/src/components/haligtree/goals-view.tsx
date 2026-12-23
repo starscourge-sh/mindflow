@@ -5,6 +5,7 @@ import { TasksTabs } from './tasks-view'
 import { OnceHint } from './page-hint'
 import { ActivityHeatmap, heatFits, heatHeight } from './activity-heatmap'
 import { dropLines, keepLines } from '@/lib/clue-lines'
+import { isKey } from '@/lib/keys'
 import { ReadsIn, useReading } from '@/lib/reads-in'
 import { binItem } from '@/lib/to-bin'
 import { type ComponentProps, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
@@ -1101,7 +1102,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.code !== 'KeyL' || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.defaultPrevented || !here() || typing()) return
+      if (!isKey(event, 'L') || event.defaultPrevented || !here() || typing()) return
       if ((event.target as Element | null)?.closest?.('[data-slot="popover-content"], [role="menu"], [role="dialog"]')) return
       if (logKey.current()) event.preventDefault()
     }
@@ -1118,7 +1119,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      const by = event.key === 'ArrowUp' || event.code === 'KeyK' ? -1 : event.key === 'ArrowDown' || event.code === 'KeyJ' ? 1 : 0
+      const by = event.key === 'ArrowUp' || isKey(event, '⌥K') ? -1 : event.key === 'ArrowDown' || isKey(event, '⌥J') ? 1 : 0
       if (!by || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || !here() || typing()) return
       event.preventDefault()
       nudge.current(by)
@@ -1136,7 +1137,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!here() || typing() || !event.metaKey || event.ctrlKey || event.altKey || event.code !== 'KeyG') return
+      if (!here() || typing() || !isKey(event, '⌘G', '⇧⌘G')) return
       event.preventDefault()
       event.stopPropagation()
       keyed.current(event.shiftKey)
@@ -2285,7 +2286,7 @@ export function GoalStrip({ onOpen, className = '' }: { onOpen?: (type: string, 
               // ↵ opens it as a click does, with the same sound.
               if (event.key === 'Enter') return void (chime('open'), onOpen?.('goal', goal.id))
               // Among the chosen, ⌥↑ and ⌥↓ (or ⌥K and ⌥J) move it, as they move a row in any list of your own order.
-              const by = !chosen || !event.altKey || event.metaKey || event.ctrlKey ? 0 : event.code === 'ArrowUp' || event.code === 'KeyK' ? -1 : event.code === 'ArrowDown' || event.code === 'KeyJ' ? 1 : 0
+              const by = !chosen ? 0 : isKey(event, '⌥↑', '⌥K') ? -1 : isKey(event, '⌥↓', '⌥J') ? 1 : 0
               if (!by) return
               event.preventDefault()
               moveOnHome(goal, by as -1 | 1)

@@ -3,6 +3,7 @@ import { ChevronRight, FolderMinus, FolderPlus } from 'lucide-react'
 import { Quill } from '@/components/ui/icons'
 import { Branches } from './branches'
 import { toWriting } from '@/lib/capture-links'
+import { isKey } from '@/lib/keys'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { FolderIcon } from './kept-groups'
 import { ProjectMark } from './side-folder-section'
@@ -66,7 +67,7 @@ export function FolderPicker({ open, onFolders, onProjects }: { /** The note or 
     // it, the open note or task is the one moved: ⌘K and its own menu name the key for it, and it did nothing (22 Dec).
     const key = (event: KeyboardEvent): void => {
       // Taken already by a list that knows its picked rows whole (Tasks, task-pick.tsx): nothing more here.
-      if (!(event.shiftKey && event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyM') || event.defaultPrevented) return
+      if (!isKey(event, '⇧⌘M') || event.defaultPrevented) return
       const page = document.activeElement?.closest<HTMLElement>('.note-pane[data-open]')
       if (typing() && !page) return
       const picked = [...document.querySelectorAll<HTMLElement>('[data-row][data-picked]')]

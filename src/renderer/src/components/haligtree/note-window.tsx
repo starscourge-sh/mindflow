@@ -1,4 +1,5 @@
 import { warmBin } from '@/lib/fly-home'
+import { isKey, keySaid, wayOf } from '@/lib/keys'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { ReadsIn } from '@/lib/reads-in'
 import type { Editor, JSONContent } from '@tiptap/core'
@@ -92,7 +93,7 @@ export function NoteWindow({ link }: { link: string }): React.JSX.Element {
     if (!reading) return
     // ⌘[ steps back, as in the main window.
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.altKey || event.ctrlKey || event.shiftKey || event.key !== '[') return
+      if (wayOf(event) !== -1) return
       event.preventDefault()
       back()
     }
@@ -101,12 +102,12 @@ export function NoteWindow({ link }: { link: string }): React.JSX.Element {
   }, [reading])
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.altKey || event.ctrlKey || event.shiftKey || (event.code !== 'KeyK' && event.code !== 'KeyP')) return
+      if (!isKey(event, '⌘K', '⌘P')) return
       // On a link, or on words picked, ⌘K is the note's own (the link's box), as in the main window and quick capture.
-      if (document.querySelector('[role="dialog"][aria-modal="true"]') || (event.code === 'KeyK' && kMeansLink())) return
+      if (document.querySelector('[role="dialog"][aria-modal="true"]') || (isKey(event, '⌘K') && kMeansLink())) return
       event.preventDefault()
       event.stopPropagation()
-      setSearching(event.code === 'KeyK' ? 'all' : 'notes')
+      setSearching(isKey(event, '⌘K') ? 'all' : 'notes')
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -259,9 +260,9 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
       if (typing() || menuOpen() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       // G then a letter is a place to go, not an exit.
       const g = afterG
-      afterG = event.key === 'g'
+      afterG = isKey(event, 'G')
       // ⌫ is the Bin, as the menu says; D too.
-      const one = !g && EXITS.find((e) => e.key === (event.key === 'Backspace' || event.key === 'Delete' ? 'd' : event.key))
+      const one = !g && EXITS.find((e) => e.key === (event.key === 'Backspace' || event.key === 'Delete' ? 'd' : keySaid(event)))
       if (!one) return
       event.preventDefault()
       void exit(id, one.status)

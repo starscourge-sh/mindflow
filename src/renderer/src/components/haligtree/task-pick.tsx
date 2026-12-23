@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, CircleCheck, ListChecks, Trash2, Undo2, X } from 'lucide-react'
 import { DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '@/components/ui/dropdown-menu'
 import { chime, type Cue } from '@/lib/sound'
+import { isKey } from '@/lib/keys'
 import { haligtree, whenInLine, type Task } from '@/lib/haligtree'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking, type Picking } from '@/lib/pick-range'
@@ -56,7 +57,7 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
     const onKey = (event: KeyboardEvent): void => {
       // ⇧⌘M with tasks picked: every one picked goes to the project chosen, not only the rows drawn on screen (the page
       // finder reads drawn rows, and a long list draws few: after ⌘A, ⇧⌘M moved nothing, 25 Nov).
-      if (event.shiftKey && event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyM' && now.current.live.length && here() && !typing() && !event.defaultPrevented) {
+      if (isKey(event, '⇧⌘M') && now.current.live.length && here() && !typing() && !event.defaultPrevented) {
         event.preventDefault()
         event.stopPropagation()
         return askProject(now.current.live)
@@ -64,7 +65,7 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
       if (!here() || typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       if (escapeLetsGo(event, now.current.live.length, clear, { stop: true })) return
       const task = now.current.shown[now.current.cursor]
-      if (event.key === 'x' && task) {
+      if (isKey(event, 'X') && task) {
         event.preventDefault()
         toggle(task.id)
       }

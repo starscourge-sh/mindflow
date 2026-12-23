@@ -9,6 +9,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { startWorking } from '@/components/haligtree/beam'
 import { refuse, refuseMic } from '@/components/haligtree/ui'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
+import { isKey, keySaid } from '@/lib/keys'
 import { chime } from '@/lib/sound'
 import { spoken, spokenGap } from '@/lib/spoken'
 import { markSpoken } from '@/extensions/typed-words'
@@ -345,7 +346,7 @@ dictation.stop = () => void (session && talkStop())
  */
 const changesWords = (event: KeyboardEvent): boolean =>
   event.metaKey || event.ctrlKey
-    ? /^(v|x|z|y|d|h|k|backspace|delete)$/i.test(event.key)
+    ? /^(v|x|z|y|d|h|k|backspace|delete)$/i.test(keySaid(event))
     : event.key.length === 1 || /^(Backspace|Delete|Tab|Enter|Dead)$/.test(event.key)
 
 /** The talk keys, read from Settings, and the talk pill. One in every window (main.tsx). */
@@ -379,7 +380,7 @@ export function Talk(): React.JSX.Element | null {
     const typed = (event: KeyboardEvent): void => {
       if (!session || !changesWords(event)) return
       // The talk key itself (⌥Space) is the window's to hear: it stops listening.
-      if (event.code === 'Space' && event.altKey) return
+      if (isKey(event, '⌥Space')) return
       event.preventDefault()
       event.stopImmediatePropagation()
     }
@@ -413,7 +414,7 @@ export function Talk(): React.JSX.Element | null {
     /** The right ⌥ held alone: another key while it is down was a chord, so nothing is heard. */
     let chord = false
     const isTalkKey = (event: KeyboardEvent): boolean =>
-      key === 'right-alt' ? event.code === 'AltRight' : event.code === 'Space' && event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey
+      key === 'right-alt' ? event.code === 'AltRight' : isKey(event, '⌥Space')
     const down = (event: KeyboardEvent): void => {
       if (isTalkKey(event)) {
         if (!fieldHere() && !session) return

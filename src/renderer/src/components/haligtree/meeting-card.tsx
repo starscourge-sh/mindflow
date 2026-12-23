@@ -4,6 +4,7 @@ import { AudioLines, Bookmark, Check, ChevronDown, ChevronLeft, Mic, MicOff, Min
 // The theme's colours: this window has no editor, which is what usually brings them.
 import '@/assets/styles/_variables.scss'
 import { call, useAppearance } from '@/lib/haligtree'
+import { isKey } from '@/lib/keys'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
 import { Kbd, Tip } from './ui'
@@ -97,7 +98,7 @@ export function MeetingCard(): React.JSX.Element {
     const onKey = (event: KeyboardEvent): void => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (choosing && event.key !== 'Escape') return
-      if (event.key === 'm' || event.key === 'M') void call('meeting:mark')
+      if (isKey(event, 'M', '⇧M')) void call('meeting:mark')
       else if (event.key === ' ') void call('meeting:pause', live?.state === 'live')
       else if (event.key === 'Escape') (choosing ? setChoosing(null) : setTucked(true))
       else return

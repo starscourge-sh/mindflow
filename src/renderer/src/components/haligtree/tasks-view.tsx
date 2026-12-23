@@ -4,6 +4,7 @@ import { FloatingSwitch, SEG_LIT, SEG_TRACK, TabChips, TopCountChips } from './t
 import { TaskGoal } from './task-goal'
 import { aboutLines, repeatChoices, sayRepeat } from './task-about'
 import { askProject, groupTasks, moveToProject, projectPath, projects, ungroupTasks, useProjects, useTaskGroups, useTaskSections } from '@/lib/projects'
+import { isKey, keySaid } from '@/lib/keys'
 import { ProjectMark } from './side-folder-section'
 import { GroupHeading, SectionHeading } from './projects-view'
 import { LengthMark } from './length-mark'
@@ -1746,7 +1747,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   useEffect(() => {
     if (!project) return
     const key = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.ctrlKey || event.altKey || event.code !== 'KeyG' || typing() || !here()) return
+      if (!isKey(event, '⌘G', '⇧⌘G') || typing() || !here()) return
       const { chosen, at } = pickNow.current
       const ids = chosen.length ? chosen : at ? [at] : []
       if (!ids.length) return
@@ -1924,21 +1925,21 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       if (!here() || matrixed) return
       if (typing() || event.defaultPrevented) return
       // A goes to the add-a-task field, as it does in the box's Today.
-      if (event.key === 'a' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      if (isKey(event, 'A')) {
         event.preventDefault()
         return addRef.current?.focus()
       }
       const task = example ? undefined : shown[cursor]
       if (!task) return
-      if (mode === 'today' && !event.ctrlKey && !event.altKey && ((event.key === 'Enter' && event.metaKey) || (!event.metaKey && (event.key === 'o' || event.key === 'O')))) {
+      if (mode === 'today' && isKey(event, '⌘↵', 'O', '⇧O')) {
         event.preventDefault()
-        return event.key === 'O' ? (chime('tap'), setWriting({ after: shown[cursor - 1]?.id ?? null, before: task.id, text: '' })) : startWriting(task.id)
+        return isKey(event, '⇧O') ? (chime('tap'), setWriting({ after: shown[cursor - 1]?.id ?? null, before: task.id, text: '' })) : startWriting(task.id)
       }
       // ⌥J ⌥K, or ⌥↓ ⌥↑ as on every list: the same keys move a task wherever it is shown.
-      if (event.altKey && !event.metaKey && ['KeyJ', 'KeyK', 'ArrowDown', 'ArrowUp'].includes(event.code)) {
+      if (isKey(event, '⌥J', '⌥K', '⌥↓', '⌥↑')) {
         event.preventDefault()
         if (newOnly) return chime('nope')
-        const to = cursor + (event.code === 'KeyJ' || event.code === 'ArrowDown' ? 1 : -1)
+        const to = cursor + (isKey(event, '⌥J', '⌥↓') ? 1 : -1)
         // Your order is yours alone: priority never holds a task in place.
         if (to < 0 || to >= shown.length) return
         // Renumber the list as shown, with the two swapped.
@@ -1957,17 +1958,17 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         return
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return
-      if (/^[0-4]$/.test(event.key)) return setPriority(task, Number(event.key))
+      if (/^[0-4]$/.test(keySaid(event))) return setPriority(task, Number(keySaid(event)))
       // s: a subtask under the row, as its + does (on a subtask, one more beside it).
-      if (event.key === 's') {
+      if (isKey(event, 'S')) {
         const home = subtaskHome(task)
         return void (home ? (event.preventDefault(), addSubtaskHere(home, task.id)) : chime('nope'))
       }
       // ; a thought on the row, into the task's log; with the task open, its log takes the key.
-      if (event.key === ';' && !open) return (event.preventDefault(), chime('tap'), setGlossing(task.id))
+      if (isKey(event, ';') && !open) return (event.preventDefault(), chime('tap'), setGlossing(task.id))
       // e completes, as in Todoist.
-      if (event.key === 'e') return pressTask(task, complete)
-      const days = { t: 0, m: 1, w: 7 }[event.key]
+      if (isKey(event, 'E')) return pressTask(task, complete)
+      const days = { t: 0, m: 1, w: 7 }[keySaid(event)]
       if (days === undefined) return
       moveTo(task, days)
     }

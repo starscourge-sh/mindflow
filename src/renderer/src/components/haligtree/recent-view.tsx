@@ -4,6 +4,7 @@ import { BookOpen, FileText } from 'lucide-react'
 
 import { kindOf } from '../capture-kinds/capture-kind-picker'
 import { call, unloaded, useLive } from '@/lib/haligtree'
+import { isKey } from '@/lib/keys'
 import { openItems } from '@/lib/open-ways'
 import { itemName } from '@/lib/tasks'
 import { EXAMPLE } from '@/lib/examples'
@@ -105,7 +106,7 @@ export function RecentView({ onOpen }: { onOpen: (type: string, id: string) => v
       ) : (
         // ↑↓ (j/k) step from row to row, ↵ opens one (the row's own button), as on Writing's Recent.
         <div data-recent-page="" className="flex flex-col" onKeyDown={(event) => {
-          const step = event.key === 'ArrowDown' || event.key === 'j' ? 1 : event.key === 'ArrowUp' || event.key === 'k' ? -1 : 0
+          const step = event.key === 'ArrowDown' || isKey(event, 'J') ? 1 : event.key === 'ArrowUp' || isKey(event, 'K') ? -1 : 0
           if (!step || event.metaKey || event.ctrlKey || event.altKey) return
           const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('button[data-row]')]
           const next = rows[Math.max(0, Math.min(rows.length - 1, rows.indexOf(document.activeElement as HTMLElement) + step))]

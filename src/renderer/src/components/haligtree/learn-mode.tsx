@@ -1,4 +1,5 @@
 import { answersOf, askCloze, clozeNumbers } from '@/lib/blanks'
+import { keySaid } from '@/lib/keys'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSONContent } from '@tiptap/core'
 
@@ -126,9 +127,9 @@ export function LearnMode({ onDone }: { onDone: () => void }): React.JSX.Element
         event.preventDefault()
         return next()
       }
-      if (step?.kind === 'choice' && !said && /^[1-4]$/.test(event.key) && choices[Number(event.key) - 1]) {
+      if (step?.kind === 'choice' && !said && /^[1-4]$/.test(keySaid(event)) && choices[Number(keySaid(event)) - 1]) {
         event.preventDefault()
-        const picked = choices[Number(event.key) - 1]
+        const picked = choices[Number(keySaid(event)) - 1]
         answer(picked === answerLine(step.card), picked)
       }
       if (event.key === 'Escape' && !typing()) leave()
@@ -233,7 +234,7 @@ export function PractiseTag({ tag, onClose }: { tag: string; onClose: () => void
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.metaKey || event.ctrlKey || typing()) return
-      const run = { ' ': () => (shown ? go(1) : (chime('reveal'), setShown(true))), j: () => go(1), ArrowRight: () => go(1), k: () => go(-1), ArrowLeft: () => go(-1), Escape: onClose }[event.key]
+      const run = { ' ': () => (shown ? go(1) : (chime('reveal'), setShown(true))), j: () => go(1), ArrowRight: () => go(1), k: () => go(-1), ArrowLeft: () => go(-1), Escape: onClose }[keySaid(event)]
       if (!run) return
       event.preventDefault()
       event.stopPropagation()

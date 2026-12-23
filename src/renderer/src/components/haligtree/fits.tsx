@@ -1,4 +1,5 @@
 import { revealRow, menuOpen } from '@/lib/menu-keys'
+import { isKey, keySaid } from '@/lib/keys'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { chime } from '@/lib/sound'
@@ -147,16 +148,16 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
       setAt(to)
       picking.extend(task?.id, rows[to].id)
     }
-    else if (plain && (event.key === 'ArrowDown' || event.key === 'j')) setAt((n) => Math.min(n + 1, rows.length - 1))
-    else if (plain && (event.key === 'ArrowUp' || event.key === 'k')) setAt((n) => Math.max(n - 1, 0))
+    else if (plain && (event.key === 'ArrowDown' || isKey(event, 'J'))) setAt((n) => Math.min(n + 1, rows.length - 1))
+    else if (plain && (event.key === 'ArrowUp' || isKey(event, 'K'))) setAt((n) => Math.max(n - 1, 0))
     else if (plain && event.key === 'ArrowRight' && index < choices.length - 1) (chime('tap'), pickLength(choices[index + 1]))
     else if (plain && event.key === 'ArrowLeft' && index > 0) (chime('tap'), pickLength(choices[index - 1]))
     else if (plain && event.key === 'Enter' && task) begin(task)
-    else if (plain && /^[1-5]$/.test(event.key) && task) giveLength(task, FIT_CHOICES[Number(event.key) - 1])
-    else if (plain && event.key === 'x' && task) toggle(task.id)
-    else if (event.metaKey && !event.shiftKey && event.code === 'KeyA') rows.length && rows.every((one) => live.includes(one.id)) ? chime('nope') : (chime('on'), setPicked(rows.map((one) => one.id)))
+    else if (plain && /^[1-5]$/.test(keySaid(event)) && task) giveLength(task, FIT_CHOICES[Number(keySaid(event)) - 1])
+    else if (plain && isKey(event, 'X') && task) toggle(task.id)
+    else if (isKey(event, '⌘A')) rows.length && rows.every((one) => live.includes(one.id)) ? chime('nope') : (chime('on'), setPicked(rows.map((one) => one.id)))
     else if ((event.key === 'Backspace' || event.key === 'Delete') && !event.ctrlKey && !event.altKey && (live.length || task)) toBin()
-    else if (event.metaKey && !event.shiftKey && event.code === 'KeyC' && (window.getSelection()?.isCollapsed ?? true) && (live.length || task)) copyThem()
+    else if (isKey(event, '⌘C') && (window.getSelection()?.isCollapsed ?? true) && (live.length || task)) copyThem()
     else return
     event.preventDefault()
     event.stopImmediatePropagation()

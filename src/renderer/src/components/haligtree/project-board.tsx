@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DndContext, useDraggable, MeasuringStrategy, closestCorners, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragOverEvent, type UniqueIdentifier } from '@dnd-kit/core'
 import { RowSensor } from '@/lib/own-press'
+import { keySaid } from '@/lib/keys'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Plus } from 'lucide-react'
 import { KidsCount } from './kids-fold'
@@ -284,7 +285,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
       const take = (): void => (event.preventDefault(), event.stopImmediatePropagation())
       const count = (lane: number): number => order[lane]?.length ?? 0
       const at = cursor ?? { lane: shown[0].at, card: count(shown[0].at) ? 0 : -1 }
-      const key = event.key
+      const key = keySaid(event)
       if (['ArrowDown', 'ArrowUp', 'j', 'k'].includes(key)) {
         take()
         if (!cursor) return setCursor(at)

@@ -6,6 +6,7 @@ import { RowMenu, type RowItem } from "@/components/haligtree/row-menu"
 import { Tip } from "@/components/haligtree/ui"
 import { lookUp } from "@/components/pdf/look-up"
 import { said } from "@/lib/host"
+import { isKey } from "@/lib/keys"
 import { chime } from "@/lib/sound"
 import { num } from "../../../../main/dates"
 import { clip } from "../../../../main/clip"
@@ -178,7 +179,7 @@ export function VideoText({ media, paused, touched, onPicked, at }: {
     const keys = (event: KeyboardEvent): void => {
       const picked = pickedText(layer.current)
       if (!picked) return
-      if (event.metaKey && event.key === "c") copyWords(picked)
+      if (isKey(event, "⌘C")) copyWords(picked)
       else if (event.key === "Escape") (unpick(layer.current), setLit(false))
       else return
       event.preventDefault()

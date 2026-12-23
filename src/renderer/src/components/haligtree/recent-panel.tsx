@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef } from 'react'
 import { openItems } from '@/lib/open-ways'
+import { isKey } from '@/lib/keys'
 import { Flag, Minus, Plus } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { DONE_WORDS } from './note-list'
@@ -78,7 +79,7 @@ export function RecentPanel({ until, onOpen, onClose, className = '' }: {
       const row = (document.activeElement as HTMLElement).closest<HTMLElement>('[data-drag-open]')?.dataset.dragOpen
       const key = (one: Recent): string => `${one.type}:${one.id}`
       const picked = (list ?? []).filter((one) => several.picked(one))
-      if (event.metaKey && !event.shiftKey && event.code === 'KeyA') return void (event.preventDefault(), event.stopPropagation(), several.selectAll())
+      if (isKey(event, '⌘A')) return void (event.preventDefault(), event.stopPropagation(), several.selectAll())
       if (event.metaKey && event.key !== 'Backspace') return
       if (event.key === 'Backspace' || event.key === 'Delete') {
         const going = picked.length ? picked : (list ?? []).filter((one) => key(one) === row)
@@ -87,7 +88,7 @@ export function RecentPanel({ until, onOpen, onClose, className = '' }: {
         event.stopPropagation()
         return void moveToBin(going.map((one) => ({ type: one.type, id: one.id, status: one.status })), undefined).then((n) => n && several.count && several.clear())
       }
-      if (event.key === 'x' && row && !event.metaKey) {
+      if (isKey(event, 'X') && row) {
         const [type, ...rest] = row.split(':')
         event.preventDefault()
         event.stopPropagation()

@@ -1,4 +1,5 @@
 import { markOpened } from '@/lib/media-opened'
+import { keySaid } from "@/lib/keys"
 import { Marquee } from '@/components/haligtree/marquee'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
@@ -603,7 +604,7 @@ export function Viewer({ pictures, start, onClose, awayRef }: {
       if (leaving.current) return true
       // Its right-click menu open: the keys are the menu's (Esc shuts it, the arrows move in it).
       if (document.querySelector("[role='menu']")) return false
-      const key = event.key
+      const key = keySaid(event)
       // Picked words first: Esc lets go of them, ⌘C copies them; ⌘A picks every word.
       const picked = pickedText(layer.current)
       if (key === "Escape" && picked) unpick(layer.current)

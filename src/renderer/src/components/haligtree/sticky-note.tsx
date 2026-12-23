@@ -2,6 +2,7 @@ import { fieldOf } from '../capture-list'
 import { Tape } from './tape'
 import { Grabber } from './grabber'
 import { currentVim, onVimChange } from '@/lib/vim'
+import { keySaid } from '@/lib/keys'
 import { usePatience } from '@/lib/patience'
 import { useStickyDo } from '@/lib/sticky-do'
 import { Suspense, createContext, lazy, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
@@ -488,7 +489,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
   // ⌘W does just what its − does (the window has no close of its own, so macOS would not).
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.key.toLowerCase() !== 'w') return
+      if (!event.metaKey || keySaid(event).toLowerCase() !== 'w') return
       event.preventDefault()
       chime('unstick')
       window.api.takeDownSticky(titleNow.current)
@@ -593,7 +594,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
         if (mode && mode !== 'normal') return
         return (event.preventDefault(), leave())
       }
-      if (!editing && event.key.toLowerCase() === 'e' && !(event.target as Element | null)?.closest?.('textarea, input:not([type=checkbox]), [contenteditable="true"]'))
+      if (!editing && keySaid(event).toLowerCase() === 'e' && !(event.target as Element | null)?.closest?.('textarea, input:not([type=checkbox]), [contenteditable="true"]'))
         return (event.preventDefault(), edit())
     }
     // A press on such a menu, or on the spelling pill, is a press in the writing (both are drawn at the foot of the

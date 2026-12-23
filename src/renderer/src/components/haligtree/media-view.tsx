@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useGridPinch } from './grid-pinch'
 import { detent } from '@/lib/haptics'
+import { isKey } from '@/lib/keys'
 import { createPortal } from 'react-dom'
 import { useNav, useStepped } from '@/lib/nav'
 import { AudioLines, Check, Copy, Eye, Files, Image as ImageIcon, Layers, LayoutGrid, Plus, Unlink, X } from 'lucide-react'
@@ -250,7 +251,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   useEffect(() => {
     if (pinched === null) return
     const key = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.altKey || event.shiftKey || (event.key !== '0' && event.code !== 'Digit0')) return
+      if (!isKey(event, '⌘0')) return
       event.preventDefault()
       event.stopImmediatePropagation()
       detent()
@@ -296,7 +297,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   toggleNow.current = picking.toggle
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'x' && keyed.current && !event.metaKey && !event.ctrlKey && !event.altKey && here() && !typing() && !menuOpen() && !event.defaultPrevented)
+      if (isKey(event, 'X') && keyed.current && here() && !typing() && !menuOpen() && !event.defaultPrevented)
         return void (event.preventDefault(), toggleNow.current(keyed.current))
       if (event.key !== 'Escape' || !pickedNow.current || !here() || typing() || menuOpen() || event.defaultPrevented) return
       event.preventDefault()

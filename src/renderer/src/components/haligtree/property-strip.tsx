@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useReading } from '@/lib/reads-in'
+import { isKey } from '@/lib/keys'
 import { AlignLeft, Calendar, Check, ChevronRight, Clock, Hash, Link2, List, Plus, Shapes, SquareCheck, Star, Tags, Text, X, type LucideIcon } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
 
@@ -312,7 +313,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
   useEffect(() => {
     if (!kinded) return
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key.toLowerCase() !== 'l' || !event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.defaultPrevented) return
+      if (!isKey(event, '⌃L') || event.defaultPrevented) return
       // A menu open keeps its keys, but for this one's own: ⌃L again closes it.
       if (!kindOpen && (document.querySelector('[cmdk-root], [role=menu], [role=listbox], [role=dialog], .tiptap-suggestion-popup') || !answers())) return
       event.preventDefault()
@@ -326,7 +327,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
   }, [kinded, locked, kindOpen])
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || !event.altKey || event.code !== 'KeyP' || !answers()) return
+      if (!isKey(event, '⌥⌘P') || !answers()) return
       event.preventDefault()
       // Before ⌘P's search hears it: caught on the way down.
       event.stopImmediatePropagation()

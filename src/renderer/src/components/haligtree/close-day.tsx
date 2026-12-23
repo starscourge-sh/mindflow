@@ -1,5 +1,6 @@
 import { JournalQuestions } from './journal'
 import { eveningAt } from '@/lib/sun'
+import { isKey, keySaid } from '@/lib/keys'
 import { useReading } from '@/lib/reads-in'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
@@ -372,9 +373,9 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
       const task = pass.on
       const last = listEnd(event)
       if (last) (event.preventDefault(), pass.end(last === 'last'))
-      else if (event.key === 'j' || event.key === 'ArrowDown') (event.preventDefault(), pass.down())
-      else if (event.key === 'k' || event.key === 'ArrowUp') (event.preventDefault(), pass.up())
-      else if (task && ['t', 'n', 'b', 'd'].includes(event.key.toLowerCase())) (event.preventDefault(), void choose(task, ({ t: 'tomorrow', n: 'move', b: 'bin', d: 'bin' } as const)[event.key.toLowerCase() as 't' | 'n' | 'b' | 'd']))
+      else if (isKey(event, 'J') || event.key === 'ArrowDown') (event.preventDefault(), pass.down())
+      else if (isKey(event, 'K') || event.key === 'ArrowUp') (event.preventDefault(), pass.up())
+      else if (task && ['t', 'n', 'b', 'd'].includes(keySaid(event).toLowerCase())) (event.preventDefault(), void choose(task, ({ t: 'tomorrow', n: 'move', b: 'bin', d: 'bin' } as const)[keySaid(event).toLowerCase() as 't' | 'n' | 'b' | 'd']))
       else return
       event.stopPropagation()
     }

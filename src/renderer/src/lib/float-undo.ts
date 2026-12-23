@@ -1,4 +1,5 @@
 import { chime } from './sound'
+import { isKey } from './keys'
 
 /**
  * Undo for what floats on its own (the nudge card, the focus pill), whose
@@ -32,7 +33,7 @@ export function offerUndo(words: string, undo: () => Promise<unknown>, onDone?: 
     window.api.onFloatUndo(() => void takeBack())
     // This window has the keys (the pill, while "What stuck?" asks): ⌘Z outside a field is the answer's.
     window.addEventListener('keydown', (event) => {
-      if (!event.metaKey || event.key !== 'z' || event.shiftKey || event.altKey || !last) return
+      if (!isKey(event, '⌘Z') || !last) return
       const at = document.activeElement
       if (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || (at as HTMLElement | null)?.isContentEditable) return
       event.preventDefault()

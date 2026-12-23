@@ -6,6 +6,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 
 import type { BlockColor } from '@/extensions/block-color'
 import { isNote, type AnyKept } from '@/lib/haligtree'
+import { isKey } from './keys'
 import { isTranscriptLine, readTask, readySaid, PRIORITY_NAMES, bucketOf, datesIn, type Span } from '../../../main/task-words'
 import { isProse, kindOf } from '../../../main/import'
 import { dayKey, dayMonth, plural } from '../../../main/dates'
@@ -725,7 +726,7 @@ export function boxTokensPlugin({ context, onPlan, onKept, onHover }: BoxTokensO
         const state = key.getState(view.state)
         if (!state) return false
         // ⌘Z straight after keeping one plain lights it again, before any words are undone.
-        if (event.key.toLowerCase() === 'z' && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey) {
+        if (isKey(event, '⌘Z', '⌃Z')) {
           const latest = state.kept.filter((one) => one.seq > state.edits).sort((a, b) => b.seq - a.seq)[0]
           if (!latest) return false
           rearm(view, latest.seq)

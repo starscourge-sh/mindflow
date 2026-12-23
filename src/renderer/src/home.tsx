@@ -2,6 +2,7 @@ import { ROW_TILE, tileTint } from './components/haligtree/row-shape'
 import { ArchiveView } from './components/haligtree/archive-view'
 import { usePaintingsAhead } from './components/haligtree/scenery'
 import { movedOn } from '@/lib/to-bin'
+import { isKey, keySaid, wayOf } from '@/lib/keys'
 import { detailsShown, showDetails } from '@/lib/reading'
 import { deskAwayAction, useDeskAway } from '@/lib/desk-away'
 import { heroBack, heroing } from '@/lib/hero'
@@ -1493,7 +1494,7 @@ export function Home(): React.JSX.Element {
   // ⌃⇧F, the same chord that makes the prompt bigger. Held, it fires once.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.repeat || event.key.toLowerCase() !== 'f' || !event.ctrlKey || !event.shiftKey || event.metaKey || event.altKey) return
+      if (event.repeat || !isKey(event, '⌃⇧F')) return
       event.preventDefault()
       chime(fillRef.current ? 'fold' : 'slide')
       void window.api.fillHome('toggle')
@@ -2011,10 +2012,10 @@ export function Home(): React.JSX.Element {
       // the page (Read, a question) keeps them.
       const held = document.querySelector(HELD)
       // The Calendar's side panel is a task picked there: ⌘K over it is about that task.
-      if (document.querySelector('[data-day-side]') && event.metaKey && !event.altKey && !event.shiftKey && event.key === 'k') return (event.preventDefault(), menuAway(), calendarAside(), setSearching('all'))
+      if (document.querySelector('[data-day-side]') && isKey(event, '⌘K')) return (event.preventDefault(), menuAway(), calendarAside(), setSearching('all'))
       if (held) return
       // Split view. ⌥⌘\ opens the page in front again beside it; ⌘\ a new pane to its right, to open anything in.
-      if (event.metaKey && !event.ctrlKey && !event.shiftKey && event.code === 'Backslash') {
+      if (isKey(event, '⌘\\', '⌥⌘\\')) {
         event.preventDefault()
         return splitRight(event.altKey)
       }
@@ -2025,14 +2026,14 @@ export function Home(): React.JSX.Element {
       // of these keys (its own Ctrl keys are N, P, J and K), and counted, ⌃W did nothing after words typed in a note
       // while ⌘W closed the tab (20 Nov). A tip is no menu either.
       const keysHeld = (): boolean => menuShowing('[role=menu], [role=dialog], [role=alertdialog], [data-radix-popper-content-wrapper]:not(:has([role=tooltip]))')
-      if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && splitRef.current.panes.length > 1 && ['KeyH', 'KeyL'].includes(event.code)) {
+      if (splitRef.current.panes.length > 1 && isKey(event, '⌃H', '⌃L')) {
         if (keysHeld()) return
         event.preventDefault()
         event.stopPropagation()
-        return moveFront(event.code === 'KeyH' ? -1 : 1)
+        return moveFront(isKey(event, '⌃H') ? -1 : 1)
       }
       // ⌃W closes the tab in front. ⌃Tab and ⌃⇧Tab move through the tabs of the pane in front, round and round.
-      if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.code === 'KeyW') {
+      if (isKey(event, '⌃W')) {
         if (keysHeld()) return
         event.preventDefault()
         event.stopPropagation()
@@ -2048,52 +2049,52 @@ export function Home(): React.JSX.Element {
         return goToTab(pane.key, pane.tabs[(at + (event.shiftKey ? -1 : 1) + pane.tabs.length) % pane.tabs.length].key)
       }
       // ⌘T: a new tab, as the + beside the tabs.
-      if (event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey && event.code === 'KeyT') {
+      if (isKey(event, '⌘T')) {
         event.preventDefault()
         return newTabHere()
       }
       // ⌘K with the caret in a web link edits the link, and on words picked gives them one, as in any editor.
       // ⇧⌘P is picked blocks' "Move to…" (extensions/picked-blocks.ts), never the notes' search.
-      if (event.metaKey && (event.key === 'k' || (event.key === 'p' && !event.shiftKey)) && !(event.key === 'k' && kMeansLink())) {
+      if (isKey(event, '⌘P') || (isKey(event, '⌘K') && !kMeansLink())) {
         event.preventDefault()
         menuAway()
-        return setSearching(event.key === 'k' ? 'all' : 'notes')
+        return setSearching(isKey(event, '⌘K') ? 'all' : 'notes')
       }
       // ⌘N, as in Notion and Linear: what "New" makes, a blank page or a capture in the box. Never ⌃⌘N, a list's "New
       // folder" (items-view.tsx): it made a blank page too, which opened over the list as the folder picker came up.
-      if (event.metaKey && !event.shiftKey && !event.ctrlKey && !event.altKey && event.key === 'n') {
+      if (isKey(event, '⌘N')) {
         event.preventDefault()
         return makeNew()
       }
       // ⇧⌘T, as in a browser: the last tab closed, or the last note left, open again.
-      if (event.metaKey && event.shiftKey && !event.altKey && event.key.toLowerCase() === 't') {
+      if (isKey(event, '⇧⌘T')) {
         event.preventDefault()
         return reopen()
       }
       // ⇧⌘Y: Recent beside the page, or away again.
-      if (event.metaKey && event.shiftKey && event.key.toLowerCase() === 'y') {
+      if (isKey(event, '⇧⌘Y')) {
         event.preventDefault()
         return toggleRecent()
       }
       // ⌥⌘Y: the Recent page, everything opened lately (⇧⌘H is the editor's highlight, ⌘Y its redo).
-      if (event.metaKey && event.altKey && !event.shiftKey && event.code === 'KeyY') {
+      if (isKey(event, '⌥⌘Y')) {
         event.preventDefault()
         return openHistory()
       }
       // ⌥⌘J: a random note, then a way on through its links (lib/wander.ts).
-      if (event.metaKey && event.altKey && !event.shiftKey && !event.ctrlKey && event.code === 'KeyJ') {
+      if (isKey(event, '⌥⌘J')) {
         event.preventDefault()
         event.stopPropagation()
         return void wander(open)
       }
-      // ⌥⌘[ is the editor's fold, not Back.
-      if (event.metaKey && !event.altKey && event.key === '[') return step(-1)
-      if (event.metaKey && !event.altKey && event.key === ']') return step(1)
+      // ⌥⌘[ is the editor's fold, not Back. The key is Back's alone: ← on a day or in a list would step there as well.
+      const way = wayOf(event)
+      if (way) return (event.preventDefault(), event.stopPropagation(), step(way))
       // ⌘B the sidebar, but never in a note: with the caret in one, picked words or not, Vim on or off, ⌘B is Bold, as in
       // Obsidian (the user, 15 Nov 2026: "that should be for toggling bold (whether im inside of vim or not)"). ⇧⌘B puts
       // every side away at once (or brings them back), the page on its own, from anywhere. Taken before the editor, and
       // the menu's ⌘B (app-menu.ts) never fires for a key the page took.
-      if (event.metaKey && !event.altKey && !event.ctrlKey && event.code === 'KeyB' && (event.shiftKey || !caretInNote())) {
+      if (isKey(event, '⇧⌘B') || (isKey(event, '⌘B') && !caretInNote())) {
         event.preventDefault()
         event.stopPropagation()
         const open = event.shiftKey ? sidebar || detailsShown() : sidebar
@@ -2106,7 +2107,7 @@ export function Home(): React.JSX.Element {
       if (event.key === 'Shift') return
       if (gPending.current) {
         gPending.current = false
-        const letter = event.key.toLowerCase()
+        const letter = keySaid(event).toLowerCase()
         const to = SECTIONS.find((section) => section.key === letter)?.id ?? G_ALIASES[letter]
         // Taken here, so G T goes to Tasks and does not also move a task to today.
         if (to) {
@@ -2117,8 +2118,8 @@ export function Home(): React.JSX.Element {
         return
       }
       // Only a small g: ⇧G is the lists' last row.
-      if (event.key === 'g') gPending.current = true
-      else if (event.key === 'c') (chime('open'), window.api.showPrompt())
+      if (isKey(event, 'G')) gPending.current = true
+      else if (isKey(event, 'C')) (chime('open'), window.api.showPrompt())
     }
     window.addEventListener('keydown', onKey, true)
     // A mouse's own back and forward buttons (the side buttons, 3 and 4) step through the pane's trail, as ⌘[ and ⌘]

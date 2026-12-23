@@ -1,5 +1,6 @@
 import { QuestionsSaid } from './questions-view'
 import { askFolder, pathOf, useCaptureFolderOf, useFolders, type Folder, type FolderKind } from '@/lib/folders'
+import { isKey, wayOf } from '@/lib/keys'
 import { BlankPanel, cardPerNumber } from './blank-panel'
 import { BLANK, addBlank, clozeNumbers, listItemCount, typedAsGaps } from '@/lib/blanks'
 import { ContextField } from './context-field'
@@ -466,11 +467,11 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
   })
   // A search cleared: the keyboard back on the one looked at, and it in view, wherever it is in the whole list.
   useEffect(() => void (!query && spread && peek && setCursor(items.findIndex((one) => one.id === peek))), [query]) // eslint-disable-line react-hooks/exhaustive-deps
-  // ⌘[ inside a group's folder steps back out of it, before the page's own Back hears it.
+  // ⌘[ (or ⌘←) inside a group's folder steps back out of it, before the page's own Back hears it.
   useEffect(() => {
     if (!folder) return
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.key !== '[' || event.shiftKey || event.altKey || event.ctrlKey || typing()) return
+      if (wayOf(event) !== -1 || typing()) return
       event.preventDefault()
       event.stopPropagation()
       chime('tuck')
@@ -525,7 +526,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
     const onKey = (event: KeyboardEvent): void => {
       if (!here()) return
       if (!event.altKey || event.metaKey || event.ctrlKey || typing()) return
-      const by = event.key === 'ArrowUp' || event.code === 'KeyK' ? -1 : event.key === 'ArrowDown' || event.code === 'KeyJ' ? 1 : 0
+      const by = event.key === 'ArrowUp' || isKey(event, '⌥K') ? -1 : event.key === 'ArrowDown' || isKey(event, '⌥J') ? 1 : 0
       const row = items[cursor]
       if (!by || !row) return
       event.preventDefault()
@@ -627,7 +628,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
       if (!here()) return
       if (typing()) return
       // ⇧⌘M: "Move to…" for the rows picked, or the one under the cursor.
-      if (event.shiftKey && event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyM') {
+      if (isKey(event, '⇧⌘M')) {
         const these = acted()
         if (!these.length) return
         event.preventDefault()
@@ -636,7 +637,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
       }
       // ⌃⌘N: a new folder for the rows picked, as Finder's "New Folder with Selection". The row lit at rest is no pick:
       // taken as one, ⌃⌘N on any list with rows filed its first note and never made the empty folder asked for.
-      if (event.ctrlKey && event.metaKey && event.code === 'KeyN') {
+      if (isKey(event, '⌃⌘N')) {
         const these = chosen
         // None picked: an empty folder, named in place, as anywhere else (side-folder-section.tsx).
         if (!these.length) return
@@ -645,7 +646,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
         return these.some((id) => drawn.current.includes(id)) ? askFolder(these.map(thing), document.querySelector(`[data-row][data-id="${CSS.escape(these[0])}"]`)) : folding.gatherNew(these)
       }
       // ⌘G groups the picked rows where they are, as Figma does (⌘K's "Group the picked notes" too); ⇧⌘G takes apart the group they (or the row under the cursor) are in.
-      if (event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyG' && (folding.rows || !questionsOnly)) {
+      if (isKey(event, '⌘G', '⇧⌘G') && (folding.rows || !questionsOnly)) {
         event.preventDefault()
         event.stopPropagation()
         return group(acted(), event.shiftKey)
@@ -653,7 +654,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
       // Escape lets the selection go, and only that: taken first, so the
       // list does not also close what is open.
       if (escapeLetsGo(event, chosen.length, () => (chime('off'), setChosen([])))) return
-      if (event.key !== 'x' || event.metaKey || event.ctrlKey || event.altKey) return
+      if (!isKey(event, 'X')) return
       const id = keyed()
       if (id) toggle(id)
     }

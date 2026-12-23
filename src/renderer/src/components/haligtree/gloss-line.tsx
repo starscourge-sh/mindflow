@@ -3,6 +3,7 @@ import { tellTyped } from '@/lib/same-words'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, byKeys, shift } from '@/lib/motion'
+import { isKey } from '@/lib/keys'
 
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, when, type Gloss } from '@/lib/haligtree'
@@ -47,7 +48,7 @@ export function useGlossKey(id: string | null | undefined, enabled = true): void
     if (!enabled) return
     const onKey = (event: KeyboardEvent): void => {
       if (!here()) return
-      if (event.key !== ';' || event.altKey || event.ctrlKey || event.defaultPrevented || !latest.current) return
+      if (!isKey(event, ';', '⌘;') || event.defaultPrevented || !latest.current) return
       if (!event.metaKey && typing()) return
       event.preventDefault()
       openGloss(latest.current)
@@ -72,7 +73,7 @@ export function useRowGloss(id: string | undefined, enabled = true, placeholder?
     if (!enabled) return
     const onKey = (event: KeyboardEvent): void => {
       if (!here()) return
-      if (event.key !== ';' || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented || typing() || !latest.current) return
+      if (!isKey(event, ';') || event.defaultPrevented || typing() || !latest.current) return
       event.preventDefault()
       chime('tap')
       setGlossing(latest.current)

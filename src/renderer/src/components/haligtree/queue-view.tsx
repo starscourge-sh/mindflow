@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ListSearch } from './note-list'
 import { useReading } from '@/lib/reads-in'
+import { isKey } from '@/lib/keys'
 import { X as Clear } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { BookOpen, Check, CircleCheck, ListChecks, ListEnd, ListStart, RotateCcw, Trash2 } from 'lucide-react'
@@ -243,9 +244,9 @@ export function QueueView(): React.JSX.Element {
       if (!here() || typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       if (escapeLetsGo(event, now.current.live.length + now.current.readLive.length, () => (chime('off'), setChosen([]), setReadChosen([])), { stop: true })) return
       const readRow = focusedRead()
-      if (event.key === 'x' && readRow) return void (event.preventDefault(), readToggle(readRow))
+      if (isKey(event, 'X') && readRow) return void (event.preventDefault(), readToggle(readRow))
       const id = now.current.ids[now.current.cursor]
-      if (event.key === 'x' && id) (event.preventDefault(), toggle(id))
+      if (isKey(event, 'X') && id) (event.preventDefault(), toggle(id))
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)

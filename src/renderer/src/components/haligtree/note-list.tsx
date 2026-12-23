@@ -11,6 +11,7 @@ import { passes, propertyFilters } from '../../../../main/property-words'
 import { Minimize2 } from 'lucide-react'
 
 import { notes, useSmallPicture, useThumb, useThumbsRead, type NoteTable } from '@/lib/notes'
+import { isKey } from '@/lib/keys'
 import { useReading } from '@/lib/reads-in'
 import { tintFor } from '@/lib/pictures'
 import { openApart } from '@/lib/apart'
@@ -1013,8 +1014,8 @@ function GridKeys({
       // G and g g: the last note, and the first.
       const end = listEnd(event)
       if (end) return void (event.preventDefault(), onCursor(end === 'last' ? count - 1 : 0))
-      const down = event.key === 'ArrowDown' || event.key === 'j'
-      const up = event.key === 'ArrowUp' || event.key === 'k'
+      const down = event.key === 'ArrowDown' || isKey(event, 'J')
+      const up = event.key === 'ArrowUp' || isKey(event, 'K')
       const side = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
       if (!down && !up && !side) return
       // In columns, ↑ ↓ walk the reading order, down a column and on to the next: the list's own keys.
@@ -1137,7 +1138,7 @@ export function ListSearch({
   useEffect(() => {
     if (!fold) return
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.shiftKey || event.altKey || event.ctrlKey || event.code !== 'KeyF') return
+      if (!isKey(event, '⌘F')) return
       const field = box.current?.querySelector('input')
       const at = document.activeElement
       // Only in its own pane, and never over a note's own find (an editor or a field has the keys).

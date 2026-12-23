@@ -10,6 +10,8 @@
  * field cleared after Save) starts the box's history again from there.
  */
 
+import { isKey } from './keys'
+
 type Field = HTMLInputElement | HTMLTextAreaElement
 type Snap = { value: string; start: number; end: number }
 type History = { back: Snap[]; ahead: Snap[]; kind: string; value: string; caret: number }
@@ -65,7 +67,7 @@ export function installTextUndo(): void {
   document.addEventListener('keydown', (event) => {
     const field = event.target
     if (!isField(field) || field.readOnly || field.disabled || event.defaultPrevented) return
-    if (!event.metaKey || event.ctrlKey || event.altKey || event.code !== 'KeyZ') return
+    if (!isKey(event, '⌘Z', '⇧⌘Z')) return
     event.preventDefault()
     step(field, !event.shiftKey)
   })

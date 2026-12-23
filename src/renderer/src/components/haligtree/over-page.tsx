@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { ChevronLeft, ChevronRight, Columns2, Maximize2, RotateCw, X } from 'lucide-react'
 
 import { chime } from '@/lib/sound'
+import { wayOf } from '@/lib/keys'
 import { EASING, still } from '@/lib/motion'
 import { OVER, fitsOver, openOver, overTake, type OverAsk } from '@/lib/over-page'
 import { armOver, openAside, openNewTab, takeOver } from '@/lib/split'
@@ -209,10 +210,11 @@ export function OverPage({ nameOf, openMain }: {
         free = !document.querySelector(layer) && (!note || ((!mode || mode === 'normal') && (window.getSelection()?.isCollapsed ?? true) && !caretTakesEscape()))
       }
       // ⌘[ and ⌘] step through the panel's own trail, never the page's under it (which stands down while it is up).
-      if (event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey && (event.key === '[' || event.key === ']')) {
+      const way = wayOf(event)
+      if (way) {
         event.preventDefault()
         event.stopPropagation()
-        move(event.key === '[' ? -1 : 1)
+        move(way)
       }
     }
     const after = (event: KeyboardEvent): void => {

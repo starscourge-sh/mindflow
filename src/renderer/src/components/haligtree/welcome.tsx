@@ -14,7 +14,7 @@ import { useFitPicture, useFitText } from '@/lib/fit-text'
 import { spring, still, still as calm } from '@/lib/motion'
 import { sayName, ARRIVE_MS, BEAT_MS, PENTA, soundOn, ambience, bedHome, bedLift, bedResolve, bedShift, bell, chime, click, fold, pageTurn, quietBed, titleChime } from '@/lib/sound'
 import { applyTheme, currentTheme, type Theme } from '@/lib/theme'
-import { comboOf, fixed, keyFor, listen, saveKeys, useKeyChanges } from '@/lib/keys'
+import { comboOf, fixed, isKey, keyFor, keySaid, listen, saveKeys, useKeyChanges, wayOf } from '@/lib/keys'
 import { NO_SETUP, onboarding, type Onboarding, type Setup } from '@/lib/onboarding'
 import { ImportMap, sourceFrom } from './welcome-import'
 import { FIELD, QUESTIONS, answered, applySetup, askedOf, Payoff, useYouQuestion } from './welcome-you'
@@ -119,7 +119,7 @@ const counted = (n: number): string => ['None', 'One', 'Two', 'Three', 'Four', '
 // Held back in the main window while the welcome runs, ahead of the app's own keys; said in the footer.
 // ⌘[ and ⌘], the app's own Back and Forward, are the welcome's Back and Next while it runs.
 holdKeys(() => document.documentElement.hasAttribute('data-welcoming'), false, (event) =>
-  window.dispatchEvent(event.metaKey && !event.shiftKey && (event.key === '[' || event.key === ']') ? new CustomEvent('haligtree:welcome-step', { detail: event.key === '[' ? -1 : 1 }) : new CustomEvent('haligtree:held')))
+  window.dispatchEvent(wayOf(event) ? new CustomEvent('haligtree:welcome-step', { detail: wayOf(event) }) : new CustomEvent('haligtree:held')))
 
 /** A chapter's report to the welcome: whether it has played to its end, and how to get it there now. */
 type Reel = {
@@ -602,7 +602,7 @@ export function Welcome(): React.JSX.Element | null {
       if (opening) return void (event.preventDefault(), event.stopPropagation())
       // Turning over into the book: any key there at once.
       if (closing) return void (event.preventDefault(), event.stopPropagation(), closed())
-      if (konami(event.key)) chime('finding')
+      if (konami(keySaid(event))) chime('finding')
       // Choosing a different key: every key is the picker's, Esc included.
       if (picking) return
       const target = event.target as HTMLElement | null
@@ -646,7 +646,7 @@ export function Welcome(): React.JSX.Element | null {
         if (at !== LAST) next()
       } else if (event.key === 'ArrowLeft') back()
       // The sandbox card's key, 1, as it shows it: "Open my book" is ↵.
-      else if (at === LAST && event.key === '1') start(2)
+      else if (at === LAST && isKey(event, '1')) start(2)
       else if (at === DIAL && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && document.querySelector('[role="slider"][aria-label="Theme"]')) {
         // Mid-demo too: the turn itself stops the demo (DialChapter's pick), so the first ↓ already turns it.
         const dial = document.querySelector<HTMLElement>('[role="slider"][aria-label="Theme"]')
@@ -1987,7 +1987,7 @@ function NameChapter({ play, report, onNext, save }: { play: boolean; report: (n
                 if (event.key === 'Enter') (event.preventDefault(), onNext())
                 else if (event.key === 'Escape') (event.preventDefault(), event.currentTarget.blur())
                 // ⌘Z over a drawn name: your own name back, as one step.
-                else if (preview !== null && event.key.toLowerCase() === 'z' && (event.metaKey || event.ctrlKey) && !event.shiftKey) (event.preventDefault(), back())
+                else if (preview !== null && isKey(event, '⌘Z', '⌃Z')) (event.preventDefault(), back())
               }} />
             <button type="button" data-name-draw onClick={() => {
               chime('anew')

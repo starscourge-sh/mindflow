@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { keySaid, readLayout, shifted, stepOf } from '../../../main/key-press'
 import { SHORTCUTS, TYPED } from './shortcuts'
 
 /**
@@ -91,31 +92,28 @@ export function swapped(one: string, other: string, list: KeyChanges = changes):
 
 // --- reading a key press ------------------------------------------------------
 
+export { isKey, keySaid, zoomOf } from '../../../main/key-press'
+
+/** How a key whose name is a word, or that is drawn another way, is written. */
 const NAMED: Record<string, string> = {
-  Period: '.', Comma: ',', Slash: '/', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';',
-  Quote: "'", Backquote: '`', Minus: '−', Equal: '+', Enter: '↵', NumpadEnter: '↵', Escape: 'Esc', Tab: '⇥',
-  Space: 'Space', Backspace: '⌫', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→'
+  '-': '−', '=': '+', Enter: '↵', Escape: 'Esc', Tab: '⇥', ' ': 'Space', Backspace: '⌫', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→'
 }
 
 /**
- * A key press, written the way the list writes keys: ⌃⌥⇧⌘ then the key, read
- * from where the key is (so ⌥ never turns a letter into ∫). ? and # are their
+ * A key press, written the way the list writes keys: ⌃⌥⇧⌘ then the key as this keyboard marks it. ? and # are their
  * own keys, ⇧ included; null for a modifier on its own.
  */
 export function comboOf(event: KeyboardEvent): string | null {
-  const { code } = event
-  let key = /^Key[A-Z]$/.test(code) ? code.slice(3) : /^Digit\d$/.test(code) ? code.slice(5) : NAMED[code]
-  if (!key) return null
-  let shift = event.shiftKey
-  if (shift && code === 'Slash') (key = '?'), (shift = false)
-  if (shift && code === 'Digit3') (key = '#'), (shift = false)
-  if (code === 'Equal') shift = false
-  return `${event.ctrlKey ? '⌃' : ''}${event.altKey ? '⌥' : ''}${shift ? '⇧' : ''}${event.metaKey ? '⌘' : ''}${key}`
+  const said = keySaid(event)
+  const key = NAMED[said] ?? (said.length === 1 ? said.toUpperCase() : '')
+  return key && `${event.ctrlKey ? '⌃' : ''}${event.altKey ? '⌥' : ''}${shifted(event) ? '⇧' : ''}${event.metaKey ? '⌘' : ''}${key}` || null
 }
 
+/** Each sign and named key as a US keyboard sends it, so every listener knows it. */
 const CODES: Record<string, [code: string, key: string, shift?: boolean]> = {
-  ...Object.fromEntries(Object.entries(NAMED).map(([code, glyph]) => [glyph, [code, code.startsWith('Arrow') || code === 'Enter' || code === 'Escape' || code === 'Tab' || code === 'Backspace' ? code : glyph]])),
-  Space: ['Space', ' '], '↵': ['Enter', 'Enter'], '−': ['Minus', '-'], '+': ['Equal', '='], '?': ['Slash', '?', true], '#': ['Digit3', '#', true]
+  '.': ['Period', '.'], ',': ['Comma', ','], '/': ['Slash', '/'], '[': ['BracketLeft', '['], ']': ['BracketRight', ']'], '\\': ['Backslash', '\\'], ';': ['Semicolon', ';'],
+  "'": ['Quote', "'"], '`': ['Backquote', '`'], '−': ['Minus', '-'], '+': ['Equal', '='], '?': ['Slash', '?', true], '#': ['Digit3', '#', true],
+  Space: ['Space', ' '], ...Object.fromEntries(Object.entries(NAMED).filter(([key]) => key.length > 1).map(([key, glyph]) => [glyph, [key, key]]))
 }
 
 /** One step of keys as the event it stands for, for pressing it again. */
@@ -136,13 +134,16 @@ function eventFor(step: string): KeyboardEventInit {
 let listening: ((event: KeyboardEvent) => void) | null = null
 export const listen = (to: typeof listening): void => void (listening = to)
 
-/** Writing words, where a plain letter is a letter: fields, and the editor outside vim's normal mode. */
-export const writing = (): boolean => {
+/** The caret stands in words: a field, or the editor in any of Vim's modes. */
+const inWords = (): boolean => {
   const active = document.activeElement as HTMLElement | null
-  if (!active) return false
-  if (active.closest?.('[data-vim-mode]')?.getAttribute('data-vim-mode') === 'normal') return false
-  return active.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)
+  return !!active && (active.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName))
 }
+/** Writing words, where a plain letter is a letter: fields, and the editor outside vim's normal mode. */
+export const writing = (): boolean => inWords() && document.activeElement!.closest('[data-vim-mode]')?.getAttribute('data-vim-mode') !== 'normal'
+
+/** Back (-1), Forward (1) or neither: ⌘[ and ⌘], and ⌘← and ⌘→ while the caret is in no words. */
+export const wayOf = (event: KeyboardEvent): -1 | 0 | 1 => stepOf(event, inWords())
 
 let pressing = false
 let first = ''
@@ -185,6 +186,12 @@ function onKey(event: KeyboardEvent): void {
 // Installed once per window, ahead of every other key listener.
 if (typeof window !== 'undefined' && 'api' in window) {
   window.addEventListener('keydown', onKey, true)
+  // What each key types on this keyboard, read again as the window comes to the front: a person switches keyboards.
+  const { keyboard } = navigator as { keyboard?: { getLayoutMap: () => Promise<ReadonlyMap<string, string>> } }
+  // Main is told too, for the shortcuts heard in every app. Not told by the system, a key goes by its place.
+  const read = (): void => void keyboard?.getLayoutMap().then((map) => (readLayout(map), void window.api.haligtree('keys:layout', [...map])), () => readLayout(null))
+  read()
+  window.addEventListener('focus', read)
   load()
   window.api.captures.onChange(load)
 }

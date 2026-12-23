@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom'
 import '@/components/haligtree/haligtree-editor.scss'
 import './page-contents.css'
 import { cue } from '@/lib/cues'
+import { isKey } from '@/lib/keys'
 import { glideIntoView } from '@/lib/glide-into-view'
 import { glideTo, listEnd } from './ui'
 import { Tree, treeOf } from './branches'
@@ -171,7 +172,7 @@ export function PageContents({ page, scroller, label }: { page: HTMLElement | nu
   useEffect(() => {
     if (!scroller) return
     const onKey = (event: KeyboardEvent): void => {
-      if (!(event.metaKey && event.shiftKey && event.key.toLowerCase() === 'o') || !scroller.checkVisibility()) return
+      if (!isKey(event, '⇧⌘O') || !scroller.checkVisibility()) return
       if (!targets.current.length) return
       event.preventDefault()
       cue('outline')
@@ -235,8 +236,8 @@ export function PageContents({ page, scroller, label }: { page: HTMLElement | nu
       onBlur={() => keyed !== null && setKeyed(null)}
       onKeyDown={(event) => {
         if (keyed === null) return
-        const down = event.key === 'ArrowDown' || event.key === 'j'
-        const up = event.key === 'ArrowUp' || event.key === 'k'
+        const down = event.key === 'ArrowDown' || isKey(event, 'J')
+        const up = event.key === 'ArrowUp' || isKey(event, 'K')
         // G and g g as End and Home.
         const end = listEnd(event)
         // Spent here: the page's own j and k move between its controls.

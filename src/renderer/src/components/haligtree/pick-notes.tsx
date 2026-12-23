@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FolderInput, ListChecks, Trash2, X } from 'lucide-react'
 import { chime } from '@/lib/sound'
+import { isKey } from '@/lib/keys'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking, type Picking } from '@/lib/pick-range'
 import { moveToBin } from '@/lib/to-bin'
@@ -44,7 +45,7 @@ export function usePickNotes(shown: string[], cursor: number, { here, noun, tier
       if (!here() || typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       if (escapeLetsGo(event, now.current.live.length, clear, { stop: true })) return
       const id = now.current.shown[now.current.cursor]
-      if (event.key === 'x' && id) {
+      if (isKey(event, 'X') && id) {
         event.preventDefault()
         toggle(id)
       }

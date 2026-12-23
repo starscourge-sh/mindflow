@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { chime } from './sound'
+import { isKey, keySaid } from './keys'
 import { ownKeys, refuse, toast, typing, untoast } from '@/components/haligtree/ui'
 import { num } from '../../../main/dates'
 import { listInFront } from './list-front'
@@ -11,7 +12,7 @@ let pointing = false
 let [pointerX, pointerY] = [0, 0]
 if (typeof window !== 'undefined') {
   window.addEventListener('pointermove', (event) => void ((pointerX = event.clientX), (pointerY = event.clientY), (event.movementX || event.movementY) && (pointing = true)), { capture: true, passive: true })
-  window.addEventListener('keydown', (event) => void (/^(ArrowUp|ArrowDown|j|k|g|G|Home|End|PageUp|PageDown)$/.test(event.key) && (pointing = false)), true)
+  window.addEventListener('keydown', (event) => void (/^(ArrowUp|ArrowDown|j|k|g|G|Home|End|PageUp|PageDown)$/.test(keySaid(event)) && (pointing = false)), true)
 }
 
 /**
@@ -123,7 +124,7 @@ export function useSelectAll(
   useEffect(() => {
     if (!enabled) return
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.code !== 'KeyA') return
+      if (!isKey(event, '⌘A')) return
       if (event.defaultPrevented || typing() || !now.current.here() || ownKeys()) return
       // An open menu or picker keeps its own keys.
       if (document.querySelector('[role="menu"], [role="listbox"]')) return
@@ -164,7 +165,7 @@ export function useSelectAll(
     // ⌘C on what is picked: their words, one line each, when no words are selected on the page.
     const onCopy = (event: KeyboardEvent): void => {
       const { titleOf, chosen, here } = now.current
-      if (!titleOf || !chosen.length || !event.metaKey || event.shiftKey || event.altKey || event.ctrlKey || event.code !== 'KeyC') return
+      if (!titleOf || !chosen.length || !isKey(event, '⌘C')) return
       if (event.defaultPrevented || typing() || !here() || !(window.getSelection()?.isCollapsed ?? true)) return
       if (document.querySelector('[role="menu"], [role="listbox"]')) return
       event.preventDefault()
