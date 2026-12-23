@@ -431,6 +431,10 @@ pages, the book as set moved to the end). Nothing is built in the app until the 
     button stands in the middle under the main thing, Back 14 px beside it, the page marks under it, “Skip the welcome”
     at the right. Page 8's “Open my book” moved there too. Pages 2, 3, 6 and 7 are pictures of today's app, so their
     buttons change only when the welcome is built.
+17. "they just came from the website...? why are you struggling at this" (page 1 had become the website's hero: its
+    headline, its painting, its lines about accounts and AI). **Done in the mock-up**: page 1 is a welcome now, in the
+    app's voice: its icon, "Welcome to Haligtree.", what a commonplace book is and what this one does with yours, and the
+    three things it does; nothing that sells it again. The eight playing examples round it stay.
 
 ## 22 Dec, 10:59: thirteen points from the owner
 
