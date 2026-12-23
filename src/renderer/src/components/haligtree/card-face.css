@@ -254,9 +254,10 @@
 @container mf-card (max-width: 34rem) {
   .mf-huge { font-size: 6.1rem; }
   .mf-huge[data-long] { font-size: 4rem; }
-  .mf-sheet { grid-template: repeat(1, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .mf-sheet[data-many] { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .mf-sheet, .mf-sheet[data-many] { grid-template: none / repeat(4, minmax(0, 1fr)); gap: 6px; }
   .mf-picture-card.mf-side:not([data-small]) { aspect-ratio: 20 / 25; }
+  /* A stamp standing up: as many holes to its height as to its width, an edge's one like the other's. */
+  .mf-day-done > .mf-side:not([data-small]) { --nx: 21; --ny: 25; aspect-ratio: 20 / 24; max-height: none; }
   .mf-picture-card.mf-side[data-lay='cover']:not([data-small]) { grid-template: auto auto auto / minmax(0, 1fr); row-gap: 0.9rem; }
   .mf-picture-card[data-lay='cover'] > .mf-side-panel { aspect-ratio: max(var(--pic), 1.2); }
 }
