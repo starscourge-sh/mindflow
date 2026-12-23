@@ -1942,17 +1942,18 @@ function Thread({ at, of, chapters, play, ink: color, rest, clock, seconds }: { 
           never as a stray mark at the line's start (item 19, the owner, 7 Dec: "a small squiggle at the progress line's
           start reads as a stray mark"). The gull rides inside the line, never past its ends, so on the last page it keeps
           clear of the copy button beside it. */}
-      {/* Where each chapter begins: a notch in the line and its name over it, the one you are in in full ink (the owner,
-          14 Dec: "why arent chapters obvious?"). A chapter is the pages wrap-backdrop.tsx CHAPTER puts together. */}
+      {/* Where each chapter begins: a notch in the line and its name under it, the one you are in in full ink (the owner,
+          14 Dec: "why arent chapters obvious?"). Under, never over: the gull flies over the line, and its wing lay across
+          the first letters of every name it passed. A chapter is the pages wrap-backdrop.tsx CHAPTER puts together. */}
       <span ref={names} className="pointer-events-none absolute inset-y-0 right-[11px] left-[11px]">
         {chapters.map((one, i) => {
           const here = at >= one.at && (chapters[i + 1]?.at ?? Infinity) > at
           return (
             <span key={one.at} data-wrap-chapter={one.name} data-here={here ? '' : undefined} className="absolute top-0 h-full" style={{ left: `${(of > 1 ? one.at / (of - 1) : 0) * 100}%`, width: `${of > 1 ? (((chapters[i + 1]?.at ?? of - 1) - one.at) / (of - 1)) * 100 : 0}%` }}>
               <span className="absolute top-1/2 left-0 block h-[7px] w-px -translate-y-1/2" style={{ background: color, opacity: here ? 0.9 : 0.45 }} />
-              {/* Its name over the middle of its stretch of the line, not over its notch: a chapter one page long put its name
+              {/* Its name under the middle of its stretch of the line, not under its notch: a chapter one page long put its name
                   and the next one's side by side, touching ("READ DAYS", 15 Dec frames). */}
-              <span className="absolute bottom-full -translate-x-1/2 text-[0.5882rem] font-semibold tracking-[0.14em] whitespace-nowrap uppercase"
+              <span className="absolute top-[calc(50%+7px)] -translate-x-1/2 text-[0.5882rem] leading-none font-semibold tracking-[0.14em] whitespace-nowrap uppercase"
                 style={{ left: '50%', fontFamily: TYPE.label, color, opacity: here ? 0.95 : 0.5, transition: play ? 'opacity 0.35s ease' : 'none' }}>{one.name}</span>
             </span>
           )

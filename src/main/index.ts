@@ -1353,7 +1353,7 @@ function showFocus(on: boolean): void {
     const tucked = notchScreen()
     const { area, middle } = notchPlace()
     const half = notchTall(notchRings.length) / 2
-    const { x, y } = placeOf(pill)
+    const { x, y } = pill.getBounds()
     return timerDrop(at, { x: x + PILL_DRAWN.x, y: y + PILL_DRAWN.y, width: PILL_DRAWN.width, height: PILL_DRAWN.height },
       tucked && { middle: tucked.display.bounds.x + tucked.left + tucked.width / 2, top: tucked.display.bounds.y },
       { side: notchSide, area, top: middle - half - TIMER_ROOM, bottom: middle + half })

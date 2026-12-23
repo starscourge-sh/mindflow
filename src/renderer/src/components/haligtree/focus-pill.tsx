@@ -920,10 +920,12 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
   ) : (last || over) && focus.plannedMs !== null && !onBreak ? (
     <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more-chip onClick={() => extend()} className={chip}>+10 min</button></Tip>
   ) : null
+  // A break that is over says so in the place of its name: “Break” beside “Break’s over” said it twice.
+  const rested = onBreak && over
   const stands = over ? upSaid : count !== null ? `Starting in ${Math.max(1, count)}` : `${paused ? 'Paused, ' : ''}${time.replace(/^0/, '')} ${left === null ? 'so far' : 'left'}`
 
   return (
-    <TimerShell place={place} tone={over ? 'up' : onBreak ? 'break' : 'work'} open={open} name={title} said={stands} tells={over || asks}
+    <TimerShell place={place} tone={over ? 'up' : onBreak ? 'break' : 'work'} open={open} name={rested ? upSaid : title} said={rested ? lengthSaid(planned) : stands} tells={over || asks}
       label={`${title}, ${stands}. Click to open`} onPress={press} onOver={setOver}
       onFile={timer ? undefined : { over: setCarried, drop: (file) => (setPressed(true), void keepFile(file)) }}
       // Right-click: what the card has no button for, in the app's own menu (main's focus:menu).
@@ -932,14 +934,14 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
       marks={{ 'data-island': open ? 'open' : 'rest', 'data-break': onBreak || undefined, 'data-over': over || undefined, 'data-paused': paused || undefined, 'data-practice-bar': practiceTarget ? fillOf(done, practiceTarget).stage : undefined }}
       row={<>
         {small}
-        <span data-timer-name className="private-text min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.01em]">{onBreak && !over ? restWords : title}</span>
+        <span data-timer-name className="private-text min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.01em]">{rested ? <span data-timeup>{upSaid}</span> : onBreak ? restWords : title}</span>
         {rounds && rounds.rounds > 1 && !onPill && <RoundDots at={rounds} />}
         {onPill}
-        <span aria-live="off" className={`flex shrink-0 items-center gap-1.5 text-[14px] font-semibold whitespace-nowrap ${paused ? 'text-muted-foreground' : ''}`}>
+        {!rested && <span aria-live="off" className={`flex shrink-0 items-center gap-1.5 text-[14px] font-semibold whitespace-nowrap ${paused ? 'text-muted-foreground' : ''}`}>
           {/* The time on a clock's dot grid, the one figure in the app that ticks. */}
           {count !== null ? <span data-count-in className="flex items-center gap-1.5"><span className="font-normal text-muted-foreground">Starting in</span><DotMatrix text={String(Math.max(1, count))} className="h-[12px]" /></span>
             : over ? <span data-timeup>{upSaid}</span> : <>{paused && <span className="font-normal">Paused</span>}<DotMatrix text={time} className="h-[12px]" /></>}
-        </span>
+        </span>}
       </>}
       mark={small}
       time={count !== null ? String(Math.max(1, count)) : over ? 'Up' : <span className={paused ? 'text-muted-foreground' : ''}>{time.replace(/^0/, '')}</span>}

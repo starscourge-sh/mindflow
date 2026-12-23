@@ -19,6 +19,8 @@ import { join } from 'path'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 process.env.QA_ARGS ??= '--sandbox'
+// The timer is carried from place to place: its window keeps the place it was given, while really parked out of sight.
+process.env.HALIGTREE_QA_VIRTUAL ??= '1'
 
 // MET Norway's answer stood in (main/day-sky.ts reads it only under test; nothing is sent): light rain showers this hour.
 const fakeSky = mkdtempSync(join(tmpdir(), 'haligtree-qa-sky-'))
@@ -323,7 +325,7 @@ try {
   await h.waitForTimeout(800)
   await pill.waitForTimeout(2500)
   await press(pill)
-  check('67: the goal is a link with an arrow', !!(await pill.$('[data-session-goal="task"]')) && !!(await pill.$('[data-session-open]')))
+  check('67: the task’s name on the card is a link to it', !!(await pill.$('[data-session-goal="task"]')))
   await pill.click('[data-session-goal="task"]')
   await h.waitForTimeout(1800)
   const landed = await h.evaluate(() => {
@@ -474,7 +476,8 @@ try {
   const carry = async (page, from, to, steps = 24) => { for (let n = 1; n <= steps; n++) { await page.evaluate(([x, y]) => window.api.carry(x, y), [Math.round(from.x + ((to.x - from.x) * n) / steps), Math.round(from.y + ((to.y - from.y) * n) / steps)]); await wait(16) } }
   const drop = async (page) => (await page.evaluate(() => window.api.letGo()), await wait(900))
   const drawn = (page) => page.evaluate(() => document.querySelector('[data-timer]')?.getAttribute('data-timer') ?? null).catch(() => null)
-  const place = async () => ({ pill: await drawn(pill), strip: await drawn(await windowOf('view=notch')), kept: (await v('settings')).pillSits, at: (await sits()).at })
+  const stands = () => electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=focus')).getBounds())
+  const place = async () => ({ pill: await drawn(pill), strip: await drawn(await windowOf('view=notch')), kept: (await v('settings')).pillSits, at: await stands() })
   const open = { x: notchAt.x + 60, y: notchAt.y + 320 }
   await hold(pill, notchAt)
   await carry(pill, notchAt, open)

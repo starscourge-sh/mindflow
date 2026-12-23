@@ -386,5 +386,6 @@ Every problem found while working through the queue, why, and where it stands. N
 | 380 | An old version of a note, read in a third of the window, had its time cut off (found by `windows-walk`) | “saved” took the room the time needed | “saved” goes where the row is narrow. Step in `windows-walk` |
 | 381 | A long offer under a note left its button beside four lines of words (found by `week-walk`) | The button moved under the words by their width, not by how many lines they took | More than three lines, and the button goes under them. Step in `week-walk` |
 | 382 | Half a name and ↵ in ⌘K could begin a voice note: “Mnemo” is one letter from “memo” (seen on a sheet of `windows-walk`) | An action found by a slip of the keys stood before the note holding the words as typed | It is only offered; ↵ opens the note. Steps in `slash-rank` and `search-kinds` |
+| 383 | In the digest the gull's wing lay across the names of the chapters it passed (“KEPT”; seen on a sheet of `digests`) | The names stood over the line, where the gull flies | They stand under it. Step in `digests` |
 
 The second hunt (22 Dec, 21:00 to 21:30) looked for the usual kinds by a list. What else it found is being fixed on branches of its own, for the update after this one; each gets a row here as it is done. What it did not look at is at the end of `hardcoded-audit.md`.

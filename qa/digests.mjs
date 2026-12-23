@@ -1153,6 +1153,9 @@ try {
     // Each name stands clear of the next, a one-page chapter too ("READ DAYS" touching, 15 Dec frames).
     const crowded = await h.evaluate(() => { const boxes = [...document.querySelectorAll('[data-wrap-chapter] > span:last-child')].map((one) => one.getBoundingClientRect()); return boxes.slice(1).map((box, i) => Math.round(box.left - boxes[i].right)).filter((gap) => gap < 8) })
     check(`${said}: the chapters' names on the foot stand clear of each other`, crowded.length === 0, JSON.stringify(crowded))
+    // The gull flies over the line and the names stand under it: its wing lay across “KEPT” as it passed (23 Dec frames).
+    const over = await h.evaluate(() => { const bird = document.querySelector('[data-wrap-gull]').getBoundingClientRect(); return [...document.querySelectorAll('[data-wrap-chapter] > span:last-child')].filter((one) => one.getBoundingClientRect().top < bird.bottom).map((one) => one.textContent) })
+    check(`${said}: the gull never flies across a chapter's name`, over.length === 0, JSON.stringify(over))
     // Someone writes to next week's self and sends it: the postcard plane flies along the days at the page's foot to
     // next week's digest point, and a pin goes in there (the owner, 17 Dec: "the plane would fly to th epoint of next
     // weeks digest then a pin would appear"). Read once all is still: the pin's tip on the line at that day's mark, the
