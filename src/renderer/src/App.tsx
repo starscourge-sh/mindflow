@@ -1010,7 +1010,10 @@ export default function App(): React.JSX.Element {
   const [twin, setTwin] = useState<string | null>(null)
   useEffect(() => {
     if (editing || !(kind === 'todo' || plan?.task) || listed || !first) return setTwin(null)
-    void haligtree.taskTwin(body, plan?.taskPlain).then(setTwin)
+    // The words typed since ask again: an older answer that lands late says nothing.
+    let asked = true
+    void haligtree.taskTwin(body, plan?.taskPlain).then((name) => asked && setTwin(name))
+    return () => { asked = false }
   }, [first, editing, kind, plan?.task, !!listed, plan?.taskPlain.length])
 
   // "+name" on the first line: a clue for a question you are holding, or a
