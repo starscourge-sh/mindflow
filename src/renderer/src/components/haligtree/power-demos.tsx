@@ -811,7 +811,7 @@ const GoalsDemo: Demo = ({ live }) => {
           <span className="font-heading text-[1.375rem] leading-none font-semibold text-foreground tabular-nums">12</span>
         </div>
         <div className="mt-0.5 text-right text-meta text-muted-foreground">days left</div>
-        <ProgressBar value={at === 2 ? 0.66 : 0.6} label="Goal" className="mt-1.5" thick={3} duration={700} fill="var(--tt-color-text-blue)" />
+        <ProgressBar value={at === 2 ? 0.66 : 0.6} label="Goal" className="mt-1.5" thick={3} duration={700} />
         <div className={`mt-2 flex h-6 w-fit items-center gap-1 rounded-md border px-2 text-meta text-foreground transition-colors duration-200 ${at === 0 ? 'bg-foreground/[0.06]' : ''}`}>+ Log progress</div>
       </div>
       <Box text={at === 1 ? text : LOG} caret={at === 1} className={`transition-opacity duration-300 ${at === 1 ? '' : 'opacity-40'}`} />

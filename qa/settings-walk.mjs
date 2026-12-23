@@ -455,6 +455,14 @@ try {
   check('Appearance: the "Lightsaber" sample\'s blade eases out of the hilt over three frames or more, fast then slow, flickering and lighting its hilt',
     eased.length > 0 && blade.some((one) => one.bloom) && blade.some((one) => one.spill === 1), JSON.stringify({ frames: blade.length, steps: steps.map((one) => one.map((d) => Math.round(d * 100) / 100)), bloom: blade.some((one) => one.bloom), spill: blade.some((one) => one.spill === 1) }))
 
+  // Its blade is lit in the theme's own accent, not a blue of its own (the owner, 23 Dec: “i remember asking if
+  // lightsabers abide by the theme?”).
+  const lit = await saber.evaluate((el) => {
+    const read = (name, from) => { const probe = document.body.appendChild(document.createElement('i')); probe.style.color = getComputedStyle(from).getPropertyValue(name); const said = getComputedStyle(probe).color; probe.remove(); return said }
+    return { blade: read('--blade', el.closest('.pb-saber') ?? el.querySelector('.pb-saber')), accent: read('--mf-theme-accent', document.documentElement), blue: read('--tt-color-text-blue', document.documentElement) }
+  })
+  check('Appearance: the "Lightsaber" sample is lit in the theme\'s accent', lit.blade === lit.accent && lit.accent !== lit.blue, JSON.stringify(lit))
+
   // ── What comes back to you: goals on Home ──
   await openSettings()
   await section('What comes back to you')

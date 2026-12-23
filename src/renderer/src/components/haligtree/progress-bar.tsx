@@ -17,6 +17,8 @@ const STYLES: BarStyle[] = ['line', 'plain', 'saber', 'dino']
 /** The plain line: the Goals page's, one pixel of the page's ink at 35% over a track at 8%. */
 export const LINE_INK = 'color-mix(in oklab, var(--foreground) 35%, transparent)'
 export const LINE_TRACK = 'color-mix(in oklab, var(--foreground) 8%, transparent)'
+/** A blade is lit in the theme's own accent (the owner, 23 Dec: “lightsabers abide by the theme?”): it was the theme's blue in every one. */
+const BLADE = 'var(--mf-theme-accent, var(--tt-brand-color-400))'
 
 const root = document.documentElement
 const watch = (done: () => void): (() => void) => {
@@ -170,7 +172,7 @@ function flash(bar: HTMLElement): void {
 
 export function ProgressBar({
   value, label, className = '', thick = 4, fill = 'color-mix(in oklab, var(--foreground) 45%, transparent)',
-  track = 'color-mix(in oklab, var(--foreground) 9%, transparent)', blade = 'var(--tt-color-text-blue)',
+  track = 'color-mix(in oklab, var(--foreground) 9%, transparent)', blade = BLADE,
   duration = 700, square = false, ignite = false, as, silent = false, ink = LINE_INK, edge = false, hilt: withHilt = false
 }: {
   /** How far, 0 to 1. */
@@ -183,7 +185,7 @@ export function ProgressBar({
   /** The plain bar's colours. */
   fill?: string
   track?: string
-  /** The lightsaber's colour. */
+  /** The lightsaber's colour: the theme's accent, unless the bar's own colour means something (a goal in its last week). */
   blade?: string
   /** How long a change slides, in ms, when it is not an ignition. */
   duration?: number

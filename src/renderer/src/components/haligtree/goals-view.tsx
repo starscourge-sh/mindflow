@@ -2217,7 +2217,7 @@ function GoalDayChip({ day, onPick }: { day: string; onPick: (day: string) => vo
 export function GoalBar({ left, way, className = '' }: { left: number; way: number; className?: string }): React.JSX.Element {
   const warm = left <= 30 ? warmth(Math.max(left, 0)) : null
   const ink = warm ? `color-mix(in oklab, ${warm} 55%, transparent)` : LINE_INK
-  return <ProgressBar value={way} label={`${percent(way)} of the time gone`} className={className} thick={3} ink={ink} fill={ink} />
+  return <ProgressBar value={way} label={`${percent(way)} of the time gone`} className={className} thick={3} ink={ink} fill={ink} blade={warm ?? undefined} />
 }
 
 /**
