@@ -59,7 +59,7 @@ export function findLabels(src: string): Promise<Labels> {
  */
 const framed = new Map<string, Promise<Framing | null>>()
 let reading: Promise<unknown> = Promise.resolve()
-function pictureFrame(name: string): Promise<Framing | null> {
+export function pictureFrame(name: string): Promise<Framing | null> {
   if (!/^[a-f0-9]{64}\.[a-z0-9]+$/i.test(name) || process.platform !== 'darwin') return Promise.resolve(null)
   const had = framed.get(name)
   if (had) return had

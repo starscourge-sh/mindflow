@@ -129,6 +129,9 @@ const goalLog = (what: string, id: string, note = ''): void => {
   console.log(`[goal] ${new Date().toISOString()} pid ${process.pid} ${what}: "${row.title}" ${note} in ${app.getPath('userData')}`)
 }
 
+/** A picture chosen for a card or a deck: a stored picture's address, or `~`, the deck's pattern; anything else is none. */
+const artOf = (art: string | null): string | null => (art === '~' || /^haligtree:\/\/assets\/[a-f0-9]{64}\.[a-z0-9]+$/.test(art ?? '') ? art : null)
+
 type Doc = { type?: string; text?: string; attrs?: Record<string, unknown>; marks?: { type: string; attrs?: Record<string, unknown> }[]; content?: Doc[] }
 /**
  * A document as Markdown, the way any editor would read it back: headings,
@@ -1662,6 +1665,8 @@ export function registerHaligtree(): void {
   column('tag_meta', 'sides text')
   // Seconds a deck's card may take before its answer shows by itself; null: no timer.
   column('tag_meta', 'timer integer')
+  // The picture its cards are printed with, chosen by hand (a stored picture, or `~` for the deck's pattern); null: the app's own choice.
+  column('tag_meta', 'art text')
   // A study set: a name for an occasion ("Biology exam, Friday") and the deck it drills.
   db.exec('create table if not exists study_sets (name text primary key, tag text not null, made_at text not null)')
   // Why the answer is so, one line under it in review.
@@ -4452,6 +4457,14 @@ export function registerHaligtree(): void {
   // (Review's Decks). They asked for every card: after a 30,000-card import, Decks waited 1.5 s for cards it then left out.
   // A few thousand are read here; more, on the reading thread.
   handle('cards:own', () => (ownCount(db) <= 2000 ? everyCard(db, true) : askReader('cards:own', [])))
+  // The pictures cards are printed with (book-art.ts): the decks', the notes', and those chosen by hand.
+  handle('cards:art', () => askReader('cards:art', [bookStamp()]))
+  handle('decks:art', (name: string, shared: boolean) => askReader('decks:art', [bookStamp(), name, shared]))
+  // A card's picture chosen by hand, kept with the card; null: the app's own choice again.
+  handle('cards:art:set', (id: string, art: string | null) => {
+    db.prepare("update nuggets set fields = json_set(json_remove(case when json_valid(fields) then fields else '{}' end, '$.art'), '$.art', ?) where id = ?").run(artOf(art), id)
+    return write(true)
+  })
   // A tag put on, or taken off, several cards at once: in the answer's words, where a card's tags live.
   // What each answer was is handed back, for one Undo.
   handle('cards:retag', (ids: string[], tag: string, on: boolean) => {
@@ -5751,8 +5764,9 @@ export function registerHaligtree(): void {
   })
   handle('decks:made', () => (db.prepare('select tag from tag_meta where deck = 1 order by tag').all() as { tag: string }[]).map((row) => row.tag))
   handle('tag:meta', () => db.prepare('select tag, color, action, home_hidden as homeHidden from tag_meta').all())
-  handle('tag:set', (tag: string, patch: { deck?: boolean; homeHidden?: boolean; color?: string | null; action?: boolean; aliasOf?: string | null; examAt?: string | null; priority?: 'maintaining' | 'paused' | null; lands?: string | null; speak?: string | null; typed?: string | null; newPerDay?: number | null; retention?: number | null; sides?: [string, string] | null; timer?: number | null }) => {
+  handle('tag:set', (tag: string, patch: { deck?: boolean; homeHidden?: boolean; color?: string | null; action?: boolean; aliasOf?: string | null; examAt?: string | null; priority?: 'maintaining' | 'paused' | null; lands?: string | null; speak?: string | null; typed?: string | null; newPerDay?: number | null; retention?: number | null; sides?: [string, string] | null; timer?: number | null; art?: string | null }) => {
     db.prepare('insert or ignore into tag_meta (tag) values (?)').run(tag)
+    if (patch.art !== undefined) db.prepare('update tag_meta set art = ? where tag = ?').run(artOf(patch.art), tag)
     if (patch.sides !== undefined) db.prepare('update tag_meta set sides = ? where tag = ?').run(patch.sides && patch.sides[0].trim() && patch.sides[1].trim() ? `${patch.sides[0].trim().slice(0, 30)}|${patch.sides[1].trim().slice(0, 30)}` : null, tag)
     if (patch.timer !== undefined) db.prepare('update tag_meta set timer = ? where tag = ?').run(Number.isInteger(patch.timer) && patch.timer! >= 3 && patch.timer! <= 600 ? patch.timer : null, tag)
     if (patch.retention !== undefined) db.prepare('update tag_meta set retention = ? where tag = ?').run(typeof patch.retention === 'number' && patch.retention >= 0.7 && patch.retention <= 0.99 ? patch.retention : null, tag)

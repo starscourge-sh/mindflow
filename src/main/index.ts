@@ -148,6 +148,7 @@ import { findVaultNotes, isVault, keepFile, registerObsidian, vaultChoices, vaul
 import { bringAppleNotes, notesReader, type NotesFolder } from './apple-notes'
 import { fileIntoGroups, filedSaid, folderFinder, importFolder, registerNoteImports, type ImportKind } from './note-imports'
 import { assetsDir, known, lookAhead, registerPictures, smallCopy } from './pictures'
+import { coveredPicture, engraving } from './engraved'
 import { registerPictureSight } from './picture-sight'
 import { registerContacts } from './contacts'
 import { registerPermissions } from './permissions'
@@ -6245,6 +6246,18 @@ app.whenReady().then(() => {
       } catch {
         return new Response('not found', { status: 404 })
       }
+    }
+
+    // What study cards are printed with (engraved.ts), each made once and kept: an engraved picture or a deck's crest, and
+    // a picture card's own picture with its covers on.
+    if (host === 'engraved' || host === 'covered') {
+      const asked = new URL(request.url).searchParams
+      const file = await (host === 'covered' ? coveredPicture(name, asked.has('shown')) : engraving(decodeURIComponent(name), asked.get('as') ?? '', asked.get('ink') ?? 'dark')).catch(() => null)
+      if (!file) return new Response('not found', { status: 404 })
+      const drawn = await servedFile(file, request)
+      // Not read again while the app runs: what is kept under an address never changes.
+      drawn.headers.set('cache-control', 'max-age=31536000, immutable')
+      return drawn
     }
 
     // Only a bare hash and extension. Anything with a separator in it, or any

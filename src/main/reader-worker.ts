@@ -148,7 +148,7 @@ const TYPED = new Set<string>(['find', 'search', 'items', 'named'])
 // other ask, so a page they are not for never waits behind them: after an import or a session of study, Home's own
 // short reads (50 ms) queued behind every card, the year of study, Review's end and the first lines, and Home came
 // seconds late. The one already running still finishes first.
-const WHOLE = new Set<string>(['cards:all', 'cards:own', 'study:stats', 'grown:proofs', 'grown:days', 'glance'])
+const WHOLE = new Set<string>(['cards:all', 'cards:own', 'cards:art', 'study:stats', 'grown:proofs', 'grown:days', 'glance'])
 const asked: Extract<ToThread, { kind: unknown }>[] = []
 let pumping = false
 // Nothing is picked until the emoji table has loaded (answer waits for it too): picked before, every ask would start

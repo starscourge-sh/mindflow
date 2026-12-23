@@ -1,0 +1,68 @@
+import { useEffect, useRef } from 'react'
+import type { BlockColor } from '@/extensions/block-color'
+import type { EngravedShape } from '../../../../main/engrave'
+import { small } from '@/lib/small-picture'
+import { EASING, still } from '@/lib/motion'
+import { useStock } from '@/lib/stock'
+import { tagHue } from '@/extensions/tokens'
+import './print.css'
+
+/**
+ * Printed things, the shared parts (docs/DESIGN-LANGUAGE.md, “Printed things”): the bordered card in one worn ink, the
+ * paper of its other side, the engraved picture, the stamp. Study cards are made of them, and tickets, digests and the
+ * daily gem can be. Their look is print.css; their colours are the theme's (lib/stock.ts).
+ */
+
+/** The stock of a deck, a tag or a source: its colour's name. */
+export const stockOf = (name: string): BlockColor => tagHue(name.replace(/^#/, '').split('-')[0] || name)
+
+/** What a print shows: a stored picture's address, or a name, whose crest is drawn. */
+export type Print = { src: string } | { name: string }
+const ASSET = /^(?:haligtree|mindflow):\/\/assets\/([a-f0-9]{64}\.[a-z0-9]+)/i
+export const engravedSrc = (of: Print, as: EngravedShape, pale: boolean): string => {
+  const name = 'src' in of ? ASSET.exec(of.src)?.[1] : undefined
+  return `haligtree://engraved/${name ?? encodeURIComponent(`~${'name' in of ? of.name : of.src}`)}?as=${as}${name && pale ? '&ink=light' : ''}`
+}
+/** Engravings drawn once already: on show in the frame their card lands in. One never seen fades in as it comes. */
+const seen = new Set<string>()
+/** Made ready ahead of the card that wears it. */
+export const engraveAhead = (src: string): Promise<void> => {
+  if (seen.has(src)) return Promise.resolve()
+  const ahead = new Image()
+  // As a mask is asked for, so the one file read serves both.
+  ahead.crossOrigin = 'anonymous'
+  ahead.src = src
+  return ahead.decode().then(() => void seen.add(src), () => undefined)
+}
+
+/** An engraved picture, in the ink of the card it is on. `stock`: that card's; `paper`: on its paper side. */
+export function Engraved({ of, as, stock, paper = false, className = '' }: { of: Print; as: EngravedShape; stock?: BlockColor; paper?: boolean; className?: string }): React.JSX.Element {
+  const { pale } = useStock(stock)
+  const src = engravedSrc(of, as, pale && !paper)
+  const at = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const el = at.current
+    if (!el || seen.has(src)) return
+    let gone = false
+    el.style.opacity = '0'
+    void engraveAhead(src).then(() => {
+      if (gone) return
+      el.style.opacity = ''
+      if (!still()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: EASING })
+    })
+    return () => { gone = true; el.style.opacity = '' }
+  }, [src])
+  return <span ref={at} aria-hidden data-engraved={'src' in of ? 'picture' : 'pattern'} className={`mf-engraved ${className}`} style={{ maskImage: `url("${src}")` }} />
+}
+
+/** A small stamp of a deck's series: its engraving (or a card's own picture in colour) and, of a sheet, its number. */
+export function MiniStamp({ stock, of, colour, mark, className = '' }: { stock: BlockColor; of: Print; /** The card's own picture, printed in its colours. */ colour?: string | null; mark?: React.ReactNode; className?: string }): React.JSX.Element {
+  return (
+    <span aria-hidden data-mini-stamp className={`mf-mini mf-stamp ${className}`}>
+      <span className="mf-cut" data-stock={stock}>
+        <span data-mini-picture>{colour ? <img src={small(colour, 256)} alt="" draggable={false} decoding="async" className="block" /> : <Engraved of={of} as="mini" stock={stock} />}</span>
+        {mark !== undefined && <span data-mini-mark>{mark}</span>}
+      </span>
+    </span>
+  )
+}

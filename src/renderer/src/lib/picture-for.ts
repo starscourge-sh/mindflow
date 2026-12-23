@@ -1,4 +1,7 @@
 import type { Box, Framing, Mood, Scene } from '../../../main/scenery'
+import { area, cutOf, faces, SPECK, union, type Framed } from '../../../main/picture-cut'
+
+export { cutOf, type Framed }
 
 /**
  * The owner's open art, used properly (item 306): a picture chosen by what it is (a portrait, or a scene without
@@ -13,59 +16,11 @@ import type { Box, Framing, Mood, Scene } from '../../../main/scenery'
  * (`kind: 'portrait'`).
  */
 
-/** A face this small in its picture is a figure in a crowd, not a portrait: the picture reads as a scene. */
-const FIGURE = 0.004
-/** Room kept round a face so a crop shows the head, not a mask: a share of the face's own size on each side. */
-const AROUND = 0.35
-
-const area = (box: Box): number => box.w * box.h
-const union = (boxes: Box[]): Box => {
-  const x = Math.min(...boxes.map((one) => one.x))
-  const y = Math.min(...boxes.map((one) => one.y))
-  return { x, y, w: Math.max(...boxes.map((one) => one.x + one.w)) - x, h: Math.max(...boxes.map((one) => one.y + one.h)) - y }
-}
-/** What a cut is placed by: a picture's framing and its size. */
-export type Framed = Pick<Scene, 'frame' | 'width' | 'height'>
-/** A face this small is a speck, or a pattern Vision took for one. */
-const SPECK = 0.0006
-/** The faces that make it a portrait: any as big as a figure's, else none. */
-const faces = (one: Framed): Box[] => (one.frame?.faces ?? []).filter((face) => area(face) >= FIGURE)
-
 /** One box round every face in a picture, small ones too (a painting's figures are often a fortieth of its width); null with none. */
 export const facesIn = (frame: Framing): Box | null => {
   const people = frame.faces.filter((face) => area(face) >= SPECK)
   return people.length ? union(people) : null
 }
-
-/** Room round what a cut keeps; more above than below: the top of a head sits above the box Vision draws round a face. */
-const roomy = (box: Box): Box => {
-  const pad = Math.max(box.w, box.h) * AROUND
-  return clip({ x: box.x - pad, y: box.y - pad * 1.4, w: box.w + pad * 2, h: box.h + pad * 2.4 })
-}
-const clip = (box: Box): Box => {
-  const x = Math.max(0, box.x)
-  const y = Math.max(0, box.y)
-  return { x, y, w: Math.min(1, box.x + box.w) - x, h: Math.min(1, box.y + box.h) - y }
-}
-
-/**
- * The part of a picture that shows once it covers a box `aspect` wide (width over height), as shares of the picture:
- * the one rule for every picture cut to a shape, whatever draws it. Its faces with room round them; faces too spread
- * for the box, the largest whole; no face, what the eye goes to first; nothing known, a picture taller than its box
- * from where a head would be (a portrait in a wide frame was all shoulders), else its middle.
- */
-export function cutOf(one: Framed, aspect: number): Box {
-  const own = one.width / one.height
-  const [w, h] = [Math.min(1, aspect / own), Math.min(1, own / aspect)]
-  const fits = (box: Box): boolean => box.w <= w && box.h <= h
-  const people = faces(one).length ? faces(one) : (one.frame?.faces ?? []).filter((face) => area(face) >= SPECK)
-  const largest = [...people].sort((a, b) => area(b) - area(a))[0]
-  const kept = largest ? [roomy(union(people)), union(people), roomy(largest), largest].find(fits) ?? largest : one.frame?.subject
-  const from = (centre: number, seen: number): number => Math.min(1 - seen, Math.max(0, centre - seen / 2))
-  return { x: from(kept ? kept.x + kept.w / 2 : 0.5, w), y: from(kept ? kept.y + kept.h / 2 : h < 1 ? HEAD : 0.5, h), w, h }
-}
-/** Where a person's head is in a picture taller than it is wide, as a rule: this far down it. */
-const HEAD = 0.18
 
 /** That cut as CSS's object-position. */
 export function framedAt(one: Framed, aspect: number): string {

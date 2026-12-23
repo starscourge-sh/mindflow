@@ -18,6 +18,7 @@ import { pdfsToFind } from './find-files'
 import { plain } from './card-words'
 import { mdWords } from './md-words'
 import { clip } from './clip'
+import { cardArt, deckPictures } from './book-art'
 import { everyCardInParts, everyProof, rememberedByDay, studyReadInParts } from './book-cards'
 
 /** A turn of the event loop between two parts of a long read: the next ask waiting is answered there. */
@@ -135,6 +136,9 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
       'cards:all': (_gone: Gone) => everyCardInParts(db, false, breathe),
       /** Your own cards only (book-cards.ts), when there are many of them (haligtree.ts `cards:own`). */
       'cards:own': (_gone: Gone) => everyCardInParts(db, true, breathe),
+      /** The pictures study cards are printed with, and a deck's to choose from (book-art.ts); `stamp`: the book's. */
+      'cards:art': (_gone: Gone, _stamp: number) => cardArt(db),
+      'decks:art': (_gone: Gone, _stamp: number, name: string, shared: boolean) => deckPictures(db, name, shared),
       /** Review's end: each card's first proof of being remembered, and how many were remembered on each day before `today` (haligtree.ts `review:grown`). */
       'grown:proofs': (_gone: Gone) => everyProof(db),
       'grown:days': (_gone: Gone, today: string) => rememberedByDay(db, today),

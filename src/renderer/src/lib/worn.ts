@@ -24,24 +24,32 @@ export function ramp(high: Rgb, { light, ink, card }: Worn): { floor: Rgb; hue: 
 const HUES = ['var(--mf-theme-accent, var(--primary))', ...['orange', 'yellow', 'purple', 'pink', 'green', 'blue', 'red'].map((name) => `var(--tt-color-text-${name})`)]
 const NEAR = 42
 
-function read(light: boolean): Worn {
-  const swatch = document.createElement('span')
-  swatch.hidden = true
-  document.body.append(swatch)
+/** Reads CSS colours, variables and all, as numbers: `of` each, then `done`. */
+export function swatch(): { of: (value: string) => Rgb; done: () => void } {
+  const bit = document.createElement('span')
+  bit.hidden = true
+  document.body.append(bit)
   const pen = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!
-  const of = (value: string): Rgb => {
-    swatch.style.color = value
-    pen.clearRect(0, 0, 1, 1)
-    pen.fillStyle = getComputedStyle(swatch).color
-    pen.fillRect(0, 0, 1, 1)
-    return [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)] as Rgb
+  return {
+    of: (value) => {
+      bit.style.color = value
+      pen.clearRect(0, 0, 1, 1)
+      pen.fillStyle = getComputedStyle(bit).color
+      pen.fillRect(0, 0, 1, 1)
+      return [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)] as Rgb
+    },
+    done: () => bit.remove()
   }
+}
+
+function read(light: boolean): Worn {
+  const { of, done } = swatch()
   const hues: Rgb[] = []
   for (const one of HUES.map(of)) if (!hues.some((had) => apart(had, one) < NEAR)) hues.push(one)
   const page = of('var(--background)')
   // An island is a quarter of the accent grey over the page (ISLAND's bg-accent/25).
   const worn = { light, ink: of('var(--foreground)'), soft: of('var(--muted-foreground)'), page, card: mix(page, of('var(--accent)'), 0.25), hues }
-  swatch.remove()
+  done()
   return worn
 }
 
