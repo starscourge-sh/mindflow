@@ -514,6 +514,32 @@ At 01:50 to 02:15:
 5. "let write another be smooth", "have the play fly to pin in an arc instead of twerling first". Done in the report; the plane's four changes go into `postcard.tsx` with the digest.
 6. "should rather be?" (the Louvre tickets): the week's cover is a museum ticket now.
 
+## 23 Dec, 07:05 to 08:32: the owner's morning, and what stands where
+
+On the report's drawing (all in the page now; the app's digest is made from it later):
+1. "this should use anyone of the apps paintings ... should be the full band", "increase the fidelity, make it feel more like a real ticket", "remove the hover tilt effect and reduce the shiny stamps", "remove the ridges", "make it flat ... critque it for optimal use of available space", "attribution twice...? waisting space", "keep it in the card". **Done in the drawing 23 Dec**: flat, its own figures on it, the credit only on the ticket.
+2. "autotype and cycle here", "i think we can make the card take more of the width", "how would one clear, remove messages? easily". **Done in the drawing 23 Dec.**
+3. "paper plane flight should be ease-in-out", "increase fidelity and reduce the skewed distortion look", "swtich calendar rip to ease-in-out, and make sure there is no stuttering", "plain seems to stutter, at the end". **Done in the drawing 23 Dec**; the plane's words and shadow in the app too (found 520).
+4. "if this sections stuff is resolved, remove it". **Done 23 Dec**: the notes about the drawing are out.
+5. "this is what Dia's daily briefs look like" (four pictures, `asks-23dec/6657` to `6660`). A reference; nothing taken from it yet. **Owed: my view on it.**
+
+In the app:
+6. "why are the axes poping in instead of faiding in, you make the same mistae with your other graphs". Fades in the drawings; the app's own charts: **working** (charts-23dec).
+7. "Should I build both charts into the app ...?" "yes". **Working** (charts-23dec): the 3D week on the Year and Month pages, where gems came from on Gems and the Year page.
+8. "use [the tag] icon". **Done 23 Dec** (775f18f39), in the update after the timer's.
+9. "why is completing a task so stuttery". **Done 23 Dec** (4ed9af895). Then "hunt down all other areas of the app that stutter ... a comprehensive search and fix". **Working** (smooth-23dec).
+10. "how do i view tasks with this tag as well?", then "fix". **Working** (tagpage-23dec).
+11. "grab a handle 'figma-style' and tilt/reflect the image", "i love it, its a go, take the wheel and complete it"; "this almost looks better than my current toolbar", "this almost looks better then the current undo on the app". **Working** (tilt-23dec).
+12. "why does it open so far from the notch and why is there such a delay in opening" (a note from the strip's +). **Done 23 Dec** (d39e6df7e, 28388eae7), waiting for its run.
+13. The goal's card opened at the screen's edge: a tip over its calendar is cut at the window's left (picture 6692). **Queued, next.**
+14. "finish" (the timer, and the update). **Working**: being tested.
+
+Drawings:
+15. "create mockups for what will be the final version of the goals screes". **Drawn 23 Dec**, waits for the owner.
+16. "the cards screen (looks like dogshit right now)", "cards on the review screen, it looks tacky", "no this is ugly and plain looking, also i was also talking about the cards view ... use references from the ui references folder. dont gloss". The first drawing was refused. **Next.**
+
+Asked and not answered by the owner: should every lightsaber, line and dinosaur take the colour of what it shows? **Ask first.**
+
 ## 22 Dec, afternoon: two things worth taking from Woday's roadmap
 
 The owner: "add the tag table and daily gem to the work list". Every Woday card with its ruling is in

@@ -278,6 +278,11 @@ window, and carrying it moves only that window: never give a ring or its card a 
 
 ### The digest's printed things (`digest-tickets.tsx`, `digest-reel.tsx`, `digest-form.tsx`, `digest-planner.tsx`)
 One object to a page, as large as the page, made of one real material. Never a row of small ones.
+A print lies flat and still: no drawn thickness, no lit edge, no tilt under the pointer, no tear line its reference lacks; at
+most a faint film over its picture. A painting's credit stands once, on the print. Nothing on it is said again beside it
+(the owner, 23 Dec). A run of pages is one move, slow at both ends (2.3s for a week); a plane flies in one arc into its pin,
+growing small over its last 1.15s, and is never seen to stop. Words drawn in SVG are pictures while they move
+(`lib/still-words.ts`).
 - **The keepsake** (the last page): a week's stamp, a month's tall ticket, a year's cassette lying on its inlay. It fills
   its half of the page and the figures stand beside it, ruled as the cover's contents are. The year's label is printed
   all over with a picture of its own, and the inlay's two sides list the months you wrote in, each by a line of yours,
