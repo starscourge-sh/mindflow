@@ -1356,7 +1356,9 @@ function NotePreview({ capture, words: typed }: { capture: Capture | null; /** T
     if (!words.length) return
     one.commands.goToNextResult()
     // Brought into view as the note's own find brings it (search-bar.tsx `centre`): at once, or once a long note has drawn it.
+    // The next row lit before that, its editor is gone, and asking it for its page threw (24 Dec).
     const centre = (): boolean => {
+      if (one.isDestroyed) return false
       const match = one.view.dom.querySelector('.find-and-replace-result-current')
       match?.scrollIntoView({ block: 'center', behavior: 'instant' })
       return !!match

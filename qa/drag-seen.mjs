@@ -338,7 +338,13 @@ export async function carryWalk(h, go, check) {
   }
   let t = await tree()
   // A loose page with another loose page above it, so a hand moving about on its row never meets a folder's row.
-  const loose = t.rows.find((one, i) => !one.folder && inView(one) && i > 0 && !t.rows[i - 1].folder && t.rows[i - 1].open)
+  const looseOf = () => t.rows.find((one, i) => !one.folder && inView(one) && i > 0 && !t.rows[i - 1].folder && t.rows[i - 1].open)
+  // Folders left open hold the loose pages out of sight under them: folded with a click each, as a person does.
+  for (const folder of looseOf() ? [] : t.folders.filter((one) => t.rows.some((row) => row.folder === one.id))) {
+    await h.locator(`[data-side-tab-tree] [data-side-folder="${folder.id}"]`).first().click(); await h.waitForTimeout(600)
+  }
+  t = await tree()
+  const loose = looseOf()
   const carried = loose && `[data-side-tab-tree] [data-drag-open="${loose.open}"]`
   if (!loose) check('Everyday user: Writing\'s tree in the sidebar has a loose page to carry', false, JSON.stringify(t.rows.slice(0, 4)))
   else {

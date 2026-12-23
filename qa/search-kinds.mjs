@@ -409,6 +409,9 @@ try {
   // Half a name and ↵ opens the note called that. “Mnemo” is one letter from “memo”, so “Record a voice note” stood
   // first and ↵ began a recording (23 Dec, seen on a sheet of windows-walk).
   // “Ze” stands in the middle of “Customize sidebar…”, which took ↵ from every note whose name begins with it.
+  // The sandbox has its Mnemosyne; a copy of someone's own book is given one. With nothing called that, “Record a voice
+  // note” is rightly first, and the recorder it opened then held every key of the steps after it.
+  if (process.env.OWNER_SETUP) await h.evaluate(([id, body]) => window.api.captures.save(id, { title: 'Mnemosyne', body }), [await v('article:new'), doc('Mnemosyne', 'Mother of the Muses.')])
   for (const [half, name] of [['Mnemo', /Pieria|Mnemosyne/], ['Ze', /Zephyr/]]) {
     await go('home')
     await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
