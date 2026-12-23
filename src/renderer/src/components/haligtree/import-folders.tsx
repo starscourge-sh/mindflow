@@ -7,6 +7,7 @@ import { EASE, shift, spring, still } from '@/lib/motion'
 import { isKey } from '@/lib/keys'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
+import { whenDrawn } from '@/lib/when-drawn'
 import { num, plural } from '../../../../main/dates'
 import type { Asked, NotesFolder } from '../../../../main/apple-notes'
 import { Kbd, Rolling, stopJob, toast } from './ui'
@@ -86,7 +87,7 @@ export function ImportFolders(): React.JSX.Element | null {
     window.addEventListener('haligtree:import-folders', onAsk)
     return () => window.removeEventListener('haligtree:import-folders', onAsk)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => void (ask && setTimeout(() => list.current?.focus(), 30)), [ask, step.at])
+  useEffect(() => void (ask && whenDrawn(() => list.current, (one) => one.focus())), [ask, step.at])
   if (!ask) return null
   const close = (): void => (chime('off'), setAsk(null))
   const folders = step.at === 'choose' ? step.folders : []

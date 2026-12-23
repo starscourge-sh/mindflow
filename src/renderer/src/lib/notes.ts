@@ -3,6 +3,7 @@ import { kindOf } from '@/components/capture-kinds/capture-kind-picker'
 import { readingNow, readToMe, stopReading } from './read-aloud'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { moveToBin } from './to-bin'
+import { askVersions } from './versions-asked'
 
 import { refuse, toast, waiting, quietly } from '@/components/haligtree/ui'
 import type { Action } from '@/components/search'
@@ -536,7 +537,7 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       // Never for an Inbox note: the lock is for kept notes (the owner, 19 Dec: "inbox items should not have attributes
       // made for permanent notes").
       kept && lockRow(locked, (on) => void setNoteLock(note.table, note.id, on, { sound: false })),
-      { label: 'Version history', hint: 'Of this note', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:versions', { detail: note.id })) },
+      { label: 'Version history', hint: 'Of this note', cue: null, run: () => askVersions(note.id) },
       { label: detailsShown(frontPane()) ? "Hide this note's details" : "Show this note's details", cue: null, run: () => showDetails(!detailsShown(frontPane()), frontPane()) },
       kept && { label: 'Save attachments…', hint: "This note's pictures and files, to a folder", cue: null, run: () => void saveAttachments([{ table: note.table, id: note.id }]) },
       ...(kept && (note.table === 'captures' || note.table === 'nuggets') ? [{ label: 'Publish as a website…', hint: 'This note and the notes it links to, as web pages', cue: null, run: () => void publishSite(note.id) }] : []),

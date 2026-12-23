@@ -16,6 +16,7 @@ import { RecentView } from '@/components/haligtree/recent-view'
 import { wander } from '@/lib/wander'
 import { useToday } from '@/lib/use-today'
 import { showInList } from '@/lib/show-in-list'
+import { askVersions } from '@/lib/versions-asked'
 import { TagColourPick } from './components/haligtree/tag-colour-pick'
 import { themeActions } from '@/lib/theme'
 import { START_FOCUS, useAbandonAction } from '@/lib/abandon'
@@ -103,7 +104,7 @@ import { TooltipProvider } from './components/ui/tooltip'
 import { MenuPeek } from './components/haligtree/menu-peeks'
 import { useStickiesOut } from './lib/stickies-out'
 import { useReadsIn } from './lib/reads-in'
-import { KEPT_NOTES, call, keptType, unloaded, unread, useAppearance, useLive, haligtree, type AnyKept, type Item, type KeptNote, type KeptWhole, type Pin, type Settings, type Task } from './lib/haligtree'
+import { KEPT_NOTES, afterPaint, call, keptType, unloaded, unread, useAppearance, useLive, haligtree, type AnyKept, type Item, type KeptNote, type KeptWhole, type Pin, type Settings, type Task } from './lib/haligtree'
 import { newBoard } from './lib/boards'
 import { Button } from '@/components/ui/button'
 import { allRecorded, recordAll } from './lib/recordings'
@@ -2299,10 +2300,10 @@ export function Home(): React.JSX.Element {
     // its page is up, its history.
     else if (type === 'versions') {
       open('capture', id)
-      setTimeout(() => window.dispatchEvent(new CustomEvent('haligtree:versions', { detail: id })), 600)
+      askVersions(id)
     } else open(type, id)
     // "Show in list" from a note's own window: its row in the list here, lit once its page is up.
-    if (heading === 'show-in-list') setTimeout(() => showInList(id), 600)
+    if (heading === 'show-in-list') afterPaint(() => showInList(id, 25))
     else if (heading && type !== 'view' && type !== 'pdf' && !(type === 'task' && heading === 'sessions')) headingIn(type, id, heading)
     // Promoted from quick capture with ⌘O: the caret lands where it was.
     landPromoted(type, id)

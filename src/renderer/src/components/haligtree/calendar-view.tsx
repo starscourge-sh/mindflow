@@ -542,7 +542,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       setPanel(null)
       setChosen(null)
       setChosenEvent(key)
-      setTimeout(() => document.querySelector<HTMLElement>(`[data-cal-event="${CSS.escape(key)}"], [data-cal-event-chip="${CSS.escape(key)}"]`)?.focus({ preventScroll: true }), 200)
+      whenDrawn(() => document.querySelector<HTMLElement>(`[data-cal-event="${CSS.escape(key)}"], [data-cal-event-chip="${CSS.escape(key)}"]`), (one) => one.focus({ preventScroll: true }))
     },
     calendars: () => {
       const { layers: now } = live.current
@@ -573,7 +573,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
     settle: (id) => {
       setPanel(null)
       setChosen(id)
-      setTimeout(() => document.querySelector<HTMLElement>(`[data-cal-block="${id}"], [data-cal-untimed="${id}"]`)?.focus({ preventScroll: true }), 150)
+      whenDrawn(() => document.querySelector<HTMLElement>(`[data-cal-block="${id}"], [data-cal-untimed="${id}"]`), (one) => one.focus({ preventScroll: true }))
     }
   }), []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

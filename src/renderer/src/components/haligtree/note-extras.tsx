@@ -60,6 +60,7 @@ import { showTimes, timesShown } from '@/lib/transcribe'
 import { EXPORTS, exportDocument } from '@/lib/export'
 import { host } from '@/lib/host'
 import { whenTaken } from '@/lib/field-left'
+import { versionsAsked } from '@/lib/versions-asked'
 
 // --- a note's first picture, small
 
@@ -507,7 +508,8 @@ export function Versions({ table, id, onShow, onRestored, trigger }: {
     })
   // ⌘K's "Version history" opens this one, when it is the note open.
   useEffect(() => {
-    const onAsk = (event: Event): void => void ((event as CustomEvent).detail === id && open())
+    const onAsk = (): void => void (versionsAsked(id) && open())
+    onAsk()
     window.addEventListener('haligtree:versions', onAsk)
     return () => window.removeEventListener('haligtree:versions', onAsk)
   })

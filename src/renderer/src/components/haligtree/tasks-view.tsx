@@ -114,6 +114,7 @@ import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { whenTaken } from '@/lib/field-left'
 import { soon } from '@/lib/soon'
+import { whenDrawn } from '@/lib/when-drawn'
 import { openFits } from './fits'
 import { Bell, Timer as CalendarClock, Check, History, Timer as Hourglass, Repeat, Bookmark as Telescope, Timer, X } from '@/components/ui/icons'
 import { Sign } from '../capture-kinds/capture-kind-picker'
@@ -853,7 +854,7 @@ function TaskAsk({ task, ask, onPick, onClose, className = '' }: { task: Task; a
         {/* The older answer, kept: smaller, by a new name. The name is selected to write over, wherever the task is open. */}
         <Button variant="ghost" size="sm" onClick={() => void freshCount(task).then(() => {
           onPick()
-          setTimeout(() => { const name = document.querySelector<HTMLElement>(`[data-open="${task.id}"] [data-task-name] [contenteditable]`); if (name) (name.focus(), getSelection()?.selectAllChildren(name)) }, 300)
+          whenDrawn(() => document.querySelector<HTMLElement>(`[data-open="${task.id}"] [data-task-name] [contenteditable]`), (name) => (name.focus(), void getSelection()?.selectAllChildren(name)))
         })}>Make it smaller</Button>
         <Tip label="Undo brings it back"><Button variant="ghost" size="sm" data-ask-drop onClick={() => closeTask(task.id, onClose)}>Move to the Bin</Button></Tip>
       </span>

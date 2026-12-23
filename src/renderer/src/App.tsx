@@ -164,6 +164,7 @@ import { CollectChip } from '@/components/haligtree/collect-pill'
 import { collectingNow, collectLine } from '@/lib/collect'
 import { clearRoom } from '@/lib/clear-room'
 import { Apart, smallHolds } from '@/lib/apart'
+import { whenDrawn } from '@/lib/when-drawn'
 
 /**
  * A small window (main/small-window.ts): this same page in a window of its own that holds one note, saved as it is
@@ -2311,10 +2312,9 @@ export default function App(): React.JSX.Element {
       ...(hasNote && offersHidden > 0 ? [{ label: 'Add to a question or goal…', run: () => setOffersAll(true) }] : []),
       { label: 'Attach a screenshot', hint: `The screen as you see it, without ${SMALL ? 'this window' : 'quick capture'}`, keys: '⇧⌘2', run: () => setTimeout(() => void attachScreenshot(), 200) },
       // Who and where, out of sight until there is something to say: brought out here.
-      ...(hasNote && !askSource && !medium && !attribution && !lesson ? [{ label: asks.who || !asks.where ? 'Add who and where it’s from' : 'Add where it’s from', hint: 'The person, book or site it came from', run: () => {
+      ...(hasNote && !askSource && !medium && !attribution && !lesson ? [{ label: asks.who || !asks.where ? 'Add who and where it’s from' : 'Add where it’s from', hint: 'The person, book or site it came from', typing: true, run: () => {
         setAskSource(true)
-        // After the menu has closed and handed focus back.
-        setTimeout(() => document.querySelector<HTMLInputElement>('[data-box-where]')?.focus(), 250)
+        whenDrawn(() => document.querySelector<HTMLInputElement>('[data-box-where]'), (field) => field.focus())
       } }] : [])
     ] },
     { label: 'Copy and move', items: hasNote ? [

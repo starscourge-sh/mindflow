@@ -12,6 +12,7 @@ import { Orb, StopButton } from './orb'
 import { Rolling } from './ui'
 import { hoverNote } from './note-preview'
 import { escapeIsWriting } from '@/lib/menu-keys'
+import { whenDrawn } from '@/lib/when-drawn'
 
 type Progress = { done: number; total: number; what: 'notes' | 'opening' | 'pictures' | 'cards' | 'files'; stop?: boolean }
 
@@ -126,7 +127,7 @@ export function ImportDoneCard(): React.JSX.Element {
     window.addEventListener('haligtree:import-done', onDone)
     return () => window.removeEventListener('haligtree:import-done', onDone)
   }, [])
-  useEffect(() => void (done && setTimeout(() => card.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus(), 30)), [done])
+  useEffect(() => void (done && whenDrawn(() => card.current?.querySelector<HTMLElement>('[data-autofocus]') ?? null, (one) => one.focus())), [done])
   const close = (): void => setDone(null)
   // Put away: what waited for it (an import's "Archive" offer, folder-picker.tsx) may speak now, one float at a time.
   // Told as it changes, not read off the page: the card stays drawn while it leaves (AnimatePresence).
