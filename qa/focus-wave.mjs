@@ -499,6 +499,9 @@ try {
   const onStrip = await place()
   await strip.screenshot({ path: `${SHOT}/hand-3-strip.png` })
   check('Carried to the screen’s edge and let go, the strip takes it: its ring there, the pill gone, the choice kept', near.pill === 'free' && onStrip.strip === 'strip' && !onStrip.pill && onStrip.kept === 'strip', JSON.stringify({ near, onStrip }))
+  // Its lime paper, laid there when the time is up, ends at the line above the goals, never over the first one's ring.
+  const paper = await strip.evaluate(() => { const cut = document.querySelector('[data-timer-sheet]')?.parentElement?.style.clipPath ?? ''; const line = document.querySelector('[data-timer-parts]')?.getBoundingClientRect(); return { ends: Number(/calc\(100% - ([\d.]+)px\)/.exec(cut)?.[1] ?? NaN), line: line?.bottom ?? null } })
+  check('On the strip the timer’s paper ends at the line above the goals', Math.abs(paper.ends - paper.line) <= 1, JSON.stringify(paper))
   await press(strip)
   await strip.screenshot({ path: `${SHOT}/hand-4-strip-open.png` })
   check('Pressed there it opens, the thought half written still in its field', (await island(strip)) === 'open' && (await strip.inputValue('[aria-label="Add a thought to this session\'s log"]')) === 'Half a thought')

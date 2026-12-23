@@ -40,3 +40,20 @@ test('asked again, its time is what is left of it, never a fresh one', async () 
   asked.shift()!.go(slot(2))
   assert.ok(asked[0].timeout! <= 3945 && asked[0].timeout! >= 1, String(asked[0].timeout))
 })
+
+test('while a digest is up it waits, whatever its time, and runs in an idle moment once the digest has gone', () => {
+  asked.length = 0
+  let ran = 0
+  let gone = (): void => undefined
+  const digest = { parentNode: {}, isConnected: true }
+  g.document = { querySelector: (which: string) => (which.includes('[data-wrap-story]') && digest.isConnected ? digest : null) }
+  g.MutationObserver = class { constructor(told: () => void) { gone = told } observe(): void {} disconnect(): void {} }
+  warmLater(() => ran++, { timeout: 1000 })
+  asked.shift()!.go(slot(0, true))
+  assert.equal(ran, 0)
+  assert.equal(asked.length, 0)
+  digest.isConnected = false
+  gone()
+  asked.shift()!.go(slot(45))
+  assert.equal(ran, 1)
+})

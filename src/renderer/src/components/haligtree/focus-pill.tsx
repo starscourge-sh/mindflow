@@ -983,7 +983,7 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
               <span data-break-moment-label className={`truncate ${quiet}`}>{moment.label}</span>
               <Tip label="Not now"><button type="button" data-break-moment-skip aria-label="Not now" onClick={() => (chime('fold'), letMomentGo())} className={`${ICON} -my-1 -mr-1.5 justify-self-end [&_svg]:size-[13px]!`}><X /></button></Tip>
               <button type="button" data-break-moment-open disabled={!moment.open} onClick={() => moment.open && (chime('open'), window.api.openInHome(moment.open.type, moment.open.id), letMomentGo())}
-                className={`private-text line-clamp-3 min-w-0 text-left text-[14.5px] leading-[19px] outline-none enabled:cursor-pointer enabled:decoration-foreground/30 enabled:underline-offset-2 enabled:hover:underline enabled:focus-visible:underline ${moment.start ? 'font-semibold' : 'col-span-2'}`}>
+                className={`private-text line-clamp-3 min-w-0 text-left text-balance text-[14.5px] leading-[19px] outline-none enabled:cursor-pointer enabled:decoration-foreground/30 enabled:underline-offset-2 enabled:hover:underline enabled:focus-visible:underline ${moment.start ? 'font-semibold' : 'col-span-2'}`}>
                 {moment.text}
               </button>
               {moment.start && <button type="button" data-break-moment-start onClick={() => (letMomentGo(), void startPractice(moment.start!.id))} className={KEY}>{moment.start.words}</button>}
