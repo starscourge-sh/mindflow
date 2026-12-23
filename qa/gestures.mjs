@@ -326,6 +326,8 @@ try {
   const leftHome = await leaving
   if (!digestOut) console.log(`SKIP  The digest in the sidebar's corner is never drawn over the foot row as it goes and comes back  (no digest out today, Home holds no ticket: ${JSON.stringify({ goingHome, leftHome })})`)
   else check('The digest in the sidebar\'s corner is never drawn over the foot row as it goes and comes back', goingHome.card + leftHome.card > 0 && !goingHome.over && !leftHome.over, JSON.stringify({ goingHome, leftHome }))
+  // A copy of someone's own book may hold no goal yet: its page then shows the faded example, with nothing to pick.
+  if (process.env.OWNER_SETUP) for (const name of ['Learn the names of the stars', 'Read twelve classics']) await v('goal:new', name, null)
   for (const [name, id] of MAIN) {
     // An everyday user, a goal open beside the Goals list, clicks Tasks in the sidebar: Tasks comes. On the owner's book
     // (their Tasks tab pinned) a move to Tasks from an open goal once left the goal on show (14 Dec, "Full electric package").
@@ -374,8 +376,8 @@ try {
     // brown box closed across its foot (22 Dec pictures; the owner: never an outline round a shaped object).
     await h.locator('[data-tab-row] [data-tab][data-tab-on] [role="tab"]').first().click(); await h.waitForTimeout(200)
     const walked = []
-    for (let i = 0; i < 2; i++) {
-      await h.keyboard.press('ArrowRight'); await h.waitForTimeout(250)
+    for (const key of ['ArrowRight', 'ArrowLeft']) {
+      await h.keyboard.press(key); await h.waitForTimeout(250)
       walked.push(await h.evaluate(() => {
         const one = document.activeElement, look = getComputedStyle(one)
         return { tab: one.closest('[data-tab]')?.getAttribute('data-tab') ?? null, open: !!one.closest('[data-tab-on]'), boxed: look.outlineStyle !== 'none' || / 1\.5px/.test(look.boxShadow), filled: !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(look.backgroundColor) }
