@@ -378,6 +378,29 @@ Items:
 - **Three charts, where to use them** (the owner, 22 Dec: "this is pretty cool, suggest places to use it", activity rings; "this too", a donut chart and a radar chart; pictures, film and notes in ~/Documents/haligtree/Studio/research/charts-22dec). Places suggested the same day, nothing built. **waiting for the owner's pick** **22 Dec, the owner: "show me mockups first"**: mock-ups of the tick ring on the focus timer and the donut made (claude.ai/artifact/W1xrQmRQL1g2iNHi3WjF7X; copies in charts-22dec/mock). The donut's place is the Journal's Year page (“Where captures go”), not Stats. Build nothing before their yes. **Redone 22 Dec** after "look and act nothing like the referece" and "new options, dig deeper": see 22 Dec, 10:59, points 2 and 3.
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
+## 23 Dec: the new welcome (the owner's words; mock-up at claude.ai/artifact/H9Dgkx4W3dXnjQApoMfkVS)
+
+The ask: thesis first, then the main examples, then making it yours; everything at a glance; one-line fields, never
+boxes; Arc's opening, Rex's onboarding and Raycast's bento as references; "maybe make sure that the user knows what a
+common place book is"; "i want high fidelitiiy examples, reference the haligtree website"; "the key compination must be
+3d and also high fidelity". The mock-up has 8 pages where there were 19 (4 kept as they are, 11 joined into 3 new
+pages, the book as set moved to the end). Nothing is built in the app until the owner says go.
+
+1. "please reference template 3 of the haligtree website, isee you referenced some of the uglier versions". **working**:
+   pages 4, 5 and 8 redrawn in look 3 (its type, its gold button, its theme pictures on page 5); page 1 next, from look
+   3's drawn parts in place of the older site's stills.
+2. "tacky looking button" (“Open my book”). **Done in the mock-up**: every page's main button is look 3's gold button.
+3. "for all pages we have this in the backgorund (themed)" (React Bits' Grainient). **Done in the mock-up** for the new
+   pages, a shader of our own in the theme's colours; on page 5 it follows the picked theme and colour. React Bits is
+   MIT with the Commons Clause, which allows it inside a sold app. In the app it goes behind every welcome page.
+4. "Should I cut the theme dial from the welcome, with its 14 themes becoming the tiles on page 5?" "yes". **Decided**:
+   the dial goes; its 14 themes are page 5's pictures.
+5. "should we have one for the person who feels overwelmed by having ot maintian things that are connect , but in
+   multiple apps , inclujding tasks" (a sixth kind of person on page 4's “You are”). **ask first**: being discussed.
+6. "why lockdown the app while this happens? why not lock down the files or something?" (Tidy names holding the whole
+   window). **working** on branch tidy-names-free: naming runs on the page's own line with Stop, a note renamed by hand
+   meanwhile keeps its name, and finding unused files in Settings no longer holds the window either.
+
 ## 22 Dec, 10:59: thirteen points from the owner
 
 Pictures 6509 to 6515 in ~/Documents/haligtree/Studio/research/asks-22dec/. Their words, then where each stands.
