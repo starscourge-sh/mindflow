@@ -54,7 +54,8 @@
 .sht-soft { color: var(--soft); font-size: 0.79rem; }
 .sht-under { padding: 0 10px 6px; margin-top: -5px; color: var(--soft); font-size: 0.79rem; overflow-wrap: anywhere; }
 .sht-q { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 17px; font-size: 0.8125rem; font-weight: 600; }
-.sht-q > small { font-size: inherit; font-weight: 400; color: var(--soft); }
+.sht-q small { font-size: inherit; font-weight: 400; color: var(--soft); }
+.sht-q .sht-seg button:not([aria-pressed='true']) { font-weight: 400; }
 
 /* The tick: filled with the ink when on. Over a picture it is white, so it reads on any. */
 .sht-tick { display: grid; flex: none; place-items: center; width: 17px; height: 17px; margin-top: 1.5px; border-radius: calc(var(--radius) * 0.37); color: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 50%, transparent); transition: background-color 0.14s, color 0.14s; }
