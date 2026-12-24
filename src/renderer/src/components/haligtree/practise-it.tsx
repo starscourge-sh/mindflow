@@ -10,7 +10,7 @@ import { Island, PanelRow, Tip, toast } from './ui'
 const MINUTES = [5, 15, 30, 60]
 
 /**
- * "Practise it" on a repeating task: at the task's time it offers 5 minutes on the timer (never starts by itself),
+ * "Practise it" on a repeating task: at the task's time it offers the timer (never starts by itself),
  * and after it a line goes in the log and it asks "What stuck?". Just the timer: what to practise with is the
  * person's own (the owner, 20 Dec: "ill always just want the timer, ill handle the rest"). Off, it keeps its minutes
  * and its log for when it is on again.
@@ -29,9 +29,9 @@ export function PractiseIt({ taskId }: { taskId: string }): React.JSX.Element {
   return (
     <Island compact title="Practise it">
       <PanelRow label="At its time" data-practise-it>
-        <Switch aria-label="Practise it" className="justify-self-end" checked={!!on?.on} onCheckedChange={(next) => set({ on: next }, next ? 'At its time it offers you 5 minutes' : 'No longer offered. Its log is kept')} />
+        <Switch aria-label="Practise it" className="justify-self-end" checked={!!on?.on} onCheckedChange={(next) => set({ on: next }, next ? 'At its time it offers you the timer' : 'No longer offered. Its log is kept')} />
       </PanelRow>
-      <p className="px-2 py-1.5 text-xs leading-relaxed">Offers 5 minutes on the timer, then asks “What stuck?”</p>
+      <p className="px-2 py-1.5 text-xs leading-relaxed">Offers the timer (“Start”, or “Try 5 min” to begin with), then asks “What stuck?”</p>
       {on?.on && on.honest && <p data-practice-honest className="px-2 py-1.5 text-control font-medium text-foreground">{honestSaid(on.honest)}</p>}
       {on?.on && (
         <>
@@ -39,7 +39,7 @@ export function PractiseIt({ taskId }: { taskId: string }): React.JSX.Element {
             <Pick options={MINUTES.map((n) => ({ id: String(n), label: `${n} min` }))} chosen={[String(on.targetMin)]} many={false} onPick={(id) => set({ targetMin: Number(id) })} />
           </PanelRow>
           <PanelRow label={on.runs ? `Practised ${plural(on.runs, 'time')}` : 'Not practised yet'}>
-            <Tip label="Start now: 5 minutes to begin, the timer runs as long as you like">
+            <Tip label="Start now: the timer runs until you stop it">
               <Button size="sm" variant="ghost" className="h-7 justify-self-end px-2 text-control" data-practise-now onClick={() => on.id && void startPractice(on.id)}>Start now</Button>
             </Tip>
           </PanelRow>

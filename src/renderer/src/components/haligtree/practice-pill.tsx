@@ -13,7 +13,7 @@ import { Tip, Typed } from './ui'
 /**
  * A practice in the timer: what its stage is in words, the guard against a timer left
  * running, and "What stuck?" as it ends (main/practices.ts).
- * At 5 minutes it asks once whether to keep going (never stops you).
+ * Started with “Try 5 min”, it asks at 5 whether to keep going (never stops you).
  */
 
 /** Bright gold for the first 5 minutes, the part that counts most. */
@@ -65,12 +65,15 @@ export function usePracticeGuard(focus: Focus, ms: number): { asking: boolean; i
   useEffect(() => {
     if (target && ms >= target * 2 * 60_000 && firstAsk('practice-long', focus.id)) setAsking(true)
   }, [ms, target, focus.id])
-  // At 5 minutes, the short start done: asked once whether to keep going. Left alone it keeps running. Never for one
-  // first seen long past the 5.
+  // “Try 5 min”, and they are up: the session goes on toward its full length, asked once whether to. Left alone it
+  // keeps running. Never asked of one first seen long past the 5, nor of one started for its whole length.
   const [five, setFive] = useState(false)
+  const short = target && focus.plannedMs && ms >= focus.plannedMs ? focus.id : null
   useEffect(() => {
-    if (target && ms >= START_MIN * 60_000 && firstAsk('practice-five', focus.id) && ms < (START_MIN + 15) * 60_000) (setFive(true), chime('hint'))
-  }, [ms, target, focus.id])
+    if (!short) return
+    if (firstAsk('practice-five', short) && ms < (START_MIN + 15) * 60_000) (setFive(true), chime('hint'))
+    void practices.pastFive(short)
+  }, [short]) // eslint-disable-line react-hooks/exhaustive-deps
   return { asking, idlePaused, keepGoing: () => (setAsking(false), chime('tap')), five, carryOn: () => (setFive(false), chime('tap')) }
 }
 
