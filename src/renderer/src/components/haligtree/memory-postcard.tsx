@@ -1,3 +1,4 @@
+import { watchInView } from '@/lib/in-view'
 import { useEffect, useRef, type ReactNode } from 'react'
 
 import { Scenery } from './scenery'
@@ -75,10 +76,9 @@ export function Float({ children, hold = true, clock }: { children: ReactNode; /
     if (!el) return
     let seen = true
     const set = (): void => void el.toggleAttribute('data-still', !seen || document.hidden)
-    const watch = new IntersectionObserver(([entry]) => ((seen = entry.isIntersecting), set()))
-    watch.observe(el)
+    const unwatch = watchInView(el, (now) => ((seen = now), set()))
     document.addEventListener('visibilitychange', set)
-    return () => (watch.disconnect(), document.removeEventListener('visibilitychange', set))
+    return () => (unwatch(), document.removeEventListener('visibilitychange', set))
   }, [])
   return (
     <div ref={ref} data-float data-hold={hold || undefined} className="mf-float-wrap relative">

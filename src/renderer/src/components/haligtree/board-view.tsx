@@ -42,6 +42,7 @@ import { EASING, still } from '@/lib/motion'
 import { markRoom } from '@/extensions/block-room'
 import { followGhost } from '@/extensions/note-link'
 import { ISLANDS } from '@/lib/one-or-many'
+import { watchInView } from '@/lib/in-view'
 
 /**
  * A note seen as a board: each heading a list, side by side, each item under
@@ -402,9 +403,7 @@ function MoreCards({ n, onMore }: { n: number; onMore: () => void }): React.JSX.
   useEffect(() => {
     const el = line.current
     if (!el) return
-    const watch = new IntersectionObserver((seen) => void (seen.some((one) => one.isIntersecting) && more.current()), { rootMargin: '400px 0px' })
-    watch.observe(el)
-    return () => watch.disconnect()
+    return watchInView(el, (seen) => seen && more.current(), { ahead: '400px 0px' })
   }, [n])
   return (
     <button ref={line} type="button" data-more-cards="" onClick={() => more.current()}

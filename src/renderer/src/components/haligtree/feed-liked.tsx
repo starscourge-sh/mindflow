@@ -17,6 +17,7 @@ import { RowMenu, copyLinkItem, type MenuItem } from './row-menu'
 import { Avatar } from './avatar'
 import { openSource } from '@/lib/sources'
 import { distinctInitials } from '@/lib/people'
+import { watchInView } from '@/lib/in-view'
 import { dayLinkName } from './day-view'
 import { FeedColumns, FeedHeading, FeedSaid, Post, SAMPLE_POSTS, SideCard, kindWord, written } from './feed-view'
 import { quoted } from '../../../../main/clip'
@@ -87,9 +88,7 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
   useEffect(() => {
     const end = foot.current
     if (!end || !more) return
-    const watch = new IntersectionObserver(([one]) => one?.isIntersecting && void load(), { rootMargin: '600px 0px' })
-    watch.observe(end)
-    return () => watch.disconnect()
+    return watchInView(end, (seen) => seen && void load(), { ahead: '600px 0px' })
   }, [more, load, posts])
 
   const open = (post: LikedPost): void => (chime('open'), onOpen(post.type, post.id))
