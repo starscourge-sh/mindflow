@@ -1,49 +1,50 @@
 /* The note to the next you (digest-postcard.tsx): the card and its words side by side, the days under them, then the notes on their way. */
-.dp { container: dp / inline-size; position: relative; --wp-red: #9c3a2a; cursor: default; }
-.dp-row { display: flex; align-items: center; gap: 30px; padding: 26px 24px 0; }
+.nn { container: nn / inline-size; position: relative; --wp-red: #9c3a2a; cursor: default; }
+.nn-row { display: flex; align-items: center; gap: 30px; padding: 26px 24px 0; }
 /* The card is as large as its room lets it be, to 515px: every size on it is a share of this one. */
-.dp-slot { position: relative; z-index: 10; flex: none; font-size: min(15.6px, (100cqw - 48px) * 0.0178); }
+.nn-slot { position: relative; z-index: 10; flex: none; font-size: min(15.6px, (100cqw - 48px) * 0.0178); }
 /* The calendar stands taller than the card did, its rings over the card's top edge. */
-.dp-day { position: absolute; inset: -5.4em 0 -1.4em; }
-.dp-hand { position: relative; width: 100%; height: 100%; }
-.dp-hand > textarea { display: block; width: 100%; height: 100%; resize: none; overflow: hidden; border: 0; border-radius: 0; padding: 0; background: none; outline: none; font: inherit; line-height: inherit; color: inherit; cursor: text; }
-.dp-hand > textarea::placeholder { color: currentColor; opacity: 0.62; }
-.dp-typing { position: absolute; inset: 0; margin: 0; white-space: pre-wrap; pointer-events: none; opacity: 0.72; }
-.dp-typing > i { display: inline-block; width: 0.09em; height: 1.05em; margin-left: 0.08em; vertical-align: -0.16em; background: currentColor; animation: dp-caret 1.06s steps(1) infinite; }
-@keyframes dp-caret { 50% { opacity: 0; } }
-:root[data-motion='off'] .dp-typing > i { animation: none; opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .dp-typing > i { animation: none; opacity: 0; } }
+.nn-day { position: absolute; inset: -5.4em 0 -1.4em; }
+.nn-hand { position: relative; width: 100%; height: 100%; }
+.nn-hand > textarea { display: block; width: 100%; height: 100%; resize: none; overflow: hidden; border: 0; border-radius: 0; padding: 0; background: none; outline: none; font: inherit; line-height: inherit; color: inherit; cursor: text; }
+.nn-hand > textarea::placeholder { color: currentColor; opacity: 0.62; }
+.nn-typing { position: absolute; inset: 0; margin: 0; white-space: pre-wrap; pointer-events: none; opacity: 0.72; }
+.nn-typing > i { display: inline-block; width: 0.09em; height: 1.05em; margin-left: 0.08em; vertical-align: -0.16em; background: currentColor; animation: nn-caret 1.06s steps(1) infinite; }
+@keyframes nn-caret { 50% { opacity: 0; } }
+:root[data-motion='off'] .nn-typing > i { animation: none; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .nn-typing > i { animation: none; opacity: 0; } }
 
-.dp-words { flex: 1; min-width: 0; font-size: 15px; }
-.dp-words b { font-size: 16px; font-weight: 600; }
-.dp-words p { margin: 4px 0 14px; font-size: 14px; line-height: 1.5; color: var(--muted-foreground); text-wrap: pretty; }
-.dp-keys { display: flex; flex-wrap: wrap; gap: 6px; }
-.dp-words [data-idle] { opacity: 0.55; }
+.nn-words { flex: 1; min-width: 0; font-size: 15px; }
+.nn-words b { font-size: 16px; font-weight: 600; }
+.nn-words p { display: grid; margin: 4px 0 14px; font-size: 14px; line-height: 1.5; color: var(--muted-foreground); text-wrap: pretty; }
+.nn-words p > span, .nn-words p::after { grid-area: 1 / 1; }
+.nn-words p::after { content: attr(data-longest); visibility: hidden; }
+.nn-keys { display: flex; flex-wrap: wrap; gap: 6px; }
+.nn-words [data-idle] { opacity: 0.55; }
 
-.dp-days { position: relative; z-index: 20; height: 56px; margin: 20px 24px; font-size: 11px; pointer-events: none; }
-.dp-days > div { position: absolute; left: 0; right: 0; top: 30px; height: 0; }
-.dp-days i { position: absolute; top: 0; height: 1px; background: color-mix(in srgb, var(--foreground) 34%, transparent); }
-.dp-days i[data-past] { background: color-mix(in srgb, var(--foreground) 14%, transparent); }
-.dp-tick { position: absolute; bottom: 0; width: 1px; height: 5px; background: color-mix(in srgb, var(--foreground) 32%, transparent); }
-.dp-tick[data-now] { height: 9px; }
-.dp-tick[data-past] { opacity: 0.45; }
-.dp-tick[data-lands] { top: 0; bottom: auto; height: 7px; background: #c9543f; }
-.dp-point { position: absolute; top: 0; width: 0; height: 0; }
-.dp-days small { position: absolute; top: 10px; font-size: 13px; color: var(--muted-foreground); white-space: nowrap; }
-.dp-days small[data-lands] { transform: translateX(-50%); color: var(--foreground); }
+.nn-days { position: relative; z-index: 20; height: 56px; margin: 20px 24px; font-size: 11px; pointer-events: none; }
+.nn-days > div { position: absolute; left: 0; right: 0; top: 30px; height: 0; }
+.nn-days i { position: absolute; top: 0; height: 1px; background: color-mix(in srgb, var(--foreground) 34%, transparent); }
+.nn-days i[data-past] { background: color-mix(in srgb, var(--foreground) 14%, transparent); }
+.nn-tick { position: absolute; bottom: 0; width: 1px; height: 5px; background: color-mix(in srgb, var(--foreground) 32%, transparent); }
+.nn-tick[data-now] { height: 9px; }
+.nn-tick[data-past] { opacity: 0.45; }
+.nn-tick[data-lands] { top: 0; bottom: auto; height: 7px; background: #c9543f; }
+.nn-point { position: absolute; top: 0; width: 0; height: 0; }
+.nn-days small { position: absolute; top: 10px; font-size: 13px; color: var(--muted-foreground); white-space: nowrap; }
+.nn-days small[data-lands] { transform: translateX(-50%); color: var(--foreground); }
 
-.dp-list { overflow: hidden; }
-.dp-list ul { margin: 0; padding: 0; list-style: none; }
-.dp-list li { overflow: hidden; }
-.dp-line { display: flex; align-items: center; gap: 2px; min-height: 61px; padding: 9px 13px 9px 24px; border-top: 1px solid var(--border); font-size: 15px; }
-.dp-line > p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.dp-line small { display: block; margin-top: 1px; font-size: 13px; color: var(--muted-foreground); }
+.nn-list { overflow: hidden; }
+.nn-list ul { margin: 0; padding: 0; list-style: none; }
+.nn-list li { overflow: hidden; }
+.nn-line { display: flex; align-items: center; gap: 2px; min-height: 61px; padding: 9px 13px 9px 24px; border-top: 1px solid var(--border); font-size: 15px; }
+.nn-line > p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.nn-line small { display: block; margin-top: 1px; font-size: 13px; color: var(--muted-foreground); }
 
 /* Too narrow for the two side by side: the card, then its words. */
-@container dp (max-width: 700px) {
-  .dp-row { flex-direction: column; align-items: flex-start; gap: 20px; padding: 16px 14px 0; }
-  .dp-slot { font-size: calc((100cqw - 28px) / 33); }
-  .dp-hand > textarea { font-size: max(1em, 9px); }
-  .dp-days { margin: 20px 14px; }
-  .dp-line { padding-left: 14px; }
+@container nn (max-width: 700px) {
+  .nn-row { flex-direction: column; align-items: flex-start; gap: 20px; padding: 16px 14px 0; }
+  .nn-slot { font-size: calc((100cqw - 28px) / 33); }
+  .nn-days { margin: 20px 14px; }
+  .nn-line { padding-left: 14px; }
 }

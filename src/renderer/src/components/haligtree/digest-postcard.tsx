@@ -67,7 +67,7 @@ function Typing({ first, lines }: { first: string; lines: string[] }): React.JSX
       setSaid(still() ? first : '')
     }
   }, [going, first]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <p ref={line} aria-hidden className="dp-typing">{said}<i /></p>
+  return <p ref={line} aria-hidden className="nn-typing">{said}<i /></p>
 }
 
 type Point = [number, number]
@@ -181,19 +181,21 @@ function Post({ report, lands }: { report: Report; lands: string }): React.JSX.E
   const ticks = Array.from({ length: Math.floor(whole / step) + 1 }, (_, i) => i * step).filter((n) => n !== ahead)
   const atDay = (n: number): string => `${((n / whole) * 100).toFixed(3)}%`
   const issue: Issue = { period, from }
+  /** The longest thing said beside the card. Its room is kept whatever is said, so nothing under it moves as a note is sent, the plane's landing place least of all. */
+  const before = `It lands at the top of Home on ${when}, when your next report is ready. Only you will ever read it.`
   const paper = (body: ReactNode): React.JSX.Element => <PostcardFace day={today} lands={lands} issue={issue}>{body}</PostcardFace>
   // Its room is kept until the notes are read; then it is there whole, nothing in it opening or fading in.
   return (
-    <div data-note-to-next={sent ? (flying ? 'flying' : 'sent') : 'writing'} className="dp" key={letters ? 'read' : 'waiting'} style={{ visibility: letters ? undefined : 'hidden' }}>
-      <div className="dp-row">
-        <div ref={slot} className="dp-slot" style={{ width: `${CARD_W}em`, height: `${CARD_H}em` }}>
+    <div data-note-to-next={sent ? (flying ? 'flying' : 'sent') : 'writing'} className="nn" key={letters ? 'read' : 'waiting'} style={{ visibility: letters ? undefined : 'hidden' }}>
+      <div className="nn-row">
+        <div ref={slot} className="nn-slot" style={{ width: `${CARD_W}em`, height: `${CARD_H}em` }}>
           {/* Time runs to the right: a day done with goes on that way, and a fresh card is laid down from the left. The card sent is not faded: it is the plane that leaves. */}
           <AnimatePresence initial={false} custom={!!flight}>
             {!sent && (
               <motion.div key="card" className="absolute inset-0" style={CARD_SHADOW} variants={{ gone: (thrownNow: boolean) => ({ opacity: 0, transition: { duration: thrownNow ? 0 : 0.2, ease: EASE } }) }}
                 initial={{ opacity: 0, x: '-3.4em', rotate: -3 }} animate={{ opacity: 1, x: '0em', rotate: 0 }} exit="gone" transition={{ duration: 0.56, ease: EASE }}>
                 {paper(
-                  <div className="dp-hand">
+                  <div className="nn-hand">
                     <textarea ref={field} data-letter-field value={text} maxLength={CARD_MOST} onChange={(event) => (setText(event.target.value), setWriting(true))} onFocus={() => setNear(true)} onBlur={() => setNear(false)}
                       onKeyDown={(event) => (event.metaKey || event.ctrlKey) && event.key === 'Enter' && (event.preventDefault(), void send())}
                       placeholder={near ? `Dear ${whose},` : ''} aria-label={`A postcard to ${whose}`} />
@@ -203,26 +205,26 @@ function Post({ report, lands }: { report: Report; lands: string }): React.JSX.E
               </motion.div>
             )}
             {sent && (
-              <motion.div key="day" className="dp-day" initial={{ opacity: 0, y: 26 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: '4em', transition: { duration: 0.42, ease: EASE } }} transition={{ duration: 0.7, ease: EASE, delay: flight?.run ? RISES : 0 }}>
+              <motion.div key="day" className="nn-day" initial={{ opacity: 0, y: 26 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: '4em', transition: { duration: 0.42, ease: EASE } }} transition={{ duration: 0.7, ease: EASE, delay: flight?.run ? RISES : 0 }}>
                 <RingCalendar report={report} desk={flight ? desk : undefined} written={flight ? today : dayKey(there.at(-1)?.writtenAt)} turning={flight?.run ? 2.3 : 0} delay={RISES + 0.7} />
               </motion.div>
             )}
           </AnimatePresence>
         </div>
-        <div className="dp-words" aria-live="polite">
+        <div className="nn-words" aria-live="polite">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={sent ? 'sent' : editing ? 'editing' : 'writing'} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.26, ease: EASE } }} exit={{ opacity: 0, transition: { duration: 0.16, ease: EASE } }}>
               {sent ? (
                 <>
                   <b>On its way</b>
-                  <p>It lands at the top of Home on {when}, with the day you wrote it.</p>
-                  <div className="dp-keys"><Button variant="outline" size="lg" data-letter-again onClick={() => begin()}>Write another</Button></div>
+                  <p data-longest={before}><span>It lands at the top of Home on {when}, with the day you wrote it.</span></p>
+                  <div className="nn-keys"><Button variant="outline" size="lg" data-letter-again onClick={() => begin()}>Write another</Button></div>
                 </>
               ) : (
                 <>
                   <b>{editing ? 'Change your note' : `Write to ${whose}`}</b>
-                  <p>It lands at the top of Home on {when}, when your next report is ready. Only you will ever read it.</p>
-                  <div className="dp-keys">
+                  <p data-longest={before}><span>{before}</span></p>
+                  <div className="nn-keys">
                     <Button variant="outline" size="lg" data-letter-send data-idle={text.trim() ? undefined : ''} onClick={() => void send()}>Send it<Kbd>⌘↵</Kbd></Button>
                     {(editing || (there.length > 0 && !text)) && <Button variant="ghost" size="lg" data-letter-keep onClick={keepAsItWas}>{editing ? 'Keep it as it was' : 'Not now'}</Button>}
                   </div>
@@ -232,14 +234,14 @@ function Post({ report, lands }: { report: Report; lands: string }): React.JSX.E
           </AnimatePresence>
         </div>
       </div>
-      <div className="dp-days">
+      <div className="nn-days">
         <div>
           <i style={{ left: 0, width: atDay(ahead) }} />
           <i data-past="" style={{ left: atDay(ahead), right: 0 }} />
-          {ticks.map((n) => <span key={n} aria-hidden className="dp-tick" data-past={n > ahead ? '' : undefined} data-now={n === 0 ? '' : undefined} style={{ left: atDay(n) }} />)}
-          <span aria-hidden className="dp-tick" data-lands="" style={{ left: atDay(ahead) }} />
+          {ticks.map((n) => <span key={n} aria-hidden className="nn-tick" data-past={n > ahead ? '' : undefined} data-now={n === 0 ? '' : undefined} style={{ left: atDay(n) }} />)}
+          <span aria-hidden className="nn-tick" data-lands="" style={{ left: atDay(ahead) }} />
           {/* The words on the plane break where they did in the field (a paragraph's are evened out, main.css), so none of them moves as the card becomes it. */}
-          <span ref={rest} className="dp-point" style={{ left: atDay(ahead) }}>
+          <span ref={rest} className="nn-point" style={{ left: atDay(ahead) }}>
             <AnimatePresence>
               {flight?.run && !flight.landed && (
                 <motion.span key={flight.id} data-plane-flying className="absolute size-0" style={{ transformOrigin: '0 0' }} initial={{ scale: 1, opacity: 1 }} animate={{ scale: 0.04, opacity: [1, 1, 0] }} exit={{ opacity: 0, transition: { duration: 0 } }}
@@ -267,7 +269,7 @@ function Post({ report, lands }: { report: Report; lands: string }): React.JSX.E
       </div>
       <AnimatePresence initial={false}>
         {listed.length > 0 && (
-          <motion.div key="list" className="dp-list" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.4, ease: EASE, delay: flight?.run ? 0.5 : 0 }}>
+          <motion.div key="list" className="nn-list" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.4, ease: EASE, delay: flight?.run ? 0.5 : 0 }}>
             <ul aria-label="Notes on their way">
               <AnimatePresence initial={false}>
                 {listed.map((one) => <Line key={one.id} one={one} off={moved[one.id] === 'off'} edit={() => begin(one)} remove={() => remove(one)} putBack={() => putBack(one)} drop={() => drop(one.id)} />)}
@@ -290,7 +292,7 @@ function Line({ one, off, edit, remove, putBack, drop }: { one: FutureNote; off:
   return (
     <motion.li data-letter-line={one.id} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: EASE }}>
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={off ? 'off' : 'on'} className="dp-line" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14, ease: EASE }}>
+        <motion.div key={off ? 'off' : 'on'} className="nn-line" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14, ease: EASE }}>
           {off ? (
             <><p>Removed. It won’t arrive.</p><Button variant="outline" size="lg" onClick={putBack}>Undo</Button></>
           ) : (

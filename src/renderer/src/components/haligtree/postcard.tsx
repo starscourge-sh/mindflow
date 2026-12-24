@@ -65,7 +65,8 @@ export function PostcardFace({ day, lands, issue, children }: { day: string; /**
       </div>
       <div className="absolute flex flex-col" style={{ left: '2.3em', width: '13.2em', top: '2.1em', bottom: '2.2em' }}>
         <p className="m-0 uppercase" style={{ ...small, fontSize: '0.98em', letterSpacing: '0.22em', fontWeight: 700 }}>Postcard</p>
-        <div className="mt-[0.9em] min-h-0 flex-1" style={{ fontSize: '0.82em', lineHeight: 1.36 }}>{children}</div>
+        {/* What you wrote. No smaller than 8px on a small card, said here so the field, the plane and Home's card all break its lines alike. */}
+        <div className="mt-[0.9em] min-h-0 flex-1" style={{ fontSize: 'max(0.82em, 8px)', lineHeight: 1.36 }}>{children}</div>
         <p className="m-0 mt-[0.4em] border-b pb-[0.2em] whitespace-nowrap" style={{ ...small, borderColor: rule }}>From: you, {dayjs(day).format('D MMM YYYY')}</p>
       </div>
       <span aria-hidden className="absolute w-px" style={{ left: '50%', top: '2.3em', bottom: '2.2em', background: rule }} />
