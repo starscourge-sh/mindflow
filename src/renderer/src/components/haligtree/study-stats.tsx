@@ -1,4 +1,4 @@
-import { haligtree, useLive } from '@/lib/haligtree'
+import { NO_TASKS, haligtree, useLive } from '@/lib/haligtree'
 import { useReading } from '@/lib/reads-in'
 import { useState } from 'react'
 import { Ends, Funnel, MonoCard, PillBars, Spline, Switch, ToneBar, Chip, useHover } from './mono-card'
@@ -21,9 +21,9 @@ type Studied = { streak: { current: number; longest: number; /** Rest days in ha
  */
 /** Remembering, on the Stats page: the number, its sentence and every chart of your cards (Review has no "Stats" of its own: cut list #71). */
 export function StudySection(): React.JSX.Element | null {
-  const studied = useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], ['item'])
+  const studied = useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], NO_TASKS)
   // Days reviewed of the last seven, today included: the week first, which one day off cannot break.
-  const today = useLive(haligtree.reviewToday, null as Awaited<ReturnType<typeof haligtree.reviewToday>> | null, [], ['item'])
+  const today = useLive(haligtree.reviewToday, null as Awaited<ReturnType<typeof haligtree.reviewToday>> | null, [], NO_TASKS)
   const week = today?.week ?? 0
   useReading(!studied)
   if (!studied) return null
@@ -165,7 +165,7 @@ function StudyCards({ studied }: { studied: Studied }): React.JSX.Element {
  * on the Stats page beside the writing, never in Review.
  */
 export function KeptCard(): React.JSX.Element | null {
-  const studied = useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], ['item'])
+  const studied = useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], NO_TASKS)
   const [onKept, sayKept] = useHover()
   // Stats waits for it: drawn late, it pushed Remembering and all under it down a card's height.
   useReading(!studied)
@@ -196,7 +196,7 @@ export function KeptCard(): React.JSX.Element | null {
  * studied. Under them a square a day (year-field.tsx), seen from above or in 3D.
  */
 export function StudyYear({ compact = false }: { /** Above the decks: the same year, its squares a little smaller. */ compact?: boolean }): React.JSX.Element {
-  const studied = useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], ['item'])
+  const studied = useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], NO_TASKS)
   // Its numbers come with the page, never "0 days" a beat before the real count.
   useReading(!studied)
   const share = studied && studied.days.of ? Math.round((studied.days.reviewed / studied.days.of) * 100) : 0

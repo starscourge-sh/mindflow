@@ -517,7 +517,8 @@ export function mediaPeek(src: string): { type: string; id: string; title: strin
  */
 const IN_STORE = "like '%://assets/%'"
 const MEDIA_WRITES: { table: string; columns?: string; /** A table whose own rows hold files: what each is called by, and the words that can. A write to one that holds none, before or after, is no news here. */ holds?: { id: string; words: string[] } }[] = [
-  { table: 'captures', holds: { id: 'id', words: ['body'] } },
+  // Only what is read of a note here: when it was last opened, or its place in a list, changes no file.
+  { table: 'captures', columns: ' of title, body, named, private, captured_at, archived_at, status', holds: { id: 'id', words: ['body'] } },
   { table: 'day_pages', holds: { id: 'day', words: ['body'] } },
   { table: 'nuggets', columns: ' of tier, title, body, prompt, fields, private, created_at, archived_at, binned_at, superseded_by', holds: { id: 'id', words: ['body', 'prompt', 'fields'] } },
   ...['picture_words', 'media_added', 'media_how', 'media_how_since', 'media_opened', 'media_place', 'media_smaller'].map((table) => ({ table }))

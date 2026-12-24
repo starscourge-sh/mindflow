@@ -1525,8 +1525,11 @@ function overColumn(event: PointerEvent): void {
   // stands above the column, so a pointer going straight from a line to it left the column a few px short of it, and
   // the grip went as it was reached for (the owner, 16 Dec: "weird that moving from that line to the handle. the
   // handle disappears"). The page scrolling takes the grip away, so the box read as it came still holds.
+  // So are the handles of a picture in it (picture-hands.ts), which lie over the page and in no column: the grip went as
+  // the pointer crossed the picture's top edge on its way there, and a column holding only a picture could not be carried (24 Dec).
   const kept = gripColumn?.box
-  if (!column && kept && event.clientX >= kept.left && event.clientX <= kept.right && event.clientY >= kept.top - GRIP_TALL && event.clientY <= kept.top) return
+  const foot = target?.closest?.('.mf-hands') ? kept?.bottom : kept?.top
+  if (!column && kept && event.clientX >= kept.left && event.clientX <= kept.right && event.clientY >= kept.top - GRIP_TALL && event.clientY <= foot!) return
   const root = column?.closest<HTMLElement & { editor?: { view: EditorView } }>('.ProseMirror')
   const view = root?.editor?.view
   const pos = view && column ? view.posAtDOM(column, 0) - 1 : -1

@@ -47,7 +47,7 @@ import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { binItem, moveToBin, useCameBack } from '@/lib/to-bin'
 import { BesideContext, useShowInList } from '@/lib/show-in-list'
-import { readAgain, useSameWords } from '@/lib/same-words'
+import { editorOf, readAgain, useSameWords } from '@/lib/same-words'
 import { canMoveTier, isGemNow, moveTier } from './gem-or-card'
 import { openLine } from './study'
 import { AskKey, Empty, NewButton, NoMatch, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, typing, pin, Stepper, Typed, showTopTitle, askClearWho, namedByApp } from './ui'
@@ -1130,10 +1130,11 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
   const words = useSameWords('captures', item.id, restored ? restored.body : item.body, (id, words, wordsBase) => haligtree.saveItem(id, { words, wordsBase }), reread)
   useOpenNote({ table: keptTable(item), type: keptType(item), id: item.id, kind: item.kind, archived: !!item.archivedAt })
   // Its words seen as a board, in their place, as an Inbox note can be (board-view.tsx).
-  const [ready, setReady] = useState<Editor | null>(null)
+  const [drawn, setReady] = useState<Editor | null>(null)
+  const ready = editorOf(drawn, item.id)
   // A note opens at its top, not at the last note's scroll: the scroller outlives the note in it. Its own kept place, or Back's, is put back after this.
   useLayoutEffect(() => {
-    const box = ready?.view.dom.parentElement
+    const box = drawn?.view.dom.parentElement
     if (box) box.scrollTop = 0
   }, [item.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const board = useBoard('captures', item.id, ready, item.fields)

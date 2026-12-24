@@ -6,7 +6,7 @@ import { Check, ChevronRight } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { makeTask } from '@/lib/tasks'
 import { EASE, shift } from '@/lib/motion'
-import { haligtree, useLive, type Item, type TagRead } from '@/lib/haligtree'
+import { NO_TASKS, haligtree, useLive, type Item, type TagRead } from '@/lib/haligtree'
 import { BUCKETS, keyWords, mentions, type Bucket } from '../../../../main/study'
 import { num, plural } from '../../../../main/dates'
 import { textOf } from '../rot-cards'
@@ -36,7 +36,7 @@ const asked = (item: Pick<Item, 'prompt' | 'title'>): string => item.prompt || i
  * only grading a card does.
  */
 export function FocusChips({ round, onPick, onLearn }: { round: Round | null; onPick: (bucket: Round) => void; onLearn?: () => void }): React.JSX.Element | null {
-  const counts = useLive(haligtree.buckets, null as Record<Round, number> | null, [], ['item'])
+  const counts = useLive(haligtree.buckets, null as Record<Round, number> | null, [], NO_TASKS)
   if (!counts) return null
   // Only the rounds with cards in them (and the one you are in): a chip that can only say "nothing here" is not a choice.
   const rounds = [...BUCKETS, { id: 'starred' as const, label: 'Starred' }].filter((one) => counts[one.id] > 0 || one.id === round)
@@ -281,7 +281,7 @@ export function openLine(lineOf: string, question: string | null): void {
  * with a way to open it and to pause it or bring it back.
  */
 export function StrugglingShelf(): React.JSX.Element | null {
-  const rows = useLive(haligtree.slipping, [] as Item[], [], ['item'])
+  const rows = useLive(haligtree.slipping, [] as Item[], [], NO_TASKS)
   if (!rows.length) return null
   const rewriteTask = (item: Item): Promise<unknown> => {
     const name = asked(item)
@@ -436,7 +436,7 @@ export function Blurt({ tag, onClose }: { tag: string; onClose: () => void }): R
  * own; once they are there it says where they are.
  */
 export function LearnOffer({ className = '' }: { className?: string }): React.JSX.Element | null {
-  const have = useLive(haligtree.learnCount, null as number | null, [], ['item'])
+  const have = useLive(haligtree.learnCount, null as number | null, [], NO_TASKS)
   if (have === null) return null
   if (have)
     return (

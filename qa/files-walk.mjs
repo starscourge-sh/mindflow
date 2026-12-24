@@ -462,7 +462,8 @@ try {
         DatabaseSync.prototype.prepare = function (sql) {
           const said = /^select 'capture' as type, id, label.* from captures where body like '%:\/\/assets\/%'( and id in)?/.exec(String(sql))
           if (said) asked[said[1] ? 'some' : 'whole']++
-          return asked.prepare.call(this, sql)
+          const read = asked.prepare.call(this, sql)
+          return said?.[1] ? { all: (ids) => ((asked.ids = ids), read.all(ids)) } : read
         }
       })
       await h.locator(`[data-page] [data-row][data-id="${id}"]`).first().click({ modifiers: ['Meta'] }); await wait(300)

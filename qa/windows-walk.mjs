@@ -443,7 +443,11 @@ try {
     check("the main window and a drawing's window wear the page's own colour behind it, never near black", behind.length >= 2 && behind.every((one) => one === page), JSON.stringify({ page, behind }))
     // Every window's page names its language (electron.vite.config.ts): without it a long word in a note never breaks
     // with a hyphen, as only the quick-capture page's did.
-    const spoken = (await Promise.all(electron.windows().filter((one) => /view=|drawing=/.test(one.url())).map((one) => one.evaluate(() => [location.search, document.documentElement.lang]).catch(() => null)))).filter(Boolean)
+    const spoken = (await Promise.all(electron.windows().filter((one) => /view=|drawing=/.test(one.url())).map(async (one) => {
+      // One just opened has no page yet: its own is waited for, and a window that never gets one is told by its address.
+      await one.waitForFunction(() => location.search, null, { timeout: 5000 }).catch(() => null)
+      return one.evaluate(() => [location.search, document.documentElement.lang]).then(([search, lang]) => [search || `nothing in ${one.url()}`, lang], () => null)
+    }))).filter(Boolean)
     check('every window out now names its language, so its long words break with a hyphen', spoken.length >= 2 && spoken.every(([, lang]) => lang === 'en'), JSON.stringify(spoken))
     // Made small, as the owner keeps one beside their notes: its name never runs under the tools (14 Dec, "Drawing"
     // under the tools' pill at about 400 wide): beside them when it fits, or not shown.

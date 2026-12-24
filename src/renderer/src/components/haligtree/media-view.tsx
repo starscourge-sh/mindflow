@@ -486,7 +486,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
           ) : table ? (
             <FilesTable kind={kind} rows={shown} facts={facts} sort={view.sort} onSort={(sort) => setView({ ...view, sort })} cursor={cursor} chosen={chosen} keyOf={keyOf} menuFor={menuFor} onClick={clickRow} onUse={(use, src) => openUse(use, src, onOpen)} />
           ) : inFolders ? (
-            <div className="flex flex-col gap-8 pt-2 pb-6">
+            <div className="flex flex-col gap-8 pb-6">
               <Folders folders={folders} keys={!putting} onOpen={setKind} />
               <RecentGrid files={recent} across={recentAcross} when={recentWhen} more={recentAll.length > recent.length} onShowAll={showAllRecent} onOpen={openFrom} menuFor={menuFor} />
             </div>
@@ -510,7 +510,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
         {addBox && <div className="mx-5">{addBox}</div>}
         {/* Nothing kept yet: the page as it will look, its folders and Recent drawn by the page's own parts with made-up files. */}
         <Example acts={[{ label: 'Add a file', run: () => (chime('open'), setAdding(true)), attrs: { 'data-media-add-empty': '' } }]} tryIt={<><strong>add a file, or drop one anywhere on this page.</strong> A picture or file pasted into a note shows up here too.</>}>
-          <div className="flex flex-col gap-8 px-[var(--list-ink)] pt-2 pb-6">
+          <div className="flex flex-col gap-8 px-[var(--list-ink)] pb-6">
             <Folders keys={false} folders={SHELVES.map((shelf) => ({ shelf, files: exampleFiles().filter((one) => shelfOf(one) === shelf.id) }))} onOpen={() => undefined} />
             <RecentGrid files={exampleFiles().slice(0, 6)} across={3} when={(one) => `Added ${whenInLine(one.at)}`} more={false} onShowAll={() => undefined} onOpen={() => undefined} menuFor={() => []} />
           </div>

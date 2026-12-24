@@ -26,11 +26,16 @@
   gap: 24px;
   width: 100%;
   height: 124px;
-  padding-inline: 4px;
+  padding: 16px 4px 15px;
   border-bottom: 1px solid var(--border);
   text-align: left;
   cursor: pointer;
   outline: none;
+}
+/* The first folder stands where every page's content starts: the room over it is the page's own. */
+.files-folder:first-child {
+  height: 108px;
+  padding-top: 0;
 }
 .files-folder-art {
   position: relative;
@@ -165,6 +170,11 @@
   .files-folder {
     gap: 18px;
     height: 108px;
+    padding-block: 14px;
+  }
+  .files-folder:first-child {
+    height: 94px;
+    padding-top: 0;
   }
   .files-folder-art {
     zoom: 0.86;

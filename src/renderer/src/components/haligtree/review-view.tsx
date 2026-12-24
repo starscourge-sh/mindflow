@@ -241,12 +241,12 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
   // What the line over the card, the shelf under it and the ending are drawn from, read here too (each read is
   // kept, so they start on it): drawn before, "2 days in a row" came a beat late and pushed the card down.
   // Every card that can come up, by how sure you are of it: none at all, and an example card shows what Review does.
-  const counts = useLive(haligtree.buckets, null as Record<Round | 'paused', number> | null, [], ['item'], undefined, held)
-  const speaking = useLive(haligtree.tagSpeak, {} as Record<string, string>, [], ['item'], undefined, held)
+  const counts = useLive(haligtree.buckets, null as Record<Round | 'paused', number> | null, [], NO_TASKS, undefined, held)
+  const speaking = useLive(haligtree.tagSpeak, {} as Record<string, string>, [], NO_TASKS, undefined, held)
   // How strictly each tag's typed answers are checked, set on the tag's page.
-  const tagStudy = useLive(haligtree.tagStudy, { sides: {}, timer: {}, place: {}, typed: {}, newPerDay: {}, retention: {} } as Awaited<ReturnType<typeof haligtree.tagStudy>>, [], ['item'], undefined, held)
+  const tagStudy = useLive(haligtree.tagStudy, { sides: {}, timer: {}, place: {}, typed: {}, newPerDay: {}, retention: {} } as Awaited<ReturnType<typeof haligtree.tagStudy>>, [], NO_TASKS, undefined, held)
   const days = useLive(haligtree.daysInARow, null as { run: number; banked: number } | null, [], ['item'], undefined, held)
-  const slipping_ = useLive(haligtree.slipping, [] as Item[], [], ['item'], undefined, held)
+  const slipping_ = useLive(haligtree.slipping, [] as Item[], [], NO_TASKS, undefined, held)
   const inboxLeft = useLive(inboxOpen, null as number | null, [], undefined, 'review-inbox', held)
   // Waited for only by what is drawn: a deck's or a round's card needs none of it (its line is the round's own), the
   // day's card its line over it, the ending all of it. A deep deck's first card never waits on the whole book's counts.
@@ -560,7 +560,8 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
   const here = useHere()
   // Its keys are a tool's (lib/tool-keys.ts): asked before the app's own, so G then R goes to Review and C, on a card, is never also a capture.
   const reviewKey = (event: KeyboardEvent): void => {
-      if (!here()) return
+      // Learn mode stands over the card: that card, out of sight, is never turned or graded by its keys.
+      if (learning || !here()) return
       // ⌘Z: the last grade or Not today taken back, the card in front again.
       if (isKey(event, '⌘Z') && !typing() && !source) {
         // Newest first: a picture taken off already (by its toast) is passed over.
@@ -1093,12 +1094,12 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
  * The card under it is the hero.
  */
 function TopLine({ at, total, fresh: today, exams, tools, onPick, onLearn, onTrim }: { /** What can be done with the card in front, at the line's right end. */ tools: React.ReactNode; at: number; total: number; /** Of today's cards, the new ones: counted from the queue itself. */ fresh: number; exams: Exam[]; onPick: (bucket: Round) => void; onLearn: () => void; /** Keep only as many cards as fit 25 minutes. */ onTrim: (cards: number) => void }): React.JSX.Element {
-  const pace = useLive(haligtree.reviewPace, null as number | null, [], ['item'])
+  const pace = useLive(haligtree.reviewPace, null as number | null, [], NO_TASKS)
   const left = total - at
   const minutes = minutesFor(left, pace)
   const each = pace && pace > 3000 ? Math.min(pace, 60000) : 30000
   const fits = Math.max(1, Math.floor((25 * 60000) / each))
-  const counts = useLive(haligtree.buckets, null as Record<Round, number> | null, [], ['item'])
+  const counts = useLive(haligtree.buckets, null as Record<Round, number> | null, [], NO_TASKS)
   const days = useLive(haligtree.daysInARow, null as { run: number; banked: number } | null, [], ['item'])
   const [practising, setPractising] = useState(false)
   const fresh = counts?.new ?? 0
@@ -1229,7 +1230,7 @@ const MILESTONES: Record<number, string> = {
  * simply there.
  */
 function Grown({ reveal }: { reveal: boolean }): React.JSX.Element | null {
-  const grown = useLive(haligtree.reviewGrown, null as Awaited<ReturnType<typeof haligtree.reviewGrown>> | null, [], ['item'])
+  const grown = useLive(haligtree.reviewGrown, null as Awaited<ReturnType<typeof haligtree.reviewGrown>> | null, [], NO_TASKS)
   if (!grown) return null
   const record = grown.daysBefore >= 7 && grown.remembered >= 10 && grown.remembered > grown.best
   const gain = grown.known - grown.knownMonthAgo
@@ -1262,10 +1263,10 @@ function Grown({ reveal }: { reveal: boolean }): React.JSX.Element | null {
  * away, unfolded only when asked for. Enter takes the way on.
  */
 function Finished({ cards, count, total, later = 0, compact, onPick, onLearn }: { /** The cards done in this sitting. */ cards: Due[]; count: number; total: number; /** Cards put off with Not today in this sitting. */ later?: number; compact: boolean; onPick: (bucket: Round) => void; onLearn: () => void }): React.JSX.Element {
-  const counts = useLive(haligtree.buckets, null as Record<Round, number> | null, [], ['item'])
+  const counts = useLive(haligtree.buckets, null as Record<Round, number> | null, [], NO_TASKS)
   const days = useLive(haligtree.daysInARow, null as { run: number; banked: number } | null, [], ['item'])
   const inbox = useLive(inboxOpen, null as number | null, [], undefined, 'review-inbox')
-  const sitting = useLive(haligtree.reviewToday, null as Awaited<ReturnType<typeof haligtree.reviewToday>> | null, [], ['item'])
+  const sitting = useLive(haligtree.reviewToday, null as Awaited<ReturnType<typeof haligtree.reviewToday>> | null, [], NO_TASKS)
   const exams = useLive(haligtree.exams, [] as Exam[])
   const [practising, setPractising] = useState(false)
   const done = count > 0

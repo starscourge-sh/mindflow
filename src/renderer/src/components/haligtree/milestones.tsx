@@ -7,7 +7,7 @@ import { useReading } from '@/lib/reads-in'
 import { FlagTriangleRight } from 'lucide-react'
 
 import { chime } from '@/lib/sound'
-import { call, unloaded, useLive, warmLive, haligtree, type Recent } from '@/lib/haligtree'
+import { NO_TASKS, call, unloaded, useLive, warmLive, haligtree, type Recent } from '@/lib/haligtree'
 import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
@@ -335,7 +335,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
   const marked = useLive(() => (calendar ? haligtree.dayMarks(days[0], days[days.length - 1]) : Promise.resolve({ pages: [] as string[], reviews: {} as Record<string, number> })),
     { pages: [] as string[], reviews: {} as Record<string, number> }, [calendar, days[0], days[days.length - 1]], undefined, 'day-grid:marks')
   const ahead = days[days.length - 1] >= today ? daysBetween(today, days[days.length - 1]) + 1 : 0
-  const load = useLive(() => (calendar && ahead > 0 ? haligtree.reviewLoad(1) : Promise.resolve([] as number[])), [] as number[], [calendar, ahead], ['item'], 'day-grid:load')
+  const load = useLive(() => (calendar && ahead > 0 ? haligtree.reviewLoad(1) : Promise.resolve([] as number[])), [] as number[], [calendar, ahead], NO_TASKS, 'day-grid:load')
   // Its page waits for these (lib/reads-in.tsx): before, each day's "6 kept" and its marks came a beat after the days.
   useReading(unloaded(all) || unloaded(made) || unloaded(marked) || unloaded(load))
   const pages = new Set(marked.pages)

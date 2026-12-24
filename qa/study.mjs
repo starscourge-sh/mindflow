@@ -480,6 +480,9 @@ try {
   check('learn mode shows the card itself, and turns it to its answer once yours is written', learnt.card && learnt.answer, JSON.stringify(learnt))
   check('learn mode ends with each new card learnt', await has('[data-learn-done]'), await text('[data-learn-mode]'))
   check('the learnt cards join the schedule', (await v('review:buckets')).new === Math.max(0, newBefore - Math.min(8, newBefore)), `${newBefore} → ${(await v('review:buckets')).new}`)
+  // Today's card waits behind Learn mode: its keys once turned that one over and graded it “Again”, over and over (24 Dec).
+  const graded = await Promise.all(newOnes.map(async (one) => (await v('review:history', one.id)).reviews.length))
+  check('learn mode grades each new card once, and the card waiting behind it never', graded.every((n) => n === 1), graded.join(', '))
   await h.keyboard.press('Escape')
   await wait(600)
 

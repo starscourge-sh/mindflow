@@ -113,6 +113,8 @@ export interface Capture extends CaptureMeta {
   body: unknown
   /** The words as first written, once they have been changed; null until then. */
   original?: unknown
+  /** The folder it is kept in, by id; null for a loose one. */
+  folderId?: string | null
 }
 
 /**
@@ -659,7 +661,7 @@ export function registerCaptures(): void {
   })
 
   const getRow = (id: unknown): Record<string, unknown> | undefined => {
-    const row = db.prepare(`select ${LIST}, body, original_body as original from captures where id = ?`).get(String(id)) as Record<string, unknown> | undefined
+    const row = db.prepare(`select ${LIST}, body, original_body as original, folder_id as folderId from captures where id = ?`).get(String(id)) as Record<string, unknown> | undefined
     // Opening it is a use: the first one sets its time to first use.
     quietly(() => db.prepare("update captures set first_used_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') where id = ? and first_used_at is null and julianday('now') - julianday(captured_at) > 1.0 / 1440").run(String(id)))
     return row

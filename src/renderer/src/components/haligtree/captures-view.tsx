@@ -49,7 +49,7 @@ import { manyTaskItems } from './task-about'
 import { actsOn } from '@/lib/one-or-many'
 import { lastBinned, moveToBin, useCameBack } from '@/lib/to-bin'
 import { BesideContext, useShowInList } from '@/lib/show-in-list'
-import { readAgain, useSameWords } from '@/lib/same-words'
+import { editorOf, readAgain, useSameWords } from '@/lib/same-words'
 import { Apart } from '@/lib/apart'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { clip, quoted } from '../../../../main/clip'
@@ -393,7 +393,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // Saved only over the words it was opened on: another window's never lost.
   const words = useSameWords('captures', open?.id, open?.body, (id, words, wordsBase, markdown) => window.api.captures.save(id, { words, wordsBase, markdown }), reread)
   // The open note's editor, which its board, when shown, edits in its place.
-  const [editor, setEditor] = useState<Editor | null>(null)
+  const [drawn, setEditor] = useState<Editor | null>(null)
+  const editor = editorOf(drawn, open?.id)
   // Opened onto one note, the note is drawn first and the list beside it the
   // moment after, so its words are not kept waiting behind every row.
   const [listShown, setListShown] = useState(!focus)
@@ -698,8 +699,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const titled = !!meta && isTitled(meta)
   const [titling, setTitling] = useState(false)
   useEffect(() => setTitling(false), [open?.id])
-  const room = useWritingRoom(writingNote ? editor : null)
-  useWritingSound(editor, room.on)
+  const room = useWritingRoom(writingNote ? drawn : null)
+  useWritingSound(drawn, room.on)
   const [named, setNamed] = useState<string[]>([])
   const naming = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(naming.current), [])
@@ -1069,7 +1070,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                   </Tip>
                 </span>
               ) : undefined} />
-            {room.on && <RoomFoot editor={editor} title={meta.label} id={open.id} proof />}
+            {room.on && <RoomFoot editor={drawn} title={meta.label} id={open.id} proof />}
             {/* Over its words: the event it is for, a word's dictionary entry, why a note made by a link is empty. */}
             <CaptureLead capture={meta} onOpen={onOpen} />
             {(titled || titling) && <PageTitle meta={meta} titled={titled} titling={titling} board={boardShown} onLeave={() => setTitling(false)} />}
