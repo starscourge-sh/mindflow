@@ -118,7 +118,7 @@ try {
     !!note && note.numbers > 0 && note.room > 0 && bare(embed) && bare(day) && bare(week), JSON.stringify({ note, embed, day, week }))
 
   // A line kept with who said it: the band at its note's foot (its source) runs down to the page's own foot. It ended
-  // above the room kept for Vim's pill, a bare strip under it (24 Dec, on the owner's book).
+  // above the room kept for Vim's pill, and above the thought bar's with Vim off, a bare strip under it (24 Dec).
   const kept = await v('gem:from', 'The unexamined life is not worth living.', { attribution: 'Socrates', medium: 'Apology' })
   const keptId = typeof kept === 'string' ? kept : kept.id
   await c.send('capture', keptId); await h.waitForTimeout(1800)
