@@ -457,11 +457,11 @@ try {
 
   // Its blade is lit in the theme's own accent, not a blue of its own (the owner, 23 Dec: “i remember asking if
   // lightsabers abide by the theme?”).
-  const lit = await saber.evaluate((el) => {
+  const saberInk = await saber.evaluate((el) => {
     const read = (name, from) => { const probe = document.body.appendChild(document.createElement('i')); probe.style.color = getComputedStyle(from).getPropertyValue(name); const said = getComputedStyle(probe).color; probe.remove(); return said }
     return { blade: read('--blade', el.closest('.pb-saber') ?? el.querySelector('.pb-saber')), accent: read('--mf-theme-accent', document.documentElement), blue: read('--tt-color-text-blue', document.documentElement) }
   })
-  check('Appearance: the "Lightsaber" sample is lit in the theme\'s accent', lit.blade === lit.accent && lit.accent !== lit.blue, JSON.stringify(lit))
+  check('Appearance: the "Lightsaber" sample is lit in the theme\'s accent', saberInk.blade === saberInk.accent && saberInk.accent !== saberInk.blue, JSON.stringify(saberInk))
 
   // ── What comes back to you: goals on Home ──
   await openSettings()
