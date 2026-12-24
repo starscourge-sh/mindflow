@@ -1072,9 +1072,10 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
             {feature && <Feature card={feature.card} line={feature.line} actions={actions} shows={feature.card !== data.article} />}
           </div>
           <div className="flex flex-col gap-4 empty:hidden">
-            {/* What the tiles are, said once: a newcomer should not have to guess. Under the
+            {/* What the tiles are, said once: a newcomer should not have to guess. With nothing opened yet (a new book, or
+                after Start fresh) they are what was last written, and it says so. Under the
                 chips, so a chip with no tiles never moves the chips under the pointer. */}
-            {(shownTiles.length > 0 || wrapOpened > 0) && <div className="px-5"><Heading chip="Recent" title={pins.length ? 'Favorites, and what you opened lately' : 'What you opened lately'} /></div>}
+            {(shownTiles.length > 0 || wrapOpened > 0) && <div className="px-5"><Heading chip="Recent" title={`${pins.length ? 'Favorites, and what' : 'What'} you ${data.opened.length || wrapOpened > 0 ? 'opened' : 'added or changed'} lately`} /></div>}
             {(shownTiles.length > 0 || wrapOpened > 0) && (
               <div className="list-edge grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
                 {/* A digest opened in its window is one of these until the window closes (wrap-story.tsx WrapTiles). */}

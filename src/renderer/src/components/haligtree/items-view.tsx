@@ -873,7 +873,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
         {gems && !terms && !inFolder && !opened && !folder && !query.trim() && <div className="list-edge mb-6 empty:hidden"><GemsCameFrom /></div>}
         <div data-kind-chips className="list-over">
           {said}
-          {questionsOnly && <QuestionsSaid />}
+          {questionsOnly && <QuestionsSaid open={all.some((one) => !one.closedAt && !one.archivedAt)} />}
           {opened && !folder && (
             // Finder's path bar: each part a way up to it (and a place to drop notes into), the last one where you are.
             <nav data-path-bar="" data-folder-open={opened.id} aria-label="Group path" className="mb-2 flex min-w-0 items-center gap-0.5 text-body">
@@ -1367,7 +1367,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
         />
         </div>
         )}
-        {boardShown && <Board key={`${item.id}-${restored?.rev ?? 0}`} editor={ready} id={item.id} tools={tools} />}
+        {boardShown && <Board key={`${item.id}-${restored?.rev ?? 0}`} editor={ready} id={item.id} tools={tools} onNote={board.toggle} />}
         {/* A thought on it, pinned under the page, its earlier ones a click away. */}
         {/* From the first frame: its height is the same whatever it holds, and coming a frame late it pushed the page up. */}
         <ThoughtDock id={item.id} hidden={boardShown} />

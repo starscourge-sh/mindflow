@@ -2067,12 +2067,12 @@
 /* Reached by the keys, it lights as it does under the pointer: never a ring round it. */
 .pdf-book:focus-visible { outline: none !important; }
 
+/* One line, cut where the room ends: clamped, it broke at a whole word and left “Reading…” of a long name. */
 .pdf-book-title {
-  display: -webkit-box;
+  display: block;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--text-control);
   font-weight: 500;
   line-height: var(--text-control--line-height);

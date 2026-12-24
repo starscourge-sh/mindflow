@@ -55,17 +55,17 @@ export const freshTable = (db: DatabaseSync): void =>
   db.exec(`create table if not exists ${AWAY} (kind text not null, id text not null, was text not null, at text not null, back_at text, primary key (kind, id))`)
 
 /** The stats tables cleared, each with what a person would call it. Missing ones (an older book) are passed by. */
-const STATS: { table: string; what: [string, string]; where?: string }[] = [
+const STATS: { table: string; what: [string, string]; where?: string; /** What makes one, where it is not a row: a day has a row for each note. */ each?: string }[] = [
   { table: 'review_log', what: ['review in your history', 'reviews in your history'] },
   { table: 'sessions', what: ['focus session', 'focus sessions'], where: 'ended_at is not null' },
   { table: 'focus_breaks', what: ['focus break', 'focus breaks'] },
   { table: 'session_log', what: ['line of focus history', 'lines of focus history'] },
   { table: 'session_blocks', what: ['site kept off in a session', 'sites kept off in sessions'] },
-  { table: 'word_days', what: ['day of words written', 'days of words written'] },
+  { table: 'word_days', what: ['day of words written', 'days of words written'], each: 'distinct case when words > 0 then day end' },
   { table: 'journal_hours', what: ['hour you journaled in, as counted', 'hours you journaled in, as counted'] },
   { table: 'task_done', what: ['task finished, as counted', 'tasks finished, as counted'] },
   { table: 'feed_days', what: ['day of the Feed', 'days of the Feed'] },
-  { table: 'shown_days', what: ['day a note was shown to you', 'days notes were shown to you'] },
+  { table: 'shown_days', what: ['day a note was shown to you', 'days notes were shown to you'], each: 'distinct day' },
   { table: 'feed_reacts', what: ['like in the Feed', 'likes in the Feed'] },
   { table: 'feed_reads', what: ['post read in the Feed', 'posts read in the Feed'] },
   { table: 'feed_polls', what: ['poll answered', 'polls answered'] },
@@ -77,7 +77,7 @@ const STATS: { table: string; what: [string, string]; where?: string }[] = [
   { table: 'note_opens', what: ['note in “Opened lately”', 'notes in “Opened lately”'] },
   // Links opened (link-opens.ts): a link kept after a fresh start waits in “To read” again, even one opened before it.
   { table: 'link_opens', what: ['link opened, as counted', 'links opened, as counted'] },
-  { table: 'note_open_days', what: ['day a note was opened, as counted', 'days notes were opened, as counted'] },
+  { table: 'note_open_days', what: ['day a note was opened, as counted', 'days notes were opened, as counted'], each: 'distinct day' },
   { table: 'usage_counts', what: ['usage count', 'usage counts'] },
   { table: 'folder_use', what: ['folder pick remembered', 'folder picks remembered'] },
   // ⌘K's remembered picks (picks.ts): what you open most and lately leads ⌘K before typing; a fresh start forgets it too (the owner, 3 Dec).
@@ -85,7 +85,6 @@ const STATS: { table: string; what: [string, string]; where?: string }[] = [
   { table: 'article_reads', what: ['article read, as counted', 'articles read, as counted'] },
   { table: 'media_opened', what: ['file opened, as counted', 'files opened, as counted'] },
   { table: 'media_place', what: ['place kept in a video', 'places kept in videos'] },
-  { table: 'picture_looks', what: ['picture looked at, as counted', 'pictures looked at, as counted'] },
   { table: 'recall_scores', what: ['recall score', 'recall scores'] },
   // Each time the app was opened, and each day a book was read: Stats counted them from the book's first day, so a
   // fresh start still said "opened 40+ times" (the owner, 1 Dec). Where you are in a book (pdf_reading) goes with the PDFs, below.
@@ -149,7 +148,7 @@ export function freshPlan(): Plan {
     line('ribbons', has(db, 'ribbons') ? count(db, 'select count(*) as n from ribbons') : 0, 'ribbon', 'ribbons', 'deleted'),
     line('reading', has(db, 'pdf_reading') ? count(db, 'select count(*) as n from pdf_reading') : 0, 'book’s reading progress', 'books’ reading progress', 'deleted'),
     line('schedules', count(db, 'select count(*) as n from nuggets where state is not null or due_at is not null'), 'card schedule', 'card schedules', 'started over'),
-    ...STATS.filter((one) => has(db, one.table)).map((one) => line(one.table, count(db, `select count(*) as n from ${one.table}${one.where ? ` where ${one.where}` : ''}`), one.what[0], one.what[1], 'deleted'))
+    ...STATS.filter((one) => has(db, one.table)).map((one) => line(one.table, count(db, `select count(${one.each ?? '*'}) as n from ${one.table}${one.where ? ` where ${one.where}` : ''}`), one.what[0], one.what[1], 'deleted'))
   ].filter((one) => one.n > 0)
   const said = setting<{ at?: string; backup?: string } | null>('startFresh', null)
   return { away, gone, stay: pdf.stay, backup: join(backupDir(), `before start fresh ${dayKey()}`), done: said?.at && said.backup ? { at: said.at, backup: said.backup } : null }

@@ -787,6 +787,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
 
   // Right-clicked anywhere on it, the lines of its ⋯, with the like first; in Liked, its row's own menu is used.
   const likeItem: MenuItem = { id: 'like', label: chosen === 'like' ? 'Unlike' : 'Like', icon: <Heart className="size-4" />, run: () => choose('like') }
+  const signed = !!quote && !!post.who
   const row = (
     // Carried to the window's side, it opens beside the Feed (split-drop.tsx).
     <li ref={self} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-drag-open={preview ? undefined : `${post.type}:${post.id}`} data-drag-title={title} data-look-group data-feed-post={post.type} data-feed-gem={post.gem ? '' : undefined} data-feed-id={post.id} data-shows={post.id} data-feed-archive={post.archive || undefined} data-feed-kind={post.kind} data-feed-react={chosen ?? undefined} data-private={post.private || undefined}
@@ -801,12 +802,11 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="flex min-w-0 items-baseline gap-1.5 text-control">
-            {quote && post.who ? (
-              <button type="button" {...hoverNote('person', post.who)} data-feed-account data-feed-source onClick={openWho} className="truncate rounded-sm font-semibold text-foreground hover:underline">{account}</button>
-            ) : account !== 'You' ? <span data-feed-account className="truncate font-semibold text-foreground">{account}</span> : null}
+            {/* A quote's author signs it, under its words: said here as well, the name stood twice in one post (24 Dec). */}
+            {!signed && account !== 'You' ? <span data-feed-account className="truncate font-semibold text-foreground">{account}</span> : null}
             {/* Your own post leads with what it is ("Quote · 28 Nov"): its avatar already says it is yours, and "You Quote"
                 read as clumsy English (3 Dec). Someone else's keeps their name first. */}
-            <span className={account === 'You' ? 'shrink-0 font-semibold text-foreground' : 'shrink-0 text-muted-foreground'}>{kindWord(post)}</span>
+            <span className={account === 'You' || signed ? 'shrink-0 font-semibold text-foreground' : 'shrink-0 text-muted-foreground'}>{kindWord(post)}</span>
             {post.private && <Tip label="Private: shown here because “Private too” is on, never shared or made a picture"><Lock data-feed-private aria-label="Private" className="size-3.5 shrink-0 self-center text-muted-foreground" /></Tip>}
             <span aria-hidden className="shrink-0 text-muted-foreground">·</span>
             {onThread ? (
@@ -842,7 +842,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
               onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), onOpen())}
               className="cursor-pointer rounded-lg border bg-accent/25 px-4 py-3 transition-colors hover:border-foreground/20 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring">
               <blockquote className="private-text font-serif text-reading whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground line-clamp-[10]"><Linked text={words} links={post.links} onOpen={onOpenOther} /></blockquote>
-              {post.who && <figcaption data-feed-author className="mt-2 text-control font-medium text-(--mf-muted-strong)"><span {...hoverNote('person', post.who)}>{post.who}</span></figcaption>}
+              {post.who && <figcaption data-feed-author className="mt-2 text-control font-medium text-(--mf-muted-strong)"><button type="button" data-feed-source {...hoverNote('person', post.who)} onClick={openWho} className="rounded-sm hover:text-foreground hover:underline">{post.who}</button></figcaption>}
               {/* The page or PDF it came from, at its page: one click opens it there. */}
               {post.from && (
                 <button type="button" data-feed-from={post.from.href} data-feed-from-page={post.from.page ?? undefined} onClick={() => (chime('open'), followPdfLink(post.from!.href))}

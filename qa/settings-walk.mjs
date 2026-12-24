@@ -176,6 +176,16 @@ try {
   await c.size(1300, 860); await wait(600)
   // A search that finds one setting has no contents beside it: "Settings on this page" stood alone mid-page beside
   // the one row (13 Dec long run).
+  // A choice found without the row it belongs to stands by itself; found with it, it hangs from it on the tree (24 Dec:
+  // the ticking's volume hung off whatever row came before it).
+  const hung = async (words) => {
+    await search.click(); await h.keyboard.type(words, { delay: 40 }); await wait(900)
+    const rows = await h.evaluate(() => [...document.querySelectorAll('[data-setting]')].filter((row) => row.getBoundingClientRect().height > 0).map((row) => ({ title: row.dataset.settingTitle, under: row.hasAttribute('data-setting-under'), first: !row.previousElementSibling?.matches('[data-setting]') })))
+    await h.keyboard.press('Escape'); await wait(500)
+    return rows
+  }
+  const [alone, together] = [await hung('count away'), await hung('line num')]
+  check('Settings search: a choice hangs from its own row, and from no other', alone.some((row) => /relative/i.test(row.title)) && !alone.some((row) => row.under && row.first) && !alone.some((row) => /relative/i.test(row.title) && row.under && !alone.some((one) => one.title === 'Line numbers')) && together.some((row) => /relative/i.test(row.title) && row.under), JSON.stringify({ alone, together }).slice(0, 600))
   await search.click()
   await h.keyboard.type('Dim all but', { delay: 40 }); await wait(900)
   const one = await h.evaluate(() => ({

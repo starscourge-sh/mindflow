@@ -130,7 +130,8 @@ try {
       const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round) }
       return { heading: box(document.querySelector('[data-reading-page] .reading-heading')), count: box(document.querySelector('[data-reading-page] [data-reading-count]')), card: box(document.querySelector('[data-reading-grid] [data-reading-book]')) }
     })
-    const same = (a, b) => ['heading', 'count', 'card'].every((k) => a[k] && b[k] && a[k].every((v, i) => Math.abs(v - b[k][i]) <= 1))
+    // The count stands there only while fewer than all the books are shown.
+    const same = (a, b) => ['heading', 'count', 'card'].every((k) => (k === 'count' && !a[k] && !b[k]) || (a[k] && b[k] && a[k].every((v, i) => Math.abs(v - b[k][i]) <= 1)))
     const srcs = await h.evaluate(() => [...document.querySelectorAll('[data-reading-grid] [data-reading-book]')].slice(0, 2).map((one) => one.getAttribute('data-reading-book')))
     const before = await where()
     // The panel's left edge, read every 50 ms from the press for 12 frames: it only ever moves one way as it glides in.
@@ -487,6 +488,8 @@ try {
   await carry('[data-reading-grid]', [{ name: 'notebook-page.png', b64: PNG }], true)
   check('let go, the notice names the picture and says Books takes PDFs and EPUBs; nothing comes in, and the frame is gone', await waitFor(() => notice().then((said) => /notebook-page\.png: not a book\. Books takes PDFs and EPUBs/.test(said))) && (await allCount()) === shelfBefore && (await count('[data-finder-mark]')) === 0, JSON.stringify({ said: await notice(), before: shelfBefore, after: await allCount() }))
   // It stands over the shelf, never across the book's own page open beside it: it lay on “Want to Read” (22 Dec).
+  // Read once it is seen: it waits unseen for two frames, until its place is known.
+  await waitFor(() => h.evaluate(() => { let one = document.querySelector('[data-toast]'), shown = one ? 1 : 0; for (; one && one !== document.body; one = one.parentElement) { const look = getComputedStyle(one); shown *= look.visibility === 'hidden' ? 0 : Number(look.opacity) } return shown > 0.9 }), 3000)
   const stands = await h.evaluate(() => { const [one, page] = ['[data-toast]', 'aside[data-reading-panel]'].map((each) => document.querySelector(each)?.getBoundingClientRect()); return { notice: one && Math.round(one.right), page: page && Math.round(page.left) } })
   check('the notice stands over the shelf, clear of the book’s page open beside it', !!stands.notice && !!stands.page && stands.notice <= stands.page, JSON.stringify(stands))
   // An EPUB on the shelf that is not in the collection: its bytes, read from the book's own store.

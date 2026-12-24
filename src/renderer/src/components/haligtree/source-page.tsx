@@ -277,12 +277,15 @@ export function MarginCard({ who, where, signed = false }: { who?: string | null
   if (!card) return null
   const via = card.viaPage
   const said = signed && card.field === 'medium'
+  // A quote with a person and no work: the page is theirs, and they signed it, so only what is known of them stands here.
+  const own = signed && card.field === 'attribution'
   const line = [card.what, said ? null : card.born && (card.died && card.field === 'attribution' ? `${card.born} to ${card.died}` : card.born)].filter(Boolean)
+  if (own && !line.length) return null
   return (
     <aside data-margin-card data-chrome contentEditable={false} className="mf-facts mf-margin-card">
       <button type="button" data-margin-title onClick={() => (chime('page'), openSource(card.field, card.name))}
-        className="mf-margin-title rounded text-foreground/85 hover:underline hover:underline-offset-2">{card.name}</button>
-      {line.map((fact) => <span key={fact} data-margin-line>{fact}</span>)}
+        className="mf-margin-title rounded text-foreground/85 hover:underline hover:underline-offset-2">{own ? line[0] : card.name}</button>
+      {(own ? line.slice(1) : line).map((fact) => <span key={fact} data-margin-line>{fact}</span>)}
       {card.author && !(said && card.author === who?.trim()) && <span data-margin-author>{card.author}</span>}
       {card.via && (
         <span data-margin-via>via {via

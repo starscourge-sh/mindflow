@@ -400,7 +400,10 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   const held = SHELVES.filter((one) => one.id === kind || all.some((item) => shelfOf(item) === one.id && !item.deck))
   // None over the folders: each folder is that way in already (the owner, 23 Dec: "i dont think we need filters on this
   // top level page"). What is no folder, the unlinked files and the decks' pictures, is a line in the page's ⋯ there.
-  const kinds = (inFolders && !decks) || held.length + (anyDeck ? 1 : 0) + (unlinkedCount || unlinkedOnly ? 1 : 0) < 2 ? null : (
+  // Asked for from there, the decks' pictures come with their one chip, lit, which is the way back.
+  const kinds = inFolders ? decks && (
+    <div data-media-kinds className="flex flex-wrap gap-1 pb-3 text-xs"><span data-media-decks="" className="contents"><Chip on onClick={() => (chime('off'), setDecks(false))} mark={<X className="size-3.5" />}>Deck pictures</Chip></span></div>
+  ) : held.length + (anyDeck ? 1 : 0) + (unlinkedCount || unlinkedOnly ? 1 : 0) < 2 ? null : (
     <div data-media-kinds className="flex flex-wrap gap-1 pb-3 text-xs">
       {/* "All" is lit only when nothing narrows the view: on Unlinked, "All" and "Unlinked" lit together read as two choices at once. */}
       <Chip on={kind === 'all' && !unlinkedOnly} onClick={() => (kind !== 'all' || unlinkedOnly) && (chime('tap'), setKind('all'), setUnlinkedOnly(false))} mark={<LayoutGrid className="size-3.5" />}>All</Chip>

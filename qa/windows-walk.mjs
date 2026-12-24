@@ -705,7 +705,10 @@ try {
       const right = await h.locator('[data-split-zone="right"]').boundingBox().catch(() => null)
       const mid = { x: start.x + 40, y: start.y + 120 }
       if (right) for (let i = 1; i <= 10; i++) (await h.mouse.move(mid.x + ((right.x + right.width / 2 - mid.x) * i) / 10, mid.y + ((right.y + right.height / 2 - mid.y) * i) / 10), await wait(40))
-      await wait(250); await h.mouse.up()
+      await wait(250)
+      // The words it crossed are not lit behind it: the press that carries a link never picks words too (24 Dec).
+      check('…and no words are picked in the page it is carried over', await h.evaluate(() => getSelection().toString() === ''), await h.evaluate(() => getSelection().toString().slice(0, 120)))
+      await h.mouse.up()
     }
     const opened = await until(() => h.evaluate(() => {
       const last = [...document.querySelectorAll('[data-split-area] [data-pane]')].at(-1)

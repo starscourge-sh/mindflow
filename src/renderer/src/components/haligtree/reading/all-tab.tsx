@@ -224,7 +224,8 @@ export function AllTab({ books, collections, offers, filter, onFilter, query, pi
       <div className="min-w-0 flex-1">
         <div className="reading-heading">
           <h2 data-reading-heading>{query.trim() ? `Found in ${name}` : name}</h2>
-          <span data-reading-count className="text-meta text-muted-foreground tabular-nums">{plural(shown.length, 'book')}</span>
+          {/* Only where it is not the page's own count, said on its bar: every book was “1 book” in both. */}
+          {shown.length !== books.length && <span data-reading-count className="text-meta text-muted-foreground tabular-nums">{plural(shown.length, 'book')}</span>}
         </div>
         {filter === 'finished' && !query.trim() ? <YearSpread books={shown} picked={picked} onPick={onPick} /> : null}
         {/* A collection Hal AI's guesses offer, one at a time, over all the books only: it glides open and shut. */}

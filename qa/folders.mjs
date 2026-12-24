@@ -738,6 +738,16 @@ try {
   await h.keyboard.press('Escape')
   await wait(400)
   check('the card typed stands under “To do”', await until(() => h.evaluate(() => [...document.querySelectorAll('[data-board] [data-lane]')].find((lane) => lane.querySelector('[data-lane-name]')?.textContent.trim() === 'To do')?.querySelector('[data-board-card]')?.textContent.includes('Draft the reading list') ?? false)))
+  // A line of theirs under “Done” is on no card: the list says so at its foot, and a press shows it in the note.
+  await h.keyboard.press('Meta+Alt+KeyB'); await wait(700)
+  await h.locator('[data-pane]:visible .ProseMirror h2, [data-pane]:visible .ProseMirror h3', { hasText: 'Done' }).last().click()
+  await h.keyboard.press('End'); await h.keyboard.press('Enter'); await h.keyboard.type('Only the finished ones, by month', { delay: 15 }); await wait(700)
+  await h.keyboard.press('Meta+Alt+KeyB'); await wait(700)
+  const others = await h.evaluate(() => [...document.querySelectorAll('[data-board] [data-lane]')].map((lane) => `${lane.querySelector('[data-lane-name]')?.textContent.trim()}: ${lane.querySelector('[data-in-note]')?.textContent.trim() ?? ''}`))
+  await h.locator('[data-board] [data-in-note]').first().click().catch(() => {}); await wait(900)
+  const shownThere = await h.evaluate(() => ({ board: !!document.querySelector('[data-board]'), on: getSelection().anchorNode?.parentElement?.closest('p')?.textContent ?? '' }))
+  check('a board says what in the note is on no card, and a press goes to it in the note', others.join(' | ') === 'To do: | Doing: | Done: 1 other thing in the note' && !shownThere.board && shownThere.on === 'Only the finished ones, by month', JSON.stringify({ others, shownThere }))
+  await h.keyboard.press('Meta+Alt+KeyB'); await wait(700)
   const boardRow = h.locator(`aside [data-side-thing="${boardId}"]`)
   if (!(await boardRow.count())) { await fRow.hover(); await h.locator(`aside [data-folder-fold="${thesis.id}"]`).click(); await wait(600) }
   check('its row in the tree wears the board sign', await until(async () => (await boardRow.locator('svg.lucide-square-kanban').count()) === 1))

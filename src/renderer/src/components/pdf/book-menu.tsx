@@ -76,8 +76,9 @@ export function bookMenu(one: Book, { details, put, held: told, shelf }: { detai
       (put || canSplit()) && { label: "Put in a note…", run: put ?? (() => window.dispatchEvent(new CustomEvent(PUT_BOOK, { detail: { one, title: titleOf(one) } }))) },
       !shelf && !!one.page && !!one.pages && one.page < one.pages && { label: "Mark as finished", hint: "Off Continue reading", run: () => markFinished(one) }
     ] },
-    { island: "Share", rows: [{ label: "Copy link", hint: "Paste it into any note to link to this book", run: () => copyBookLink(one) }] },
     ...(shelf ? [{ island: "On your shelf", rows: shelf }] : []),
+    // Last before the Bin, as in every other menu.
+    { island: "Share", rows: [{ label: "Copy link", hint: "Paste it into any note to link to this book", run: () => copyBookLink(one) }] },
     "separator",
     { label: "Move to the Bin", keys: "⌫", danger: true, disabled: !!held, hint: held ? `${plural(held, "note")} ${held === 1 ? "holds" : "hold"} it: take it out ${held === 1 ? "of that note" : "of them"} first` : undefined, run: () => void binFiles([one.src]) }
   ]

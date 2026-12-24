@@ -2378,7 +2378,7 @@ export function Home(): React.JSX.Element {
     if (['inbox', 'all'].includes(view.id) && !capture && !(task && ['inbox', 'all'].includes(view.id))) return null
     if (capture) {
       const kind = kindOf(capture.kind)
-      return { type: 'capture', id: capture.id, name: { title: taskName(capture.label).text || 'New note', icon: kind.icon, tint: kind.tint, private: !!capture.private, kind: kind.label } }
+      return { type: 'capture', id: capture.id, name: { title: taskName(capture.label).text || 'New note', icon: signOf('capture', kind.id, capture.id), tint: kind.tint, private: !!capture.private, kind: kind.label } }
     }
     if (item) {
       const kind = kindOf(item.kind)
@@ -2874,7 +2874,7 @@ export function Home(): React.JSX.Element {
             // One of the focus tools: offered only while they are on, as in Tasks' ⋯.
             ...(settings?.focusTools === true ? [{ label: 'I have 15 minutes…', hint: 'Tasks that fit the time you have', cue: null, run: () => {},
               choices: () => FIT_CHOICES.map((minutes) => ({ label: `${minutes} minutes`, note: minutes === (settings?.fitMinutes ?? 15) ? 'last time' : undefined, run: () => openFits(minutes) })),
-              heard: (typed: string) => { const minutes = fitsHeard(typed); return minutes ? { label: `I have ${minutes} minutes`, hint: 'Tasks that fit', cue: null, run: () => openFits(minutes) } : null } }] : []),
+              heard: (typed: string) => { const minutes = fitsHeard(typed); return minutes ? { label: `I have ${plural(minutes, 'minute')}`, hint: 'Tasks that fit', cue: null, run: () => openFits(minutes) } : null } }] : []),
             { label: 'Show the welcome again', hint: 'The first-run tour, from the start', cue: null, run: () => playWelcome() },
             { label: 'Try a celebration', hint: 'One of the moments the app marks, like an empty Inbox, shown now', cue: null, run: () => tryCelebration() },
             ...placesTo(),

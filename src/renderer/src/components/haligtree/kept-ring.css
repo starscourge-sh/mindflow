@@ -28,3 +28,7 @@
 @container (max-width: 32rem) {
   .mf-kept-body { grid-template-columns: minmax(0, 1fr); justify-items: center; }
 }
+/* Beside an open gem the card is narrower than its three spans: “All years” stood cut at its edge. */
+@container (max-width: 18rem) {
+  .mf-kept [role='tab'] { padding-inline: 0.4375rem; }
+}

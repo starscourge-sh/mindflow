@@ -741,7 +741,16 @@ try {
     await s.v('task:save', ferry.id, { stepOf: trip.id })
     const tape = await s.v('task:add', 'Tape the boxes today', undefined, false)
     await s.v('task:save', tape.id, { stepOf: van.id })
+    // Work over days that began last week and runs through this one: its week names it, under today (24 Dec: only the
+    // week it began in did).
+    const run = await s.v('task:add', 'Strip the hall wallpaper', undefined, false)
+    const daysOff = (n) => { const one = new Date(); one.setHours(12, 0, 0, 0); one.setDate(one.getDate() + n); return one }
+    const ends = daysOff(8)
+    await s.v('task:save', run.id, { dueAt: daysOff(-8).toISOString(), spanEnd: `${ends.getFullYear()}-${String(ends.getMonth() + 1).padStart(2, '0')}-${String(ends.getDate()).padStart(2, '0')}` })
     await cmdk("Week's page", "Week's page"); await wait(900)
+    const named = await h.evaluate((id) => document.querySelectorAll(`[data-week-tasks] [data-task-row][data-id="${id}"]`).length, run.id)
+    check("Week's page: a task over days that began before the week and runs through it is named once", named === 1, `${named} rows`)
+    await s.v('task:save', run.id, { spanEnd: null })
     const weekTree = () => h.evaluate(([van, tape, ferry, trip]) => {
       const row = (id) => document.querySelector(`[data-week-tasks] [data-task-row][data-id="${id}"]`)
       const line = document.querySelector(`[data-week-tasks] [data-parent-line="${trip}"]`)

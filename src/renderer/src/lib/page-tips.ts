@@ -17,7 +17,7 @@ export const HINTS: Record<string, string> = {
   today: `**Type a task the way you would say it.** ${APP_NAME} reads the when in ‘call Mum friday 6pm’.`,
   goals: '**A day you are aiming for, and the road to it.** Log each step as you take it.',
   nuggets: '**Gems are the notes you marked to remember.** Right-click “Gems” in the sidebar for ready lists, like Overheard.',
-  queue: '**What you mean to read next, in order.** Drag a note onto “Queue” in the sidebar.',
+  queue: '**What you mean to read next, in order.** Drag a note onto “Reading queue” in the sidebar.',
   reading: '**The books and papers you read.** Right-click a cover for Want to Read, a collection or finished.',
   tags: '**Every #tag has a page.** Give it a colour, or a date to be ready by.',
   home: '**What is coming back to you today.** Under it, shelves of what you kept.',

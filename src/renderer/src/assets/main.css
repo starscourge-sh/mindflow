@@ -139,11 +139,11 @@
 [data-chip-ghosts] { container: ghosts / inline-size; }
 @container ghosts (max-width: 11em) { [data-chip-ghosts] > :not(:first-child) { display: none; } }
 @container ghosts (max-width: 5em) { [data-chip-ghosts] > * { display: none; } }
-/* On a card the name wraps instead, and a name that filled its line sent the unseen ghosts to one of their own: an empty
-   line under it ("Return the briefcase to Marsellus" on the Eisenhower matrix, 22 Dec). They take back the gap before
-   them, so beside such a name they stand on its line with no room at all, and so are not drawn. */
-[data-task-title]:not([data-name-room]) > [data-chip-ghosts] { margin-inline-start: -0.5rem; }
-[data-task-title]:not([data-name-room]) > [data-chip-ghosts] > :first-child { margin-inline-start: 0.5rem; }
+/* A name that fills its line sent the unseen ghosts to one of their own: an empty line under it ("Return the briefcase to
+   Marsellus" on the Eisenhower matrix, 22 Dec; a long name in a narrow list, 24 Dec). They take back the gap before them,
+   so beside such a name they stand on its line with no room at all, and so are not drawn. */
+[data-task-title] > [data-chip-ghosts] { margin-inline-start: -0.5rem; }
+[data-task-title] > [data-chip-ghosts] > :first-child { margin-inline-start: 0.5rem; }
 /* A task's name in a list keeps at least 60% of its row, and in a narrow one 15rem or the whole row (24 Dec: "Return the
    Gilgamesh tablets to the library" on four short lines beside "~1 h"), as wide as its words and no wider, so a short name keeps its
    chip beside it: a real chip (its length, its day) that would leave it less goes onto the line under it (tasks-view.tsx
@@ -2723,6 +2723,8 @@ input[type='number']::-webkit-outer-spin-button {
   -webkit-text-fill-color: transparent;
   animation: mf-shimmer 2s cubic-bezier(0.42, 0, 0.58, 1) infinite;
 }
+/* Its light is cut where its words are: past the “…” it lit half of the letter hidden there. */
+.mf-shimmer.truncate::before { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes mf-shimmer {
   from { background-position: 100% 0; }
   to { background-position: 0% 0; }

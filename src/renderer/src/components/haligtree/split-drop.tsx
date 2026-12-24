@@ -1672,7 +1672,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const from = event.target instanceof Element ? event.target : (event.target as Node | null)?.parentElement
       if (down || !from?.closest('.ProseMirror, input, textarea, [draggable="true"]')) event.preventDefault()
     }
+    // Words picked by the same press that carries something: never. Picked words were let go of once, as the carry began,
+    // and the browser went on from where the press was made, lighting the words of every page the card crossed (24 Dec).
+    const onSelect = (event: Event): void => void (down && event.preventDefault())
     window.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('selectstart', onSelect, true)
     window.addEventListener('pointermove', onMove, true)
     window.addEventListener('pointerup', onUp, true)
     window.addEventListener('pointercancel', reset, true)
@@ -1684,6 +1688,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     window.addEventListener('blur', hide)
     return () => {
       window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('selectstart', onSelect, true)
       window.removeEventListener('pointermove', onMove, true)
       window.removeEventListener('pointerup', onUp, true)
       window.removeEventListener('pointercancel', reset, true)

@@ -11,7 +11,7 @@ import iconBronze from '@/assets/app-icon/bronze.png'
 import iconGold from '@/assets/app-icon/gold.png'
 import { WorkdaySample } from './week-fit'
 import { lengthSaid } from '../../../../main/day-load'
-import { Children, createContext, isValidElement, useContext, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Children, Fragment, cloneElement, createContext, isValidElement, useContext, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNav, useStepped } from '@/lib/nav'
 import { PACKS, SCAPES, TICKS, scapeSample, type Scape, chime, click, setVolume, soundOn, step, tickSample, type PackName, type TickSound } from '@/lib/sound'
 import { NOTE_FONTS } from '@/lib/editor-setup'
@@ -255,7 +255,7 @@ export function Setting({ title, aka, children, note, more, below, beside, keywo
   under?: boolean
 }): React.JSX.Element | null {
   const { query, all } = useContext(Query)
-  if (!all && !matches(query, title, plain(note), `${keywords} ${aka ?? ''} ${more ?? ''}`)) return null
+  if (!all && !finds(query, { title, note, keywords, aka, more })) return null
   const shown = all ? '' : query
   return (
     // Found by its own name, not only by a word in its lines: such a setting's group is listed first (main.css
@@ -330,17 +330,25 @@ function Group({ title, section = title, bare = false, aside, children }: { titl
   )
 }
 
+/** Whether a search finds a row: by its name, its line, or the words kept for it. */
+const finds = (query: string, row: { title: string; note: string; keywords?: string; aka?: string; more?: string }): boolean =>
+  matches(query, row.title, plain(row.note), `${row.keywords ?? ''} ${row.aka ?? ''} ${row.more ?? ''}`)
+/** A group's rows one by one, those kept together in a fragment too. */
+const rowsOf = (children: ReactNode): ReturnType<typeof Children.toArray> =>
+  Children.toArray(Children.toArray(children).map((one) => (isValidElement<{ children?: ReactNode }>(one) && one.type === Fragment ? rowsOf(one.props.children) : one)))
 /** A group as it appears: a section picked with a click brings its groups in one after another; one reached by keys or a search is simply there. */
 /** Searching, the rows found by their own name come first in their island, each with the choices set in under it
- * (`under`), so "line num" gives Line numbers (and its Relative) before Math as you type, found only by its words. */
+ * (`under`), so "line num" gives Line numbers (and its Relative) before Math as you type, found only by its words. A choice
+ * found without the row it belongs to stands by itself: it hung off whatever row came before it (24 Dec). */
 function nameFirst(children: ReactNode, query: string): ReactNode {
   const q = query.trim().toLowerCase()
   if (!q) return children
-  const bundles: { hit: boolean; rows: ReactNode[] }[] = []
-  for (const one of Children.toArray(children)) {
-    const props = isValidElement(one) ? (one.props as { title?: unknown; under?: boolean }) : {}
-    if (props.under && bundles.length) bundles[bundles.length - 1].rows.push(one)
-    else bundles.push({ hit: typeof props.title === 'string' && props.title.toLowerCase().includes(q), rows: [one] })
+  const bundles: { hit: boolean; found: boolean; rows: ReactNode[] }[] = []
+  for (const one of rowsOf(children)) {
+    const row = isValidElement<Parameters<typeof Setting>[0]>(one) && one.type === Setting ? one : null
+    const last = bundles[bundles.length - 1]
+    if (row?.props.under && last) last.rows.push(last.found ? row : cloneElement(row, { under: false }))
+    else bundles.push({ hit: !!row && row.props.title.toLowerCase().includes(q), found: !row || finds(query, row.props), rows: [one] })
   }
   return [...bundles.filter((one) => one.hit), ...bundles.filter((one) => !one.hit)].flatMap((one) => one.rows)
 }
@@ -800,7 +808,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             below={<Choices label="Paper" options={paperChoices} on={(id) => id === (settings.paper ?? 'plain')} pick={(paper) => set({ paper: paper as Settings['paper'] })} />} />
           <Setting title="Pictures in notes" note="The size every picture starts at, new ones included, until you size it yourself. A picture's own menu has the same three, for that one alone." keywords="picture pictures image images photo size small medium full width smaller"
             below={<Choices label="Pictures in notes" options={pictureSizeChoices} on={(id) => id === (settings.pictureSize ?? 'full')} pick={(pictureSize) => set({ pictureSize: pictureSize as Settings['pictureSize'] })} />} />
-          <Setting title="“New” button" note="“New” floats at the window's bottom right, beside “Top”; off, ⌘N and ⌘K still make a new one." keywords="new button floating corner bottom right plus add create fab notion todoist hide"
+          <Setting title="“New note” button" note="“New note” floats at the window's bottom right, under “Top”; off, ⌘N and ⌘K still make a new one." keywords="new button floating corner bottom right plus add create fab notion todoist hide"
             ><span aria-hidden className="relative block h-9 w-14 shrink-0 rounded-md border bg-background"><span className={`absolute right-1 bottom-1 h-2.5 w-5 rounded-full border bg-popover shadow-sm transition-[opacity,translate] duration-200 ${settings.newButton !== false ? 'opacity-100' : 'translate-y-1 opacity-0'}`} /></span>
             <Switch checked={settings.newButton !== false} onCheckedChange={(newButton) => set({ newButton })} />
           </Setting>

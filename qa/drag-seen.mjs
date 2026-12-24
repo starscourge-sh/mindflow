@@ -522,7 +522,9 @@ export async function carryWalk(h, go, check) {
     }, [folderRow(mover), inInto])
     if (!spots || spots.ren === null || spots.page === null || !inView({ y: spots.ren }) || !inView({ y: spots.page })) check('Everyday user: a folder and a page inside another open folder are both in sight in the sidebar', false, JSON.stringify({ pair, spots }))
     else {
-      await dragSeen(h, folderRow(mover), [[0, -8], async (grab) => [10, (await h.evaluate((sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? 0, inInto)) + 12 - grab.y]], { at: { x: 100, y: 12 }, up: false, hold: 450, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/folder-into-folder` })
+      // Gone to twice: the rows slide out of the card's way as it passes them, so the page is not where it stood at first.
+      const onto = async (grab) => [10, (await h.evaluate((sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? 0, inInto)) + 12 - grab.y]
+      await dragSeen(h, folderRow(mover), [[0, -8], onto, onto], { at: { x: 100, y: 12 }, up: false, hold: 450, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/folder-into-folder` })
       // Lit three ways: a place (the folder's group, data-drop-hot or data-queue-hot), or, carried among its own level's
       // folders, the row that would take it in (sortable's data-nest-hot, round the folder's group). The owner's "youtube"
       // and "app ideas" are both at the top, so the second lit "app ideas" with its rows, and the run read "nothing"

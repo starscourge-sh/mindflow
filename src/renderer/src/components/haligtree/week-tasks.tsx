@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useLive, haligtree, type Task } from '@/lib/haligtree'
-import { standsIn } from '@/lib/tasks'
+import { running, spanOf, standsIn } from '@/lib/tasks'
 import { chime } from '@/lib/sound'
 import { dayjs, dayKey } from '../../../../main/dates'
 import { taskMenu, useTaskNow } from './tasks-view'
@@ -9,8 +9,18 @@ import { MeetingItems } from './meeting-items'
 import { useTaskTime, type TaskTime } from './task-time'
 import { TaskTree, useTaskRows } from './task-tree'
 
-/** The day a task is meant for, or due by: the one it shows under. */
-const dayFor = (task: Task): string | null => (task.dueAt ? dayKey(task.dueAt) : task.deadline ? dayKey(task.deadline) : null)
+/**
+ * The day of a week a task shows under: the one it is meant for, or due by. A task over days shows under today while it
+ * runs, as Today has it, else under its first day in the week: only its very first day had it, so a week it ran through
+ * did not name it at all.
+ */
+const dayIn = (task: Task, days: string[]): string | null => {
+  const span = spanOf(task)
+  if (!span) return task.dueAt ? dayKey(task.dueAt) : task.deadline ? dayKey(task.deadline) : null
+  const today = dayKey()
+  if (running(task, today) && days.includes(today)) return today
+  return days.find((day) => running(task, day)) ?? null
+}
 
 /**
  * The week's tasks, under the week's writing: what is open with a day in the
@@ -26,7 +36,7 @@ export function WeekTasks({ monday, onOpen }: { monday: string; onOpen?: (type: 
     // As every list has them (lib/tasks.ts standsIn): a light subtask only under its task, none under one done or dropped.
     const stands = standsIn(tasks)
     const open = tasks.filter((task) => task.status === 'open' && stands(task))
-    return days.map((day) => [day, open.filter((task) => dayFor(task) === day)] as const).filter(([, list]) => list.length)
+    return days.map((day) => [day, open.filter((task) => dayIn(task, days) === day)] as const).filter(([, list]) => list.length)
   }, [tasks, monday])
   return (
     <section data-week-tasks className="mt-8">

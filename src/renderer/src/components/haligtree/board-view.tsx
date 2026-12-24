@@ -15,6 +15,7 @@ import { Archive, Plus, CalendarDays } from 'lucide-react'
 import { TagChip } from './tag-icon'
 import { NameInPlace } from './name-in-place'
 import { useThumb } from '@/lib/notes'
+import { jumpTo } from '@/extensions/contents-block'
 import { boardSaid, forgetFresh, isFresh, markBoard } from '@/lib/boards'
 
 import { HaligtreeEditor, TAGS } from '../haligtree'
@@ -29,7 +30,7 @@ import { edge } from '@/lib/haptics'
 import { findCaptures } from '@/lib/capture-links'
 import { notes, type NoteTable } from '@/lib/notes'
 import { afterPaint, taskSaid, haligtree } from '@/lib/haligtree'
-import { dayMonth, num } from '../../../../main/dates'
+import { dayMonth, num, plural } from '../../../../main/dates'
 import { Overlay, SETTLE } from './sortable'
 import { CarriedCard, HELD, Hand, RoomIn, byHand, offWindow, titleOf } from './carry'
 import { Count, Decoded, Tip, listEnd, refuse, toast, untoast, whyFailed } from './ui'
@@ -463,7 +464,10 @@ function useFolds(id: string): [string[], (title: string) => void, (from: string
   return [folds, flip, rename]
 }
 
-export function Board({ editor, id, tools }: { editor: Editor; id: string; /** Where in the header its tools go. */ tools: HTMLElement | null }): React.JSX.Element {
+/** What a list holds that no card can show: its paragraphs, pictures, tables, all but an empty line. */
+const unshown = (lane: Lane): PMNode[] => lane.blocks.filter((node) => !LISTS.includes(node.type.name) && (node.isAtom || node.content.size > 0))
+
+export function Board({ editor, id, tools, onNote }: { /** Back to the note itself (useBoard's `toggle`). */ onNote: () => void; editor: Editor; id: string; /** Where in the header its tools go. */ tools: HTMLElement | null }): React.JSX.Element {
   // Read again after every change to the note, wherever it came from.
   const [, setVersion] = useState(0)
   useEffect(() => {
@@ -490,6 +494,18 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
 
   // The board takes the keys as it opens, not the hidden note under it, which asks for them in the frame after it is drawn.
   useEffect(() => void (adding === null && afterPaint(() => root.current?.focus({ preventScroll: true }))), []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Said at a list's foot, and one click from the first of them: left out without a word, they looked lost (24 Dec).
+  const showInNote = (node: PMNode): void => {
+    onNote()
+    // The note is drawn again before it is gone to.
+    afterPaint(() => {
+      if (editor.isDestroyed) return
+      let at = -1
+      editor.state.doc.descendants((one, pos) => (one === node && (at = pos), at < 0))
+      if (at >= 0) jumpTo(editor, at)
+    })
+  }
 
   // --- what the board does to the note
 
@@ -1017,6 +1033,12 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
                     <button type="button" data-add-card="" onClick={() => (chime('tap'), setAdding(at))}
                       className={`flex h-7 w-full shrink-0 cursor-pointer items-center justify-center gap-1 rounded-[6px] text-control text-muted-foreground ${CARD_REST} transition-[background-color,color,scale] duration-150 hover:text-foreground active:scale-[0.97]`}>
                       <Plus className="size-3.5" /> Add a card
+                    </button>
+                  )}
+                  {unshown(lane).length > 0 && (
+                    <button type="button" data-in-note="" onClick={() => showInNote(unshown(lane)[0])}
+                      className="flex h-7 w-full shrink-0 cursor-pointer items-center justify-center gap-1 rounded-[6px] text-control text-muted-foreground transition-[background-color,color,scale] duration-150 hover:bg-foreground/[0.06] hover:text-foreground active:scale-[0.97]">
+                      {plural(unshown(lane).length, 'other thing')} in the note
                     </button>
                   )}
                   {/* A pile of done cards is offered a way out, quietly, at its foot. */}

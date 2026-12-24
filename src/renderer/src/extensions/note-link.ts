@@ -481,7 +481,7 @@ export const embedPluginKey = new PluginKey("embedSuggest")
 /** Quick capture's ">", a project or a folder to file it in (lib/place-rows.tsx placeSuggestion). */
 export const placePluginKey = new PluginKey("placeSuggest")
 /** What each note list does, said over its rows, for the menus that pick a note. */
-export const LINK_ASK = "Link to a note"
+export const LINK_ASK = "Link to a note, a task or a goal"
 export const EMBED_ASK = "Show a note's words here"
 
 /**

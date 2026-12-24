@@ -1317,7 +1317,7 @@ function ActionIcon({ label }: { label: string }): React.JSX.Element {
 
 function PreviewHead({ capture, named }: { capture: Capture; named: boolean }): React.JSX.Element {
   const look = lookOf(capture)
-  const kind = capture.type === 'capture' ? kindOf(capture.kind).label : typeSaid(capture.type, capture.id)
+  const kind = typeSaid(capture.type, capture.id, capture.kind)
   const where = whereFrom(capture.source, capture.label)
   return (
     <div data-preview-head className="flex flex-col gap-1.5 px-5 pt-5">
@@ -1348,10 +1348,12 @@ function NotePreview({ capture, words: typed }: { capture: Capture | null; /** T
     // A word of one or two letters is lit only where a word starts, as search matches it: "s" lit every s in the note,
     // mid-word ("note[s], task[s]") included (13 Dec, read in a test's frames).
     one.view.dispatch(one.state.tr.setMeta(FindAndReplacePluginKey, { searchTerm: words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).map((word) => (word.length < 3 ? `\\b${word}` : word)).join('|'), useRegex: true }))
-    // Found in a note in the margin: it opens, as a press on its mark opens it. Folded, the row said the words and the page beside it had them nowhere.
+    // Found only in a note in the margin: it opens, as a press on its mark opens it. Folded, the row said the words and
+    // the page beside it had them nowhere; opened with the words on the page too, it lay over them (24 Dec).
+    const onPage = !!FindAndReplacePluginKey.getState(one.state)?.results.length
     let margin: Element | null = null
     for (const note of one.view.dom.querySelectorAll('.mf-margin-note')) {
-      const said = !!words.length && words.some((word) => note.textContent?.toLowerCase().includes(word.toLowerCase()))
+      const said = !!words.length && !onPage && words.some((word) => note.textContent?.toLowerCase().includes(word.toLowerCase()))
       note.toggleAttribute('data-open', said)
       if (said) margin ??= note
     }

@@ -36,34 +36,35 @@ const dayKey = (days: number): string => at(days).slice(0, 10)
 
 // --- captures
 
+/** The `n`th of a list, newest first as its page has them; one put away was caught before that. */
 const capture = (n: number, part: Partial<CaptureMeta> & { label: string }): CaptureMeta => ({
   id: `${EXAMPLE}capture-${n}`, number: n, title: '', kind: 'note', status: 'open', source: '', private: 0,
-  pinnedAt: null, remindAt: null, capturedAt: minutesAgo(n * 37), editedAt: null, attribution: null, device: null,
+  pinnedAt: null, remindAt: null, capturedAt: new Date((part.closedAt ?? part.archivedAt ? Date.parse((part.closedAt ?? part.archivedAt)!) : Date.now()) - n * 37 * 60_000).toISOString(), editedAt: null, attribution: null, device: null,
   elapsedMs: null, weather: null, medium: null, closedAt: null, archivedAt: null, importedAt: null, snoozedUntil: null, ...part
 })
 
 /** The Inbox: one of most kinds, the way a first week's catches look. */
 export const exampleInbox = (): CaptureMeta[] => [
-  capture(7, { kind: 'quote', label: 'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.', attribution: 'Jane Austen' }),
-  capture(6, { kind: 'note', label: 'Frankenstein began as a ghost story, one wet summer by Lake Geneva' }),
-  capture(5, { kind: 'note', label: 'Decided: read Dune before the film. Check back after the first chapter' }),
+  capture(1, { kind: 'quote', label: 'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.', attribution: 'Jane Austen' }),
+  capture(2, { kind: 'note', label: 'Frankenstein began as a ghost story, one wet summer by Lake Geneva' }),
+  capture(3, { kind: 'note', label: 'Decided: read Dune before the film. Check back after the first chapter' }),
   capture(4, { kind: 'word', label: 'Soliloquy: speaking your thoughts aloud, alone on stage' }),
-  capture(3, { kind: 'note', label: "Hermione's method for two weeks: read the chapter before the lecture" }),
-  capture(2, { kind: 'link', label: 'The Rosetta Stone, found in 1799: one decree in three scripts', medium: 'Website' }),
-  capture(1, { kind: 'note', label: 'Yoda never explains the Force. Maybe the best teachers show, then stop talking #writing' })
+  capture(5, { kind: 'note', label: "Hermione's method for two weeks: read the chapter before the lecture" }),
+  capture(6, { kind: 'link', label: 'The Rosetta Stone, found in 1799: one decree in three scripts', medium: 'Website' }),
+  capture(7, { kind: 'note', label: 'Yoda never explains the Force. Maybe the best teachers show, then stop talking #writing' })
 ]
 
 /** Discarded: what was let go, still there to bring back. */
 export const exampleDiscarded = (): CaptureMeta[] => [
-  capture(3, { kind: 'note', label: "A long black coat, like Neo's?", status: 'discarded', closedAt: minutesAgo(400) }),
+  capture(1, { kind: 'note', label: "A long black coat, like Neo's?", status: 'discarded', closedAt: minutesAgo(400) }),
   capture(2, { kind: 'note', label: 'Rename the cat Mr Darcy?', status: 'discarded', closedAt: minutesAgo(900) }),
-  capture(1, { kind: 'link', label: 'Ten facts about sandworms', status: 'discarded', closedAt: minutesAgo(2000) })
+  capture(3, { kind: 'link', label: 'Ten facts about sandworms', status: 'discarded', closedAt: minutesAgo(2000) })
 ]
 
 /** Archived: out of sight, never let go. */
 export const exampleArchived = (): CaptureMeta[] => [
-  capture(2, { kind: 'note', label: 'Reading notes from the Hamlet course, spring term', archivedAt: minutesAgo(3000), status: 'resolved' }),
-  capture(1, { kind: 'quote', label: 'To be, or not to be, that is the question', attribution: 'William Shakespeare', archivedAt: minutesAgo(6000), status: 'promoted' })
+  capture(1, { kind: 'note', label: 'Reading notes from the Hamlet course, spring term', archivedAt: minutesAgo(3000), status: 'resolved' }),
+  capture(2, { kind: 'quote', label: 'To be, or not to be, that is the question', attribution: 'William Shakespeare', archivedAt: minutesAgo(6000), status: 'promoted' })
 ]
 
 /** The reading queue: a gem and two notes, in the order you would read them. */

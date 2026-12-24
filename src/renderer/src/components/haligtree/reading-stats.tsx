@@ -33,7 +33,7 @@ export function ReadingSections({ from }: { from?: string }): React.JSX.Element 
   const since = dayMonth(reads.since)
   const done = reads.rows.filter((one) => one.finished)
   const sum = (key: 'highlights' | 'gems' | 'cards'): number => kept.reduce((all, one) => all + one[key], 0)
-  const rule = <p data-read-rule className="text-meta text-(--mf-muted-strong)">A read counts as finished when you reached its end and spent at least half its reading time on it, counted while the reader was in front and you scrolled, typed or pointed in the last minute. Counted since {since}.</p>
+  const rule = <p data-read-rule className="text-meta text-(--mf-muted-strong)">A read counts as finished when you reached its end and spent at least half its reading time on it, counted while the reader was in front and you scrolled, typed or pointed in the last minute.{reads.rows.length > 0 && ` Counted since ${since}.`}</p>
   return (
     <>
       <Section title="Finished or left part way" big={reads.rows.length ? { value: `${num(done.length)} of ${num(reads.rows.length)}`, label: 'articles finished' } : undefined}>

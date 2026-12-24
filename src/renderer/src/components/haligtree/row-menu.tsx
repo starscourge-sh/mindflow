@@ -95,7 +95,7 @@ const NESTS: [string, RegExp][] = [
   // Every way to open it other than a click, in one place (11 Nov: "Open", "Open in…", "Read" and "Open in a new
   // tab" stood in four places down one menu). No menu has a plain "Open": a click or ↵ opens it (the owner, 19 Dec).
   [OPEN_IN, new RegExp(`^(${WAYS_TO_OPEN.join('|')})$`, 'i')],
-  ['Queue', /^(add to queue|read next)$/i],
+  ['Reading queue', /^(add to queue|read next)$/i],
   // Its copies (Copy link, Copy text), never plain “Copy” itself (⌘C): folded in, it was the first line of a “Copy” that opened beside it (a calendar event's menu).
   ['Copy', /^copy\s/i]
 ]

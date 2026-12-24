@@ -1322,7 +1322,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
       <MenuIsland title="Show">
       <DropdownMenuItem data-tool="Sidebar" onSelect={toggleRail}><PanelLeft />Pages and outline{railShown && <MenuCheck />}</DropdownMenuItem>
       <DropdownMenuItem data-tool="Details" disabled={!detailsFit} onSelect={() => (chaptering && detailsOut ? (chime("slide"), setChaptering(false)) : (setChaptering(false), showDetails(!detailsOut, pane)))}>
-        <PanelRight />Details{detailsOut && detailsFit && !chaptering && <MenuCheck />}
+        <PanelRight />Details{detailsOut && detailsFit && !chaptering && <MenuCheck />}{!detailsFit && <span className="ml-auto pl-4 text-meta text-muted-foreground">Needs a wider window</span>}
       </DropdownMenuItem>
       </MenuIsland>
       <MenuIsland title="Study">
