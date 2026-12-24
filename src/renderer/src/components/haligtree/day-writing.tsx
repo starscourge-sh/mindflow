@@ -16,6 +16,7 @@ import { Kbd, Rolling } from './ui'
 import { num } from '../../../../main/dates'
 import { clock, useMinute } from '@/lib/clock'
 import { useEditorDom } from '@/lib/editor-dom'
+import { watchInView } from '@/lib/in-view'
 import { BlurEdge } from './blur-edge'
 import { useOnShow } from './page-swap'
 import { tellDeskWriting } from './writing-room'
@@ -261,15 +262,14 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
     const off = (): void => quiet()
     // Leaving the page ends it, as Esc does: a page kept behind another tab came back still in writing mode, its line
     // over a day only being read (qa/day-page-cap.mjs).
-    const shown = new IntersectionObserver(([one]) => void (one && !one.isIntersecting && root.hasAttribute('data-day-writing') && back()))
-    shown.observe(dom)
+    const unwatch = watchInView(dom, (seen) => !seen && root.hasAttribute('data-day-writing') && back())
     dom.addEventListener('keydown', onKey, true)
     window.addEventListener('keydown', onEsc, true)
     window.addEventListener('pointerdown', onPress, true)
     dom.addEventListener('blur', off)
     window.addEventListener('blur', off)
     return () => {
-      shown.disconnect()
+      unwatch()
       off()
       back()
       // Gone with the page: its way back no longer decides, and data-day-ready goes now.

@@ -16,6 +16,7 @@ import { cutFor } from '@/lib/picture-focus'
 const off = (): boolean => document.documentElement.dataset.motion === 'off'
 import { wornStyle, type Style } from '@/lib/theme'
 import { hueTint, MAP_LOOK, type MapLook } from '@/lib/map-look'
+import { watchInView } from '@/lib/in-view'
 import { plural } from '../../../../main/dates'
 import { startLayout } from './map-layout-start'
 import { InkDot } from './dot'
@@ -1657,8 +1658,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       if (on) beat = window.setInterval(() => view.k * 1.4 >= 0.3 && redraw(), 40)
       else redraw()
     }
-    const sight = new IntersectionObserver(([entry]) => ((inSight = entry.isIntersecting), wake()))
-    sight.observe(el)
+    const unwatch = watchInView(el, (seen) => ((inSight = seen), wake()))
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     reduced.addEventListener('change', wake)
     document.addEventListener('visibilitychange', wake)
@@ -1817,7 +1817,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       retune.current = repaint.current = () => undefined
       gone = true
       clearInterval(beat)
-      sight.disconnect()
+      unwatch()
       reduced.removeEventListener('change', wake)
       document.removeEventListener('visibilitychange', wake)
       sim.stop()

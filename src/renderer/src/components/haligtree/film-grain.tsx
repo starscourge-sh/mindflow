@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { awakeFrames, useStill } from '@/lib/motion'
+import { watchInView } from '@/lib/in-view'
 
 const TILE = 192
 const TILES = 4
@@ -81,14 +82,13 @@ export function FilmGrain({ className = '', opacity = GRAIN_OPACITY }: { classNa
       }
       return true
     })
-    const seen = new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting
-      if (inView) loop.again()
+    const unwatch = watchInView(canvas, (seen) => {
+      inView = seen
+      if (seen) loop.again()
     })
-    seen.observe(canvas)
     const onShow = (): void => void (!document.hidden && loop.again())
     document.addEventListener('visibilitychange', onShow)
-    return () => (loop.stop(), sized.disconnect(), seen.disconnect(), document.removeEventListener('visibilitychange', onShow))
+    return () => (loop.stop(), sized.disconnect(), unwatch(), document.removeEventListener('visibilitychange', onShow))
   }, [still])
 
   return (

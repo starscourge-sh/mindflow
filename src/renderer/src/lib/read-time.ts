@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from 'react'
 import { call } from '@/lib/haligtree'
+import { watchInView } from '@/lib/in-view'
 
 /** Past this long without a scroll, key or pointer, the reader is not counted as reading. */
 const QUIET_MS = 60_000
@@ -44,11 +45,10 @@ export function useReadTime(href: string, scroller: RefObject<HTMLElement | null
       tell()
     }
     const scrolled = (): void => (act(), atEnd())
-    const watch = new IntersectionObserver(([one]) => {
-      shown = one.isIntersecting
-      if (shown) (act(), atEnd())
+    const unwatch = watchInView(box, (now) => {
+      shown = now
+      if (now) (act(), atEnd())
     })
-    watch.observe(box)
     // Away (another app, another tab, the window hidden): the time up to now counts, then nothing until it is back.
     const away = (): void => {
       upTo(performance.now())
@@ -65,7 +65,7 @@ export function useReadTime(href: string, scroller: RefObject<HTMLElement | null
     document.addEventListener('visibilitychange', hidden)
     return () => {
       away()
-      watch.disconnect()
+      unwatch()
       box.removeEventListener('scroll', scrolled)
       box.removeEventListener('pointermove', act)
       box.removeEventListener('pointerdown', act)

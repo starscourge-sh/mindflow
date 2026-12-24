@@ -2721,7 +2721,8 @@ function Surface({
       titleOut.current?.(line)
     }
     const watch = new IntersectionObserver(
-      ([entry]) => {
+      (all) => {
+        const entry = all[all.length - 1]
         // Out of sight and not below it: the first line only leaves by going up, or by not being drawn at all.
         gone = !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.bottom ?? innerHeight)
         tell()

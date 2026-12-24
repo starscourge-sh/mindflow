@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { still } from '@/lib/motion'
+import { watchInView } from '@/lib/in-view'
 import { daysFromToday, num } from '../../../../main/dates'
 import { Flip } from './review-view'
 import { tagTint } from './tag-icon'
@@ -221,12 +222,10 @@ function Run({ first, usual, className, draw }: { first: boolean; usual: React.R
   useEffect(() => {
     const node = box.current
     if (!node) return
-    const watch = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting && node.offsetHeight) setHeight(node.offsetHeight)
-      setNear(entry.isIntersecting)
-    }, { rootMargin: '200% 0px' })
-    watch.observe(node)
-    return () => watch.disconnect()
+    return watchInView(node, (seen) => {
+      if (!seen && node.offsetHeight) setHeight(node.offsetHeight)
+      setNear(seen)
+    }, { ahead: '100% 0px' })
   }, [])
   // The first run on screen, marked once drawn: the moment the page shows cards.
   useEffect(() => {

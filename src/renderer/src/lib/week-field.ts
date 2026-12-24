@@ -1,3 +1,4 @@
+import { watchInView } from './in-view'
 import { isKey } from './keys'
 import { still } from './motion'
 import { css, mix, ramp, type Rgb, type Worn } from './worn'
@@ -381,8 +382,7 @@ export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, { dayNa
   sized.observe(stage)
   size()
   // The columns rise once they are looked at.
-  const looked = new IntersectionObserver(([one]) => { if (one.isIntersecting) { looked.disconnect(); seen = true; go() } }, { threshold: 0.3 })
-  looked.observe(stage)
+  const unwatch = watchInView(stage, (now) => { if (now && !seen) { seen = true; go() } }, { part: 0.3 })
   return {
     set: (values, least) => {
       const most = Math.max(least, ...values)
@@ -400,6 +400,6 @@ export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, { dayNa
     above: (yes) => { goal.flat = yes ? 1 : 0; home() },
     home,
     fly: (i) => { if (i !== held) fly(i) },
-    stop: () => { heard.abort(); sized.disconnect(); looked.disconnect(); cancelAnimationFrame(frame) }
+    stop: () => { heard.abort(); sized.disconnect(); unwatch(); cancelAnimationFrame(frame) }
   }
 }
