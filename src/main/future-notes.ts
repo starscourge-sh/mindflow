@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import { ipcMain } from 'electron'
 import { database } from './captures'
+import { dayKey } from './dates'
 
 /**
  * A message to future you (work list 71): written on a postcard at the end of a digest, kept here until the day the
@@ -35,6 +36,6 @@ export function registerFutureNotes(): void {
   // Put away (and brought back, for Undo): the postcard stays in the book, only Home stops showing it.
   ipcMain.handle('haligtree:future:put-away', (_event, id: string, away: boolean) =>
     void db.prepare('update future_notes set opened_at = ? where id = ?').run(away ? new Date().toISOString() : null, String(id)))
-  // Called back before it was sent on its way (Undo on "On its way").
-  ipcMain.handle('haligtree:future:recall', (_event, id: string) => void db.prepare('delete from future_notes where id = ? and opened_at is null').run(String(id)))
+  // Taken back before the day it comes, or never read (Undo on “On its way”, “Remove” on the report's list, where it was put away while its “Undo” stood).
+  ipcMain.handle('haligtree:future:recall', (_event, id: string) => void db.prepare('delete from future_notes where id = ? and (opened_at is null or arrives_on > ?)').run(String(id), dayKey()))
 }

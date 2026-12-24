@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { chime } from '@/lib/sound'
 import { still } from '@/lib/motion'
 import { haligtree } from '@/lib/haligtree'
+import { lettersChanged, useLetters } from '@/lib/letters'
 import { dayjs, dayKey } from '../../../../main/dates'
 import type { FutureNote } from '../../../../main/future-notes'
 import { CARD_SHADOW, PlaneRun, PostcardFace, H as CARD_H, W as CARD_W, type Run } from './postcard'
@@ -15,23 +16,10 @@ import { SectionHead, toast } from './ui'
  * back). Reduce motion: it is simply there. It lands once for each postcard, the first time Home is on show.
  */
 
-/** The postcards that have come and not been put away, the first to come first. Read again when one is put away and when the window is back. */
+/** The postcards that have come and not been put away, the first to come first. */
 const useArrived = (): FutureNote[] => {
-  const [all, setAll] = useState<FutureNote[]>([])
-  useEffect(() => {
-    let live = true
-    const read = (): void => void haligtree.futureNotes().then((rows) => live && setAll(rows), () => undefined)
-    read()
-    window.addEventListener('haligtree:letters', read)
-    window.addEventListener('focus', read)
-    return () => {
-      live = false
-      window.removeEventListener('haligtree:letters', read)
-      window.removeEventListener('focus', read)
-    }
-  }, [])
   const today = dayKey()
-  return all.filter((one) => one.arrivesOn <= today && !one.openedAt).sort((a, b) => a.arrivesOn.localeCompare(b.arrivesOn))
+  return (useLetters() ?? []).filter((one) => one.arrivesOn <= today && !one.openedAt).sort((a, b) => a.arrivesOn.localeCompare(b.arrivesOn))
 }
 
 /** The ones that have landed already this session, so coming back to Home lays the card down at once. */
@@ -58,8 +46,8 @@ export function HomeLetter(): React.JSX.Element | null {
   const when = one.arrivesOn === dayKey() ? 'to be read today' : `to be read on ${dayjs(one.arrivesOn).format('dddd D MMMM')}`
   const putAway = (): void => {
     chime('fold')
-    void haligtree.putAwayFutureNote(one.id).then(() => window.dispatchEvent(new Event('haligtree:letters')))
-    toast('Put away: it will not come up again', () => void haligtree.putAwayFutureNote(one.id, false).then(() => window.dispatchEvent(new Event('haligtree:letters'))))
+    void haligtree.putAwayFutureNote(one.id).then(lettersChanged)
+    toast('Put away: it will not come up again', () => void haligtree.putAwayFutureNote(one.id, false).then(lettersChanged))
   }
   const issue = one.stamp ?? { period: 'week' as const, from: dayKey(written.startOf('week')) }
   const face = <PostcardFace day={one.writtenAt} lands={one.arrivesOn} issue={issue}><p data-letter-text className="m-0 text-pretty break-words whitespace-pre-wrap">{one.body}</p></PostcardFace>
