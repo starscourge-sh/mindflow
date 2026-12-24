@@ -38,8 +38,6 @@ export type Choice = {
   tint?: string
   /** What choosing it does, pointed at: for a word that does not say it alone. */
   tip?: string
-  /** Its label drawn another way on a chip: a chosen number, printed. */
-  draw?: React.ReactNode
   /** How many it holds, beside its name in quieter ink: a tab's count ("Someday 3"); none at all for nothing, never "Someday 0" (work list 311). */
   count?: number
   /** What it does, on a quiet line under its name in a menu: for a name that does not say it alone ("Islands"). In Sort by, said under the chosen order only. */
@@ -322,7 +320,7 @@ export function Chips({ options, on, pick, className = '', sideways = false, dro
           }}
           className={`rounded-full px-2 py-1 text-xs whitespace-nowrap transition-colors duration-80 ${drops?.[option.id] ? DROP_LIT : ''} ${on(option.id) ? `${single ? '' : CHIP_LIT} text-foreground` : 'text-muted-foreground hover:text-foreground data-[fluid-hover-active]:text-foreground'}`}
         >
-          {option.draw ?? <Weighted on={on(option.id)}><Rolling text={option.label} /></Weighted>}
+          <Weighted on={on(option.id)}><Rolling text={option.label} /></Weighted>
           {!!option.count && <span data-chip-count className="ml-1 text-muted-foreground tabular-nums"><Rolling text={num(option.count)} /></span>}
         </button>
         </Tip>

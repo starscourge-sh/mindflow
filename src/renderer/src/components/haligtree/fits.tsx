@@ -9,7 +9,6 @@ import { unloaded, useLive, haligtree, type Task } from '@/lib/haligtree'
 import { placed, taskName } from '@/lib/tasks'
 import { hoursSaid } from '@/lib/day-plan'
 import { moveToBin } from '@/lib/to-bin'
-import { Chips } from './display'
 import { RowMenu, copy, type RowItem } from './row-menu'
 import { forMany } from './late-tasks'
 import { Kbd, Rolling, Tags, Tip, VirtualList, listEnd, pickStep, toast } from './ui'
@@ -232,7 +231,15 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
         onMouseDown={(event) => event.stopPropagation()}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-5 pt-3.5 pb-3">
           <h2 className="text-heading font-semibold text-foreground">I have</h2>
-          <Chips options={choices.map((one) => ({ id: String(one), label: String(one), draw: one === minutes ? <span className="mf-worn text-[1.3125rem] leading-none tabular-nums">{one}</span> : undefined }))} on={(id) => Number(id) === minutes} pick={(id) => pickLength(Number(id))} className="flex-nowrap" />
+          {/* The chosen one printed, as the big numbers elsewhere are; each stands in the same room chosen or not, so none moves. */}
+          <span role="group" aria-label="Minutes" className="flex h-7 items-center">
+            {choices.map((one) => (
+              <button key={one} type="button" data-chip={one} aria-pressed={one === minutes} onClick={() => (chime('tap'), pickLength(one))}
+                className={`flex h-7 min-w-9 items-center justify-center rounded-md px-1 tabular-nums transition-[font-size,color] duration-150 ease-in-out ${one === minutes ? 'mf-worn text-[1.75rem] leading-none text-foreground' : 'text-control text-muted-foreground hover:text-foreground'}`}>
+                {one}
+              </button>
+            ))}
+          </span>
           <h2 className="text-heading font-semibold text-foreground">minutes</h2>
           <span className="flex-1" />
           <Kbd>Esc</Kbd>
@@ -245,7 +252,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
               {fit.length ? (
                 <p data-fits-said className="px-2 pb-2 text-body text-foreground">
                   <strong className="font-semibold"><Rolling text={fit.length === 1 ? 'One task fits' : `${num(fit.length)} tasks fit`} by="word" /></strong>
-                  <span className="text-muted-foreground">, most urgent and important first. Pick one to start a focus session.</span>
+                  <span className="text-muted-foreground">, most urgent and important first. Pick one to start a focus session.{longer.length > 0 && ` ${num(longer.length)} ${longer.length === 1 ? 'needs' : 'need'} longer.`}</span>
                 </p>
               ) : (
                 <div data-fits-empty className="px-2 pb-2">
