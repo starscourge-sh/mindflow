@@ -308,19 +308,21 @@ export async function carryWalk(h, go, check) {
   const onHand = (r) => r.left && r.frames >= 10 && r.born <= 4 && r.stray <= 2
   // Carried across places it may glide by (the edges' cards pulling it): born on the hand, sideways always on it, never a jump.
   const heldClear = onHand
-  // Where the sidebar's own list ends, over the digest's ticket: a row only partly in it was scrolled into sight as it was
-  // taken hold of, and Favorites, wheeled to just before, went out of sight above (24 Dec).
-  let foot = 840
-  const tree = () => h.evaluate(() => ({
-    foot: (() => { let at = document.querySelector('[data-side-tab-tree]'); while (at && !/auto|scroll/.test(getComputedStyle(at).overflowY)) at = at.parentElement; return at?.getBoundingClientRect().bottom ?? innerHeight })(),
-    rows: [...document.querySelectorAll('[data-side-tab-tree] [data-drag-open]')].map((one) => ({ open: one.dataset.dragOpen, text: one.textContent.trim().slice(0, 40), y: one.getBoundingClientRect().top, folder: one.closest('[data-no-twig]')?.previousElementSibling?.querySelector('[data-side-folder]')?.dataset.sideFolder ?? one.closest('[data-no-twig]')?.parentElement?.querySelector('[data-side-folder]')?.dataset.sideFolder ?? null,
-      // Every open folder it hangs under, nearest first, by name.
-      within: (() => { const names = []; for (let at = one.closest('[data-folder-group]'); at; at = at.parentElement?.closest('[data-folder-group]')) names.push(at.dataset.folderName); return names })() })),
-    folders: [...document.querySelectorAll('[data-side-tab-tree] [data-side-folder]')].map((one) => ({ id: one.dataset.sideFolder, name: one.dataset.folderName, y: one.getBoundingClientRect().top }))
-  })).then((read) => ((foot = Math.min(840, read.foot - 40)), read))
+  // `whole`: all of the row in sight, nothing of the sidebar over it. One only partly in its list (a tip or the digest's
+  // ticket under it) was scrolled into sight as it was taken hold of, and Favorites, wheeled to just before, went out of
+  // sight above (24 Dec).
+  const tree = () => h.evaluate(() => {
+    const whole = (one) => { const b = one.getBoundingClientRect(); return [b.top + 1, b.bottom - 1].every((y) => one.contains(document.elementFromPoint(b.left + 40, y))) }
+    return {
+      rows: [...document.querySelectorAll('[data-side-tab-tree] [data-drag-open]')].map((one) => ({ open: one.dataset.dragOpen, text: one.textContent.trim().slice(0, 40), y: one.getBoundingClientRect().top, whole: whole(one), folder: one.closest('[data-no-twig]')?.previousElementSibling?.querySelector('[data-side-folder]')?.dataset.sideFolder ?? one.closest('[data-no-twig]')?.parentElement?.querySelector('[data-side-folder]')?.dataset.sideFolder ?? null,
+        // Every open folder it hangs under, nearest first, by name.
+        within: (() => { const names = []; for (let at = one.closest('[data-folder-group]'); at; at = at.parentElement?.closest('[data-folder-group]')) names.push(at.dataset.folderName); return names })() })),
+      folders: [...document.querySelectorAll('[data-side-tab-tree] [data-side-folder]')].map((one) => ({ id: one.dataset.sideFolder, name: one.dataset.folderName, y: one.getBoundingClientRect().top, whole: whole(one) }))
+    }
+  })
   const lit = () => h.evaluate(() => [...document.querySelectorAll('[data-queue-hot]')].map((one) => one.dataset.folderGroup ? `folder “${one.dataset.folderName}” with its rows` : one.dataset.sideTabTree ? 'all of Writing' : one.dataset.sideDrop ? `${one.dataset.sideDrop}` : one.dataset.folderName ? `row “${one.dataset.folderName}”` : one.tagName))
   const words = () => h.evaluate(() => document.querySelector('[data-split-card] [data-drag-label]')?.textContent ?? '')
-  const inView = (one) => one.y > 60 && one.y < foot
+  const inView = (one) => one.y > 60 && one.y < 840 && one.whole !== false
   // Writing as the sidebar's tab, picked as a person picks it.
   // (The owner's way: Journal's and Writing's right-click › “Move to top”, then Writing's tab, so its tree is the sidebar.
   // The top shows its tabs from two up.)
@@ -429,7 +431,9 @@ export async function carryWalk(h, go, check) {
       }
     }
     // Favorites while a page is carried: a place a row tall with its words in it, the name said once, never bare words.
-    // The sidebar wheeled back to its top first, and a page in the open folder carried, so Favorites is in sight.
+    // The sandbox's tip answered and the sidebar wheeled back to its top first, so a page of the tree and Favorites are both
+    // in sight.
+    await h.locator('aside').getByRole('button', { name: 'Got it' }).click({ timeout: 1000 }).catch(() => {}); await h.waitForTimeout(700)
     for (let i = 0; i < 15; i++) {
       const top = await h.evaluate(() => document.querySelector('[data-side-heading="pinned"]')?.getBoundingClientRect().top ?? 999)
       if (top > 70) break

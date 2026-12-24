@@ -117,15 +117,19 @@ try {
   check('Line numbers on Relative and Vim on: a note is numbered with room for the pill; the note shown in it, the Day page and the Week page show none of those',
     !!note && note.numbers > 0 && note.room > 0 && bare(embed) && bare(day) && bare(week), JSON.stringify({ note, embed, day, week }))
 
-  // A line kept with who said it: the band at its note's foot (its source) runs down to the page's own foot. It ended
-  // above the room kept for Vim's pill, and above the thought bar's with Vim off, a bare strip under it (24 Dec).
+  // A line kept, and opened from its link the moment it is: that line, never the note beside it in Writing (24 Dec).
   const kept = await v('gem:from', 'The unexamined life is not worth living.', { attribution: 'Socrates', medium: 'Apology' })
-  const keptId = typeof kept === 'string' ? kept : kept.id
-  await c.send('capture', keptId); await h.waitForTimeout(1800)
+  await c.send('capture', kept); await h.waitForTimeout(1800)
+  const opened = await h.evaluate(() => [...document.querySelectorAll('[data-open]')].filter((one) => one.offsetParent).map((one) => one.dataset.open))
+  check('a line opened the moment it is kept is the one that opens', opened.includes(kept), JSON.stringify({ kept, opened }))
+  // The band at a note's foot (what links to it) runs down to the page's own foot. It ended above the room kept for
+  // Vim's pill, and above the thought bar's with Vim off, a bare strip under it (24 Dec).
+  const linked = (await h.evaluate(() => window.api.captures.list())).find((one) => /^Tolkien wrote in a letter/.test(one.title || one.label || ''))?.id
+  await c.send('capture', linked); await h.waitForTimeout(1800)
   const band = await h.evaluate((id) => {
     const foot = document.querySelector(`[data-open="${id}"] [data-note-foot]:not(:empty)`)
     return foot && { foot: Math.round(foot.getBoundingClientRect().bottom), page: Math.round(foot.closest('.haligtree-editor-content').getBoundingClientRect().bottom) }
-  }, keptId)
+  }, linked)
   check('Vim on: the band at a note\'s foot runs down to the page\'s own foot, no bare strip under it', !!band && Math.abs(band.foot - band.page) <= 1, JSON.stringify(band))
 
   // The same power user opens a long note, Relative numbers on (Vim turns them on): from the first frame it is
