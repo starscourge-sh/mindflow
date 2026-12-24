@@ -173,7 +173,7 @@ const asking = (editor: Editor, src: string, on: boolean): void => {
 const whyNot = new Map<string, { short: string; long: string }>()
 export const whyNoWords = (src: string): { short: string; long: string } | undefined => whyNot.get(src)
 const SHORT: Record<string, string> = {
-  "not-asked": "macOS asks once first",
+  "not-asked": "macOS needs your OK first",
   denied: "Speech recognition is off",
   unavailable: "This Mac cannot do this one",
   offline: "This Mac cannot do this one",
@@ -341,13 +341,13 @@ export async function transcribeAll(srcs: string[]): Promise<void> {
   if (!worded && failed) return refuse(failed)
   chime("saved")
   const parts = [
-    ended ? `Stopped. ${num(worded)} of ${num(srcs.length)} recordings have their words` : worded ? `${worded === 1 ? "The recording has its words" : `${num(worded)} recordings have their words`}` : "",
+    ended ? !worded ? "Stopped" : `Stopped. ${num(worded)} of ${num(srcs.length)} recordings have their words` : worded ? `${worded === 1 ? "The recording has its words" : `${num(worded)} recordings have their words`}` : "",
     names.length ? `${num(names.length)} named by what was said` : "",
     silent ? `no words were heard in ${num(silent)}` : "",
     failed ? `one could not be read: ${failed}` : "",
   ].filter(Boolean)
   const text = parts.join(", ")
-  toast(text.charAt(0).toUpperCase() + text.slice(1), names.length ? () => void Promise.all(names.map((undo) => undo())).then(() => chime("undo")) : undefined, worded ? "success" : "info", undefined, undefined)
+  toast(text.charAt(0).toUpperCase() + text.slice(1), names.length ? () => void Promise.all(names.map((undo) => undo())).then(() => chime("undo")) : undefined, worded ? "success" : "info")
 }
 
 /** The recording has its words under it already. */

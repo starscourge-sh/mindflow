@@ -267,6 +267,8 @@ try {
   await shot('voice-menu')
   await h.getByRole('menuitem', { name: /^Rename…/ }).click()
   await h.locator('[data-rename-here] input').waitFor({ timeout: 4000 }); await shot('voice-renaming')
+  const [field, label] = [await h.locator('[data-rename-here]').boundingBox(), await row.locator('[data-media-name]').boundingBox()]
+  check('the field stands over the name in its row', Math.abs(field.y + field.height / 2 - label.y - label.height / 2) < 3 && Math.abs(field.x - label.x) < 8, JSON.stringify([field, label]))
   await h.keyboard.press('Meta+a'); await h.keyboard.type('Letters for Sam'); await h.keyboard.press('Enter')
   check('renamed in Files: its row and its note both say so, the file keeps its ending', await waitFor(async () => (await row.locator('[data-media-name]').innerText()) === 'Letters for Sam' && (await inBook(spoken.id)).includes('"Letters for Sam.wav"')), await inBook(spoken.id))
   await h.evaluate((id) => window.api.openInHome('capture', id), spoken.id)
@@ -280,12 +282,12 @@ try {
 
   // The old ones: nothing starts by itself, then all of them at one press.
   await h.evaluate(() => { window.haligtreeSaid = [{ text: 'Milk and bread for Sunday.', start: 0, end: 2 }] })
-  const old = [await sound(3, 'Voice note 2 Nov 9.10.wav', false), await sound(5, 'Lecture four.wav', false)]
+  const old = [await sound(8, 'Voice note 2 Nov 9.10.wav', false), await sound(5, 'Lecture four.wav', false)]
   await go('media'); await wait(900); await chip('Audio'); await wait(900)
   check('an old recording is left alone until asked', !(await inBook(old[0].id)).includes('Milk'))
   await shot('voice-all')
   await h.locator('[data-transcribe-all]').click()
-  check('“Transcribe” over Audio gives each its words, and a file’s own name is kept', await waitFor(async () => (await inBook(old[0].id)).includes('Milk') && (await inBook(old[1].id)).includes('Milk')) && (await inBook(old[1].id)).includes('Lecture four.wav'), await inBook(old[1].id))
+  check('“Transcribe” over Audio gives each its words, names the voice note, and keeps the file’s own name', await waitFor(async () => (await inBook(old[0].id)).includes('Milk') && !(await inBook(old[0].id)).includes('Voice note 2 Nov') && (await inBook(old[1].id)).includes('Milk')) && (await inBook(old[1].id)).includes('Lecture four.wav'), await inBook(old[1].id))
   check('and is gone when none is left', await waitFor(async () => (await h.locator('[data-transcribe-all], [data-transcribe-run]').count()) === 0))
   await shot('voice-all-done')
 
