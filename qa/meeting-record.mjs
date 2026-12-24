@@ -58,9 +58,9 @@ try {
   const m = await card()
   check('the live card opens in a window of its own', !!m)
   await m.waitForSelector('[data-meeting-card="ready"]', { timeout: 8000 })
-  const first = await m.evaluate(() => ({ text: document.querySelector('[data-meeting-card]').textContent, consent: document.querySelector('[data-meeting-consent]')?.textContent }))
-  check('it says plainly what is recorded', /Your microphone and the sound from this Mac \(the call, in its app or the browser\)/.test(first.text), first.text)
-  check('the first time, it asks that people be told', first.consent === 'Let people know you are recording. In many places you must.', first.consent)
+  const first = await m.evaluate(() => ({ text: document.querySelector('[data-meeting-card]').textContent, consent: document.querySelector('[data-meeting-consent]')?.textContent, mic: document.querySelector('[data-meeting-device-button] span')?.textContent }))
+  check('it says plainly what is recorded', /Sound from this Mac/.test(first.text) && /Kept in your book and sent to no one/.test(first.text) && first.mic, first.text)
+  check('the first time, it asks that people be told', first.consent === 'Let people know you are recording: in many places you must.', first.consent)
   const top = await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=meeting')).isAlwaysOnTop())
   check('the card floats over every app', top)
   await film(m, 'start', 300)
@@ -75,7 +75,7 @@ try {
   check('the time runs', /^0:0[3-9]$/.test(time ?? ''), time)
   await m.click('[aria-label="Show the recording\'s controls"]')
   await m.waitForSelector('[data-meeting-card="live"]')
-  check('opened, the card is its line and its controls, no words', await m.evaluate(() => !!document.querySelector('[data-meeting-mark]') && !document.querySelector('[data-meeting-live-line]') && !!document.querySelector('[data-meeting-stop]')))
+  check('opened, the card is its tape, its time and its controls, no words', await m.evaluate(() => !!document.querySelector('[data-meeting-mark]') && !document.querySelector('[data-meeting-live-line]') && !!document.querySelector('[data-meeting-stop]')))
 
   // 3. Mark this moment: kept with the line being said.
   await m.click('[data-meeting-mark]')
@@ -102,12 +102,15 @@ try {
   await m.click('[aria-label="Show the recording\'s controls"]')
   await m.waitForSelector('[data-meeting-card="live"]')
 
-  // 6. To the end of the meeting, then stop: the meeting's page opens in the main window.
+  // 6. To the end of the meeting, then stop: kept, and its page opens in the main window (from the card's “Open the note”, or at once when that window is in front).
   // On to the last line, settled.
   const end = Date.now() + 25000
   while (Date.now() < end && !((await v('meeting:state')).lines ?? []).some((line) => line.final && /by the way/.test(line.text))) await film(m, 'live-end', 250)
   await m.click('[data-meeting-stop]')
   await film(m, 'stop', 600)
+  // Kept while another app is in front: the card says so and offers its page. The main window in front, it opened by itself.
+  const kept = await Promise.race([m.waitForSelector('[data-meeting-open]', { timeout: 30000 }).then(() => true, () => false), h.waitForSelector('[data-meeting-page]', { timeout: 30000 }).then(() => false, () => false)])
+  if (kept) await m.click('[data-meeting-open]')
   await h.waitForSelector('[data-meeting-page]', { timeout: 30000 })
   await wait(1200)
   if (FRAMES) await c.both(join(FRAMES, `page-${AI ? 'ai' : 'every'}`))

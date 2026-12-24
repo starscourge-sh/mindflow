@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { AudioLines, Bookmark, Check, ChevronDown, ChevronLeft, Mic, MicOff, Minus, Pause, Play, Square } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { AudioLines, Bookmark, Check, ChevronDown, ChevronLeft, Mic, MicOff, Minus, Pause, Play } from 'lucide-react'
 
 // The theme's colours: this window has no editor, which is what usually brings them.
 import '@/assets/styles/_variables.scss'
@@ -7,31 +7,35 @@ import { call, useAppearance } from '@/lib/haligtree'
 import { isKey } from '@/lib/keys'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
-import { Kbd, Tip } from './ui'
+import { Tip } from './ui'
 import { Orb } from './orb'
 import { Grabber } from './grabber'
-import { Switch } from '@/components/ui/switch'
 import { clock } from './sound-player'
 import type { Live, Microphone, SoundApp } from '../../../../main/meeting'
-import { quoted } from '../../../../main/clip'
+import { dayjs, num, plural } from '../../../../main/dates'
+import { APP_NAME } from '../../../../main/name'
+import { READ } from '../../../../main/waits'
+import { usePatience } from '@/lib/patience'
+import { still } from '@/lib/motion'
+import { Big, Close, DeskCard, Key, Meter } from './desk-card'
+import { Cassette } from './cassette'
+import './files-records.css'
 
 /** Room round the card for its shadow: the window is this much bigger on every side (index.ts, MEETING_ROOM). */
 const ROOM = 16
 /** Carried by Haligtree when pressed (lib/carry.ts): the grabber sits outside the card, so it says so itself. */
 const MOVES = { '--mf-drag': '1' } as CSSProperties
-const CARD = { width: 388, height: 196 }
-/** Recording, opened from the pill: its line and its controls, nothing more (the owner, 27 Nov: the bigger card was "tacky"). */
-const LIVE = { width: 388, height: 100 }
-/** Before it records: room for what is recorded, "Sound from", "Microphone", "My microphone" and the line about telling people. */
-const READY = { width: 388, height: 288 }
-/** Put up by a call starting: one line more, saying so (READY's own room, 288, plus the line and its gap). */
+/** What is pressed on it is never a carry. */
+const HELD = '[--mf-drag:0]'
+/** Its widths: with its cassette, and tucked to a pill. */
+const WIDE = 400
+const PILL = 276
 /** One tab in a browser can't be told from its other tabs: a browser chosen says so. */
 const BROWSERS = /^(com\.google\.Chrome|com\.apple\.Safari|org\.mozilla\.firefox|com\.microsoft\.edgemac|com\.brave\.Browser|company\.thebrowser\.|com\.operasoftware\.|com\.vivaldi\.|org\.chromium\.|app\.zen-browser|com\.kagi\.)/
 export const isBrowser = (bundle: string | null): boolean => !!bundle && BROWSERS.test(bundle)
 const fromName = (live: Live): string => (live.from.bundle ? live.from.name || 'One app' : 'All of this Mac')
-/** The microphone recorded: one picked here, or the one System Settings uses. */
-const deviceName = (live: Live): string => live.from.device?.name || 'As in System Settings'
-const PILL = { width: 232, height: 44 }
+/** The microphone recorded: one picked here, or the one System Settings uses, by its name once that is read. */
+const deviceName = (live: Live, mics: Microphone[] | null): string => live.from.device?.name || mics?.find((one) => one.chosen)?.name || 'As in System Settings'
 
 /** "You", or the others' "Speaker 1, 2…" (named on the meeting's page once it is kept). */
 export const speakerName = (who: string, names?: Record<string, string>): string =>
@@ -45,13 +49,10 @@ const languageOf = (locale: string): string => {
   }
 }
 
-const BUTTON = 'flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-3 text-control font-medium transition-[background-color,color,scale] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_oklab,var(--tt-brand-color-500)_30%,transparent)] [--mf-drag:0]'
-const ROUND = 'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_oklab,var(--tt-brand-color-500)_30%,transparent)] [--mf-drag:0]'
-
 /**
  * The live card of a meeting being recorded, in a small window of its own over every app (index.ts, meetingWindow):
- * the newest line bright and the ones before it fading, who is speaking, the time, "Note this moment", pause and a
- * round stop. Moved by its body; tucked to a pill with −. Before the first recording it says what is recorded and
+ * the app's own cassette, its reels turning while it records, with the time, a level meter for each side, a mark,
+ * pause and stop. Moved by its body; tucked to a pill with −. Before the first recording it says what is recorded and
  * that people should be told; without the Mac's sound allowed, the one line and the way to Settings.
  */
 export function MeetingCard(): React.JSX.Element {
@@ -83,15 +84,19 @@ export function MeetingCard(): React.JSX.Element {
     }
   }, [live, marked])
 
-  // The window is the card's size, tucked or not, its bottom middle staying where it was.
-  const waiting = live?.state === 'ready' || live?.state === 'denied'
-  const recordingNow = live?.state === 'live' || live?.state === 'paused'
   // A wait with nothing to choose (getting ready, macOS asking, keeping it): a pill with its orb, never a wide empty card.
   const brief = live?.state === 'starting' || live?.state === 'asking' || live?.state === 'saving'
-  useLayoutEffect(() => {
-    const size = tucked || brief ? PILL : waiting ? READY : recordingNow && !choosing ? LIVE : CARD
-    void call('meeting:size', size.width + ROOM * 2, size.height + ROOM * 2)
-  }, [tucked, waiting, recordingNow, choosing, brief])
+  const small = brief || (tucked && (live?.state === 'live' || live?.state === 'paused'))
+  // The window is as large as the card, its bottom middle staying where it was: made larger before the card grows into it, smaller once it has shrunk.
+  const [tall, setTall] = useState(0)
+  const room = useRef(0)
+  useEffect(() => {
+    if (!tall) return
+    const fit = (): void => ((room.current = tall), void call('meeting:size', WIDE + ROOM * 2, tall + ROOM * 2))
+    if (tall >= room.current) return fit()
+    const later = setTimeout(fit, still() ? 0 : 360)
+    return () => clearTimeout(later)
+  }, [tall])
 
   // In the card's own window: M notes the moment, Space pauses, Esc tucks it away.
   useEffect(() => {
@@ -110,169 +115,169 @@ export function MeetingCard(): React.JSX.Element {
 
   if (!live) return <div />
   const recording = live.state === 'live' || live.state === 'paused'
-  const shell = cn('mf-meeting-card relative flex flex-col overflow-hidden rounded-[18px] border bg-popover text-foreground [--mf-drag:1]',
-    'shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_16%,transparent),0_12px_32px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_32%,transparent)]')
-
-  if (tucked && recording) {
-    return (
-      <div data-clear style={{ padding: ROOM }}>
-        <div className="group relative">
+  const at = small && !brief ? 'pill' : live.state
+  // Kept in the pill or kept in the card: either way what came of it is shown whole.
+  return (
+    <div data-clear className="flex h-screen flex-col items-center justify-end" style={{ padding: ROOM }}>
+      <div className="group relative">
         {/* Moved by its body or this, as every floating card is (grabber.tsx). */}
         <Grabber label="Move the meeting card" style={MOVES} />
-        <div data-meeting-card="pill" className={cn(shell, 'flex-row items-center gap-2 rounded-full px-2')} style={PILL}>
-          <button type="button" aria-label="Show the recording's controls" onClick={() => setTucked(false)}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 pl-1.5 text-left [--mf-drag:0]">
-            <OnAir paused={live.state === 'paused'} />
-            <span data-meeting-time className="text-control tabular-nums">{clock(live.seconds)}</span>
-            <span className="min-w-0 truncate text-meta text-muted-foreground">{live.state === 'paused' ? 'Paused' : 'Listening'}</span>
-            <span className="ml-auto flex items-center gap-2.5 pr-1"><Level value={level.you} label="You" who="you" /><Level value={level.others} label="The others" who="others" /></span>
-          </button>
-          <StopButton />
-        </div>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div data-clear style={{ padding: ROOM }}>
-      <div className="group relative">
-      <Grabber label="Move the meeting card" style={MOVES} />
-      <div data-meeting-card={live.state} className={cn(shell, brief && 'rounded-full')} style={brief ? PILL : waiting ? READY : recordingNow && !choosing ? LIVE : CARD}>
-        {choosing === 'sound' ? <SoundFrom live={live} onDone={() => setChoosing(null)} />
-          : choosing === 'mic' ? <MicFrom live={live} onDone={() => setChoosing(null)} />
-          : recording ? <Recording live={live} level={level} onTuck={() => setTucked(true)} onChoose={setChoosing} />
-          : <Before live={live} onChoose={setChoosing} />}
-      </div>
+        <DeskCard kind="tape" closes={live.state === 'saved'} data-meeting-card={at} onTall={setTall} className="mf-floating text-foreground transition-[width,height] duration-300 ease-in-out [--mf-drag:1]" style={small ? { width: PILL } : undefined}>
+          <div key={choosing ?? (small ? 'pill' : recording ? 'live' : live.state)} data-desk-fade>
+            {brief ? <div className="-my-1 flex h-7 items-center justify-center"><Orb label={live.state === 'saving' ? 'Keeping the recording…' : live.state === 'asking' ? 'macOS is asking…' : 'Getting ready…'} /></div>
+              : small ? <Tucked live={live} level={level} onShow={() => setTucked(false)} />
+              : choosing === 'sound' ? <SoundFrom live={live} onDone={() => setChoosing(null)} />
+              : choosing === 'mic' ? <MicFrom live={live} onDone={() => setChoosing(null)} />
+              : recording ? <Recording live={live} level={level} onTuck={() => setTucked(true)} onChoose={setChoosing} />
+              : live.state === 'saved' ? <Kept live={live} />
+              : <Before live={live} onChoose={setChoosing} />}
+          </div>
+        </DeskCard>
       </div>
     </div>
   )
 }
 
-
-/** How loud one side is, as three bars grown by scale (never height: it moves ten times a second). Flat when silent, so a quiet side is seen. */
-function Level({ value, label, who, big = false }: { value: number; label: string; /** Your side in the accent, the others in blue: told apart at a glance. */ who: 'you' | 'others'; big?: boolean }): React.JSX.Element {
+const YOU = 'You', OTHERS = 'The others'
+/** Tucked: the time, each side's needle, and Stop; pressed anywhere else, it opens. */
+function Tucked({ live, level, onShow }: { live: Live; level: { you: number; others: number }; onShow: () => void }): React.JSX.Element {
   return (
-    <span role="img" aria-label={`${label}: ${value > 0.05 ? 'heard' : 'quiet'}`} className={cn('flex items-center', big ? 'h-8 gap-[0.1765rem]' : 'h-3 gap-[2px]')} style={{ color: who === 'you' ? 'var(--tt-brand-color-500)' : 'var(--tt-color-text-blue)' }}>
-      {[0.55, 1, 0.75, 0.4].slice(0, big ? 4 : 3).map((share, at) => (
-        <span key={at} className={cn('origin-center rounded-full bg-current transition-transform duration-100 ease-in-out', big ? 'h-8 w-[3px]' : 'h-3 w-[2px]')} style={{ transform: `scaleY(${Math.max(0.12, Math.min(1, value * 1.4) * share)})` }} />
-      ))}
-    </span>
+    <div className="-my-1 -mr-1 flex h-7 items-center gap-2">
+      <button type="button" aria-label="Show the recording's controls" onClick={onShow} className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left outline-none ${HELD}`}>
+        <OnAir paused={live.state === 'paused'} />
+        <b data-meeting-time className="font-semibold tabular-nums">{clock(live.seconds)}</b>
+        <small className="min-w-0 truncate">{live.state === 'paused' ? 'Paused' : 'Listening'}</small>
+        <span className="ml-auto flex shrink-0 items-center gap-1.5 pr-1"><Meter tiny name={YOU} label={YOU} value={level.you} /><Meter tiny name={OTHERS} label={OTHERS} value={level.others} /></span>
+      </button>
+      <Key data-meeting-stop aria-label="Stop and keep the meeting" title="Stop and keep the meeting" onClick={() => void call('meeting:stop')} className={HELD}><span className="size-2.5 rounded-[2px] bg-current" /></Key>
+    </div>
   )
 }
 
-function OnAir({ paused }: { paused: boolean }): React.JSX.Element {
+function OnAir({ paused = false }: { paused?: boolean }): React.JSX.Element {
   // Solid red in both themes, the colour that means "recording": it never fades to pink. Recording, a ring breathes out from it instead.
-  return <span aria-hidden className={cn('relative size-2 shrink-0 rounded-full bg-[var(--destructive)]', paused && 'opacity-40')}>
-    {!paused && <span className="absolute inset-0 rounded-full bg-[var(--destructive)] motion-safe:animate-ping motion-reduce:hidden" style={{ animationDuration: '2s' }} />}
+  return <span aria-hidden className={cn('relative size-[9px] shrink-0 rounded-full bg-[#e2452f]', paused && 'opacity-40')}>
+    {!paused && <span className="absolute inset-0 rounded-full bg-[#e2452f] motion-safe:animate-ping motion-reduce:hidden" style={{ animationDuration: '2s' }} />}
   </span>
 }
 
-function StopButton(): React.JSX.Element {
+/** The recording's own cassette, its label taking the meeting's name. */
+function Tape({ live, turning = false, faded = false }: { live: Live; turning?: boolean; faded?: boolean }): React.JSX.Element {
+  const [day] = useState(() => dayjs())
   return (
-    <button type="button" data-meeting-stop aria-label="Stop and keep the meeting" title="Stop and keep the meeting" onClick={() => void call('meeting:stop')}
-      className={cn(ROUND, 'text-white')} style={{ background: 'var(--tt-color-text-red)' }}>
-      <Square className="size-2.5 fill-current" />
-    </button>
+    <span className={cn('files-tape block w-full transition-opacity', faded && 'opacity-60')} data-size="small" data-tone="0">
+      <Cassette title={live.event?.title ?? 'Recording'} stamp={day.format('dddd')} day={day.format('D MMM YYYY')} seed={live.event?.title ?? 'recording'} fill={0.5} seconds={live.seconds} turning={turning} words={false} label="" />
+    </span>
   )
+}
+const nameOf = (live: Live, none = 'Recording'): string => live.event?.title || none
+
+/** Where the sound comes from and which microphone is yours, each by its name; the microphone's menu turns it off too. */
+function Choosers({ live, mics, two = false, onChoose }: { live: Live; mics: Microphone[] | null; two?: boolean; onChoose: (what: 'sound' | 'mic') => void }): React.JSX.Element {
+  const mic = live.from.mic ? deviceName(live, mics) : 'Microphone off'
+  return (
+    <div className={`desk-set ${HELD}`} data-two={two ? '' : undefined}>
+      <button type="button" data-meeting-from-button title={`Sound from ${fromName(live)}, words in ${languageOf(navigator.language)}`} aria-label={`Sound from ${fromName(live)}: change`} onClick={() => onChoose('sound')}><AudioLines /><span>{two ? fromName(live) : `Sound from ${live.from.bundle ? fromName(live) : 'this Mac'}`}</span><ChevronDown /></button>
+      <button type="button" data-meeting-device-button title={live.from.mic ? `Microphone: ${mic}` : 'Your microphone is off: only the other side is recorded'} aria-label={`Microphone: ${live.from.mic ? mic : 'off'}: change`} onClick={() => onChoose('mic')}>{live.from.mic ? <Mic /> : <MicOff style={{ color: 'var(--tt-color-text-red)' }} />}<span>{mic}</span><ChevronDown /></button>
+    </div>
+  )
+}
+/** The microphones on this Mac, to say the one in use by its name. */
+function useMics(): Microphone[] | null {
+  const [mics, setMics] = useState<Microphone[] | null>(null)
+  useEffect(() => void call<Microphone[]>('meeting:mics').then((found) => setMics(found ?? [])).catch(() => setMics([])), [])
+  return mics
 }
 
 function Recording({ live, level, onTuck, onChoose }: { live: Live; level: { you: number; others: number }; onTuck: () => void; onChoose: (what: 'sound' | 'mic') => void }): React.JSX.Element {
+  const paused = live.state === 'paused'
+  const mics = useMics()
+  const [marks] = useState(live.moments.length)
   return (
     <>
-      <div className="flex h-11 shrink-0 items-center gap-2 px-4 pt-1">
-        <OnAir paused={live.state === 'paused'} />
-        <span data-meeting-time className="text-control font-medium tabular-nums">{clock(live.seconds)}</span>
-        {/* One side no longer heard is said here, in place of what is being recorded, until it is heard again. */}
-        {live.trouble ? <Tip label={live.trouble.message}><span data-meeting-trouble className="min-w-0 flex-1 truncate text-control font-medium text-[var(--tt-color-text-red)]">{live.trouble.code === 'microphone' ? 'Your microphone is not heard' : 'The others are not heard'}</span></Tip>
-          : <span className="min-w-0 flex-1 truncate text-control text-muted-foreground">{live.state === 'paused' ? 'Paused' : live.event?.title || 'Recording'} · {fromName(live)}</span>}
-        {/* The two sides' levels, in their own colours, as the pill shows them (the owner, 27 Nov: "integrate … and maybe color code"). */}
-        <Tip label="You, and the others"><span className="flex shrink-0 items-center gap-2"><Level value={level.you} label="You" who="you" /><Level value={level.others} label="The others" who="others" /></span></Tip>
-        <button type="button" aria-label="Tuck it away" title="Tuck it away  Esc" onClick={onTuck} className={cn(ROUND, '-mr-1.5 text-muted-foreground hover:bg-accent hover:text-foreground')}>
-          <Minus className="size-3.5" />
-        </button>
+      <div data-desk-row>
+        <Tape live={live} turning={!paused} />
+        <div className="min-w-0">
+          {/* One side no longer heard is said here, in place of what is being recorded, until it is heard again. */}
+          {live.trouble ? <Tip label={live.trouble.message}><small data-meeting-trouble className="truncate pr-[22px] !text-[var(--tt-color-text-red)]">{live.trouble.code === 'microphone' ? 'Your microphone is not heard' : 'The others are not heard'}</small></Tip>
+            : <small className="private-text truncate pr-[22px]">{nameOf(live)}{paused ? ', paused' : ''}</small>}
+          <Big data-meeting-time className="mt-[5px] block">{clock(live.seconds)}</Big>
+          <div className="desk-vus"><Meter name="You" label={YOU} value={paused ? 0 : level.you} /><Meter name="Others" label={OTHERS} value={paused ? 0 : level.others} /></div>
+        </div>
       </div>
-      <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-        {/* Where the sound comes from and which microphone is yours, each by its name: two bare icons read as one (the owner, 27 Nov). */}
-        <Tip label={`Sound from ${fromName(live)} · words in ${languageOf(navigator.language)}`}>
-          <button type="button" data-meeting-from-button onClick={() => onChoose('sound')} aria-label={`Sound from ${fromName(live)}: change`}
-            className={cn(ROUND, 'w-auto min-w-0 max-w-[6rem] gap-1 px-1.5 text-meta text-muted-foreground hover:bg-accent hover:text-foreground')}>
-            <AudioLines className="size-3.5 shrink-0" /><span className="truncate">{fromName(live)}</span><ChevronDown className="size-3 shrink-0" />
-          </button>
-        </Tip>
-        {/* One microphone menu: which one, or off (the other side alone). */}
-        <Tip label={live.from.mic ? `Microphone: ${deviceName(live)}` : 'Your microphone is off: only the other side is recorded'}>
-          <button type="button" data-meeting-device-button onClick={() => onChoose('mic')} aria-label={`Microphone: ${live.from.mic ? deviceName(live) : 'off'}: change`}
-            className={cn(ROUND, 'w-auto min-w-0 max-w-[6rem] gap-1 px-1.5 text-meta hover:bg-accent', live.from.mic ? 'text-muted-foreground hover:text-foreground' : 'text-[var(--tt-color-text-red)]')}>
-            {live.from.mic ? <Mic className="size-3.5 shrink-0" /> : <MicOff className="size-3.5 shrink-0" />}<span className="truncate">{live.from.mic ? deviceName(live) : 'Off'}</span><ChevronDown className="size-3 shrink-0" />
-          </button>
-        </Tip>
-        <span className="flex-1" />
-        <Tip label="Mark this moment: a bookmark in the transcript">
-          <button type="button" data-meeting-mark onClick={() => void call('meeting:mark')} disabled={live.state !== 'live'}
-            aria-label="Mark this moment" className={cn(BUTTON, 'gap-1 px-1.5 text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50')}>
-            <Bookmark className="size-3.5" /><Kbd>M</Kbd>
-          </button>
-        </Tip>
-        <Tip label={live.state === 'paused' ? 'Go on recording  Space' : 'Pause  Space'}>
-          <button type="button" data-meeting-pause aria-label={live.state === 'paused' ? 'Go on recording' : 'Pause'}
-            onClick={() => void call('meeting:pause', live.state === 'live')} className={cn(ROUND, 'text-foreground hover:bg-accent')}>
-            {live.state === 'paused' ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-          </button>
-        </Tip>
-        <StopButton />
+      <button type="button" aria-label="Tuck it away" title="Tuck it away  Esc" onClick={onTuck} className={`timer-icon desk-x ${HELD}`}><Minus /></button>
+      <Choosers two live={live} mics={mics} onChoose={onChoose} />
+      <div data-desk-keys className={`!mt-2 ${HELD}`}>
+        <Key main data-meeting-stop aria-label="Stop and keep the meeting" onClick={() => void call('meeting:stop')}><span className="size-2.5 rounded-[2px] bg-current" />Stop and keep</Key>
+        <Key data-meeting-pause title={`${paused ? 'Go on recording' : 'Pause'}  Space`} aria-label={paused ? 'Go on recording' : 'Pause'} onClick={() => void call('meeting:pause', !paused)}>{paused ? <Play /> : <Pause />}{paused ? 'Go on' : 'Pause'}</Key>
+        <Key data-meeting-mark aria-label="Mark this moment" title="Mark this moment: a bookmark in the transcript" disabled={paused} onClick={() => void call('meeting:mark')} className="disabled:cursor-not-allowed disabled:opacity-50">
+          {/* The newest mark says so, then the key is itself again. */}
+          <Marked key={live.moments.length} fresh={live.moments.length > marks} />
+        </Key>
       </div>
     </>
   )
 }
+function Marked({ fresh }: { fresh: boolean }): React.JSX.Element {
+  const [on, setOn] = useState(fresh)
+  useEffect(() => {
+    if (!on) return
+    const then = setTimeout(() => setOn(false), 1300)
+    return () => clearTimeout(then)
+  }, [on])
+  return on ? <><Check />Marked</> : <><Bookmark />Mark <span className="font-medium opacity-60">M</span></>
+}
 
-
-/** Before it records, and after: what will be recorded, the line about telling people, the Mac's permission, saving. */
-function Before({ live, onChoose }: { live: Live; onChoose: (what: 'sound' | 'mic') => void }): React.JSX.Element {
-  const close = <button type="button" onClick={() => void call('meeting:stop')} className={cn(BUTTON, 'text-muted-foreground hover:bg-accent hover:text-foreground')}>{live.state === 'failed' || live.state === 'too-old' ? 'Close' : 'Not now'}</button>
-  const body = (title: string, lines: React.ReactNode, actions?: React.ReactNode): React.JSX.Element => (
-    <div className="flex h-full flex-col px-4 pt-3.5 pb-3">
-      <p className="text-heading font-semibold">{title}</p>
-      <div className="mt-1.5 flex-1 space-y-2 text-control text-pretty text-muted-foreground">{lines}</div>
-      {actions && <div className="flex items-center justify-end gap-2">{actions}</div>}
+/** Kept: where, how long and how many moments, with the way to its note; it closes by itself. */
+function Kept({ live }: { live: Live }): React.JSX.Element {
+  const circle = useRef<HTMLSpanElement>(null)
+  const close = (): void => void call('meeting:stop')
+  const wait = usePatience(READ, close, true, live.id, circle)
+  const [h, m, s] = [Math.floor(live.seconds / 3600), Math.floor((live.seconds % 3600) / 60), Math.floor(live.seconds % 60)]
+  const long = h ? `${num(h)} h ${m} min` : m ? `${m} min ${s} s` : `${s} s`
+  return (
+    <div {...wait} data-meeting-kept>
+      <div data-desk-row>
+        <Tape live={live} />
+        <div className="min-w-0"><small className="pr-[26px]">Kept in Writing</small><h4 className="private-text line-clamp-3">{nameOf(live)}</h4><small>{long}{live.moments.length ? `, ${plural(live.moments.length, 'moment')} marked` : ''}</small></div>
+      </div>
+      <span className={HELD}><Close label="Close" onClick={close} circle={circle} /></span>
+      <div data-desk-keys className={HELD}><Key main data-meeting-open onClick={() => void call('meeting:open')}>Open the note</Key></div>
     </div>
   )
-  if (live.state === 'starting' || live.state === 'asking' || live.state === 'saving')
-    return <div className="flex h-full items-center justify-center"><Orb label={live.state === 'saving' ? 'Keeping the recording…' : live.state === 'asking' ? 'macOS is asking…' : 'Getting ready…'} /></div>
-  if (live.state === 'denied')
-    return body("Haligtree can't hear the other side yet", <p>Allow Haligtree under “Screen & System Audio Recording” in System Settings, then start again.</p>, <>
-      {close}
-      <button type="button" onClick={() => void call('meeting:privacy')} className={cn(BUTTON, 'text-foreground hover:bg-accent')}>Open System Settings</button>
-      <button type="button" data-meeting-start onClick={() => void call('meeting:begin')} className={cn(BUTTON, 'bg-[var(--tt-brand-color-500)] mf-on-accent hover:brightness-110')}>Try again</button>
-    </>)
-  if (live.state === 'failed' || live.state === 'too-old' || live.state === 'saved')
-    return body(live.state === 'saved' ? 'Recording kept' : live.stopped ? 'The recording stopped' : 'Nothing was recorded', <p>{live.message}</p>, live.state === 'saved' ? undefined : close)
-  return body((live.event?.title ? `Record ${quoted(live.event.title, 80)}` : 'Record a call or lecture'), <>
-    <p><b className="font-semibold text-foreground">{live.from.mic ? 'Your microphone and the sound from ' : 'The sound from '}{live.from.bundle ? live.from.name || 'one app' : 'this Mac'}</b>{live.from.bundle ? '' : ' (the call, in its app or the browser)'}, kept in your book and sent to no one.</p>
-    <div className="space-y-1 [--mf-drag:0]">
-      <div className="flex h-7 items-center justify-between gap-3">
-        <span className="text-control text-foreground">Sound from</span>
-        <button type="button" data-meeting-from-button onClick={() => onChoose('sound')} className={cn(BUTTON, '-mr-2 max-w-[60%] pr-2 text-foreground hover:bg-accent')}>
-          <span className="truncate">{fromName(live)}</span><ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-        </button>
+}
+
+/** Before it records, and when it could not: what will be recorded, the line about telling people, the Mac's permission. */
+function Before({ live, onChoose }: { live: Live; onChoose: (what: 'sound' | 'mic') => void }): React.JSX.Element {
+  const mics = useMics()
+  const close = (words: string, main = false): React.JSX.Element => <Key main={main} bare={!main} data-meeting-close onClick={() => void call('meeting:stop')}>{words}</Key>
+  const wrong = live.state === 'denied' || live.state === 'failed' || live.state === 'too-old'
+  if (wrong) return (
+    <>
+      <div data-desk-row>
+        <Tape live={live} faded />
+        <div className="min-w-0">
+          <small>{live.state === 'denied' ? 'Not recording yet' : live.stopped ? 'The recording stopped' : 'Nothing was recorded'}</small>
+          <h4>{live.state === 'denied' ? `${APP_NAME} can't hear the other side` : live.message}</h4>
+          {live.state === 'denied' && <small>Allow it under “Screen & System Audio Recording” in System Settings, then try again</small>}
+        </div>
       </div>
-      <div className="flex h-7 items-center justify-between gap-3">
-        <span className="text-control text-foreground">Microphone</span>
-        <button type="button" data-meeting-device-button onClick={() => onChoose('mic')} className={cn(BUTTON, '-mr-2 max-w-[60%] pr-2 text-foreground hover:bg-accent')}>
-          <span className="truncate">{deviceName(live)}</span><ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-        </button>
+      <div data-desk-keys className={HELD}>
+        {live.state === 'denied' ? <><Key main data-meeting-start onClick={() => void call('meeting:begin')}>Try again</Key><Key onClick={() => void call('meeting:privacy')}>Open System Settings</Key>{close('Not now')}</> : close('Close', true)}
       </div>
-      <label className="flex h-7 cursor-pointer items-center justify-between gap-3">
-        <span className="text-control text-foreground">My microphone</span>
-        <Switch data-meeting-mic checked={live.from.mic} onCheckedChange={(on) => void call('meeting:mic', on)} />
-      </label>
-    </div>
-    {isBrowser(live.from.bundle) && <p data-meeting-browser className="text-foreground">Every tab in {live.from.name} is heard: mute the others.</p>}
-    {live.first && <p data-meeting-consent className="text-foreground">Let people know you are recording. In many places you must.</p>}
-  </>, <>
-    {close}
-    <button type="button" data-meeting-start autoFocus onClick={() => void call('meeting:begin')} className={cn(BUTTON, 'bg-[var(--tt-brand-color-500)] mf-on-accent hover:brightness-110')}>Start recording</button>
-  </>)
+    </>
+  )
+  return (
+    <>
+      <div data-desk-row="top">
+        <Tape live={live} />
+        <div className="min-w-0"><h4 className="private-text line-clamp-3">{nameOf(live, 'A call or lecture')}</h4><Choosers live={live} mics={mics} onChoose={onChoose} /></div>
+      </div>
+      <p className="mt-3 text-[13.4px] text-pretty">Kept in your book and sent to no one.{live.first && <> <span data-meeting-consent>Let people know you are recording: in many places you must.</span></>}</p>
+      {isBrowser(live.from.bundle) && <p data-meeting-browser className="mt-1 text-[13.4px] text-pretty">Every tab in {live.from.name} is heard: mute the others.</p>}
+      <div data-desk-keys className={HELD}><Key main autoFocus data-meeting-start onClick={() => void call('meeting:begin')}><OnAir paused={false} />Record</Key>{close('Not now')}</div>
+    </>
+  )
 }
 
 /**
@@ -281,8 +286,7 @@ function Before({ live, onChoose }: { live: Live; onChoose: (what: 'sound' | 'mi
  */
 /** "Microphone": the one System Settings uses, or one of this Mac's by name; changed at once, while it records too. */
 function MicFrom({ live, onDone }: { live: Live; onDone: () => void }): React.JSX.Element {
-  const [mics, setMics] = useState<Microphone[] | null>(null)
-  useEffect(() => void call<Microphone[]>('meeting:mics').then((found) => setMics(found ?? [])).catch(() => setMics([])), [])
+  const mics = useMics()
   const pick = (one: Microphone | null): void => {
     chime('tick')
     void call('meeting:device', one && { uid: one.uid, name: one.name })
@@ -290,15 +294,14 @@ function MicFrom({ live, onDone }: { live: Live; onDone: () => void }): React.JS
     if (!live.from.mic) void call('meeting:mic', true)
     onDone()
   }
-  const recording = ['live', 'paused'].includes(live.state)
   const chosen = mics?.find((one) => one.chosen)
   return (
     <Chooser title="Microphone" onDone={onDone}>
-      {/* While it records, "Off" lives here too: one microphone menu, never a second toggle beside it. */}
-      {recording && chooserRow('off', <>Off<span className="text-muted-foreground"> (record the other side only)</span></>, !live.from.mic, () => (chime('tick'), void call('meeting:mic', false), onDone()))}
-      {chooserRow('default', <>As in System Settings{chosen && <span className="text-muted-foreground"> ({chosen.name})</span>}</>, (!recording || live.from.mic) && !live.from.device, () => pick(null))}
+      {/* "Off" lives here too: one microphone menu, never a second switch beside it. */}
+      {chooserRow('off', <>Off<span className="text-muted-foreground"> (record the other side only)</span></>, !live.from.mic, () => (chime('tick'), void call('meeting:mic', false), onDone()))}
+      {chooserRow('default', <>As in System Settings{chosen && <span className="text-muted-foreground"> ({chosen.name})</span>}</>, live.from.mic && !live.from.device, () => pick(null))}
       {mics === null ? <div className="flex h-16 items-center justify-center"><Orb label="Looking for microphones…" /></div>
-        : mics.map((one) => chooserRow(one.uid, one.name, (!recording || live.from.mic) && live.from.device?.uid === one.uid, () => pick(one)))}
+        : mics.map((one) => chooserRow(one.uid, one.name, live.from.mic && live.from.device?.uid === one.uid, () => pick(one)))}
       {/* Picked before and not plugged in now: still named, so it is clear what is kept. */}
       {mics !== null && live.from.device && !mics.some((one) => one.uid === live.from.device?.uid) && chooserRow(live.from.device.uid, <>{live.from.device.name}<span className="text-muted-foreground"> (not plugged in)</span></>, true, () => pick(null))}
     </Chooser>
@@ -308,7 +311,7 @@ function MicFrom({ live, onDone }: { live: Live; onDone: () => void }): React.JS
 /** One choice in a chooser's list, ticked when it is the one in use. */
 const chooserRow = (key: string, label: React.ReactNode, on: boolean, run: () => void): React.JSX.Element => (
   <button key={key} type="button" role="menuitemradio" aria-checked={on} data-meeting-from={key} onClick={run}
-    className="flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-control text-foreground transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none">
+    className="flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-control text-foreground transition-colors hover:bg-foreground/10 focus-visible:bg-foreground/10 focus-visible:outline-none">
     <span className="min-w-0 flex-1 truncate">{label}</span>
     {on && <Check className="size-3.5 shrink-0 text-(--mf-accent-words)" />}
   </button>
@@ -317,12 +320,12 @@ const chooserRow = (key: string, label: React.ReactNode, on: boolean, run: () =>
 /** The card's body as a list to choose from, with its way back: "Sound from" and "Microphone". */
 function Chooser({ title, onDone, children }: { title: 'Sound from' | 'Microphone'; onDone: () => void; children: React.ReactNode }): React.JSX.Element {
   return (
-    <div {...(title === 'Microphone' ? { 'data-meeting-mic-from': '' } : { 'data-meeting-sound-from': '' })} className="flex h-full flex-col [--mf-drag:0]">
-      <div className="flex h-10 shrink-0 items-center gap-1 px-2 pt-1">
-        <button type="button" aria-label="Back" onClick={onDone} className={cn(ROUND, 'text-muted-foreground hover:bg-accent hover:text-foreground')}><ChevronLeft className="size-4" /></button>
+    <div {...(title === 'Microphone' ? { 'data-meeting-mic-from': '' } : { 'data-meeting-sound-from': '' })} className="-mx-2 -mt-1.5 flex flex-col [--mf-drag:0]">
+      <div className="flex h-9 shrink-0 items-center gap-1">
+        <button type="button" aria-label="Back" onClick={onDone} className="timer-icon"><ChevronLeft className="size-4" /></button>
         <span className="text-control font-semibold">{title}</span>
       </div>
-      <div role="menu" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">{children}</div>
+      <div role="menu" className="mf-fade-end max-h-[206px] overflow-y-auto">{children}</div>
     </div>
   )
 }
