@@ -9,6 +9,7 @@ import { chime, installTicks, setPack, setVolume, soundOn } from './sound'
 import { useEditorSetup } from './editor-setup'
 import { watchBands } from './video-bands'
 import type { Bucket } from '../../../main/study'
+import type { Report } from '../../../main/report-shape'
 import type { KeptFlow, KeptSpan, KeptWords, WeekHours } from '../../../main/book-charts'
 import type { Counts, SpanName } from '../../../main/counts'
 import { dayKey } from '../../../main/dates'
@@ -656,6 +657,8 @@ export const haligtree = {
   stats: () => call<Stats>('stats'),
   /** A span's 168 hours of the week, beside the same days of the span before (main/book-charts.ts). */
   weekHours: ({ period, from, to }: ChartSpan) => { const prior = spanBefore(period, from, to, dayKey()); return call<WeekHours>('charts:week', { from, to }, { from: prior.from, to: prior.till }) },
+  /** The plain report of "week:2026-12-14", "month:2026-11" or "year:2026" (main/report-shape.ts says what each part holds). */
+  report: (id: string) => call<Report>('report', id),
   /** Where gems were kept from and where notes went, by part; and one part's newest gems in their own words. */
   kept: () => call<KeptFlow>('charts:kept'),
   keptWords: (id: string, span: KeptSpan, many: number) => call<KeptWords>('charts:words', id, span, many),

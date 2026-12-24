@@ -11,6 +11,7 @@ import { lineageOf } from './book-lineage'
 import { bookTags, noteTags } from './book-tags'
 import { bookMap } from './book-map'
 import { bookCharts, type Days, type KeptSpan } from './book-charts'
+import { bookReport } from './report'
 import { linesOf } from './kept-words'
 import { firstPictures } from './first-pictures'
 import { pdfIn } from './pdf-in'
@@ -60,6 +61,7 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
     return clip((typeof read === 'string' ? mdWords(read, true) : plain(read, true)).replace(/\n{2,}/g, '\n').trim(), 280)
   }
   const charts = bookCharts(db, glance)
+  const report = bookReport(db, breathe)
   type Gone = () => boolean
   return {
     jobs: {
@@ -150,6 +152,8 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
       'charts:week': (_gone: Gone, span: Days, prior: Days) => charts.week(span, prior),
       'charts:kept': (_gone: Gone, stamp: number) => charts.kept(stamp),
       'charts:words': (_gone: Gone, stamp: number, id: string, span: KeptSpan, many: number) => charts.words(stamp, id, span, many),
+      /** The plain report of a week, a month or a year (report.ts), read a part at a time. */
+      report: (_gone: Gone, id: string, today: string) => report(id, today),
       /** The Map (book-map.ts). */
       map: (_gone: Gone, stamp: number) => map(stamp),
       /** The "question :: answer" lines of a note an editor has just saved, from its words as stored (line-cards.ts `lineCardsSoon`). */

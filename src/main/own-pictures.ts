@@ -53,7 +53,7 @@ const anyWord = (text: string): boolean => /[\p{L}\d]/u.test(text)
  * first, for a digest made ahead; else, for one being opened, it answers at once with what is known, never waiting on
  * the Mac's Vision, and the rest are read in the background.
  */
-async function ownPictures(from: string, to: string, whole: boolean): Promise<{ pictures: OwnPicture[]; left: number }> {
+export async function ownPictures(from: string, to: string, whole: boolean): Promise<{ pictures: OwnPicture[]; left: number }> {
   const db = database()
   db.exec(SHOTS)
   const kept = new Set((db.prepare('select name from picture_shots').all() as { name: string }[]).map((row) => row.name))

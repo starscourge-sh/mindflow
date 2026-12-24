@@ -4,8 +4,10 @@ import { dayjs, dayKey } from './dates'
 import { ADDED_NOTE, bookOf as workOf, keptFrom as keptFromGems, SITE, sinceFresh, type KeptFrom } from './counts'
 import { tagsIn, withoutTags } from './tag-words'
 import { tagsBeside } from './property-tags'
-import { gate, plain } from './haligtree'
+import { gate, plain, settings } from './haligtree'
 import { ask } from './reader'
+import { ownPictures } from './own-pictures'
+import type { Report } from './report-shape'
 import { timesShown } from './shown-days'
 import { LEARN_TAG } from './name'
 import { LINK_ADDRESS } from './link-facts'
@@ -352,4 +354,11 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
 
 export function registerWrapBook(): void {
   ipcMain.handle('haligtree:wrap:book', (_event, from: string, to: string) => wrapBook(String(from).slice(0, 10), String(to).slice(0, 10)))
+  // The plain report (report.ts), counted on the reading thread. Your pictures are added here, since telling a photo from
+  // a screenshot needs the Mac's own eye; none with Settings' list pictures off.
+  ipcMain.handle('haligtree:report', async (_event, id: unknown): Promise<Report> => {
+    const report = await ask('report', [String(id), dayKey()])
+    const own = settings().thumbnails === false ? null : await ownPictures(report.from, report.till, false)
+    return { ...report, pictures: own && { n: own.pictures.length, left: own.left, newest: own.pictures.slice(-4).reverse().map(({ src, title, id, at }) => ({ src, title, id, at })) } }
+  })
 }
