@@ -3,7 +3,7 @@
 // on chapter 1 of 1", a strip of one lone mark): an EPUB's screens are not pages, and one chapter makes no strip.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { lengthOf, stripDrawn } from '../src/renderer/src/lib/book-length.ts'
+import { bookSaid, lengthOf, stripDrawn } from '../src/renderer/src/lib/book-length.ts'
 
 test('an EPUB says its chapters, never the screens the reader counted; a PDF its pages', () => {
   assert.equal(lengthOf(true, 2, 9), '9 chapters')
@@ -25,4 +25,11 @@ test('a short book with nothing marked draws no strip and no instructions; a mar
   assert.equal(stripDrawn([{ title: 'I' }, { title: 'II' }], 2, false), false)
   assert.equal(stripDrawn([{ title: 'I' }, { title: 'II' }], 2, true), true)
   assert.equal(stripDrawn(undefined, 280, false), true)
+})
+
+// Reads EPUBs: ⌘K, Recent and its own tab called every one of them “PDF” (24 Dec), by the app's word for the kind.
+test('an EPUB is called an EPUB, by its address alone or with its name after it', () => {
+  assert.equal(bookSaid('haligtree://assets/dracula.epub'), 'EPUB')
+  assert.equal(bookSaid('haligtree://assets/1f0c.epub|Dracula'), 'EPUB')
+  assert.equal(bookSaid('haligtree://assets/paper.pdf|Notes on the epub format'), 'PDF')
 })

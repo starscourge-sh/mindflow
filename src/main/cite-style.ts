@@ -21,8 +21,8 @@ export const MODES: { id: CiteMode; label: string }[] = [
   { id: 'endnote', label: 'Endnotes' }
 ]
 
-export type Cited = { work?: string; title?: string; authors?: string; year?: string; publisher?: string; doi?: string; isbn?: string; url?: string; page?: string }
-/** A run of a written-out work: the title is in italics. */
+export type Cited = { work?: string; title?: string; authors?: string; year?: string; publisher?: string; doi?: string; isbn?: string; url?: string; page?: string; /** 'Article', 'Book'…: an article's `publisher` is the journal it is in. */ what?: string }
+/** A run of a written-out work: a book's title is in italics, and an article's journal. */
 export type Run = { text: string; italic?: boolean }
 
 const initials = (name: string): string => given(name).split(/[\s.]+/).filter(Boolean).map((one) => `${one[0].toUpperCase()}.`).join(' ')
@@ -30,6 +30,12 @@ const inverted = (name: string): string => [surname(name), given(name)].filter(B
 const straight = (name: string): string => [given(name), surname(name)].filter(Boolean).join(' ')
 const end = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`)
 const titleOf = (one: Cited): string => (one.work || one.title || '').trim()
+/** The journal an article came out in ('' for a book, and for an article whose journal is not known): it takes the italics, never the article's own title. */
+const journalOf = (one: Cited): string => (one.what === 'Article' ? one.publisher?.trim() ?? '' : '')
+/** What came out where, for the one field a work keeps it in: an article's journal before its publisher (“Elsevier” says nothing), a book's publisher first. */
+export const cameOutIn = (what: string, publisher: string, journal: string): string => (what === 'Article' ? journal || publisher : publisher || journal)
+/** A short work's title inside “ ”: the quotes it holds itself turn single. */
+const inQuotes = (title: string, stop: string): string => `“${title.replace(/“/g, '‘').replace(/”/g, '’')}${/[.?!]$/.test(title) ? '' : stop}”`
 const linkOf = (one: Cited): string => (one.doi ? `https://doi.org/${one.doi}` : one.url ?? '')
 
 function who(one: Cited, style: CiteStyle): string {
@@ -54,8 +60,18 @@ export function entry(one: Cited, style: CiteStyle): Run[] {
   const link = linkOf(one)
   const year = one.year?.trim() ?? ''
   const publisher = one.publisher?.trim() ?? ''
+  const journal = journalOf(one)
   const runs: Run[] = []
   const plain = (text: string): void => void (text && runs.push({ text }))
+  // "Lee, A., & Park, B. (2021). On two minds. *Journal of Small Things*. https://…": the article plain or in quotes, its journal in italics.
+  if (journal) {
+    plain(style === 'apa' ? `${people ? `${end(people)} ` : ''}(${year || 'n.d.'}). ${end(title)} ` : `${people ? `${end(people)} ` : ''}${inQuotes(title, '.')} `)
+    runs.push({ text: journal, italic: true })
+    if (style === 'apa') plain(link ? `. ${link}` : '.')
+    else if (style === 'mla') plain(`${year ? `, ${year}` : ''}${link ? `, ${link}` : ''}.`)
+    else plain(`${year ? ` (${year})` : ''}.${link ? ` ${link}` : ''}`)
+    return runs
+  }
   if (style === 'apa') {
     plain(`${people ? `${end(people)} ` : ''}(${year || 'n.d.'}). `)
     runs.push({ text: title, italic: true })
@@ -98,6 +114,12 @@ export function note(one: Cited, style: CiteStyle): Run[] {
   const all = names(one.authors ?? '').map(straight)
   const people = all.length > 3 ? `${all[0]} et al.` : all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? ''
   const facts = [one.publisher?.trim(), one.year?.trim()].filter(Boolean).join(', ')
+  // "Ann Lee and Bo Park, “On Two Minds,” *Journal of Small Things* (2021): 82."
+  if (journalOf(one)) return [
+    { text: `${people ? `${people}, ` : ''}${inQuotes(titleOf(one), ',')} ` },
+    { text: journalOf(one), italic: true },
+    { text: `${one.year?.trim() ? ` (${one.year.trim()})` : ''}${page ? `: ${page}` : ''}.` }
+  ]
   return [
     ...(people ? [{ text: `${people}, ` }] : []),
     { text: titleOf(one), italic: true },

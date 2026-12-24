@@ -8,6 +8,7 @@ import { alreadyImported, changed, database, importedNote } from './captures'
 import { keepPicture } from './apple-notes'
 import { dataPictures, notesMarkdown } from './notes-html'
 import { keepWork, type Work } from './cite'
+import { cameOutIn } from './cite-style'
 import { cleanTitle } from './clean-title'
 
 /**
@@ -215,7 +216,7 @@ export async function importBib(path: string): Promise<{ added: number; already:
       // "Last, First and Other, Second" as Sources keeps authors: one name each, "; " between.
       authors: (fields.author ?? fields.editor ?? '').split(/\s+and\s+/i).map((one) => one.includes(',') ? one.split(',').map((part) => part.trim()).reverse().join(' ') : one.trim()).filter(Boolean).join('; '),
       year: /\d{4}/.exec(fields.year ?? fields.date ?? '')?.[0] ?? '',
-      publisher: fields.publisher ?? fields.journal ?? fields.journaltitle ?? fields.booktitle ?? fields.institution ?? fields.school ?? '',
+      publisher: cameOutIn(WHAT[type] ?? '', fields.publisher ?? '', fields.journal ?? fields.journaltitle ?? fields.booktitle ?? fields.institution ?? fields.school ?? ''),
       doi: fields.doi ?? '',
       isbn: fields.isbn ?? '',
       url: fields.url ?? '',

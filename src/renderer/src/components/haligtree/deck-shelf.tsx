@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { chime } from '@/lib/sound'
 import { NO_TASKS, call, haligtree, unloaded, useLive } from '@/lib/haligtree'
+import { useFreshAway } from '@/lib/fresh-away'
 import { num, plural } from '../../../../main/dates'
 import { Decoded, NewButton, FIRST_PICTURES, Grows, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, askSure, refuse, toast, undoably } from './ui'
 import { cn } from '@/lib/cn'
@@ -670,12 +671,13 @@ function Way({ id, title, line, onClick, children }: { id: string; title: string
  * spaced repetition by doing it.
  */
 function FirstWays({ example, onMake, onPicture, onStudy }: { example: OwnDeck | null; onMake: () => void; onPicture: () => void; onStudy: (tag: string) => void }): React.JSX.Element {
+  const freshAway = useFreshAway()
   const tryIt = (): void => void haligtree.exampleAdd().then(() => (chime('riffle'), onStudy(EXAMPLE_TAG)))
   return (
     <section data-first-ways className="grid gap-3 pt-2">
       <span className="grid gap-1">
         <h2 className="font-serif text-2xl leading-tight text-foreground">Your first cards</h2>
-        <p className="max-w-[62ch] leading-relaxed text-muted-foreground">A card asks one question, and waits longer to come back each time you remember it.</p>
+        <p className="max-w-[62ch] leading-relaxed text-muted-foreground">A card asks one question, and waits longer to come back each time you remember it.{freshAway.cards > 0 && ' Your cards from before are in the Archive, nothing lost: bring any back from there.'}</p>
       </span>
       <div className="grid grid-cols-1 gap-3 @[40rem]/page:grid-cols-3">
         <Way id="make" title="Make your first card" line="Type a question, then its answer." onClick={onMake}>

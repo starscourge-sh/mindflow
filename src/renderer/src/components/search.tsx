@@ -22,7 +22,7 @@ import { flushSync } from 'react-dom'
 import { showIn } from '@/lib/same-words'
 
 import { CAPTURE_TYPES, KINDS, kindOf, signOf } from './capture-kinds/capture-kind-picker'
-import { whereFrom } from '@/lib/note-facts'
+import { opensWith, whereFrom } from '@/lib/note-facts'
 import { HaligtreeEditor } from './haligtree'
 import { openingCaret } from './haligtree/haligtree-editor'
 import { AskWho, Kbd, Rolling, Tags, Typed, Pressed } from './haligtree/ui'
@@ -206,7 +206,7 @@ const keepPick = (key: string, typed: string): void => {
 if (typeof requestIdleCallback === 'function') requestIdleCallback(() => readPicksOnce(), { timeout: 5000 })
 
 /** The islands searched results fall into, in the Inbox's order (writing first): its kinds by their names, a gem among the writing, then the rest. */
-const ISLAND_ORDER = ['Notes', 'Gems', 'Passages', 'Questions', 'Goals', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Highlights', 'Web pages', 'Files', 'Sources', 'Close spellings']
+const ISLAND_ORDER = ['Notes', 'Gems', 'Passages', 'Questions', 'Goals', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'Books and PDFs', 'Highlights', 'Web pages', 'Files', 'Sources', 'Close spellings']
 /** Which island a result goes in: a capture by its kind (a to-do among the tasks), anything else by what it is; one
  * found only by a close spelling of the words in an island of its own, last, never among the matches. */
 const islandOf = (one: Capture): string =>
@@ -220,7 +220,7 @@ const islandOf = (one: Capture): string =>
     // gems they are not (13 Dec, read in a test's frames; GLOSSARY: a gem is an idea kept in your own words). A work
     // (a book, a play) under Sources, where its page is: among the notes, a note named with the words left the fifth
     // of Shakespeare's works behind "Show 1 more" (18 Dec).
-    : ({ work: 'Sources', task: 'Tasks', goal: 'Goals', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
+    : ({ work: 'Sources', task: 'Tasks', goal: 'Goals', event: 'Events', day: 'Journal', pdf: 'Books and PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
 const byKind = (list: Capture[]): [string, Capture[]][] => {
   const by = new Map<string, Capture[]>()
   for (const one of list) {
@@ -773,7 +773,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                       {/* In quiet words on one right edge for every row: what it is where an island holds many kinds, how old it is, as the Inbox says it, where its island already says what. */}
                       <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-xs text-muted-foreground">
                         {on && !asking && !preview && capture.type === 'capture' && <span>{capture.attribution ?? 'Tab: who said it'}</span>}
-                        <span data-row-kind>{island === 'Recent' || island === 'Gems' ? (capture.type === 'capture' ? kindOf(capture.kind).label : capture.type === 'work' ? capture.kind : typeSaid(capture.type)) : capture.type === 'task' || capture.type === 'event' ? null : age(capture.capturedAt)}</span>
+                        <span data-row-kind>{island === 'Recent' || island === 'Gems' ? (capture.type === 'capture' ? kindOf(capture.kind).label : capture.type === 'work' ? capture.kind : typeSaid(capture.type, capture.id)) : capture.type === 'task' || capture.type === 'event' ? null : age(capture.capturedAt)}</span>
                       </span>
                     </span>
                     {/* Why it came up: the line the words are on, the words marked, under the name and starting where it starts.
@@ -1308,12 +1308,6 @@ const lookOf = (capture: Capture): { icon: React.ComponentType<{ className?: str
   capture.type === 'goal' ? goalLook(capture.kind) : capture.type === 'task' ? TASK_KIND : capture.type === 'event' ? EVENT_KIND : capture.type === 'day' ? DAY_KIND : capture.type === 'pdf' ? PDF_KIND : capture.type === 'highlight' ? HIGHLIGHT_KIND : capture.type === 'web' ? WEB_KIND : capture.type === 'media' ? MEDIA_KIND : capture.type === 'work' ? WORK_KIND
     : { icon: signOf(capture.type, capture.kind, capture.id), tint: kindOf(capture.kind).tint }
 
-/** The plain words of a body's first block, to tell whether it already starts with the result's name. */
-const firstWords = (body: unknown): string => {
-  const words = (node: JSONContent | undefined): string => (node?.text ?? '') + (node?.content ?? []).map(words).join('')
-  return (typeof body === 'string' ? body.split('\n')[0] : words((body as JSONContent | null)?.content?.[0])).trim()
-}
-
 /** Atop the preview, as Notion's card: what it is, its name, and where it lives, quietly. Its name is left out where the body opens with it. */
 /** An action's own drawing, at a result head's size, from its words as its row's is. */
 function ActionIcon({ label }: { label: string }): React.JSX.Element {
@@ -1323,7 +1317,7 @@ function ActionIcon({ label }: { label: string }): React.JSX.Element {
 
 function PreviewHead({ capture, named }: { capture: Capture; named: boolean }): React.JSX.Element {
   const look = lookOf(capture)
-  const kind = capture.type === 'capture' ? kindOf(capture.kind).label : typeSaid(capture.type)
+  const kind = capture.type === 'capture' ? kindOf(capture.kind).label : typeSaid(capture.type, capture.id)
   const where = whereFrom(capture.source, capture.label)
   return (
     <div data-preview-head className="flex flex-col gap-1.5 px-5 pt-5">
@@ -1354,13 +1348,20 @@ function NotePreview({ capture, words: typed }: { capture: Capture | null; /** T
     // A word of one or two letters is lit only where a word starts, as search matches it: "s" lit every s in the note,
     // mid-word ("note[s], task[s]") included (13 Dec, read in a test's frames).
     one.view.dispatch(one.state.tr.setMeta(FindAndReplacePluginKey, { searchTerm: words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).map((word) => (word.length < 3 ? `\\b${word}` : word)).join('|'), useRegex: true }))
+    // Found in a note in the margin: it opens, as a press on its mark opens it. Folded, the row said the words and the page beside it had them nowhere.
+    let margin: Element | null = null
+    for (const note of one.view.dom.querySelectorAll('.mf-margin-note')) {
+      const said = !!words.length && words.some((word) => note.textContent?.toLowerCase().includes(word.toLowerCase()))
+      note.toggleAttribute('data-open', said)
+      if (said) margin ??= note
+    }
     if (!words.length) return
     one.commands.goToNextResult()
     // Brought into view as the note's own find brings it (search-bar.tsx `centre`): at once, or once a long note has drawn it.
     // The next row lit before that, its editor is gone, and asking it for its page threw (24 Dec).
     const centre = (): boolean => {
       if (one.isDestroyed) return false
-      const match = one.view.dom.querySelector('.find-and-replace-result-current')
+      const match = one.view.dom.querySelector('.find-and-replace-result-current') ?? margin
       match?.scrollIntoView({ block: 'center', behavior: 'instant' })
       return !!match
     }
@@ -1394,10 +1395,9 @@ function NotePreview({ capture, words: typed }: { capture: Capture | null; /** T
   // The lit row's own head at once: a slow book left the last row's whole preview up under a newly lit row, another
   // item's name and words beside it. Its words follow as they arrive.
   const name = taskName(shown.capture.label ?? '').text.trim()
-  const opens = firstWords(shown.body)
   return (
     <div hidden={!capture}>
-      {capture && (arrived ? <PreviewHead capture={shown.capture} named={!!name && !(opens && (opens.startsWith(name) || name.startsWith(opens)))} /> : <PreviewHead capture={capture} named />)}
+      {capture && (arrived ? <PreviewHead capture={shown.capture} named={!!name && !opensWith(shown.body, name)} /> : <PreviewHead capture={capture} named />)}
       {/* A goal says where it stands before its words: its day, the days left and the time gone, as a task's says its dates. */}
       {capture?.type === 'goal' && arrived && <GoalFacts id={capture.id} className="px-5 pt-2 text-body" />}
       <div hidden={!arrived} data-preview-words>
@@ -1432,7 +1432,8 @@ function TaskPreview({ id }: { id: string }): React.JSX.Element | null {
     task.status !== 'open' && (task.status === 'done' ? 'Done' : 'Dropped'),
     spent && spentSaid(task, spent.minutes)
   ].filter(Boolean)
-  const notes = /"text":|"src":/.test(JSON.stringify(task.notes ?? null))
+  // Notes from before the editor, or sent in by a link, are plain words: found by them, the task showed none of them.
+  const notes = typeof task.notes === 'string' ? !!task.notes.trim() : /"text":|"src":/.test(JSON.stringify(task.notes ?? null))
   return (
     <div key={task.id} className="flex flex-col gap-3 p-4 text-body">
       <div>
@@ -1442,7 +1443,7 @@ function TaskPreview({ id }: { id: string }): React.JSX.Element | null {
       </div>
       {notes && (
         <div className="-mx-4 border-t pt-1">
-          <HaligtreeEditor defaultContent={task.notes as JSONContent} kind="preview" />
+          <HaligtreeEditor defaultContent={task.notes as JSONContent | string} kind="preview" />
         </div>
       )}
     </div>

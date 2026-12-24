@@ -21,7 +21,10 @@ type Entry = { level: 1 | 2; text: string; note?: string }
 function read(page: HTMLElement): { entries: Entry[]; targets: HTMLElement[] } {
   const entries: Entry[] = []
   const targets: HTMLElement[] = []
-  for (const group of page.querySelectorAll<HTMLElement>('section[data-group]')) {
+  // In the order they stand: a search puts the groups with a setting found by its own name first (main.css), so the list
+  // beside them named Colours before the Layout that led the page.
+  const place = (group: HTMLElement): number => Number(getComputedStyle(group).order) || 0
+  for (const group of [...page.querySelectorAll<HTMLElement>('section[data-group]')].sort((a, b) => place(a) - place(b))) {
     // A group a search emptied is still in the page, hidden.
     if (!group.checkVisibility()) continue
     entries.push({ level: 1, text: group.dataset.group!, note: group.dataset.groupNote })

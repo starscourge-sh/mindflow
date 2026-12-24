@@ -132,8 +132,16 @@ try {
   const own = await h.evaluate(async () => (await window.api.haligtree('media:list')).filter((one) => one.deck).map((one) => one.src))
   const drawnOf = () => h.evaluate((srcs) => [...document.querySelectorAll('[data-media-grid] [data-media][data-src]')].filter((one) => srcs.includes(one.dataset.src)).length, own)
   const atFirst = await drawnOf()
-  await h.locator('[data-page="media"] [data-fit-more]:visible').first().click()
-  await h.locator('[data-fit-menu] [role="menuitem"]', { hasText: 'Deck pictures' }).click()
+  // By the mouse, where each is seen: after the deck dropped on the window Playwright waits for a page that never comes
+  // (the window refused to open the file), so its own click on a named thing never lands in this walk.
+  const press = async (selector, words = '') => {
+    const at = () => h.evaluate(([selector, words]) => { const one = [...document.querySelectorAll(selector)].find((each) => each.checkVisibility() && each.textContent.includes(words)); const box = one?.getBoundingClientRect(); return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null }, [selector, words])
+    await waitFor(async () => !!(await at())); await h.waitForTimeout(300)
+    const spot = await at()
+    if (spot) await h.mouse.click(spot.x, spot.y)
+  }
+  await press('[data-page="media"] [data-fit-more]')
+  await press('[data-fit-menu] [role="menuitem"]', 'Deck pictures')
   await waitFor(() => h.evaluate(() => !!document.querySelector('[data-media-decks]')))
   await waitFor(async () => (await drawnOf()) > 0)
   const deckPictures = await drawnOf()

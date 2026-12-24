@@ -365,7 +365,14 @@ try {
   for (const id of ['nuggets', 'recent']) {
     await go(id)
     // In Gems by its chip, as a person looks for one: passages stand last, under every other gem.
-    if (id === 'nuggets') await h.locator('[data-pane]:visible [data-kind-chips] button', { hasText: /^Passage/ }).first().click()
+    // The wheel first: gone back to, the page is held where it was left until a hand touches it (panes.tsx), so a chip out
+    // of sight over it is never scrolled to by anything but the hand.
+    if (id === 'nuggets') {
+      const chip = h.locator('[data-pane]:visible [data-kind-chips] button', { hasText: /^Passage/ }).first()
+      const list = await h.locator('[data-page="nuggets"]:visible').first().boundingBox()
+      await h.mouse.move(list.x + list.width / 2, list.y + list.height / 2); await h.mouse.wheel(0, -20000); await h.waitForTimeout(700)
+      await chip.click()
+    }
     const row = h.locator('[data-pane]:visible button[data-row]', { hasText: 'Zephyrgemname' }).first()
     await row.waitFor({ timeout: 4000 }).catch(() => {})
     signs[id] = await row.locator('svg').first().getAttribute('class', { timeout: 2000 }).then((all) => all.match(/lucide-[\w-]+/)?.[0], () => 'no row')

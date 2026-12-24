@@ -15,6 +15,7 @@ import { Orb } from "@/components/haligtree/orb"
 import { toast } from "@/components/haligtree/ui"
 import { quoted } from '../../../../main/clip'
 import { useEditable } from "@/lib/editable"
+import { undoIn } from "@/lib/undo-in"
 import { useNoteLocked } from "@/components/haligtree/page-looks"
 
 /**
@@ -272,7 +273,7 @@ export function NoteEmbedView({ node, updateAttributes, editor, getPos }: NodeVi
     if (typeof pos !== "number") return
     chime("fold")
     editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, { type: "paragraph", content: content?.length ? content : undefined }).run()
-    toast(`Unsynced: the words here are this note's own now; ${quoted(label || "the other note", 40)} keeps its line`, () => void editor.commands.undo())
+    toast(`Unsynced: the words here are this note's own now; ${quoted(label || "the other note", 40)} keeps its line`, undoIn(editor, () => void editor.commands.undo()))
   }
   const remove = (): void => {
     const pos = getPos()

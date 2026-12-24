@@ -1,7 +1,7 @@
-import { pieceWords } from './blocks'
-import { transcriptLines, type MeetingLine } from './meeting-doc'
-import { mdWords, uncoded } from './md-words'
-import { AUDIO_ENDS, PICTURE_ENDS, VIDEO_ENDS, anyOf } from './media-words'
+import { pieceWords } from './blocks.ts'
+import { transcriptLines, type MeetingLine } from './meeting-doc.ts'
+import { mdWords, uncoded } from './md-words.ts'
+import { AUDIO_ENDS, PICTURE_ENDS, VIDEO_ENDS, anyOf } from './media-words.ts'
 
 /**
  * A stored note as words: the editor's JSON walked, or Markdown read without
@@ -40,6 +40,29 @@ export const cardWords = (raw: string): string => {
   // A line that is only a file's path or name (a picture pasted from Obsidian
   // whose file did not come with it) says nothing on a card.
   return words.split('\n').filter((line) => line.includes('://') || !FILE_LINE.test(line.trim())).join('\n')
+}
+type Piece = { type?: string; text?: string; marks?: { type?: string }[]; content?: Piece[] }
+/** Every word of it in a hand from the “Handwriting” menu (extensions/hand.ts): the keeper's own line, whoever is quoted above it. */
+const byHand = (node: Piece): boolean => {
+  const words = (one: Piece): Piece[] => (one.text !== undefined ? (one.text.trim() ? [one] : []) : (one.content ?? []).flatMap(words))
+  const all = words(node)
+  return all.length > 0 && all.every((one) => one.marks?.some((mark) => mark.type === 'hand'))
+}
+/**
+ * A quote's note as two: the words quoted, and what you wrote about them. Where the note sets words apart as a quote (a
+ * quote block), those are the quoted ones and the rest is yours; else every line is, but those in your own hand. The Feed
+ * set your own “The whole plot, and the ending…” inside Homer's quote, under his name (24 Dec).
+ */
+export const quotedAndOwn = (raw: string): { quoted: string; own: string } => {
+  let value: unknown = raw
+  try { value = JSON.parse(raw) } catch { /* Markdown, as it is */ }
+  const blocks = (value as Piece | null)?.content
+  if (!blocks) return { quoted: cardWords(raw), own: '' }
+  const apart = blocks.some((one) => one.type === 'blockquote')
+  const yours = blocks.filter((one) => (apart ? one.type !== 'blockquote' : byHand(one)))
+  // All of it yours: a note of the kind Quote with nothing quoted in it yet, read whole.
+  const [quoted, own] = [blocks.filter((one) => !yours.includes(one)), yours].map((content) => cardWords(JSON.stringify({ type: 'doc', content })).trim())
+  return quoted ? { quoted, own } : { quoted: own, own: '' }
 }
 /**
  * A note an importer left unfinished: it opens on a warning sign and asks to be completed ("⚠️ Full verse not yet

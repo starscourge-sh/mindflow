@@ -157,10 +157,10 @@ export function InYourNotes({ cited, empty, parts = [], here, src = "" }: { /** 
     ]
     return (
       <RowMenu items={items}>
-        <button type="button" data-cited={one.id} data-cited-page={one.pages[0] ?? 0} data-first={first ? "" : undefined} data-part={part} className="book-cited-row" {...hoverNote(one.type, one.id)} onClick={(event) => open(one, event.altKey)}>
+        <button type="button" data-cited={one.id} data-private={one.private ? "" : undefined} data-cited-page={one.pages[0] ?? 0} data-first={first ? "" : undefined} data-part={part} className="book-cited-row" {...hoverNote(one.type, one.id)} onClick={(event) => open(one, event.altKey)}>
           <span className="book-cited-page" data-whole={one.pages.length ? undefined : ""}>{one.pages.length ? pagesOf(one.pages, (n) => labelFor(src, n)) : "Whole book"}</span>
-          <span className="book-cited-title">{one.title || "New note"}</span>
-          <span className="book-cited-line">
+          <span className="book-cited-title private-text">{one.title || "New note"}</span>
+          <span className="book-cited-line private-text">
             <span className="book-cited-kind">{kindOf(one.type)}</span>
             {one.line ? ` · ${one.line}` : ""}
           </span>
@@ -302,7 +302,7 @@ function PageStrip({ src, name, pages, page, ribbon, cited, marks, onPage, chapt
             the book numbers its own ("p. i, 1 of 535"). The last page's printed number ("511") read as a second total. */}
         {chapters && !pages ? <span className="font-normal text-muted-foreground">Reading its chapters</span>
           : chapters && page ? <>You are on chapter {num(page)}<span className="font-normal text-muted-foreground"> of {num(pages)}</span></>
-          : page ? ((p) => <>You are on {p.lead}<span className="font-normal text-muted-foreground">{p.rest.startsWith("of") ? " " : ", "}{p.rest}</span></>)(pageParts(src, page, pages)) : "Not opened yet"}
+          : page ? ((p) => <>You are on {p.lead}<span className="font-normal text-muted-foreground">{p.rest.startsWith("of") ? " " : ", "}{p.rest}</span></>)(pageParts(src, page, pages)) : "Not opened here yet"}
       </p>
       {/* Where the ribbon lies, in its colour, and a way back to it (⇧⌘D). */}
       {ribbon && (

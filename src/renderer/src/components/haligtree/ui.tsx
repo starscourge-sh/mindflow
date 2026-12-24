@@ -70,7 +70,7 @@ import { GHOST } from './ghost'
 import { Avatar, PersonMenu } from './avatar'
 import { pasteAvatar, pickAvatar, setAvatar } from '@/lib/people'
 import { near } from '../../../../main/near'
-import { asideItem, canSplit, openAside, useHere, useListHere, usePane } from '@/lib/split'
+import { asideItem, canSplit, keepTitle, openAside, useHere, useListHere, usePane } from '@/lib/split'
 import { grouped } from '@/lib/menu-fold'
 import { ISLAND } from '@/lib/float'
 import { MenuIsland } from './menu-island'
@@ -2170,12 +2170,15 @@ export function Toaster({ page }: {
   /** The notice's time is up: it goes, and its Undo joins the steps ⌘Z holds, in turn. */
   const expire = (): void => {
     const gone = shownNow.current
-    void setShown(null)
     if (gone?.undo) {
       const one = stamped({ undo: gone.undo, key: gone.key })
       setHeld((was) => keep(was, one))
     }
-    // News that waited for this one (`news`): its turn now.
+    clear()
+  }
+  /** It goes with nothing kept of it. News that waited for it (`news`) has its turn. */
+  const clear = (): void => {
+    void setShown(null)
     const next = waiting.current.shift()
     if (next) window.dispatchEvent(new CustomEvent('haligtree:toast', { detail: { ...next, news: false } }))
   }
@@ -2327,8 +2330,15 @@ export function Toaster({ page }: {
       const text = (event as CustomEvent<{ text?: string } | null>).detail?.text
       if (text && shownNow.current?.text !== text) return
       stop()
-      void setShown(null)
+      clear()
     }
+    // The editor an Undo belongs to is gone (lib/undo-in.ts): its notice goes with it, and ⌘Z lets the step go.
+    const onUndoGone = (event: Event): void => {
+      const undo = (event as CustomEvent<() => void>).detail
+      if (shownNow.current?.undo === undo) (stop(), clear())
+      setHeld((was) => (was.some((one) => one.undo === undo) ? was.filter((one) => one.undo !== undo) : was))
+    }
+    window.addEventListener('haligtree:undo-gone', onUndoGone)
     window.addEventListener('haligtree:toast', onToast)
     window.addEventListener('haligtree:untoast', onGone)
     window.addEventListener('unhandledrejection', onFail)
@@ -2336,6 +2346,7 @@ export function Toaster({ page }: {
     return () => {
       toasters--
       stop()
+      window.removeEventListener('haligtree:undo-gone', onUndoGone)
       window.removeEventListener('haligtree:untoast', onGone)
       window.removeEventListener('haligtree:toast', onToast)
       window.removeEventListener('unhandledrejection', onFail)
@@ -4154,6 +4165,26 @@ export function useTopTitle(): string | null {
     return () => void topTitleListeners.delete(setTitle)
   }, [])
   return title
+}
+/**
+ * What the bar names an open page by: `nameOf` its first line while that is out of sight, and null while it stands on
+ * the page. Hand what it returns to the page's editor (`onTitleOut`). Said as the line goes and comes back, and again
+ * whenever the name itself changes meanwhile: a title given, its board shown, the page made private, which went on being
+ * named in the bar until it was scrolled (24 Dec). Kept for its own pane, so a page behind never names the front one's.
+ */
+export function useBarName(id: string | undefined, nameOf: (line: string | null) => string | null, tell?: (name: string | null) => void): (line: string | null) => void {
+  const pane = usePane()
+  const say = tell ?? ((name: string | null): void => void (keepTitle(pane, name) && showTopTitle(name)))
+  const out = useRef<{ id?: string; line: string | null }>({ id, line: null })
+  // Another page: its own first line has not been read yet, and the last one's says nothing of it.
+  if (out.current.id !== id) out.current = { id, line: null }
+  const name = nameOf(out.current.line)
+  useEffect(() => say(name), [id, name]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => say(null), []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (line) => {
+    out.current.line = line
+    say(nameOf(line))
+  }
 }
 
 /**

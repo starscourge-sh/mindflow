@@ -32,6 +32,7 @@ import { deckTitle, madeDeck, sayDeck, useMadeDecks } from './decks'
 import { NameInMenu } from './name-in-place'
 import { Empty, Tip, guarded, pickStep, toast, typing } from './ui'
 import { Example } from './example'
+import { useFreshAway } from '@/lib/fresh-away'
 import { EXAMPLE, exampleCard } from '@/lib/examples'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -376,6 +377,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   // Marked for the probes and the Performance panel: how long the cards take to come, and to be drawn (card-shelves.tsx).
   // The decks made by hand, empty ones too: where "Move to deck…" can send a card.
   const made = useMadeDecks()
+  const freshAway = useFreshAway()
   const cards = useLive(() => (performance.mark('cards:asked'), call<BrowsedCard[]>('cards:all').then((all) => (performance.mark('cards:came'), all))), null as BrowsedCard[] | null, [], NO_TASKS)
   // Each card's front, for naming the step a card opened is in Back's menu.
   useEffect(() => void (cards && nameCards(cards)), [cards])
@@ -789,7 +791,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
             { label: 'New card', run: () => (chime('open'), setAimed({ deck: null, one: true }), setPasting(true)), attrs: { 'data-make-open': '' } },
             { label: 'Add many', run: () => (chime('open'), setAimed(null), setPasting(true)), attrs: { 'data-paste-open': '' } },
             { label: 'Bring in a deck', run: () => (chime('open'), void window.api.importFrom('files')), attrs: { 'data-cards-import': '' } }
-          ]} tryIt={<><strong>make a card, add many at once, or bring in an Anki deck or a spreadsheet.</strong> Each card lands here with its stage, its deck and when it comes back.</>}>
+          ]} tryIt={<><strong>make a card, add many at once, or bring in an Anki deck or a spreadsheet.</strong> Each card lands here with its stage, its deck and when it comes back.{freshAway.cards > 0 && ' Yours from before are in the Archive, nothing lost: bring any back from there.'}</>}>
             <div className="list-edge">{head}{body(exampleCards())}</div>
           </Example>
         )}

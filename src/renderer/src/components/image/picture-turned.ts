@@ -11,6 +11,7 @@ import { EASING, motionOff, still } from "@/lib/motion"
 import "@/components/image/picture-turned.css"
 import { mirrored, mirrorSaid, near, nextFive, shortWay, turnSaid, widthKept, type Mirror } from "@/lib/picture-hand"
 import { chime } from "@/lib/sound"
+import { undoIn } from "@/lib/undo-in"
 
 /**
  * A note's picture turned, mirrored and sized by hand, or shown as a taped paper print (the owner, 23 Dec). All of it is
@@ -45,7 +46,7 @@ export const handAttributes = {
 
 // --- Changed, from the bar, a key or a menu --------------------------------------------------------------------------
 
-const undo = (editor: Editor) => (): void => void (editor.chain().focus().undo().run(), chime("undo"))
+const undo = (editor: Editor): (() => void) => undoIn(editor, () => void (editor.chain().focus().undo().run(), chime("undo")))
 const attrsAt = (editor: Editor, at: number): Attrs | null => {
   const node = editor.state.doc.nodeAt(at)
   return node?.type.name === "image" ? (node.attrs as Attrs) : null

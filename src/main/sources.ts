@@ -592,9 +592,9 @@ export function registerSources(): void {
   // Quotes and sourced-looking gems that have lost their source, or never had one: each is nudged to get one.
   // Every one, so the count said over them is true (it said "200" with 505 waiting); the page shows five at a time.
   ipcMain.handle('haligtree:sources:missing', () => [
-    ...db.prepare(`select 'capture' as type, id, kind, remembered_at is not null as gem, ${LABEL} as label, captured_at as at from captures
+    ...db.prepare(`select 'capture' as type, id, kind, remembered_at is not null as gem, ${LABEL} as label, private, captured_at as at from captures
       where status != 'discarded' and archived_at is null and kind = 'quote' and coalesce(trim(attribution), '') = '' and coalesce(trim(medium), '') = '' order by captured_at desc`).all()
-  ] as { type: string; id: string; kind: string; gem?: number; label: string; at: string }[])
+  ] as { type: string; id: string; kind: string; gem?: number; label: string; private: number; at: string }[])
 
   // The source-centred map: each who and where as a dot, joined to every note from it,
   // and a person joined to the book or show they said things in.

@@ -1580,7 +1580,9 @@ Still circling: ${madLink}. Thinking makes it so, as ${bookLink('Meditations')} 
   // Notes caught in passing, each joined to what it was about.
   const noteLink = (start: string): string => {
     const [words, id] = [...passed].find(([one]) => one.startsWith(start))!
-    return link(id, short(words.replace(/\s#\w+/g, '')))
+    // By its first clause, as a person names it: cut at 40 letters, Home's card said “is the first mor…” mid-line (24 Dec).
+    const clause = words.replace(/\s#\w+/g, '').split(/[.:;]/)[0].trim()
+    return link(id, clause.length > 48 ? clause.split(', ')[0] : clause)
   }
   const joins: [string, string[]][] = [
     ['Meditations was never', [bookLink('Meditations')]],

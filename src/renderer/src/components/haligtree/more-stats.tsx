@@ -18,9 +18,9 @@ function Named({ type, list, ...props }: { type: 'task' | 'card' | 'capture'; li
   return (
     <ul className="flex flex-col" {...props}>
       {list.map((one) => (
-        <li key={one.id}>
+        <li key={one.id} data-private={one.private ? '' : undefined}>
           <button type="button" onClick={() => (chime('open'), window.api.openInHome(type, one.id))} className="flex w-full cursor-pointer flex-col items-start rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/60">
-            <span className={`max-w-full truncate text-foreground ${one.private ? 'private-text' : ''}`}>{one.name}</span>
+            <span className={`max-w-full truncate text-foreground private-text`}>{one.name}</span>
             {one.said && <span className="text-meta text-muted-foreground">{one.said}</span>}
           </button>
         </li>

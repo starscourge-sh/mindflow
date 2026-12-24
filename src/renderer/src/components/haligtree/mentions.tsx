@@ -20,6 +20,7 @@ import { taskName } from '@/lib/tasks'
 import { Tilt } from './tilt'
 import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import { glideWay } from '@/lib/motion'
+import { undoIn } from '@/lib/undo-in'
 import { num, plural } from '../../../../main/dates'
 import { hoverNote } from './note-preview'
 import { canLink, dismissed, linkMany } from './note-offers'
@@ -104,7 +105,7 @@ export function Mentions({ id, onOpen, compact = false, editor }: {
     const keys = list.map((one) => keyOf(one.type, one.id))
     setLinkedNow((was) => [...was, ...keys])
     // One notice and one Undo, for one name or for the lot: they went in as one step.
-    toast(made === 1 ? `Linked ${quoted(taskName(list[0].title).text || 'New note', 80)}` : `Linked ${plural(made, 'note')}`, () => (editor.commands.undo(), setLinkedNow((was) => was.filter((one) => !keys.includes(one)))))
+    toast(made === 1 ? `Linked ${quoted(taskName(list[0].title).text || 'New note', 80)}` : `Linked ${plural(made, 'note')}`, undoIn(editor, () => (editor.commands.undo(), setLinkedNow((was) => was.filter((one) => !keys.includes(one))))))
   }
   // The lists show twenty: past that the heading says "20+", never a count of what it does not list.
   const more = (found as { more?: { unlinked: boolean; named: boolean } } | null)?.more

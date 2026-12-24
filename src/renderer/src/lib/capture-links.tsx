@@ -19,6 +19,7 @@ import { canSplit, openAside, openNewTab, takeClick } from '@/lib/split'
 import { headingsIn } from '@/components/toc/headings'
 import { linesIn } from '../../../main/blocks'
 import type { JSONContent } from '@tiptap/core'
+import { bookSaid } from '@/lib/book-length'
 import { haligtree, keptType, shownName } from '@/lib/haligtree'
 import { REMEMBER_HINT } from '@/lib/one-or-many'
 import { UNATTRIBUTED, sources } from '@/lib/sources'
@@ -71,8 +72,8 @@ export const statusSaid = (status: string, keptIn?: string | null): string => {
 }
 
 /** What a kind of thing is called on screen: the code's gem is a gem; a note kept in Writing is a note like any other. */
-export const typeSaid = (type: string): string =>
-  ({ capture: 'Capture', question: 'Question', goal: 'Goal', task: 'Task', card: 'Card', event: 'Event', day: 'Journal', pdf: 'PDF', highlight: 'Highlight', web: 'Web page', media: 'File' } as Record<string, string>)[type] ?? type
+export const typeSaid = (type: string, id = ''): string => type === 'pdf' ? bookSaid(id) :
+  ({ capture: 'Capture', question: 'Question', goal: 'Goal', task: 'Task', card: 'Card', event: 'Event', day: 'Journal', highlight: 'Highlight', web: 'Web page', media: 'File' } as Record<string, string>)[type] ?? type
 
 /** The ways out of a capture, each one key where a card has the focus. */
 export const EXITS = [
@@ -363,7 +364,7 @@ export const linkKinds = (): Record<string, LinkKind & { group: string }> => (ki
   event: { label: 'Event', group: 'Events', icon: CalendarDays, color: 'blue' },
   day: { label: 'Day', group: 'Journal', icon: Sun, color: 'orange' },
   // Read in the reader, never edited: a link opens it there, on the page you left.
-  pdf: { label: 'PDF', group: 'PDFs', icon: FileText, color: 'red' },
+  pdf: { label: 'PDF', group: 'Books and PDFs', icon: FileText, color: 'red' },
   // Added to Media with no note yet: its row in the Bin.
   media: { label: 'File', group: 'From Files, in no note yet', icon: Images, color: 'purple' },
   web: { label: 'Web article', group: 'Web articles', icon: BookOpen, color: 'blue' },

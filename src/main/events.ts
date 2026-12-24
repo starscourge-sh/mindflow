@@ -60,7 +60,7 @@ export type Occurrence = {
   /** Not an event of yours to change: a goal's focus session, on the goal's own calendar. */
   readOnly?: boolean
   /** The meeting recorded while it was on (started from ten minutes before it to its end): the recording's note. */
-  recording?: { id: string; title: string } | null
+  recording?: { id: string; title: string; private: number } | null
 }
 
 export type EventPatch = Partial<{
@@ -200,15 +200,16 @@ const noteCounts = (): Map<string, number> =>
  * The meetings recorded between two moments (a recording is a note of its own, captures.ts keepMeeting): when each
  * began, read from its meeting block. An event wears the one that began from ten minutes before it to its end.
  */
-const recordingsBetween = (from: string, to: string): { id: string; title: string; started: string }[] =>
-  (db.prepare(`select id, coalesce(nullif(trim(title), ''), 'Recording') as title, coalesce(json_extract(body, '$.content[1].attrs.startedAt'), captured_at) as started
-    from captures where source = 'Meeting' and status != 'discarded' and captured_at >= ? and json_valid(body)`).all(from) as { id: string; title: string; started: string }[])
+type Heard = { id: string; title: string; private: number; started: string }
+const recordingsBetween = (from: string, to: string): Heard[] =>
+  (db.prepare(`select id, coalesce(nullif(trim(title), ''), 'Recording') as title, private, coalesce(json_extract(body, '$.content[1].attrs.startedAt'), captured_at) as started
+    from captures where source = 'Meeting' and status != 'discarded' and captured_at >= ? and json_valid(body)`).all(from) as Heard[])
     .filter((one) => one.started < to)
-const heardIn = (one: Occurrence, heard: { id: string; title: string; started: string }[]): Occurrence => {
+const heardIn = (one: Occurrence, heard: Heard[]): Occurrence => {
   if (one.allDay || one.readOnly) return one
   const opens = dayjs(one.start).subtract(10, 'minute').toISOString()
   const found = heard.find((each) => each.started >= opens && each.started < one.end)
-  return found ? { ...one, recording: { id: found.id, title: found.title } } : one
+  return found ? { ...one, recording: { id: found.id, title: found.title, private: found.private } } : one
 }
 
 /** One time of a row, as the calendar draws it. */
@@ -272,7 +273,7 @@ function resolve(key: string): { row: Row | null; master: Row | null; at: string
 }
 
 /** One time, read back by its key, with the notes linked to it. */
-function eventOf(key: string): (Occurrence & { linked: { id: string; title: string }[] }) | null {
+function eventOf(key: string): (Occurrence & { linked: { id: string; title: string; private: number }[] }) | null {
   const { row, master, at } = resolve(key)
   const noted = noteCounts()
   let one: Occurrence | null = null
@@ -280,8 +281,8 @@ function eventOf(key: string): (Occurrence & { linked: { id: string; title: stri
   else if (row && master) one = shape(row, key, row.start_at, row.end_at, noted, master)
   else if (master && at) one = shape(master, key, at, dayjs(at).add(dayjs(master.end_at).diff(master.start_at), 'ms').toISOString(), noted, master)
   if (!one) return null
-  const linked = db.prepare(`select c.id, coalesce(nullif(label(c.title, c.body, c.named), ''), 'Untitled') as title from event_notes n join captures c on c.id = n.capture_id
-    where n.event_key = ? and c.status != 'discarded' order by n.created_at`).all(key) as { id: string; title: string }[]
+  const linked = db.prepare(`select c.id, coalesce(nullif(label(c.title, c.body, c.named), ''), 'Untitled') as title, c.private from event_notes n join captures c on c.id = n.capture_id
+    where n.event_key = ? and c.status != 'discarded' order by n.created_at`).all(key) as { id: string; title: string; private: number }[]
   return { ...heardIn(one, recordingsBetween(dayjs(one.start).subtract(1, 'day').toISOString(), one.end)), linked }
 }
 

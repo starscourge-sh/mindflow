@@ -42,7 +42,7 @@ import { moveToBookItem } from '@/lib/books'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { usePickLines } from '@/lib/pick-lines'
-import { ActionRow, Island, Prop, Props, Rolling, Tip, Typed, ask, refuse, showTopTitle, toast, quietly, WRITE_BOX, WRITE_LABEL, writeHere } from './ui'
+import { ActionRow, Island, Prop, Props, Rolling, Tip, Typed, ask, refuse, toast, useBarName, quietly, WRITE_BOX, WRITE_LABEL, writeHere } from './ui'
 import { Term } from './term'
 import { openGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
@@ -91,7 +91,7 @@ export function QuestionsSaid(): React.JSX.Element | null {
   if (!why) return null
   return (
     <p data-questions-back-off={why} className="mb-1 flex flex-wrap items-center gap-x-2 text-body text-foreground/90">
-      <span><strong className="font-semibold">They don’t come back to you now:</strong> {why === 'hints' ? 'hints are off in Settings.' : 'questions are off in “What comes back” in Settings.'}</span>
+      <span><strong className="font-semibold">Open questions don’t come back to you now:</strong> {why === 'hints' ? 'hints are off in Settings.' : 'questions are off in “What comes back” in Settings.'}</span>
       <Button variant="outline" size="sm" data-questions-back-on onClick={turnOn}>{why === 'hints' ? 'Turn hints on' : 'Turn it on'}</Button>
     </p>
   )
@@ -462,7 +462,7 @@ export const questionMenu = (item: KeptNote, shown: boolean): (MenuItem | { labe
   ...(item.closedAt ? [] : [{ label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) }]),
   { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('captures', item.id, !item.private) },
   // Archived, its way back is the Archive's own “Bring back”, where it came from, its folder with it.
-  item.archivedAt ? bringBackLine('captures', item.id, item.title) : { label: 'Archive', hint: 'Out of sight, back any time', run: () => void archive('captures', [item.id], true) },
+  item.archivedAt ? bringBackLine('captures', item.id, item.private ? '' : item.title) : { label: 'Archive', hint: 'Out of sight, back any time', run: () => void archive('captures', [item.id], true) },
   'separator',
   copyLinkItem(`question:${item.id}`, item.title),
   { label: 'Copy the question', run: () => copy(item.title) },
@@ -500,6 +500,8 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
   const words = useSameWords('captures', item.id, restored ? restored.body : item.body, (id, typed, wordsBase, markdown) => window.api.captures.save(id, { words: typed, wordsBase, markdown }), reread)
   const inView = useLive(haligtree.pinnedQuestions, [] as Awaited<ReturnType<typeof haligtree.pinnedQuestions>>).some((one) => one.id === item.id)
   const asked = askedBy(item)
+  // The bar names the question, as its tab does.
+  const onTitleOut = useBarName(item.id, (line) => (line && !item.private ? asked : null))
   const named = !!item.named
   // Its clues as they are written, the lines and the notes linked: read from the open words, so each counts at once.
   // Read on every change to the words, not only on typing ('update'): words written elsewhere (a clue added, an answer
@@ -530,7 +532,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
   // Its kind said first, as a page's row says what it is: then what it holds so far.
   const meta = ['Question', cluesSaid(clueCount), settled ?? heldFor(item.createdAt), ...(lastClue ? [`last clue ${ago(lastClue)}`] : [])].join(' · ')
   const ends = questionEnds({ ...item, title: asked })
-  const powers = notePowers({ table: 'captures', id: item.id, locked, kind: item.kind, fields: item.fields, text: asked, body: item.body, titled: named, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.id, from: item.id }, onOpen: (type, id) => onOpen?.(type, id) })
+  const powers = notePowers({ table: 'captures', id: item.id, locked, kind: item.kind, fields: item.fields, text: asked, body: item.body, titled: named, created: item.capturedAt, updated: item.updatedAt, origin: { captureId: item.id, from: item.id }, onOpen: (type, id) => onOpen?.(type, id) })
   // What it holds so far and how it ends, right under the question, as a page's row sits under its title.
   // Its lines are the app's, never paragraphs of the note they stand in: a `<p>` here took a paragraph's size and lost its gap.
   const head = (
@@ -593,6 +595,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
               // Its name without its #tags, which show in Properties; renamed, they stay on what is stored.
               value={shownName(item.title)}
               placeholder="What do you keep circling?"
+              into={() => editor}
               onSave={(typed) => {
                 const title = typed && withTagsOf(typed, item.title)
                 if (title && title !== item.title) void haligtree.saveItem(item.id, { title }).then(() => chime('noted'))
@@ -609,8 +612,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
             {...powers}
             belowTitle={<>{head}{powers.belowTitle}</>}
             caretOnOpen
-            // The bar names the question, as its tab does.
-            onTitleOut={(line) => showTopTitle(line && !item.private ? asked : null)}
+            onTitleOut={onTitleOut}
             placeholder={named ? 'Write around it, however it asks to be written…' : 'What do you keep circling?'}
             defaultContent={((restored ? restored.body : item.body) as JSONContent | string | null) ?? ''}
             onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
@@ -627,7 +629,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
 
       <Props fold>
         {/* The question's properties head its details, as Linear's issues have them. */}
-        <PropertyStrip panel table="captures" id={item.id} kind={item.kind} fields={item.fields} text={asked} created={item.createdAt} updated={item.updatedAt} />
+        <PropertyStrip panel table="captures" id={item.id} kind={item.kind} fields={item.fields} text={asked} created={item.capturedAt} updated={item.updatedAt} />
         <Island compact title="Open question">
           <Prop icon={Orbit} active>{settled ?? <Rolling by="word" text={heldFor(item.createdAt).replace(/^o/, 'O')} />}</Prop>
           {!item.closedAt && (
@@ -655,7 +657,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
           <Prop icon={item.private ? EyeOff : Eye} active={!!item.private} onClick={() => void haligtree.setPrivate('captures', item.id, !item.private)}>
             {item.private ? 'Private: never comes back unasked' : 'Can come back to you'}
           </Prop>
-          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('captures', item.id, item.title).run : () => void archive('captures', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Out of sight, back any time'}>
+          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('captures', item.id, item.private ? '' : item.title).run : () => void archive('captures', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Out of sight, back any time'}>
             {item.archivedAt ? 'Bring back' : 'Archive'}
           </Prop>
         </Island>

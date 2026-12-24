@@ -20,6 +20,7 @@ import { NOTE_NAME } from './linked-words'
 import { hoverNote } from './note-preview'
 import { nameFor } from './ai-offers'
 import { useHas } from '@/lib/needs'
+import { undoIn } from '@/lib/undo-in'
 import { keepTags } from './property-strip'
 import type { NoteOffers as Offers } from '../../../../main/offers'
 import { clip, cut, quoted, unquoted } from '../../../../main/clip'
@@ -547,7 +548,7 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
     lead = <>Mentions {note(offer.key, offer.title)}, a note of yours.</>
     rest = 'Link them, so each shows the other.'
     actions = [{ label: 'Link it', data: 'link', run: () => {
-      if (linkMany(editor, [{ words: offer.words, id: offer.key, label: offer.title }])) (chime('noted'), toast(`Linked ${quoted(offer.title, 80)}`, () => editor.commands.undo()))
+      if (linkMany(editor, [{ words: offer.words, id: offer.key, label: offer.title }])) (chime('noted'), toast(`Linked ${quoted(offer.title, 80)}`, undoIn(editor, () => void editor.commands.undo())))
       done()
     } }]
   } else if (offer.kind === 'name') {
@@ -574,7 +575,7 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       if (offer.shorter?.first) {
         editor.chain().focus().insertContentAt(0, { type: 'paragraph', content: [{ type: 'text', text: offer.name }] }).run()
         chime('noted')
-        toast(`Named ${quoted(offer.name, 80)}`, () => editor.commands.undo())
+        toast(`Named ${quoted(offer.name, 80)}`, undoIn(editor, () => void editor.commands.undo()))
         return done()
       }
       if (offer.shorter) {
@@ -583,12 +584,12 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
         editor.chain().focus().insertContentAt(0, { type: 'paragraph', content: [{ type: 'text', text: meaning }] }).run()
         void haligtree.saveItem(gem, { title: offer.name })
         chime('noted')
-        toast(`Named ${quoted(offer.name, 80)}`, () => (editor.commands.undo(), void haligtree.saveItem(gem, { title: was })))
+        toast(`Named ${quoted(offer.name, 80)}`, () => (!editor.isDestroyed && editor.commands.undo(), void haligtree.saveItem(gem, { title: was })))
         return done()
       }
       editor.chain().focus().insertContentAt(0, { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: offer.name }] }).run()
       chime('noted')
-      toast(`Named ${quoted(offer.name, 80)}`, () => editor.commands.undo())
+      toast(`Named ${quoted(offer.name, 80)}`, undoIn(editor, () => void editor.commands.undo()))
       done()
     } }]
   } else if (offer.kind === 'tag') {

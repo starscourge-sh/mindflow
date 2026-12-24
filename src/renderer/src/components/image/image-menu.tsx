@@ -23,6 +23,7 @@ import { busyOver, pictureAt } from "@/components/image/picture-busy"
 import { mirrorAt, printAt } from "@/components/image/picture-turned"
 import { leaveLookUp, lookUpPicture } from "@/lib/picture-look-up"
 import { PICTURE_SIZES } from "@/lib/picture-size"
+import { undoIn } from "@/lib/undo-in"
 
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from "@/components/tiptap-ui-primitive/toolbar"
 import { Button } from "@/components/tiptap-ui-primitive/button"
@@ -493,7 +494,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
                     }
                     // A stored picture is said by the editor itself, its file to the Bin when no other note holds it
                     // (haligtree-editor.tsx, the image's plugin; cut list #89); a picture from the web only leaves.
-                    if (!/^(haligtree|mindflow):\/\/assets\//.test(String(node!.attrs.src ?? ""))) toast("Picture removed", () => (editor.chain().focus().undo().run(), chime("undo")), "success")
+                    if (!/^(haligtree|mindflow):\/\/assets\//.test(String(node!.attrs.src ?? ""))) toast("Picture removed", undoIn(editor, () => (editor.chain().focus().undo().run(), chime("undo"))), "success")
                   }
                   if (bar) bar.style.visibility = ""
                   editor.commands.blur()
@@ -518,7 +519,7 @@ export function monoAt(editor: Editor, at: number): void {
   const mono = !node.attrs.mono
   setLook(editor, at, { mono })
   chime(mono ? "on" : "off")
-  toast(mono ? "In black and white" : "Back in colour", () => (editor.chain().focus().undo().run(), chime("undo")))
+  toast(mono ? "In black and white" : "Back in colour", undoIn(editor, () => (editor.chain().focus().undo().run(), chime("undo"))))
 }
 
 /**

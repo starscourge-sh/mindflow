@@ -515,6 +515,12 @@ try {
   // Kept, it asks "Why keep this?" right there, focused: Return keeps the reason as the gem's own thought.
   const whyShown = await h.evaluate(() => document.activeElement?.classList.contains('pdf-why-field') ?? false)
   check('after Keep, "Why keep this?" is there and focused', whyShown, '')
+  // Beside what it asks about: in a paragraph that filled the lines around, it came up four lines away (24 Dec).
+  const apart = await h.evaluate(() => {
+    const [field, mark] = [document.querySelector('.pdf-why-field'), document.querySelector('.pdf-reader .pdf-mark')].map((one) => one?.getBoundingClientRect())
+    return field && mark ? Math.round(Math.max(field.top - mark.bottom, mark.top - field.bottom, 0)) : null
+  })
+  check('"Why keep this?" stands by the words it asks about', apart !== null && apart <= 60, `${apart} px away`)
   check('"Why keep this?" hides none of the page\'s words', (await hiddenWords()).length === 0, JSON.stringify(await hiddenWords()))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-why.png` })
   await h.keyboard.type('the line for chapter two'); await h.keyboard.press('Enter'); await wait(500)

@@ -87,7 +87,7 @@ import { clueCount, mentionsIn } from './notes'
 import { cut, fittedTitle, quoted } from './clip'
 import { onlyList, siteAt, withAlways } from './site-hosts'
 import { endFocus } from './session-log'
-import { PASSING, PLAIN, allRunning, dueAt, onTop, type Running } from './running'
+import { PASSING, PLAIN, allRunning, dueAt, onTop, sessionsRenamed, type Running } from './running'
 import { SIDEBAR_SHAPE } from './sidebar-shape'
 import { linkOf, resolveWaiting, watchName } from './renames'
 import { APP_NAME, NOTE_KEY, OLDER_CAPTURES } from './name'
@@ -2608,7 +2608,7 @@ export function registerHaligtree(): void {
    */
   const KEPT_ROW = `id, 'capture' as type, kind, ${LABEL} as title, ${CARD_OF('prompt')} as prompt,
     private, pinned_at as pinnedAt, ${CARD_OF('due_at')} as dueAt, coalesce(${CARD_OF('suspended')}, 0) as suspended, ${CARD_OF('state')} is not null as reviewed,
-    coalesce(remembered_at, captured_at) as createdAt, coalesce(edited_at, captured_at) as updatedAt, origin_id as captureId, remind_at as remindAt,
+    coalesce(remembered_at, captured_at) as createdAt, captured_at as capturedAt, coalesce(edited_at, captured_at) as updatedAt, origin_id as captureId, remind_at as remindAt,
     coalesce((select count(*) from review_log where item_id = ${CARD_OF('id')} and grade = 1 and first = 0), 0) as lapses, attribution, medium, context, mode,
     superseded_by as supersededBy, archived_at as archivedAt, revisions, why, closed_at as closedAt, closed_how as closedHow,
     case when closed_how = 'answered' then nullif(trim(answer), '') end as answer, passage, (select count(*) from glosses where item_id = captures.id) as clues,
@@ -2772,13 +2772,13 @@ export function registerHaligtree(): void {
   // `line`: a row with no name of its own (none, or the “Untitled” a new
   // article or question starts with) shows its first line of words instead.
   handle('bin:list', () => db.prepare(`select * from (
-      select 'capture' as type, id, ${LABEL} as title, kind, coalesce(exited_at, captured_at) as at, null as line from captures where status = 'discarded'
+      select 'capture' as type, id, ${LABEL} as title, kind, coalesce(exited_at, captured_at) as at, null as line, private from captures where status = 'discarded'
       union all
-      select 'task', id, title, 'todo', coalesce(completed_at, created_at), case when trim(title) in ('', 'Untitled') then label('', notes) end from tasks where status = 'dropped'
+      select 'task', id, title, 'todo', coalesce(completed_at, created_at), case when trim(title) in ('', 'Untitled') then label('', notes) end, private from tasks where status = 'dropped'
         -- A subtask binned on its own is listed (it keeps its task, to go back under it); one whose task is binned too goes and comes back with that task.
         and coalesce((select p.status from tasks p where p.id = tasks.step_of), '') != 'dropped'
       union all
-      select tier, id, gem_name(title, body), kind, binned_at, case when trim(coalesce(title, '')) in ('', 'Untitled') then label('', body) end from nuggets where binned_at is not null
+      select tier, id, gem_name(title, body), kind, binned_at, case when trim(coalesce(title, '')) in ('', 'Untitled') then label('', body) end, private from nuggets where binned_at is not null
     ) order by at desc`).all().concat(eventsInBin(), practicesInBin(), mediaInBin()).sort((a, b) => String((b as { at: string }).at).localeCompare(String((a as { at: string }).at))))
   // One thing in the Bin, to look inside before it is restored or deleted:
   // its words whole, its tags, its kind, and when it was made and binned.
@@ -4646,6 +4646,21 @@ export function registerHaligtree(): void {
     }))
   })
 
+  // Learn mode's wrong answers, for each card asked about: other cards of its deck, up to a dozen at random. A round holds
+  // eight, most often one or two of a deck, so a question on tides was offered a line of Leonardo's (24 Dec). A deck is
+  // a tag here, a shared one too; of a card in several, the smallest that still has three others is the closest subject.
+  handle('review:beside', (ids: string[]) => {
+    const decks = new Map<string, CardKept[]>()
+    for (const kept of cardRows().values()) if (!kept.off && !kept.superseded) for (const tag of tagsOfCard(kept)) decks.has(tag) ? decks.get(tag)!.push(kept) : decks.set(tag, [kept])
+    return Object.fromEntries(ids.map((id) => {
+      const asked = cardRows().get(id)
+      const near = (asked ? tagsOfCard(asked) : []).map((tag) => (decks.get(tag) ?? []).filter((kept) => kept.id !== id)).filter((all) => all.length).sort((a, b) => a.length - b.length)
+      const all = near.find((some) => some.length >= 3) ?? near.at(-1) ?? []
+      const some = all.length > 12 ? Array.from({ length: 12 }, () => all.splice(Math.floor(Math.random() * all.length), 1)[0]) : all
+      return [id, shownRows(some.map((kept) => kept.row)).filter((row) => !row.private).map((row) => body(row))]
+    }))
+  })
+
   // --- slipping: a gem missed again and again is usually asking the wrong
   // thing. Review offers to rewrite it, split it or set it aside; these are
   // the ones that have slipped, set aside or not.
@@ -5150,9 +5165,9 @@ export function registerHaligtree(): void {
     const done = db.prepare('select done_at as at, s.recap from task_done d left join sessions s on s.id = d.session_id where d.task_id = ? order by done_at desc').all(id)
     // What the task is about, linked from gems and articles: shown as a
     // checklist on it, and the material comes up first when you open it.
-    const linked = db.prepare(`select n.id, n.tier, n.kind, n.title from task_links l join nuggets n on n.id = l.item_id where l.task_id = ?
-      union all select c.id, 'capture', c.kind, label(c.title, c.body, c.named) from task_links l join captures c on c.id = l.item_id where l.task_id = ?
-      union all select t.id, 'task', 'task', t.title from tasks t where t.origin_capture_id = ? and t.status != 'dropped'`).all(id, id, id)
+    const linked = db.prepare(`select n.id, n.tier, n.kind, n.title, n.private from task_links l join nuggets n on n.id = l.item_id where l.task_id = ?
+      union all select c.id, 'capture', c.kind, label(c.title, c.body, c.named), c.private from task_links l join captures c on c.id = l.item_id where l.task_id = ?
+      union all select t.id, 'task', 'task', t.title, t.private from tasks t where t.origin_capture_id = ? and t.status != 'dropped'`).all(id, id, id)
     return { ...row, notes: JSON.parse((row.notes as string) ?? 'null'), done, linked }
   })
   // A note hidden until a day, or back in sight (null).
@@ -5275,7 +5290,10 @@ export function registerHaligtree(): void {
     }
     // Renamed: the people and sources it names now are linked, the ones it no longer names let go (task-people.ts).
     const nameWas = typeof patch.title === 'string' ? (db.prepare('select title from tasks where id = ?').get(id) as { title: string } | undefined)?.title : undefined
-    if (typeof patch.title === 'string' && nameWas !== undefined && nameWas !== patch.title) void linkTaskPeople(id, patch.title, [], nameWas)
+    if (typeof patch.title === 'string' && nameWas !== undefined && nameWas !== patch.title) {
+      void linkTaskPeople(id, patch.title, [], nameWas)
+      sessionsRenamed(db, id, nameWas, patch.title)
+    }
     // Made a step on another goal: from now (a digest's "steps added"); taken off, no time.
     if (patch.goal !== undefined && (db.prepare('select goal_id from tasks where id = ?').get(id) as { goal_id: string | null } | undefined)?.goal_id !== patch.goal)
       db.prepare('update tasks set goal_linked_at = ? where id = ?').run(patch.goal ? now() : null, id)
@@ -5334,6 +5352,7 @@ export function registerHaligtree(): void {
     const row = db.prepare('select title, link from tasks where id = ?').get(String(id)) as { title: string; link: string | null } | undefined
     if (!row || row.link !== href) return false
     const named = typeof title === 'string' && title.trim() && title.trim() !== href && row.title === linkName(href) ? (fittedTitle(title.trim()) ?? title.trim()) : row.title
+    if (named !== row.title) sessionsRenamed(db, String(id), row.title, named)
     db.prepare('update tasks set title = ?, link_icon = ?, link_title = ?, link_asked = 1 where id = ?').run(named, typeof icon === 'string' && icon ? icon : null, typeof title === 'string' && title.trim() && title.trim() !== href ? title.trim() : null, String(id))
     return write(true)
   })
@@ -5416,14 +5435,14 @@ export function registerHaligtree(): void {
   // A meeting's action items still open (not ticked, not yet a task: a task shows as one already), for Today and the
   // week: the newest meetings first, since the day asked.
   handle('meeting:open-items', (since: string) => {
-    const rows = db.prepare(`select id, ${LABEL} as title, captured_at as at, body from captures where status != 'discarded' and captured_at >= ? and body like '%"type":"meeting"%' order by captured_at desc limit 40`).all(String(since)) as { id: string; title: string; at: string; body: string }[]
+    const rows = db.prepare(`select id, ${LABEL} as title, captured_at as at, body, private from captures where status != 'discarded' and captured_at >= ? and body like '%"type":"meeting"%' order by captured_at desc limit 40`).all(String(since)) as { id: string; title: string; at: string; body: string; private: number }[]
     return rows.flatMap((row) => {
       try {
         const meeting = (JSON.parse(row.body).content ?? []).find((one: { type?: string }) => one?.type === 'meeting')
         const names = (meeting?.attrs?.names ?? {}) as Record<string, string>
         return ((meeting?.attrs?.actions ?? []) as { id: string; text: string; owner: string; date: string | null; at: number; done: boolean; task: string | null }[])
           .filter((one) => !one.done && !one.task)
-          .map((one) => ({ note: row.id, meeting: row.title, held: row.at, id: one.id, text: one.text, owner: voiceName(one.owner, names), date: one.date, at: one.at }))
+          .map((one) => ({ note: row.id, meeting: row.title, held: row.at, id: one.id, text: one.text, owner: voiceName(one.owner, names), date: one.date, at: one.at, private: !!row.private }))
       } catch {
         return []
       }

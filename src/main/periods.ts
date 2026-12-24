@@ -225,8 +225,8 @@ export function registerPeriods(): void {
   // --- questions kept in view
   // A question is a note (kept-things.ts); its clues are the lines and links under it.
   handle('questions:pinned', () =>
-    (db.prepare(`select id, ${LABEL} as title, question_pinned_at as pinnedAt, body, named from captures
-      where ${QUESTION_NOTE} and question_pinned_at is not null and closed_at is null and archived_at is null order by question_pinned_at`).all() as { id: string; title: string; pinnedAt: string; body: string | null; named: number }[])
+    (db.prepare(`select id, ${LABEL} as title, question_pinned_at as pinnedAt, private, body, named from captures
+      where ${QUESTION_NOTE} and question_pinned_at is not null and closed_at is null and archived_at is null order by question_pinned_at`).all() as { id: string; title: string; pinnedAt: string; private: number; body: string | null; named: number }[])
       .map(({ body, named, ...one }) => ({ ...one, clues: clueCount(body, !!named) })))
   // False when twelve are in view already.
   handle('question:pin', (id: string, on: boolean) => {

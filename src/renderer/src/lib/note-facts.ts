@@ -34,3 +34,12 @@ export function whereFrom(source: string, label = ''): string {
 
 /** The same, whole: a vault note's path as it was, for its details. */
 export const cameFrom = (source: string): string => addressed(source) ?? source.replace(/\.md$/, '')
+
+/** Whether a note's words already open with this name (its first line, or that line cut short), so its name is not said over them again. */
+export const opensWith = (body: unknown, name: string): boolean => {
+  type Part = { text?: string; content?: Part[] }
+  const words = (part: Part | undefined): string => (part?.text ?? '') + (part?.content ?? []).map(words).join('')
+  const opens = (typeof body === 'string' ? body.split('\n')[0] : words((body as Part | null)?.content?.[0])).trim()
+  const said = name.replace(/…$/, '').trim()
+  return !!opens && !!said && (opens.startsWith(said) || said.startsWith(opens))
+}

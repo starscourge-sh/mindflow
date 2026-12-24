@@ -24,6 +24,7 @@ import { isKey, keySaid } from "@/lib/keys"
 import { pickFiles } from "@/lib/pick-files"
 import { haligtree } from "@/lib/haligtree"
 import { EASING, SETTLE, motionOff, still } from "@/lib/motion"
+import { undoIn as undoOf } from "@/lib/undo-in"
 import "@/lib/carry-cursor"
 import "@/components/haligtree/stickers.css"
 
@@ -665,7 +666,7 @@ function kept(view: EditorView, id: string, patch: Partial<Sticker>, words: stri
   change(view, id, patch)
   chime(sound)
   const editor = liveOf(view)?.editor
-  toast(words, () => void (editor && !editor.isDestroyed && (editor.commands.undo(), chime("undo"))))
+  toast(words, editor && undoOf(editor, () => (editor.commands.undo(), chime("undo"))))
 }
 const turnSticker = (view: EditorView, id: string, r: number): void => kept(view, id, { r }, turnSaid(r))
 function mirrorSticker(view: EditorView, id: string, axis: Axis): void {

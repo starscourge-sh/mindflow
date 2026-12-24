@@ -5,7 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLeft } from '../src/main/fresh-goals.ts'
+import { archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLeft, rowsAgain, rowsBack, rowsWaiting } from '../src/main/fresh-goals.ts'
 
 const FRESH = '2026-12-18T00:38:36.679Z'
 
@@ -117,4 +117,34 @@ test('a student who starts fresh: the exam day set on a tag is put away, so Home
   assert.equal(putRowsAway(db, FRESH), 1)
   assert.deepEqual(db.prepare('select tag, color, exam_at from tag_meta order by tag').all().map((one) => ({ ...one })), [{ tag: 'astrophysics', color: 'blue', exam_at: null }, { tag: 'reading', color: null, exam_at: null }])
   assert.deepEqual(JSON.parse((db.prepare("select was from fresh_away where kind = 'tag_meta.exam_at'").get() as { was: string }).was), { tag: 'astrophysics', exam_at: '2027-01-12' })
+})
+
+// Settings said all that Start fresh puts away waits “until you bring it back”, and nothing in the app could bring back a
+// Journal page, an event or a person's page (24 Dec, found while reading the walk's pictures).
+test('three weeks after starting fresh, a person wants their old Journal and events back: each returns whole, a day written on since keeps its new page, and Undo puts them away again', () => {
+  const db = book()
+  db.exec(`create table day_pages (day text primary key, body text, updated_at text not null);
+    create table journal (day text not null, question text not null, answer text not null, primary key (day, question));
+    create table events (id text primary key, title text not null, created_at text not null);
+    alter table nuggets add column deck text; create table tag_meta (tag text primary key, deck integer not null default 0, exam_at text)`)
+  db.prepare("insert into day_pages values ('2026-11-30', 'Read Dune by the fire', '2026-11-30T20:00:00Z'), ('2026-12-01', 'Rain all day', '2026-12-01T20:00:00Z')").run()
+  db.prepare("insert into journal values ('2026-12-01', 'grateful', 'The sea')").run()
+  db.prepare("insert into events values ('dentist', 'Dentist', '2026-11-30T10:00:00Z')").run()
+  db.prepare("insert into tag_meta values ('astrophysics', 0, '2027-01-12')").run()
+  const all = (): string => JSON.stringify(['day_pages', 'journal', 'events', 'tag_meta'].map((table) => db.prepare(`select * from ${table} order by 1`).all()))
+  const before = all()
+  assert.equal(putRowsAway(db, FRESH), 5)
+  assert.deepEqual(rowsWaiting(db), { n: 5, at: FRESH })
+  // Undo of the way back leaves the book as Start fresh left it, and the way back works again after it.
+  const fresh = all()
+  const came = rowsBack(db, '2027-01-08T09:00:00Z')
+  assert.equal(all(), before, 'every one is back whole')
+  assert.equal(rowsWaiting(db).n, 0)
+  rowsAgain(db, came)
+  assert.equal(all(), fresh)
+  // A page written on one of those days since: it stays, and the old one is not offered over it.
+  db.prepare("insert into day_pages values ('2026-12-01', 'Came back to this day', '2027-01-08T21:00:00Z')").run()
+  assert.equal(rowsWaiting(db).n, 4)
+  assert.equal(rowsBack(db, '2027-01-09T09:00:00Z').length, 4)
+  assert.deepEqual((db.prepare('select body from day_pages order by day').all() as { body: string }[]).map((one) => one.body), ['Read Dune by the fire', 'Came back to this day'])
 })

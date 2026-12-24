@@ -6,6 +6,7 @@ import LinkIcon from '@/components/ui/link-icon'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { Island, Tip, toast } from './ui'
 import { chime } from '@/lib/sound'
+import { undoIn } from '@/lib/undo-in'
 
 type Like = { type: string; id: string; title: string; kind: string; score: number; /** The words the two share, the most telling first: why it is offered. */ shared: string[] }
 
@@ -59,8 +60,7 @@ export function SimilarNotes({ id, onOpen }: { id: string; onOpen?: (type: strin
     chime('gather')
     const after = ed.state.doc
     // Undo takes back the link, and only the link: written in since, the words stay and the link's line goes.
-    toast(`Linked ${quoted(shownName(one.title), 60)}`, () => {
-      if (ed.isDestroyed) return
+    toast(`Linked ${quoted(shownName(one.title), 60)}`, undoIn(ed, () => {
       if (ed.state.doc.eq(after)) return void ed.commands.undo()
       let at = -1
       ed.state.doc.descendants((node, pos) => void (node.type.name === 'noteLink' && node.attrs.id === one.id && (at = pos)))
@@ -68,11 +68,12 @@ export function SimilarNotes({ id, onOpen }: { id: string; onOpen?: (type: strin
       const $at = ed.state.doc.resolve(at)
       const line = $at.parent.childCount === 1 ? { from: $at.before(), to: $at.after() } : { from: at, to: at + 1 }
       ed.chain().deleteRange(line).run()
-    })
+    }))
     setLike((list) => list.filter((other) => other.id !== one.id))
   }
   return (
-    <div ref={box} data-similar>
+    // Its own box between the group above and it: the gap a group keeps from the one above is this box's to give.
+    <div ref={box} data-similar className="mt-2 first:mt-0">
       <Island compact title="Like this note" filled={shown.length > 0}>
         <div className="flex flex-col gap-px py-1">
           {shown.map((one) => (

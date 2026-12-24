@@ -625,7 +625,7 @@ export function registerCaptures(): void {
   ipcMain.handle('captures:peek', (_event, type: unknown, id: unknown, words: unknown) => {
     // A note (a gem and a question too) in captures; a card, deck or goal in nuggets; a day's page by its day.
     const table = type === 'day' ? 'day_pages' : type === 'card' || type === 'deck' || type === 'goal' ? 'nuggets' : 'captures'
-    const row = db.prepare(`select ${table === 'captures' ? 'body, kind, fields' : 'body'} from ${table} where ${table === 'day_pages' ? 'day' : 'id'} = ?`).get(String(id)) as { body: string | null; kind?: string; fields?: string | null } | undefined
+    const row = db.prepare(`select ${table === 'captures' ? 'body, kind, fields' : type === 'goal' ? 'body, why' : 'body'} from ${table} where ${table === 'day_pages' ? 'day' : 'id'} = ?`).get(String(id)) as { body: string | null; kind?: string; fields?: string | null; why?: string | null } | undefined
     let body: unknown
     try {
       body = JSON.parse(row?.body ?? 'null')
@@ -647,6 +647,8 @@ export function registerCaptures(): void {
     const meaning = row?.kind === 'word' ? termOf(row.body, row.fields).meaning : ''
     const [term, ...rest] = (shown as { content?: unknown[] } | null)?.content ?? []
     if (meaning && term) return { type: 'doc', content: [term, { type: 'paragraph', content: [{ type: 'text', text: meaning }] }, ...rest] }
+    // A goal is found by why it matters as well as by its page: that first, as its own page has it.
+    if (type === 'goal' && row?.why?.trim()) return { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: row.why.trim() }] }, ...((shown as { content?: unknown[] } | null)?.content ?? [])] }
     if (type !== 'day') return shown
     // A day is found by its two answers as well as its page: both previewed, each under its question.
     const answers = db.prepare("select question, answer from journal where day = ? and coalesce(answer, '') != ''").all(String(id)) as { question: Question; answer: string }[]

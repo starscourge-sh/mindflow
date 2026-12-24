@@ -29,7 +29,7 @@ export const HINTS: Record<string, string> = {
   feed: '**Your own notes, coming back as a feed.** A new mix each day from what you kept.',
   calendar: '**Double-click a day for a new event.** Or drag down its empty hours to set how long it is.',
   sources: '**The people and books your notes cite.** Type @ and a name in a note to add one.',
-  discarded: '**What you moved to the Bin.** “Restore” puts a note back; “Hold to empty” deletes them for good.',
+  discarded: '**What you moved to the Bin.** “Restore” puts a note back; emptying the Bin deletes them for good.',
   archived: '**Notes kept out of sight, never deleted.** Right-click any note and choose “Archive” to send it here.',
   articles: '**Notes in your own words, kept for good, one idea each.** Start one with “New note”.'
 }

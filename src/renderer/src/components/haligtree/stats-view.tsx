@@ -213,7 +213,7 @@ function WorkingSection({ stats: { firstUse, hints, stopped, gems, asked } }: { 
   if (firstUse === null && !hints && !asked) return null
   return (
     <Section title="Do your notes come back to you" big={firstUse === null ? undefined : { value: daysSaid(firstUse).replace(/^u/, 'U'), label: 'from writing a note to using it' }}>
-      {firstUse !== null && <p>On average, for the notes you first opened again, acted on or dealt with in the last 30 days. If it falls over the months, {APP_NAME} is doing what it is for.</p>}
+      {firstUse !== null && <p>On average, for notes you went back to for the first time in the last 30 days: opened again, made into something, or filed. If it falls over the months, {APP_NAME} is doing what it is for.</p>}
       {hints > 0 && <Fact label="Hints that stopped you, last 30 days" value={`${num(stopped)} of ${num(hints)}`} note="Voted up, or kept on screen four seconds or more" />}
       {asked > 0 && <Fact label="Gems with a question to test you on" value={`${num(asked)} of ${num(gems)}`} />}
     </Section>

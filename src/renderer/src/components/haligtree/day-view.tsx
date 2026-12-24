@@ -49,6 +49,7 @@ import { useHere } from '@/lib/split'
 import { CheckCircle2 } from '@/components/ui/icons'
 import { awakeFrames, useStill } from '@/lib/motion'
 import { dayPrompt } from '../../../../main/journal-words'
+import { JournalQuestions } from './journal'
 
 /** A day's date, as you would say it: "Monday 5 October". */
 const named = (day: string): string => dayName(noon(day))
@@ -212,6 +213,8 @@ export function DayView({ onOpen, start, onScale, onView }: {
           </div>
         )}
   </>)
+  // What was answered as the day was closed, under its writing: the day's own words too.
+  const answers = !ahead && <div data-day-answers className="mt-6 grid gap-4 empty:hidden"><JournalQuestions given day={day} heading="text-control font-medium text-foreground" /></div>
   // The day's record, straight after its writing (the owner, 6 Dec: no gap between your page and "The day, hour by
   // hour"): the time log, then what was captured, settled, studied and done, then the focus sessions. Not for a day to come.
   const record = !ahead && (
@@ -257,6 +260,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
               {writing}
               {/* How the day felt, as Hal AI read the page or as you set it (mood.tsx): set apart from your words. */}
               <div className="mt-6 flex flex-col gap-2"><MoodRead day={day} /><DaySky day={day} part="place" /></div>
+              {answers}
               {record}
               {/* After the day's record, what you wrote a week, a month and a year ago on this date (dated-this-day.tsx). */}
               <DatedThisDay day={day} onOpen={onOpen} className="mt-8" />
@@ -279,6 +283,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           <DayMarks key={`marks-${day}`} day={day} />
           {writing}
           {!ahead && <div className="mt-6 flex flex-col gap-2"><MoodRead day={day} /><DaySky day={day} part="place" /></div>}
+          {answers}
           {record}
           {/* The day's events, each a tap from a note about it (today's are in the brief). */}
           <DayEvents day={day} onOpen={onOpen} className="mt-8" />

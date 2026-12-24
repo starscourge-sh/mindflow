@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import type { Work } from './cite'
+import { cameOutIn } from './cite-style.ts'
 
 /**
  * Your Zotero library read as works to cite, three ways, none paid and none online: Zotero's own local API while
@@ -39,7 +40,7 @@ async function fromApi(): Promise<Work[] | null> {
         title: String(data.title ?? '').trim(),
         authors: creators.filter((one) => one.creatorType !== 'editor' || creators.every((each) => each.creatorType === 'editor')).map((one) => one.name ?? person(one.firstName, one.lastName)).filter(Boolean).join('; '),
         year: yearIn(String(data.date ?? '')),
-        publisher: String(data.publisher || data.publicationTitle || data.university || data.websiteTitle || ''),
+        publisher: cameOutIn(KINDS[String(data.itemType)] ?? '', String(data.publisher ?? ''), String(data.publicationTitle || data.university || data.websiteTitle || '')),
         doi: String(data.DOI ?? ''),
         isbn: String(data.ISBN ?? '').split(/\s/)[0],
         url: String(data.url ?? ''),
@@ -69,7 +70,7 @@ async function fromLibrary(file: string): Promise<Work[]> {
         title: String(row.title ?? '').trim(),
         authors: (who.all(row.id) as { first: string | null; last: string | null }[]).map((one) => person(one.first ?? '', one.last ?? '')).filter(Boolean).join('; '),
         year: yearIn(String(row.date ?? '')),
-        publisher: String(row.publisher || row.journal || ''),
+        publisher: cameOutIn(KINDS[String(row.type)] ?? '', String(row.publisher ?? ''), String(row.journal ?? '')),
         doi: String(row.doi ?? ''),
         isbn: String(row.isbn ?? '').split(/\s/)[0],
         url: String(row.url ?? ''),
@@ -92,7 +93,7 @@ function fromCslJson(text: string): Work[] {
     title: String(one.title ?? '').trim(),
     authors: (one.author ?? []).map((who) => who.literal ?? person(who.given, who.family)).filter(Boolean).join('; '),
     year: String(one.issued?.['date-parts']?.[0]?.[0] ?? yearIn(one.issued?.literal)),
-    publisher: String(one.publisher || one['container-title'] || ''),
+    publisher: cameOutIn(KINDS[String(one.type)] ?? '', String(one.publisher ?? ''), String(one['container-title'] ?? '')),
     doi: String(one.DOI ?? ''),
     isbn: String(one.ISBN ?? '').split(/\s/)[0],
     url: String(one.URL ?? ''),
@@ -135,7 +136,7 @@ export function fromBibtex(text: string): Work[] {
       title: fields.title,
       authors: (fields.author || fields.editor || '').split(/\s+and\s+/).map((one) => one.trim()).filter(Boolean).join('; '),
       year: yearIn(fields.year || fields.date),
-      publisher: fields.publisher || fields.journal || fields.journaltitle || fields.booktitle || fields.school || '',
+      publisher: cameOutIn(KINDS[type] ?? '', fields.publisher ?? '', fields.journal || fields.journaltitle || fields.booktitle || fields.school || ''),
       doi: fields.doi ?? '',
       isbn: (fields.isbn ?? '').split(/\s/)[0],
       url: fields.url ?? '',

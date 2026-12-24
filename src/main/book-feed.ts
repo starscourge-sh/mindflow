@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { lastShown, timesShown } from './shown-days'
 import { LABEL } from './book-words'
-import { cardWords, plain } from './card-words'
+import { cardWords, plain, quotedAndOwn } from './card-words'
 import { noteTags } from './book-tags'
 import { linkedAmong } from './links-in'
 import { LEARN_TAG } from './name'
@@ -177,8 +177,11 @@ export function bookFeed(db: DatabaseSync) {
     return name ? { name, page, href } : undefined
   }
 
+  /** What you wrote under a quote: said under it, in its own place. The link back to where it came from is said there already. */
+  const ownOf = (row: Row): string => clip(untagged(quotedAndOwn(row.body ?? '').own).split('\n').filter((line) => line.trim() && line.trim().replace(/, p\. \d+$/, '') !== fromOf(row.body)?.name).join('\n'), 300)
+
   const words = (row: Row): string => {
-    let text = untagged(cardWords(row.body ?? ''))
+    let text = untagged(row.kind === 'quote' ? quotedAndOwn(row.body ?? '').quoted : cardWords(row.body ?? ''))
     const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
     // The title is said once: lines it already says go, as Home's cards drop them. A quote keeps its words whole.
     const flat = (said: string): string => said.toLowerCase().replace(/#\p{L}[\p{L}\p{N}_/-]*/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -332,7 +335,7 @@ export function bookFeed(db: DatabaseSync) {
       const gloss = (glossOf.get(row.id) as { body: string; at: string } | undefined) ?? null
       const span = glossSpan.get(row.id) as { n: number; first: string | null }
       return {
-        type: row.type, id: row.id, kind: row.kind, ...(row.gem ? { gem: true } : {}), title: row.title, text: words(row), who: row.who?.trim() || null, made: row.made,
+        type: row.type, id: row.id, kind: row.kind, ...(row.gem ? { gem: true } : {}), title: row.title, text: words(row), ...(row.kind === 'quote' ? { own: ownOf(row) } : {}), who: row.who?.trim() || null, made: row.made,
         // A question's clues are links in its words (kept-things.ts), shown with them: no thought or clue of its own beside.
         seen: lastSeen(row), gloss: row.kind === 'question' ? null : gloss, clue: null,
         react: reacts.get(key) ?? null, replies: span.n, firstReply: span.first, seenTimes: times.get(row.id) ?? 0, faded: fadedSteps(weightOf(row)), liked: likedSteps(row.type === 'day' ? row.weight : weightOf(row)), tags: tagsOfRow(row).filter((tag) => tag !== 'bit' && tag !== LEARN_TAG).slice(0, 3), restack: quoted(row),
@@ -376,8 +379,8 @@ export function bookFeed(db: DatabaseSync) {
     return out
   }
 
-  /** Every source and tag gone quiet a month or more, the quietest first. */
-  const quietAll = (): FeedSide['quiet'] => {
+  /** Every source and tag gone quiet a month or more, the quietest first; private notes too, once “Private too” shows them in the Feed itself. */
+  const quietAll = (kept: string): FeedSide['quiet'] => {
     const { seen } = seenOf()
     // What is in today's Feed is heard from today.
     const now = new Date().toISOString()
@@ -393,7 +396,7 @@ export function bookFeed(db: DatabaseSync) {
     }
     // Every note of yours that may be shown, not only those the Feed picks from.
     const notes = [
-      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, body, attribution as who, captured_at as made, ${VISITED} as visited, fields from captures where private = 0 and status != 'discarded' and archived_at is null and superseded_by is null and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) and status != 'promoted'`).all()
+      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, body, attribution as who, captured_at as made, ${VISITED} as visited, fields from captures where ${kept} status != 'discarded' and archived_at is null and superseded_by is null and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) and status != 'promoted'`).all()
     ] as Row[]
     for (const row of notes) {
       if (/(^|\s)#bit\b/i.test(`${row.title} ${row.body ?? ''}`) || tagsKept(row.fields).includes('bit')) continue
@@ -409,12 +412,14 @@ export function bookFeed(db: DatabaseSync) {
   /** The Feed's side column: who and what you have not heard from, and this week's tags. Reads every note: asked of the reading thread. */
   const side = (takes: Takes): FeedSide => {
     const filing = filingTags(takes)
-    const quiet = quietAll().filter((one) => one.kind !== 'tag' || !filing.has(one.name.toLowerCase())).slice(0, 3)
+    // What the Feed beside it takes: with “Private too” on, a tag met this morning in a private note was “not heard from” (24 Dec).
+    const kept = takes.private ? '' : 'private = 0 and'
+    const quiet = quietAll(kept).filter((one) => one.kind !== 'tag' || !filing.has(one.name.toLowerCase())).slice(0, 3)
     const since = dayjs().subtract(7, 'day').toISOString()
     const counts = new Map<string, number>()
     const recent = [
-      ...db.prepare("select title, body, fields from nuggets where private = 0 and archived_at is null and binned_at is null and tier = 'goal' and created_at >= ?").all(since),
-      ...db.prepare(`select ${LABEL} as title, body, fields from captures where private = 0 and status != 'discarded' and archived_at is null and superseded_by is null and captured_at >= ? and status != 'promoted'`).all(since)
+      ...db.prepare(`select title, body, fields from nuggets where ${kept} archived_at is null and binned_at is null and tier = 'goal' and created_at >= ?`).all(since),
+      ...db.prepare(`select ${LABEL} as title, body, fields from captures where ${kept} status != 'discarded' and archived_at is null and superseded_by is null and captured_at >= ? and status != 'promoted'`).all(since)
     ] as { title: string; body: string | null; fields: string | null }[]
     for (const row of recent) for (const tag of tagsOfRow(row)) counts.set(tag, (counts.get(tag) ?? 0) + 1)
     const week = [...counts].filter(([tag]) => tag !== 'bit' && tag !== LEARN_TAG && !filing.has(tag.toLowerCase())).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([tag, n]) => ({ tag, n }))

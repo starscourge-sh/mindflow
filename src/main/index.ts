@@ -5434,14 +5434,14 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
           // ("Nothing new came in" over "0 cards, 1 picture, 1 sound", R1, 13 Dec).
           if (filePaths.length === 1) (deckFrom = deckName, got.cards && lines.push(parts.join(', ')))
           else lines.push(got.cards ? `${deckName}: ${parts.join(', ')}` : `${deckName}: nothing new`)
-          if (got.held) lines.push(`${num(got.held)} new ${got.held === 1 ? 'card waits' : 'cards wait'}, held: start each topic from Review › Decks when you study it`)
+          if (got.held) lines.push(`${num(got.held)} new ${got.held === 1 ? 'card waits' : 'cards wait'}, held: start each topic from Review › Decks when you study it.`)
           // Which of the deck's fields became links, said so a wrong guess is caught: changed from the deck on Review › Decks.
           const linkedBy = [got.links.who.size && `“${[...got.links.who].join('”, “')}” became each card’s who, a Sources page each`, got.links.kinds.size && `“${[...got.links.kinds].join('”, “')}” became #tags`].filter(Boolean)
           if (linkedBy.length) lines.push(`Linked from the deck’s own fields: ${linkedBy.join('; ')}. Wrong guess? “Links” on the deck in Review › Decks changes it.`)
-          if (got.updated) lines.push(`${plural(got.updated, 'card was', 'cards were')} changed by this newer version, keeping your progress`)
-          if (got.paused) lines.push(`${plural(got.paused, 'card was', 'cards were')} suspended in Anki: paused here too, out of Review until you bring ${got.paused === 1 ? 'it' : 'them'} back`)
-          if (got.already) lines.push(`${plural(got.already, 'card was', 'cards were')} already here, from an earlier import`)
-          if (got.skipped) lines.push(`${plural(got.skipped, 'card')} left out: picture-hiding cards, or a side with nothing on it`)
+          if (got.updated) lines.push(`${plural(got.updated, 'card was', 'cards were')} changed by this newer version, keeping your progress.`)
+          if (got.paused) lines.push(`${plural(got.paused, 'card was', 'cards were')} suspended in Anki: paused here too, out of Review until you bring ${got.paused === 1 ? 'it' : 'them'} back.`)
+          if (got.already) lines.push(`${plural(got.already, 'card was', 'cards were')} already here, from an earlier import.`)
+          if (got.skipped) lines.push(`${plural(got.skipped, 'card')} left out: picture-hiding cards, or a side with nothing on it.`)
           // One card as Review will ask it, so what came in is seen before it is studied.
           // Its pictures said in words after it ("with a picture"), never a raw "[picture]" inside the card's own words.
           const asWords = (side: string): string => {
@@ -5514,7 +5514,7 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
           stoppedAt = name
           break
         }
-        lines.push(`${name}: could not be read (${/\.json$/i.test(name) ? 'it is not a list of highlights in JSON' : error instanceof Error ? error.message : String(error)})`)
+        lines.push(`${name}: could not be read (${/\.json$/i.test(name) ? 'it is not a list of highlights in JSON' : whyShut(error)})`)
       }
     }
     if (!signal.aborted) importProgress({ done: filePaths.length, total: filePaths.length, what: 'files' })
@@ -7280,7 +7280,7 @@ app.whenReady().then(() => {
       sendHome('capture', made.link)
       return true
     } catch (error) {
-      inHome('haligtree:toast', { text: `${name} could not be opened: ${error instanceof Error ? error.message : String(error)}`, tone: 'error' })
+      inHome('haligtree:toast', { text: `${name} could not be opened: ${whyShut(error)}`, tone: 'error' })
       return false
     }
   }

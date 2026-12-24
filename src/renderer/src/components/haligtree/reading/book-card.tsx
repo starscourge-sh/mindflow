@@ -11,10 +11,10 @@ import { BookMenuContext, openBook, type Shelved } from './use-reading'
 
 /** The word after a card's author: what is new about the book. How far you are is not shown (the owner, 14 Dec: "dont need reading progress"). */
 function Tail({ one }: { one: Shelved }): React.JSX.Element | null {
-  if (one.status === 'finished') return <span> · Finished</span>
+  if (one.status === 'finished') return <span className="shrink-0 whitespace-pre"> · Finished</span>
   // NEW is for what came in and has no place yet, never for a book you have said something of: one on the Want to Read
   // list is unopened by its nature, and one marked Reading said “New” on its cover under “Reading” on its page (22 Dec).
-  if (one.fresh) return <span className="reading-new ml-1.5" data-reading-new>New</span>
+  if (one.fresh) return <span className="reading-new ml-1.5 shrink-0" data-reading-new>New</span>
   return null
 }
 
@@ -67,7 +67,8 @@ export function BookCard({ one, picked, onPick, onShow }: { one: Shelved; picked
         onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), heroOpen(event.currentTarget, () => openBook(one)))}>
         <PlainCover one={one} />
         <span dir="auto" className="pdf-book-title">{one.title}</span>
-        <span className="pdf-book-meta">{one.book.author || one.format}<Tail one={one} /></span>
+        {/* A long author gives way, never the word after: “F. Scott Fitzgerald · Finish…” (24 Dec). */}
+        <span className="pdf-book-meta flex"><span className="truncate">{one.book.author || one.format}</span><Tail one={one} /></span>
       </button>
     </RowMenu>
   )

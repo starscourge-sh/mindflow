@@ -497,7 +497,7 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
             await step(`grip of ${kind} › “Move to…” “Why Rome fell”`, async () => { await gripOn(words); await chooseGrip(row).click(); await wait(300); await h.keyboard.type('Why Rome fell', { delay: 15 }); await wait(700); await h.keyboard.press('Enter'); await wait(800) })
             continue
           }
-          const sub = row === 'Turn into' ? 'Heading 2' : row === 'Color' ? null : undefined
+          const sub = row === 'Turn into' ? 'Heading 2' : /^Colou?r$/.test(row) ? null : undefined
           await step(`grip of ${kind} › “${row}”`, async () => {
             await gripOn(words)
             const it = chooseGrip(row)

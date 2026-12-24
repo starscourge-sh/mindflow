@@ -118,7 +118,7 @@ const item = (n: number, part: Partial<Item> & { tier: Item['tier']; title: stri
 /** A made-up gem or question: a note, as Gems and Questions list them. */
 const note = (n: number, part: Partial<KeptNote> & { title: string }, question = false): KeptNote => ({
   ...base(n), id: `${EXAMPLE}${question ? 'question' : 'gem'}-${n}`, type: 'capture', kind: question ? 'question' : 'note',
-  rememberedAt: question ? null : minutesAgo(n * 2000), named: 1, status: 'filed', ...part
+  rememberedAt: question ? null : minutesAgo(n * 2000), capturedAt: base(n).createdAt, named: 1, status: 'filed', ...part
 })
 const gem = (n: number, part: Partial<KeptNote> & { title: string }): KeptNote => note(n, part)
 const question = (n: number, part: Partial<KeptNote> & { title: string }): KeptNote => note(n, part, true)

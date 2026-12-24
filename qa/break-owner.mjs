@@ -390,13 +390,13 @@ async function versions(label) {
   let seen = 0
   await putAway()
   const more = h.locator('[data-open] [data-note-head] [aria-label="More"]').last()
-  if (await more.isVisible().catch(() => false)) {
-    await more.click(); await wait(300)
-    const row = h.locator('[role="menu"][data-state="open"] [data-menu-line="Version history"]').last()
-    if (!(await row.isVisible().catch(() => false))) { await putAway(); return { problems: ['its “…” has no “Version history”'], seen } }
-    await row.click(); await wait(700)
-  } else {
-    // A note with no “…” in its head: ⌘K's own “Version history”, which opens the open note's.
+  const row = h.locator('[role="menu"][data-state="open"] [data-menu-line="Version history"]').last()
+  if (await more.isVisible().catch(() => false)) { await more.click(); await wait(300) }
+  if (await row.isVisible().catch(() => false)) { await row.click(); await wait(700) }
+  else {
+    // A note whose “…” leaves it out (one in the Inbox or put away, whose menu is only where it goes), or with no “…” in
+    // its head: ⌘K's own “Version history”, which opens the open note's.
+    await putAway()
     await h.keyboard.press('Meta+k'); await wait(450); await type('Version history', 10); await wait(700); await h.keyboard.press('Enter'); await wait(800)
   }
   const slider = h.locator('[role="slider"][aria-label="Version"]').first()

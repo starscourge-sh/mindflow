@@ -1429,6 +1429,18 @@ try {
       await shot('list-private-in-folder')
       const veilSaid = veiled || await closed.evaluate((row) => ({ html: row.outerHTML.slice(0, 260), focus: row.contains(document.activeElement), at: document.activeElement?.outerHTML.slice(0, 140), hover: row.matches(':hover'), menu: document.querySelectorAll('[role="menu"]').length, names: [...row.querySelectorAll('.private-text')].map((one) => getComputedStyle(one).filter), settings: document.documentElement.outerHTML.slice(0, 300) })).catch((error) => String(error))
       check('…made private, its name is blurred there (plain, if “Blur private notes” is off)', veiled, JSON.stringify(veilSaid))
+      // Moved to the Bin by its key, it keeps its secret there too: every list but the sidebar's named it plainly (24 Dec).
+      await closed.focus(); await h.keyboard.press('Backspace'); await wait(900)
+      await c.go('discarded'); await h.mouse.move(900, 20); await wait(700)
+      const binned = await h.evaluate((id) => {
+        const row = document.querySelector(`[data-page="discarded"] [data-id="${id}"]`)
+        const names = row ? [row, ...row.querySelectorAll('*')].filter((one) => one.matches('.private-text')) : []
+        return { row: !!row, veiled: names.length > 0 && names.every((one) => /blur\(/.test(getComputedStyle(one).filter)), off: document.documentElement.hasAttribute('data-noblur') }
+      }, other)
+      await shot('bin-private')
+      check('…and in the Bin its name is blurred too (plain, if “Blur private notes” is off)', binned.row && (binned.veiled || binned.off), JSON.stringify(binned))
+      await h.keyboard.press('Meta+z'); await wait(900)
+      await nested.click(); await wait(700)
       await closed.click(); await wait(900)
       await more(other).click({ timeout: 4000 }).catch(() => {}); await wait(400)
       await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).last().click({ timeout: 4000 }).catch(() => {}); await wait(600)

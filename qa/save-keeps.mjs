@@ -139,15 +139,17 @@ try {
     const opened = () => h.evaluate(() => [...document.querySelectorAll('[data-open]')].find((one) => one.checkVisibility())?.getAttribute('data-open'))
     await openAtEnd(pair[1], `Words under ${names[1]}`)
     await inTitle(' halftyped')
-    await h.keyboard.press('Alt+Meta+ArrowDown'); await wait(1500)
+    // ⌃⌥J: the next item, even while writing in the open one.
+    await h.keyboard.press('Control+Alt+KeyJ'); await wait(1500)
     const next = await opened()
     const strays = book("select id, title from captures where title like '%halftyped%'").map((one) => one.id)
     check('a title half typed, then on to the next note by the key: it is kept as that note’s own, and no other is renamed', next !== pair[1] && strays.join() === pair[1] && titles()[0] === names[0], JSON.stringify({ moved: next !== pair[1], strays: strays.map((one) => pair.indexOf(one)), titles: titles() }))
-    // ↵ ends a title: kept, and the caret out of it.
+    // ↵ ends a title and goes on into the words under it: what is typed next is written there. Only left, those letters
+    // were the page's keys (“Typed on the right.” opened Questions).
     await openAtEnd(pair[0], `Words under ${names[0]}`)
-    await inTitle(' ended'); await h.keyboard.press('Enter'); await wait(700)
-    const caretIn = await h.evaluate(() => !!document.activeElement?.closest('[data-page-title]'))
-    check('↵ ends a note’s title: kept, the caret out of it', !caretIn && titles()[0] === `${names[0]} ended`, JSON.stringify({ caretIn, title: titles()[0] }))
+    await inTitle(' ended'); await h.keyboard.press('Enter'); await h.keyboard.type('Straight on. ', { delay: 20 }); await wait(1200)
+    const on = kept(pair[0])
+    check('↵ ends a note’s title and goes on into its words: the title is kept, and what is typed next is written at their start', titles()[0] === `${names[0]} ended` && on.includes(`Straight on. Words under ${names[0]}`), JSON.stringify({ title: titles()[0], on: on.slice(0, 200) }))
 
     // Words kept out of a note keep the names linked in them: a gem of them, and a task.
     const named = await h.evaluate(([to, doc]) => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [...doc.content, { type: 'paragraph', content: [{ type: 'noteLink', attrs: { id: to, label: 'Mary Shelley' } }, { type: 'text', text: ' gives him Milton to read' }] }] } }), [quick, doc('Keeps probe names line')])

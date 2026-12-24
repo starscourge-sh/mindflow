@@ -856,7 +856,11 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
     return [...(loose.length ? [['', loose] as [string, E[]]] : []), ...[...pages.values()].map((one) => [one.title, one.rows] as [string, E[]])]
   }
   const first = page?.items.reduce<SourceItem | null>((oldest, one) => (!oldest || one.at < oldest.at ? one : oldest), null)
-  const linked = page ? [...page.tags, ...page.links, ...near] : []
+  // Who wrote it stands under its name already: “People in it” is who else its notes are by (a translator, a letter's
+  // writer), never its author again (24 Dec: “People in it: Marcus Aurelius” under the Meditations by Marcus Aurelius).
+  const authors = new Set((work?.authors ?? '').split(';').map(personKey))
+  const links = page?.links.filter((one) => one.field !== 'attribution' || !authors.has(personKey(one.name))) ?? []
+  const linked = page ? [...page.tags, ...links, ...near] : []
   const books = field === 'attribution' ? shelf.books.filter((one) => wroteIt(one, name)) : []
   const said = {
     words: field === 'attribution' ? 'Their words' : 'Words from it',
@@ -933,14 +937,14 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
               <NoteList groups={[['', tasks.map((one) => ({ id: one.id, type: 'task', title: itemName('task', one.title).text, tags: itemName('task', one.title).tags, icon: TaskKind.icon, tint: TaskKind.tint, sub: one.status === 'done' ? 'Done' : one.dueAt ? dayFull(one.dueAt) : undefined, menu: [...openItems('task', one.id), 'separator', copyLinkItem(`task:${one.id}`, one.title)] }))]]}
                 density="list" table="nuggets" cursor={-1} onPick={(id) => (chime('open'), onOpen('task', id))} />, tasks.length)}
             {box('cited', said.cited, <BookMarked aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
-              <NoteList groups={[['', citing.map((one) => ({ id: one.id, type: one.type, title: itemName(one.type, one.title).text, tags: itemName(one.type, one.title).tags, icon: signOf(one.type, one.kind, one.id), tint: kindOf(one.kind).tint, menu: [...openItems(one.type, one.id), 'separator', copyLinkItem(one.type === 'capture' ? one.id : `${one.type}:${one.id}`, one.title)] }))]]}
+              <NoteList groups={[['', citing.map((one) => ({ id: one.id, private: one.private, type: one.type, title: itemName(one.type, one.title).text, tags: itemName(one.type, one.title).tags, icon: signOf(one.type, one.kind, one.id), tint: kindOf(one.kind).tint, menu: [...openItems(one.type, one.id), 'separator', copyLinkItem(one.type === 'capture' ? one.id : `${one.type}:${one.id}`, one.title)] }))]]}
                 density="list" table="nuggets" cursor={-1} onPick={(id) => { const one = citing.find((each) => each.id === id); if (one) (chime('open'), onOpen(one.type, one.id)) }} />, citing.length)}
             {box('yours', said.yours, <NoteKind.icon aria-hidden className="size-4 shrink-0" style={{ color: NoteKind.tint }} />,
               <NoteList groups={byPage(mine, (item) => ({ ...entryOf(item), menu: () => menu(item) }))} density="list" table="nuggets" cursor={-1} onPick={pick(mine)} />, mine.length)}
             {box('thoughts', said.thoughts, <PenLine aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
               <Thoughts key={`t:${field}:${name}`} field={field} name={name} page={page} />, 1, true)}
             {box('connects', said.connects, <Link2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
-              <Connections field={field} page={page} near={near} />, linked.length)}
+              <Connections field={field} page={{ ...page, links }} near={near} />, linked.length)}
             {box('found', said.found, <Library aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
               <FoundThrough page={page} />, page.found.length)}
             {first && box('first-met', said.met, <CalendarDays aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
@@ -1129,8 +1133,15 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
   // part by what tells it apart: a page of its own per scene read as twelve different sources (3 Dec). Only the view is
   // grouped; each part keeps its own page and name. A work with one part cited stays a plain row among the rest.
   const placeGroups: [string, Entry[]][] = (() => {
+    // A part said in other words than those (“Lives of the Painters, Life of Masaccio”, “…, the preface”) is known by its
+    // work's name standing before the comma of another source too. One word alone is no name for that: “I, Claudius” and
+    // “I, Robot” are two books.
+    const workIn = (title: string): string => { const said = title.split(/,\s/)[0].trim(); return said === title.trim() || !/\s/.test(said) ? '' : said.toLowerCase() }
+    const times = new Map<string, number>()
+    for (const one of places) { const work = workIn(String(one.title)); if (work) times.set(work, (times.get(work) ?? 0) + 1) }
+    const shared = new Set([...times].filter(([, n]) => n > 1).map(([work]) => work))
     const partOf = (title: string): { work: string; part: string } | null => {
-      const found = /^(.+?),\s+((?:act|book|chapter|scene|part|canto|volume|letter|section)\b.*)$/i.exec(title)
+      const found = /^(.+?),\s+((?:act|book|chapter|scene|part|canto|volume|letter|section)\b.*|§.*)$/i.exec(title) ?? (shared.has(workIn(title)) ? /^(.+?),\s+(.+)$/.exec(title) : null)
       return found ? { work: found[1].trim(), part: found[2].charAt(0).toUpperCase() + found[2].slice(1) } : null
     }
     const byWork = new Map<string, Entry[]>()
@@ -1243,8 +1254,8 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
                 // quote to a few words beside empty space (the owner, 13 Dec, Sources in a pane: "if you want a …"). Each a full
                 // tap tall at a phone's width; rows never grow to two lines.
                 <RowMenu key={item.id} items={[{ label: 'Add who…', run: () => void give(item) }, { label: 'Source unknown', run: () => void sourceUnknown(item) }, { label: 'Not a quote', run: () => void notAQuote(item) }]}>
-                <li data-missing-row={item.id} className="group/missing relative flex min-w-0 items-center gap-3 rounded-md [--ways:15rem] hover:bg-accent/60 focus-within:bg-accent/60 max-sm:min-h-8">
-                  <button type="button" title={item.label || undefined} className="mf-ways-under min-w-0 flex-1 cursor-pointer truncate rounded-md px-1.5 py-0.5 text-left text-body group-hover/missing:[mask-position:100%_0] group-focus-within/missing:[mask-position:100%_0] [@media(hover:none)]:[mask-position:100%_0]" onClick={() => onOpen(item.type, item.id)}>{item.label || 'New note'}</button>
+                <li data-missing-row={item.id} data-private={item.private ? '' : undefined} className="group/missing relative flex min-w-0 items-center gap-3 rounded-md [--ways:15rem] hover:bg-accent/60 focus-within:bg-accent/60 max-sm:min-h-8">
+                  <button type="button" title={(!item.private && item.label) || undefined} className="private-text mf-ways-under min-w-0 flex-1 cursor-pointer truncate rounded-md px-1.5 py-0.5 text-left text-body group-hover/missing:[mask-position:100%_0] group-focus-within/missing:[mask-position:100%_0] [@media(hover:none)]:[mask-position:100%_0]" onClick={() => onOpen(item.type, item.id)}>{item.label || 'New note'}</button>
                   <span data-missing-ways className="pointer-events-none absolute inset-y-0 right-0 flex items-center max-w-(--ways) opacity-0 transition-opacity duration-150 group-hover/missing:pointer-events-auto group-hover/missing:opacity-100 group-focus-within/missing:pointer-events-auto group-focus-within/missing:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100 max-sm:[&>button]:h-8">
                     <Button variant="ghost" size="sm" data-give-source={item.id} onClick={() => void give(item)}>Add who</Button>
                     <Button variant="ghost" size="sm" data-source-unknown={item.id} onClick={() => void sourceUnknown(item)}>Unknown</Button>

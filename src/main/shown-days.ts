@@ -7,7 +7,7 @@ import type { DatabaseSync } from 'node:sqlite'
  * not known, and nothing here says so. A card, a goal or a line of a PDF is kept by its id too; a count of notes reads
  * only the ids that are notes.
  */
-export const makeShownDays = (db: DatabaseSync): void => db.exec('create table if not exists shown_days (day text not null, id text not null, primary key (day, id)) without rowid')
+export const makeShownDays = (db: DatabaseSync): void => db.exec('create table if not exists shown_days (day text not null, id text not null, primary key (day, id))')
 
 export function keepShown(db: DatabaseSync, day: string, ids: string[]): void {
   const put = db.prepare('insert or ignore into shown_days (day, id) values (?, ?)')

@@ -394,7 +394,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
     chime('off')
     toast(`#${tag} taken off`, () => {
       if (had) void notes.setField(table, id, TAGS_KEY, kept)
-      if (cuts.length && editor) editor.commands.undo()
+      if (cuts.length && editor && !editor.isDestroyed) editor.commands.undo()
       chime('undo')
     })
   }

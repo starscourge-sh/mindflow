@@ -394,7 +394,9 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
 
   // Never in the quiet room: writing, not code, and with Vim's relative count the lines read 7, 6, 5 ... 1, 8 down the
   // page (the owner, 6 Dec, "...?"). A journal's page has no numbers at all: its kind leaves them out (lib/editor-kinds.ts).
-  const shown = (): boolean => on && view.editable && !view.dom.closest("[data-room]")
+  // A page only to read (locked, or an older version of it) has them as it does when written in: gone there, their room
+  // went with them, and every line stepped 23px to the left as the note was locked or its history opened (24 Dec).
+  const shown = (): boolean => on && !view.dom.closest("[data-room]")
   // Counted out from the caret only in the pane with the keys (`relabels`); everywhere outside the panes, as set.
   const countsHere = (): boolean => countsFrom(view.dom)
   const relabel = (): void => void (!frame && marks.length && countsHere() !== relative && label())

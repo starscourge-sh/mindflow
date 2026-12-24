@@ -139,6 +139,7 @@ import { RecentPanel } from '@/components/haligtree/recent-panel'
 import { OpenedIcon, pdfDrawing, type Opened } from '@/components/haligtree/recent-island'
 import { Passes, openPass } from '@/components/haligtree/pass'
 import { noteActions } from '@/lib/notes'
+import { bookSaid } from '@/lib/book-length'
 import { headingIn } from '@/lib/capture-links'
 import { openApart } from '@/lib/apart'
 import { MediaView } from '@/components/haligtree/media-view'
@@ -2337,7 +2338,7 @@ export function Home(): React.JSX.Element {
    * gear for Settings, a PDF's cover, the open book for a page read in the reader.
    */
   const pageLook = (view: View): Pick<PaneName, 'icon' | 'tint' | 'kind'> => {
-    if (view.id === 'pdf') return { icon: pdfDrawing(view.focus ?? ''), kind: 'PDF' }
+    if (view.id === 'pdf') return { icon: pdfDrawing(view.focus ?? ''), kind: bookSaid(view.focus ?? '') }
     if (view.id === 'web') return { icon: BookOpen, kind: 'Web page' }
     if (view.id === 'settings') return { icon: placeDrawing(SETTINGS_PLACE) }
     // Its own marks, as the sidebar's foot draws "What Haligtree can do": the window icon said nothing (3 Dec pass).
@@ -2721,7 +2722,7 @@ export function Home(): React.JSX.Element {
   const ribbonCol = !narrow && !quiet && (
     <RowMenu list items={spaceMenu}>
     <div data-ribbon data-menu-room data-row-drop="ribbon" aria-hidden={ribbonOpen ? undefined : true}
-      className={`flex shrink-0 flex-col items-center overflow-x-hidden overflow-y-auto rounded-lg transition-[width] duration-200 ease-(--mf-ease) motion-reduce:transition-none ${ribbonOpen ? 'w-11' : 'w-0'}`}>
+      className={`mf-fade-end mf-fade-clear flex shrink-0 flex-col items-center overflow-x-hidden overflow-y-auto rounded-lg transition-[width] duration-200 ease-(--mf-ease) motion-reduce:transition-none ${ribbonOpen ? 'w-11' : 'w-0'}`}>
       <div className={`flex w-11 shrink-0 flex-col items-center pb-3 ${rowsLead ? 'pt-1' : favoritesLead ? 'pt-2.5' : 'pt-3'}`}>
         {/* Dragged as icons, as a Dock's are: the one carried lifts, the others glide apart (sortable.tsx `icons`). */}
         {ribbon.length > 0 && (

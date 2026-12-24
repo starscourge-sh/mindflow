@@ -58,7 +58,7 @@ export function VaultPicker(): React.JSX.Element | null {
       <div role="dialog" aria-modal="true" aria-label={title} className="w-[min(32rem,92vw)] overflow-hidden rounded-xl bg-popover shadow-(--mf-panel-shadow) animate-in fade-in-0 zoom-in-95 duration-150" onMouseDown={(event) => event.stopPropagation()}>
         <div className="border-b px-4 pt-4 pb-3">
           <h2 className="font-serif text-lg leading-tight text-foreground">{title}</h2>
-          <p className="mt-1 text-sm text-muted-foreground"><strong className="font-medium text-foreground">Obsidian knows these vaults.</strong> Each note comes in as its own, with its tags, links and pictures. Your vault is only read, never changed.</p>
+          <p className="mt-1 text-sm text-muted-foreground"><strong className="font-medium text-foreground">{asked.vaults.length === 1 ? 'Obsidian knows this vault.' : 'Obsidian knows these vaults.'}</strong> Each note comes in as its own, with its tags, links and pictures. Your vault is only read, never changed.</p>
           {asked.apart && (
             <div className="mt-3">
               <TabChips name="vault-where" value={where} onChange={setWhere} tabs={[{ value: 'apart', label: 'A test book of its own' }, { value: 'here', label: `Into ${asked.here}` }]} />

@@ -7,7 +7,7 @@ import { chime } from '@/lib/sound'
 import { num } from '../../../../main/dates'
 import { CardPanel, CardSide } from './card-face'
 import { MiniStamp } from './print'
-import { Flip } from './review-view'
+import { Flip } from './flip'
 import { lookOfCard } from './study-card'
 
 /**

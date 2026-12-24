@@ -25,6 +25,7 @@ import { Apart } from '@/lib/apart'
 import { rowOnly, unloaded, useLastAsked, useLive, haligtree, type Gloss, type GoalTrail, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { exampleGoals } from '@/lib/examples'
 import { Example } from './example'
+import { useFreshAway } from '@/lib/fresh-away'
 import { useKept, useOpened } from '@/lib/nav'
 import { BesideContext } from '@/lib/show-in-list'
 import { readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
@@ -578,7 +579,7 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
  */
 // The goal's name comes first: as the table narrows its columns go one at a time, the ones that say least first (Day,
 // which Days left already tells; Time gone; Last log), until only the name and the days left stand, the name on as many
-// lines as it needs, up to four. Last log, 13rem wide, once stayed at any width, and beside an open goal the names were cut to
+// lines as it needs, up to four, at every width (one cut at “Leonardo and Mich…” beside bare room, 24 Dec). Last log, 13rem wide, once stayed at any width, and beside an open goal the names were cut to
 // "l…" and "g.." (the owner, 21 Dec). The widths leave a name about 18rem before the next column joins it.
 const GOAL_COLUMNS = {
   name: 'min-w-0 flex-1',
@@ -704,7 +705,7 @@ function GoalRow({ item, days, today, open, cursor, picked, run, onRow, onLog, m
               {live && dated && <Island compact title="On screen"><BeaconPick item={item} /></Island>}
             </PopoverContent>
           </Popover>
-          <span data-goal-name className={`private-text min-w-0 text-body font-medium @max-[38rem]/goals:line-clamp-4 @max-[38rem]/goals:wrap-anywhere @[38rem]/goals:truncate ${live ? 'text-foreground' : 'text-muted-foreground'}`}>{item.title}</span>
+          <span data-goal-name className={`private-text min-w-0 text-body font-medium line-clamp-4 @max-[38rem]/goals:wrap-anywhere ${live ? 'text-foreground' : 'text-muted-foreground'}`}>{item.title}</span>
           {live && left !== null && left < 0 && (
             // Its days left say so too, in red (−3): in a narrow table the pill gives its room to the name.
             <span data-goal-past className="shrink-0 rounded-full @max-[38rem]/goals:hidden px-2 py-0.5 text-[0.6875rem] font-medium tracking-[0.08em] whitespace-nowrap uppercase"
@@ -880,7 +881,7 @@ const goalMenu = (item: Item, rename: () => void, redate: (item: Item) => void, 
     ...endings(item),
     !item.closedAt && !someday(item) && { label: ACT.someday, hint: 'Off the countdown, onto your someday list', run: () => giveDay(item, null) },
     // Goals pause on ice, not in the archive: only one archived before keeps a way back.
-    !!item.archivedAt && bringBackLine('nuggets', item.id, item.title)
+    !!item.archivedAt && bringBackLine('nuggets', item.id, item.private ? '' : item.title)
   ] },
   { island: 'Open and look', rows: [
     ...openItems('goal', item.id),
@@ -921,6 +922,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
   // Opened from elsewhere with its words already read: on them from the first frame, beside the list it stands in.
   const [open, setOpen] = useState<ItemFull | null>(() => (focus ? readNow<ItemFull>('goal', focus) ?? null : null))
   const [show, setShow] = useState<Tab>(() => (open ? tabOf(open) : 'open'))
+  const freshAway = useFreshAway()
   // The one asked for while it is read: its pane and name at once (note-coming.tsx).
   const [coming, setComing] = useState<string | null>(() => (focus && !open ? focus : null))
   // Goals: the dated ones nearest first. Someday: the life list, newest first, the crossed-off ones at its foot.
@@ -1205,7 +1207,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
           // Nothing under this tab, with goals set or none at all: the tab as it will look, with a few made-up ones of its
           // own kind, and "set a goal" live in the line (the owner, 18 Dec: a plain "Nothing counting down" card stood
           // where every other list shows its ghost example).
-          <Example acts={[{ label: 'New goal', run: () => void startGoal(go), attrs: { 'data-goals-try': '' } }]} tryIt={<><strong>set a goal{TRY[show][0]}</strong>{TRY[show][1]}</>}>
+          <Example acts={[{ label: 'New goal', run: () => void startGoal(go), attrs: { 'data-goals-try': '' } }]} tryIt={<><strong>set a goal{TRY[show][0]}</strong>{TRY[show][1]}{show === 'open' && freshAway.goals > 0 && ' Yours from before are under “On ice”, nothing lost: take any off it there.'}</>}>
             <NoteList groups={[['', islanded([{ entries: exampleGoals().filter((one) => tabOf(one) === show).map((one) => goalEntry(one, today)) }])[0].entries]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge mb-2" />
           </Example>
         )}
@@ -1421,7 +1423,7 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
           {!item.closedAt && !dateless && <Prop icon={ICON(ACT.someday)} onClick={() => setDay(null)} tip="Off the countdown, onto your someday list"><span data-goal-no-day>{ACT.someday}</span></Prop>}
           {/* Goals pause on ice instead; only one archived before keeps a way back. */}
           {item.archivedAt && (
-            <Prop icon={ICON('Bring back')} active onClick={bringBackLine('nuggets', item.id, item.title).run} tip="Back where it came from">Bring back</Prop>
+            <Prop icon={ICON('Bring back')} active onClick={bringBackLine('nuggets', item.id, item.private ? '' : item.title).run} tip="Back where it came from">Bring back</Prop>
           )}
         </Island>}
         {/* Where it shows, and whether its name does. A someday goal has no countdown to keep in sight: only its name. */}

@@ -1094,9 +1094,9 @@ export function EventDetail({ eventKey, onKey, onClose, onOpen }: { eventKey: st
           </div>
           {/* Its notes, then the meeting recorded while it was on: each one tap from its page. */}
           {[...one.linked.filter((note) => note.id !== one.recording?.id).map((note) => ({ ...note, heard: false })), ...(one.recording ? [{ ...one.recording, heard: true }] : [])].map((note) => (
-            <button key={note.id} type="button" data-event-linked={note.id} {...(note.heard ? { 'data-event-recording': '' } : {})} onClick={() => (chime('open'), onOpen?.('capture', note.id))}
+            <button key={note.id} type="button" data-event-linked={note.id} data-private={note.private ? '' : undefined} {...(note.heard ? { 'data-event-recording': '' } : {})} onClick={() => (chime('open'), onOpen?.('capture', note.id))}
               className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-body text-foreground hover:bg-accent">
-              {note.heard ? <Mic className="size-4 shrink-0" /> : <FileText className="size-4 shrink-0" />}<span className="truncate">{note.title}</span>
+              {note.heard ? <Mic className="size-4 shrink-0" /> : <FileText className="size-4 shrink-0" />}<span className="private-text truncate">{note.title}</span>
               {note.heard && <span className="shrink-0 text-control text-muted-foreground">Recording</span>}
             </button>
           ))}

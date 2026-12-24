@@ -63,6 +63,7 @@ import { chime } from "@/lib/sound"
 import { fromIphone } from "@/lib/iphone"
 import { isMac } from "@/lib/tiptap-utils"
 import { FLOAT_ROOM } from "@/lib/traffic-lights"
+import { undoIn } from "@/lib/undo-in"
 import { num, plural } from "../../../../main/dates"
 import { quoted } from "../../../../main/clip"
 import { PICTURE_END, VIDEO_END } from "../../../../main/media-words"
@@ -929,11 +930,11 @@ export function BlockMenu({
           {/* An image or a rule holds no text and no surface, so the whole
               submenu was a dead end on one: every swatch left the node exactly
               as it found it. */}
-          {colorable && matches("Color") ? (
+          {colorable && (matches("Colour") || matches("Color")) ? (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
-              <MenuGlyph label="Color" />
-                <span className="tiptap-slash-menu-title">Color</span>
+              <MenuGlyph label="Colour" />
+                <span className="tiptap-slash-menu-title">Colour</span>
               <span className="tiptap-slash-menu-hint">&rsaquo;</span>
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="tiptap-block-colors">
@@ -1254,7 +1255,7 @@ export function BlockMenu({
           {/* A block is deleted, not binned: it leaves this note, nothing goes to the Bin, and ⌘Z (or the notice's Undo) puts it back where it was. */}
           {!isMeeting && !stored && editor.isEditable && matches("Delete") ? (
             <DropdownMenuItem asChild variant="destructive">
-              <button type="button" data-block-delete onClick={() => remove() && (chime("off"), toast(many ? `${num(many)} blocks deleted` : `${title} deleted`, undoRemove))}>
+              <button type="button" data-block-delete onClick={() => remove() && (chime("off"), toast(many ? `${num(many)} blocks deleted` : `${title} deleted`, undoIn(editor, undoRemove)))}>
                 <Hinted label="Delete" hint="Out of this note; Undo puts it back" nameClass="tiptap-slash-menu-title" />
                 {keyed ? <span className="tiptap-slash-menu-hint ml-auto">⌫</span> : null}
               </button>

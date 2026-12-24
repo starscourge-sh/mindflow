@@ -449,6 +449,7 @@ try {
   // --- learn mode ----------------------------------------------------------------------------
   const newOnes = await v('review:round', 'new')
   const answers = Object.fromEntries(newOnes.map((one) => [one.prompt, String(typeof one.body === 'string' ? one.body : '').replace(/#[\w-]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 140)]))
+  const everyCard = await v('cards:all')
   const newBefore = (await v('review:buckets')).new
   await go('home')
   await go('review', ':today')
@@ -463,6 +464,14 @@ try {
     learnt.card ||= await has('[data-learn-mode] [data-card-face="front"] h2')
     if (await has('[data-choices]')) {
       if (!shotLearn) (await shot('learn-mode'), (shotLearn = true))
+      // The wrong answers are of the same subject: other cards of its deck, where it has any (a Matrix question was offered Leonardo's words).
+      const decks = everyCard.find((one) => one.prompt === asked)?.tags ?? []
+      const others = everyCard.filter((one) => one.prompt !== asked && one.answer && one.tags.some((tag) => decks.includes(tag)))
+      if (others.length >= 3) {
+        const offered = (await h.evaluate(() => [...document.querySelectorAll('[data-choices] button')].map((one) => one.textContent?.replace(/^\d/, '').trim()))).filter((one) => one !== answers[asked])
+        const same = (a, b) => a.replace(/\W+/g, '').slice(0, 24) === b.replace(/\W+/g, '').slice(0, 24)
+        learnt.beside = (learnt.beside ?? []).concat(offered.filter((one) => !others.some((card) => same(card.answer, one))))
+      }
       // One miss on purpose, to see it come round again.
       const choices = await h.evaluate(() => [...document.querySelectorAll('[data-choices] button')].map((one) => one.textContent?.replace(/^\d/, '').trim()))
       const pick = i === 0 ? choices.findIndex((one) => one !== answers[asked]) : choices.findIndex((one) => one === answers[asked])
@@ -477,6 +486,7 @@ try {
     await h.keyboard.press('Enter')
     await wait(250)
   }
+  check('learn mode draws its wrong answers from the card\'s own deck', !!learnt.beside && !learnt.beside.length, JSON.stringify(learnt.beside ?? 'no deck with four cards came up'))
   check('learn mode shows the card itself, and turns it to its answer once yours is written', learnt.card && learnt.answer, JSON.stringify(learnt))
   check('learn mode ends with each new card learnt', await has('[data-learn-done]'), await text('[data-learn-mode]'))
   check('the learnt cards join the schedule', (await v('review:buckets')).new === Math.max(0, newBefore - Math.min(8, newBefore)), `${newBefore} → ${(await v('review:buckets')).new}`)

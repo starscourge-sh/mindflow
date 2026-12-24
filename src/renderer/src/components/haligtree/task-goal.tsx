@@ -4,6 +4,7 @@ import { Check, ChevronDown, X } from '@/components/ui/icons'
 import { cn } from '@/lib/cn'
 import { haligtree, useLive, type Item, type Task } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
+import { warmLater } from '@/lib/warm'
 import { GoalMark } from './goals-view'
 import { Island, Tip } from './ui'
 import { forMany } from './late-tasks'
@@ -45,6 +46,8 @@ const knownGoals = (): Item[] => {
   }
   return known
 }
+// Read before the first menu opens: read by it, that one had no “Part of a goal”.
+warmLater(() => void knownGoals(), { timeout: 1500 })
 
 /** The task menu's line, for one task or several (`now`: the goal they are all a step on; undefined when they differ or it is not known). "No goal" takes it off. */
 export function goalMenuItem(now: string | null | undefined, pick: (goal: Item | null) => void): RowItem {

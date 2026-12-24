@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { entryText, inText, note } from '../src/main/cite-style.ts'
+import { entry, entryText, inText, note } from '../src/main/cite-style.ts'
 import { fromBibtex } from '../src/main/zotero.ts'
 
 const BIB = `@comment{jabref-meta: databaseType:bibtex;}
@@ -33,11 +33,29 @@ test('a Better BibTeX file comes in as works, then reads right in APA, MLA and C
   assert.equal(entryText(cited, 'apa'), 'Shelley, M. (1831). Frankenstein: Or, the Modern Prometheus. Henry Colburn.')
   assert.equal(entryText(cited, 'mla'), 'Shelley, Mary. Frankenstein: Or, the Modern Prometheus. Henry Colburn, 1831.')
   assert.equal(entryText({ ...kuhn, work: kuhn.title }, 'chicago'),
-    'Kuhn, Thomas S., and Ian Hacking. The Structure of Scientific Revolutions. University of Chicago Press, 2012. https://doi.org/10.7208/chicago/9780226458144.001.0001')
+    'Kuhn, Thomas S., and Ian Hacking. “The Structure of Scientific Revolutions.” University of Chicago Press (2012). https://doi.org/10.7208/chicago/9780226458144.001.0001')
 
   // Chicago's footnote is its own form, first name first, the publisher in brackets, then the page.
   assert.equal(note(cited, 'chicago').map((run) => run.text).join(''), 'Mary Shelley, Frankenstein: Or, the Modern Prometheus (Henry Colburn, 1831), 82.')
   assert.ok(note(cited, 'chicago').some((run) => run.italic && run.text.startsWith('Frankenstein')), 'the title is in italics')
+})
+
+test('an essay on a paper out of a journal: the journal is in italics and the paper is not, in every style, whichever way it came in (24 Dec: it was cited as a book, its journal as the publisher)', () => {
+  // As the ACM and Elsevier export theirs: a publisher and a journal both.
+  const [paper] = fromBibtex(`@article{lee2021, title = {On Two Minds}, author = {Lee, Ann and Park, Bo}, year = {2021},
+    journal = {Journal of Small Things}, publisher = {Elsevier}, doi = {10.1000/pair}}
+`)
+  assert.equal(paper.publisher, 'Journal of Small Things', 'the journal is kept, not who prints it')
+  const cited = { ...paper, work: paper.title }
+  const slanted = (runs: { text: string; italic?: boolean }[]): string => runs.filter((run) => run.italic).map((run) => run.text).join('|')
+  assert.equal(entryText(cited, 'apa'), 'Lee, A., & Park, B. (2021). On Two Minds. Journal of Small Things. https://doi.org/10.1000/pair')
+  assert.equal(entryText(cited, 'mla'), 'Lee, Ann, and Bo Park. “On Two Minds.” Journal of Small Things, 2021, https://doi.org/10.1000/pair.')
+  assert.equal(entryText(cited, 'chicago'), 'Lee, Ann, and Bo Park. “On Two Minds.” Journal of Small Things (2021). https://doi.org/10.1000/pair')
+  assert.equal(note({ ...cited, page: '82' }, 'chicago').map((run) => run.text).join(''), 'Ann Lee and Bo Park, “On Two Minds,” Journal of Small Things (2021): 82.')
+  for (const style of ['apa', 'mla', 'chicago'] as const) assert.equal(slanted(entry(cited, style)), 'Journal of Small Things', style)
+  // A title that ends in a question keeps its own mark; an article with no journal known is written as a work of its own.
+  assert.equal(entryText({ ...cited, work: 'What Is It Like?', doi: '' }, 'mla'), 'Lee, Ann, and Bo Park. “What Is It Like?” Journal of Small Things, 2021.')
+  assert.equal(slanted(entry({ ...cited, publisher: '' }, 'apa')), 'On Two Minds')
 })
 
 test('a paper by twenty-three people, as physics and medicine have them: APA writes the first nineteen, three dots and the last (22 Dec: the last three were left out, the twentieth said to be the last)', () => {

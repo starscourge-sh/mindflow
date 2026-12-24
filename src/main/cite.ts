@@ -19,7 +19,7 @@ export type Work = { title: string; authors: string; year: string; publisher: st
 export type LookupResult = { work: Work } | { error: 'offline' | 'failed' | 'missing' | 'not-an-id' }
 /** A lookup that did not answer: offline only when this Mac is. */
 const lost = (): LookupResult => ({ error: 'failed' in unreached() ? 'failed' : 'offline' })
-export type Citer = { type: string; id: string; title: string; kind: string }
+export type Citer = { type: string; id: string; title: string; kind: string; private?: boolean }
 
 const AGENT = 'Haligtree (a commonplace book app)'
 const EMPTY: Work = { title: '', authors: '', year: '', publisher: '', doi: '', isbn: '', url: '', what: '' }
@@ -177,9 +177,9 @@ export function registerCite(): void {
     if (typeof title !== 'string' || !personKey(title)) return []
     const key = personKey(title)
     const rows = [
-      ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as label, body from captures where status != 'discarded' and body like '%"citation"%'`).all(),
-      ...db.prepare(`select tier as type, id, kind, gem_name(title, body) as label, body from nuggets where binned_at is null and body like '%"citation"%'`).all()
-    ] as { type: string; id: string; kind: string; label: string; body: string }[]
+      ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as label, body, private from captures where status != 'discarded' and body like '%"citation"%'`).all(),
+      ...db.prepare(`select tier as type, id, kind, gem_name(title, body) as label, body, private from nuggets where binned_at is null and body like '%"citation"%'`).all()
+    ] as { type: string; id: string; kind: string; label: string; body: string; private: number }[]
     const cites = (node: unknown): boolean => {
       if (!node || typeof node !== 'object') return false
       const one = node as { type?: string; attrs?: { work?: string }; content?: unknown[] }
@@ -192,6 +192,6 @@ export function registerCite(): void {
       } catch {
         return false
       }
-    }).map(({ type, id, kind, label }) => ({ type, id, kind, title: label || 'Untitled' }))
+    }).map(({ type, id, kind, label, private: held }) => ({ type, id, kind, title: label || 'Untitled', private: !!held }))
   })
 }

@@ -33,6 +33,8 @@ export type FeedPost = {
   gem?: boolean
   title: string
   text: string
+  /** A quote's: what you wrote about it in the same note, never set as part of the quote. */
+  own?: string
   who: string | null
   made: string
   /** When you last saw it: opened, shown as a hint, or in an earlier day's Feed. Null for never. */

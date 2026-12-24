@@ -10,7 +10,7 @@ import { plural } from '../../../../main/dates'
 export { pdfIn } from "@/lib/pdf-in"
 
 /** A note, gem or card that holds a book or links into it: the pages it links to, in order, and the line it does it in. */
-export type Cited = { type: string; id: string; title: string; at: string; pages: number[]; line: string }
+export type Cited = { type: string; id: string; title: string; private: number; at: string; pages: number[]; line: string }
 
 /** Every note, gem and card that holds or links into a book, in page order through it; read again when `again` changes. */
 export function useCited(src: string, again?: unknown): Cited[] {

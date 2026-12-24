@@ -13,7 +13,7 @@ import { pdfsToFind } from './find-files'
 import { subtree } from './archive'
 import { LIGHT } from './light-subtask'
 import { freshSince } from './counts'
-import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLeft, putTasksAway, rowsToPutAway } from './fresh-goals'
+import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLeft, putTasksAway, rowsAgain, rowsBack, rowsToPutAway, rowsWaiting } from './fresh-goals'
 import { markedBooks, marksBack, putMarksAway } from './fresh-marks'
 
 /**
@@ -370,6 +370,22 @@ export function registerStartFresh(): void {
   handle('fresh:run', () => startFresh())
   // The moment counts start from (counts.ts `sinceFresh`), for the counts worked out in a window (Month's “About you”).
   handle('fresh:since', () => freshSince(database()))
+  // The Journal, the Calendar's own events, milestones and people's pages, which no page lists while they are away: brought back
+  // together from Settings, where they were put away (start-fresh.tsx), with Undo.
+  handle('fresh:rows', () => rowsWaiting(database()))
+  handle('fresh:rows-back', () => {
+    const db = database()
+    const came = atomically(() => rowsBack(db, now()))
+    changed()
+    return { came, left: rowsWaiting(db).n }
+  })
+  handle('fresh:rows-again', (came: string[]) => (atomically(() => rowsAgain(database(), came)), changed()))
+  // What it put away that is still away, for each empty page to say where the person's own went (renderer lib/put-away.ts).
+  handle('fresh:away', () => {
+    const db = database()
+    const still = (kind: string, table: string, where: string): number => count(db, `select count(*) as n from ${AWAY} a join ${table} t on t.id = a.id where a.kind = '${kind}' and a.back_at is null and ${where}`)
+    return { tasks: still('task', 'tasks', "t.status = 'open'"), goals: still('goal', 'nuggets', "t.closed_how = 'on ice'"), cards: still('nugget', 'nuggets', "t.tier = 'card' and t.archived_at is not null and t.binned_at is null") }
+  })
   // A book that ran Start fresh before every count was on its list: what it would have cleared, from before that day, goes now.
   try {
     const db = database()

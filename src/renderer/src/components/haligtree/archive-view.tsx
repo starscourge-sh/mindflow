@@ -183,7 +183,11 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   // Brought back (here, or by "Unarchive" on its page), it is no longer in Archive: the pane goes with it, quietly. As a
   // step of its own it wiped Forward, and the first Back after it landed on the same list (the owner, 29 Nov: "backs and
   // forwards dont make sense").
-  if (openId && !unloaded(list) && !byId.has(openId)) (hush(), setOpenId(null))
+  // Only one this list has held: one put away a moment ago, opened from ⌘K, was taken for brought back since the list, as
+  // last read, had not heard of it, and closed as it opened (24 Dec).
+  const [held, setHeld] = useState<string | null>(null)
+  if (openId && byId.has(openId)) held !== openId && setHeld(openId)
+  else if (openId && held === openId) (hush(), setOpenId(null))
 
   const groupOf = (key: string, list: Group[] = groups): Group | undefined => { for (const one of list) { const hit = one.key === key ? one : groupOf(key, one.subs); if (hit) return hit } return undefined }
   const toggle = (key: string): void => {
@@ -215,7 +219,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     const person = keys.length === 1 && keys[0].startsWith('p:') ? byPerson.get(keys[0]) : undefined
     const marks = keys.length === 1 && keys[0].startsWith('m:') ? list.marks.find((one) => marksKey(one) === keys[0]) : undefined
     const said = marks ? `${plural(marks.n, 'highlight')} in ${quoted(marks.name, 48)}` : person ? `${plural(person.things.length, 'note')} from ${quoted(person.name, 48)}, on Sources again`
-      : picked.length === 1 ? quoted(titles.get(picked[0]) ?? 'it', 48) : `${num(keys.length)} things, each where it came from`
+      : picked.length === 1 ? (byKey.get(picked[0])?.private ? 'a private note' : quoted(titles.get(picked[0]) ?? 'it', 48)) : `${num(keys.length)} things, each where it came from`
     void bringBack(items, said)
   }
   // ⌫, as on every list: to the Bin, said in the same moment the rows leave, with Undo that puts them back in
@@ -321,7 +325,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     const { text, tags } = splitTags(one.title)
     const when = age(one.at)
     const entry: Entry = {
-      id: one.id, type: OPENS[one.type], title: text || 'New note', tags, icon: ICON[one.type] ?? signOf(OPENS[one.type], one.kind, one.id),
+      id: one.id, type: OPENS[one.type], title: text || 'New note', tags, private: !!one.private, icon: ICON[one.type] ?? signOf(OPENS[one.type], one.kind, one.id),
       tint: one.type === 'gem' || one.type === 'note' ? kindOf(one.kind ?? 'note').tint : undefined,
       sub: when === 'now' ? 'Archived just now' : `Archived ${when} ago`,
       menu: () => menuFor(key, [

@@ -22,7 +22,7 @@ export type Table = 'nuggets' | 'captures' | 'note_groups'
 /** One row as it was before a change: put back whole by `restore`. */
 export type Was = { t: Table | 'pdf_highlights'; id: string; archived_at: string | null; archived_was?: string | null; pinned_at?: string | null; remind_at?: string | null; away?: string | null }
 
-export type Thing = { table: 'nuggets' | 'captures'; id: string; type: 'page' | 'gem' | 'question' | 'card' | 'note'; kind: string | null; title: string; at: string; folder: string | null; deck: string | null
+export type Thing = { table: 'nuggets' | 'captures'; id: string; type: 'page' | 'gem' | 'question' | 'card' | 'note'; kind: string | null; title: string; at: string; folder: string | null; deck: string | null; private: number
   /** Put away on its own by an Inbox run: the folder of Archive it rests in ("Older captures"). */
   rest: string | null }
 export type ArchiveFolder = { id: string; name: string; parent: string | null; archived: boolean; icon: string | null; color: string | null; at: string | null }
@@ -212,10 +212,10 @@ export function archiveList(): ArchiveList {
   const things = [
     // Cards (a goal is not archived from here). Gems and questions are notes since kept things (19 Dec), below.
     ...(db.prepare(`select 'nuggets' as "table", id, 'card' as type,
-        kind, ${TITLE} as title, archived_at as at, folder_id as folder, nullif(trim(deck), '') as deck, null as rest
+        kind, ${TITLE} as title, archived_at as at, folder_id as folder, nullif(trim(deck), '') as deck, private, null as rest
         from nuggets where archived_at is not null and binned_at is null and superseded_by is null and tier in ('card', 'deck')`).all() as Thing[]),
     ...(db.prepare(`select 'captures' as "table", id, case when kind = 'question' then 'question' when remembered_at is not null then 'gem' else 'note' end as type,
-        kind, ${LABEL} as title, archived_at as at, folder_id as folder, null as deck,
+        kind, ${LABEL} as title, archived_at as at, folder_id as folder, null as deck, private,
         ${has(db, 'put_away') ? '(select p.folder from put_away p where p.id = captures.id)' : 'null'} as rest
         from captures where archived_at is not null and status != 'discarded'`).all() as Thing[])
   ].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))

@@ -221,7 +221,7 @@ export function CaptureKindPicker({ value, onChange, suggested = false, asked, p
           heading in an island (KIND_LIST, shared with "Make it a…" in note-extras.tsx). */}
       {/* Closing, the focus goes back to the chip, unless the focus is already in another floating panel:
           taken back from it, that panel would see the focus leave and shut before it was seen. */}
-      <PopoverContent data-keeps-size={pill ? undefined : ''} side="bottom" sideOffset={6} className={`w-64 gap-0 p-2 ${POP_ISLANDS}`} style={keyed || asked?.from ? { animation: 'none' } : undefined} align="start"
+      <PopoverContent data-keeps-size={pill ? undefined : ''} side="bottom" sideOffset={6} className={`w-80 gap-0 p-2 ${POP_ISLANDS}`} style={keyed || asked?.from ? { animation: 'none' } : undefined} align="start"
         // Asked for by ⌃L in the middle of a line, the keys go back to that line.
         onCloseAutoFocus={(event) => { if (asked?.from?.isConnected) return void (event.preventDefault(), asked.from.focus({ preventScroll: true })); if (document.activeElement?.closest('[data-radix-popper-content-wrapper]')) event.preventDefault() }}>
         <Command
@@ -272,7 +272,7 @@ export function CaptureKindPicker({ value, onChange, suggested = false, asked, p
                   {/* What it does, in a few words on the same line: the difference between them, said where you choose. */}
                   <span className="flex min-w-0 items-baseline gap-1.5">
                     <span className="shrink-0 text-xs">{type.job}</span>
-                    <span className="truncate text-meta text-muted-foreground">{type.does}</span>
+                    <span className="text-meta text-muted-foreground">{type.does}</span>
                   </span>
                   {type.id === value && <Check className="ml-auto size-4" />}
                   <CommandShortcut className={type.id === value ? "ml-2" : ""}>

@@ -4,6 +4,10 @@ import { DecorationSet, type EditorView } from "@tiptap/pm/view"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import { blocksOf } from "@/lib/blocks-of"
 
+/** The least a table's column is wide: three of them stand whole in the narrowest page there is, its margin drawn (463px): at 160 a plain table of
+    three was cut at its last word with a grey bar under it. */
+export const COLUMN_LEAST = 150
+
 /** Past this many positions (about 60,000 words) a document counts as long. */
 const LONG = 200_000
 export const long = (state: EditorState): boolean => state.doc.content.size > LONG
@@ -74,10 +78,10 @@ function tallOf(node: ProseMirrorNode, column: Column, width = column.width): nu
     return linesOf(node.content.size, breaks, width, letter * size) * em * size * (name === "heading" ? 1.3 : 1.6)
   }
   if (name === "table") {
-    // Each row is as tall as its tallest cell; a column is never narrower than 160px (the table scrolls sideways past the page).
+    // Each row is as tall as its tallest cell; a column is never narrower than COLUMN_LEAST (the table scrolls sideways past the page).
     let tall = 0
     node.forEach((row) => {
-      const cell = Math.max(160, width / Math.max(1, row.childCount)) - em * 1.5
+      const cell = Math.max(COLUMN_LEAST, width / Math.max(1, row.childCount)) - em * 1.5
       let most = em * 1.6
       row.forEach((one) => {
         let inside = 0

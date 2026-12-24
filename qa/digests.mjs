@@ -44,8 +44,10 @@ const openWeek = async () => {
 /** What is kept today, counted for what it is: a photo and a screenshot, then a line lifted out of a book. */
 const keptToday = async () => {
   const week = await h.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `week:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
-  // The Mac looks at a new picture in its own time: asked again until it has seen them all, the example book's too.
+  // The Mac looks at a new picture in its own time, a quiet minute: asked for now, and again until it has seen them all,
+  // the example book's too (counted with some unseen, two pictures became nine).
   const seen = async () => {
+    await v('pictures:sight-now')
     let r = await v('report', week)
     for (let n = 0; n < 30 && r.pictures.left; n++) (await wait(1000), r = await v('report', week))
     return r

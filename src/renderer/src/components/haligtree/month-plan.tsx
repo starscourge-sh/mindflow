@@ -359,6 +359,9 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
     // The bars past them are counted on each day they cover.
     const lanes = Math.min(laid.lanes, room)
     const unseen = (at: number): number => laid.placed.filter(({ from, to, lane }) => lane >= lanes && from <= at && to >= at).length
+    // Kept clear on a day: only down to the last bar that crosses it. Every day kept the whole week's lanes, so a Thursday
+    // under one bar left the line under it bare, for the weekend's second bar, and said “+7” with none named (24 Dec).
+    const kept = (at: number): number => lanesOn(laid, at, lanes)
     return (
       <div key={dayKey(monday)} data-month-week={dayKey(monday)} style={place} className={`${COLS} min-h-0 ${edge ? 'pt-px' : ''} ${place ? 'absolute inset-x-0' : 'relative'}`}>
         {/* The week's summary rests as a dot under its number, its words in the tip, as a calendar keeps a note out of the
@@ -381,7 +384,7 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
         {weekDays.map((day, at) => {
           const key = dayKey(day)
           return <Cell key={key} wide={wide} fresh={fresh} day={day} lines={linesOf(on.get(key), kids)} today={today} outside={!!shown && !day.isSame(shown, 'month')} count={marking ? (opens.get(key) ?? 0) : 0} caught={caught.get(key)} sky={skyOn.get(key)} flags={marksOn(marks, key)}
-            room={room - lanes} reserve={lanes} unseen={unseen(at)} adding={adding === key} onDay={onDay} onLine={open} onPickLine={onTask ? undefined : (line) => line.kind !== 'back' && setPickedTask(line.task.id)} lineMenu={(line) => (line.kind === 'back' ? [] : taskMenu(line.task, { open: () => open(line), now: taskNow.current }))} onItem={item}
+            room={room - kept(at)} reserve={kept(at)} unseen={unseen(at)} adding={adding === key} onDay={onDay} onLine={open} onPickLine={onTask ? undefined : (line) => line.kind !== 'back' && setPickedTask(line.task.id)} lineMenu={(line) => (line.kind === 'back' ? [] : taskMenu(line.task, { open: () => open(line), now: taskNow.current }))} onItem={item}
             // The draft of what is being made here leads the day's things, and the popover is tied to it.
             extra={draftAt && draftAt.day === key ? [<DraftMark key="draft" shape="line" kind={draftAt.kind} color={draftColor} at={placeKey(draftAt)} />, ...(dayExtra?.(key) ?? [])] : dayExtra?.(key)}
             onAdd={() => (onAddDay ? onAddDay(key) : openAdd({ day: key, minute: null, length: 0, kind: 'task' }))}
@@ -407,8 +410,8 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
     const laid = mondays.map((monday) => layBars(bars, dayKey(monday), dayKey(monday.add(6, 'day'))))
     const busiest = mondays.map((monday, at) => Math.max(...Array.from({ length: 7 }, (_, d) => {
       const key = dayKey(monday.add(d, 'day'))
-      return linesOf(on.get(key)).length + (dayExtra?.(key).length ?? 0) + marksOn(marks, key).length
-    })) + laid[at].lanes)
+      return linesOf(on.get(key)).length + (dayExtra?.(key).length ?? 0) + marksOn(marks, key).length + lanesOn(laid[at], d)
+    })))
     // A quiet week keeps room for a line or two; a busy one grows up to about three times that.
     const weights = busiest.map((most) => 1 + Math.min(6, most) * 0.3)
     const whole = weights.reduce((sum, one) => sum + one, 0)
@@ -1088,6 +1091,10 @@ function FreshLine({ grow, children }: { grow: boolean; children: React.ReactNod
   const [opens] = useState(grow)
   return <div data-cal-fresh className={`grid shrink-0 ${opens ? 'mf-fresh-grow' : 'mf-fresh'}`}>{children}</div>
 }
+
+/** How many lanes the bars across a week's day `at` (0 is Monday) reach down to, of the `lanes` drawn. */
+const lanesOn = (laid: ReturnType<typeof layBars>, at: number, lanes = laid.lanes): number =>
+  Math.max(0, ...laid.placed.filter(({ from, to, lane }) => lane < lanes && from <= at && to >= at).map(({ lane }) => lane + 1))
 
 /** The bars that touch a week (from Monday to Sunday), each in the first lane where it fits. */
 function layBars(bars: Bar[], monday: string, sunday: string): { placed: { bar: Bar; from: number; to: number; lane: number }[]; lanes: number } {

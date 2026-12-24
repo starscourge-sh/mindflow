@@ -33,7 +33,7 @@ function Year({ today, year }: { today: string; year: Record<string, number> }):
   }, [today])
   const counts = useMemo(() => days.map((day) => year[day.format('YYYY-MM-DD')] ?? 0), [days, year])
   const columns = useColumns({
-    hours: WEEKS, tall: 8, lens: 2.2, fits: true, turn: 0.3, start: [0.17, 0.64], narrow: 0.62, close: [2.2, 2.15], apart: 4,
+    hours: WEEKS, tall: 8, lens: 2.2, fits: true, turn: 0.3, start: [0.17, 0.64], narrow: 0.62, close: [2.2, 2.15], apart: 4, flat: above,
     marked: (week) => opens[week] && week > 0, ring: cellOf(now), skip: (cell) => dayOf(cell) > now,
     dayName: (day) => days[day].format('ddd'), hourName: (week) => days[week * 7].format(opens[week] ? 'MMM' : 'D MMM')
   })

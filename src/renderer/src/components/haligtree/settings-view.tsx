@@ -1943,8 +1943,9 @@ function Sample({ text = false }: { text?: boolean }): React.JSX.Element {
     // A small page of its own, set apart from the words about it: the sample
     // reads as a sample, not as more of the setting's description.
     <div className="mt-3 mb-1 rounded-lg border border-border/60 bg-background/60 px-4 py-3 text-foreground" style={{ fontSize: 'calc(1rem * var(--mf-text-scale, 1))' }}>
-      {!text && <p className="truncate text-[1.4375em] leading-tight font-semibold tracking-[-0.018em] [font-variation-settings:'SOFT'_50,'WONK'_1]" style={{ fontFamily: 'var(--mf-heading-font, var(--mf-font))' }}>How the system holds up</p>}
-      <p className={`truncate ${text ? '' : 'mt-1.5'}`} style={{ fontFamily: 'var(--mf-font, "Fraunces Variable", Georgia, serif)' }}>The quick brown fox jumps over the lazy dog.</p>
+      {!text && <p className="text-[1.4375em] leading-tight font-semibold tracking-[-0.018em] [font-variation-settings:'SOFT'_50,'WONK'_1]" style={{ fontFamily: 'var(--mf-heading-font, var(--mf-font))' }}>How the system holds up</p>}
+      {/* Whole at any size: cut at 140%, it hid the very words being judged. */}
+      <p className={text ? undefined : 'mt-1.5'} style={{ fontFamily: 'var(--mf-font, "Fraunces Variable", Georgia, serif)' }}>The quick brown fox jumps over the lazy dog.</p>
     </div>
   )
 }
@@ -1985,7 +1986,7 @@ const BACK_ROWS: Record<BackKind, { title: string; note: string; keywords: strin
   notes: { title: 'Notes', note: 'Notes from your Inbox and old Journal days, back in the Feed.', keywords: 'notes captures journal days feed resurface' },
   quotes: { title: 'Quotes', note: 'Lines you kept from someone else, back in the Feed.', keywords: 'quotes quotations feed resurface' },
   highlights: { title: 'Highlights', note: 'Lines you highlighted in a PDF or a web page, back in the Feed.', keywords: 'highlights pdf web reader feed resurface' },
-  pages: { title: 'Pages', note: 'Your longer pieces from Writing, back in the Feed. Reading has them either way.', keywords: 'pages writing articles feed include' },
+  pages: { title: 'Pages', note: 'Your longer pieces from Writing, back in the Feed. They stay in Writing either way.', keywords: 'pages writing articles feed include' },
   questions: { title: 'Questions', note: 'Questions you hold, back in the Feed and now and then as a hint.', keywords: 'questions open hints feed come back clue' },
   captures: { title: 'Old captures', note: 'Captures you never dealt with, offered to tidy at the top of the Inbox.', keywords: 'old captures that come back rot cards inbox tidy' },
   goals: { title: 'Someday goals', note: 'A goal with no day to it asks “Still want this?” in the Feed.', keywords: 'someday goals life list still want this keep real goal' }

@@ -738,7 +738,7 @@ export function Welcome(): React.JSX.Element | null {
               {at === GRANTS && <GrantsChapter play={play} report={report} />}
               {at === NOTES && <NotesChapter play={play} report={report} setup={setup} onImport={bringIn} />}
               {at === LAST && <WelcomeStamp still={!play} />}
-              {at === LAST && <Start state={state} onState={setState} name={name} kept={before.current.size + caught.length} mine={caught.length} skipped={skipped} still={!play} onPick={start} setup={setup} />}
+              {at === LAST && <Start state={state} onState={setState} name={name} kept={before.current.size + caught.length} mine={caught.length} tasks={caught.filter((one) => one.kind === 'todo').length} skipped={skipped} still={!play} onPick={start} setup={setup} />}
             </motion.section>
           </AnimatePresence>
         </main>
@@ -2436,11 +2436,14 @@ function KeyPicker({ taken, onState }: { taken: boolean; onState: (now: Onboardi
 }
 
 /**
- * What is in the book, said as what it is: the notes written just now, your
- * own from before, or (in the sandbox) its example notes. Never "things".
+ * What is in the book, said as what it is: the notes and tasks written just now (a line with a day in it went to your
+ * tasks, and was counted as a note), your own from before, or (in the sandbox) its example notes. Never "things".
  */
-const keptSaid = (kept: number, mine: number): string => {
-  if (kept === mine) return kept === 1 ? 'Your first note is in it.' : `Your first ${counted(kept).toLowerCase()} notes are in it.`
+const keptSaid = (kept: number, mine: number, tasks: number): string => {
+  if (kept === mine) {
+    const parts = [[mine - tasks, 'note'], [tasks, 'task']].filter(([n]) => n) as [number, string][]
+    return `Your first ${parts.map(([n, one]) => (n === 1 ? one : `${counted(n).toLowerCase()} ${one}s`)).join(' and your first ')} ${mine === 1 ? 'is' : 'are'} in it.`
+  }
   // In the sandbox the notes are someone else's, to try things on: said as theirs, never as clutter in yours.
   if (SANDBOX) return 'This is someone else’s book, full of their notes to try things on. Yours stay apart.'
   return `${kept < 10 ? counted(kept) : kept} ${kept === 1 ? 'note' : 'notes'} in it already.`
@@ -2454,7 +2457,7 @@ const keptSaid = (kept: number, mine: number): string => {
  * arrow at the top of the window points at Haligtree in the menu bar, so the
  * words do not have to.
  */
-function Start({ state, onState, name, kept, mine, skipped, still, onPick, setup }: { state: Onboarding | null; onState: (now: Onboarding) => void; name: string; kept: number; /** How many of them were written in the welcome itself. */ mine: number; skipped: false | 'first' | 'later'; still: boolean; onPick: (pick: 1 | 2) => void; setup: Setup }): React.JSX.Element {
+function Start({ state, onState, name, kept, mine, tasks, skipped, still, onPick, setup }: { state: Onboarding | null; onState: (now: Onboarding) => void; name: string; kept: number; /** How many of them were written in the welcome itself. */ mine: number; /** And how many of those are tasks. */ tasks: number; skipped: false | 'first' | 'later'; still: boolean; onPick: (pick: 1 | 2) => void; setup: Setup }): React.JSX.Element {
   useKeyChanges()
   // The goal the answers made, only while it is still open in the book: binned, archived or ended since, it is not said.
   const goals = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
@@ -2477,7 +2480,7 @@ function Start({ state, onState, name, kept, mine, skipped, still, onPick, setup
       <div className="flex flex-col gap-[clamp(0.5rem,1.8vh,1rem)]">
         <p data-tagline className={`${BODY} font-semibold text-foreground`}>{TAGLINE}</p>
         <h1 className={`${HEADLINE_XL.replace('text-[clamp(2.25rem,min(5.6vw,8.4vh),5.25rem)]', 'text-[clamp(2.25rem,min(5.6vw,6.4vh),4.5rem)]')} max-w-[14ch]`}><Rise text={name ? `Your commonplace book is ready, ${name}.` : 'Your commonplace book is ready.'} still={still} /></h1>
-        {!state?.boxTaken && <p data-start-kept className={`${BODY} max-w-[30ch]`}>{kept ? <>{keptSaid(kept, mine)} <InlineKeys keys={keyFor('⌘.') || '⌘.'} /> adds the next, from any app.</> : <>Press <InlineKeys keys={keyFor('⌘.') || '⌘.'} /> from any app to save your first note.</>}</p>}
+        {!state?.boxTaken && <p data-start-kept className={`${BODY} max-w-[30ch]`}>{kept ? <>{keptSaid(kept, mine, tasks)} <InlineKeys keys={keyFor('⌘.') || '⌘.'} /> adds the next, from any app.</> : <>Press <InlineKeys keys={keyFor('⌘.') || '⌘.'} /> from any app to save your first note.</>}</p>}
         {picking && <div data-start-key-picker className={`${BODY} max-w-[48ch]`}><KeyPicker taken={!!state?.boxTaken} onState={onState} /></div>}
         {setup.made?.goalId && setup.made.goalTitle && setup.made.goalBy && goalOpen && (
           <p data-start-goal className={`${WHERE_SAID} max-w-[48ch]`}><span className="font-medium text-foreground">{quoted(setup.made.goalTitle, 80)}</span> is on your Goals page, {dayjs(setup.made.goalBy).diff(dayjs().startOf('day'), 'day')} days to go.</p>

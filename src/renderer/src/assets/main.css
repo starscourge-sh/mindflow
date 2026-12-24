@@ -144,12 +144,13 @@
    them, so beside such a name they stand on its line with no room at all, and so are not drawn. */
 [data-task-title]:not([data-name-room]) > [data-chip-ghosts] { margin-inline-start: -0.5rem; }
 [data-task-title]:not([data-name-room]) > [data-chip-ghosts] > :first-child { margin-inline-start: 0.5rem; }
-/* A task's name in a list keeps at least 60% of its row, as wide as its words and no wider, so a short name keeps its
+/* A task's name in a list keeps at least 60% of its row, and in a narrow one 15rem or the whole row (24 Dec: "Return the
+   Gilgamesh tablets to the library" on four short lines beside "~1 h"), as wide as its words and no wider, so a short name keeps its
    chip beside it: a real chip (its length, its day) that would leave it less goes onto the line under it (tasks-view.tsx
    TaskRow, data-name-room). Beside a task's page "~4 h 50 min" kept its room and the name read "Send the…" (19 Dec).
    Its grow is far above the faint ghosts' (TaskChips), so the room left on its line goes to the name first. A board's
    card (compact) wraps its own way. */
-[data-name-room] > :is([data-title], [data-task-rename-box]) { flex: 1000 1 60%; max-width: max-content; }
+[data-name-room] > :is([data-title], [data-task-rename-box]) { flex: 1000 1 max(60%, min(100%, 15rem)); max-width: max-content; }
 /* A task whose day picker is open, from its menu or a chip on it: held lit as the open one is, so the day is plainly its.
    Read from aria-expanded: the chip's tip sits round its picker's trigger and its own data-state ("closed") won, so the
    row was never lit and a ghost went out while its picker was open (tasks-tabs-walk, 18 Dec). */
@@ -2098,8 +2099,9 @@ body {
 
 /* The row a right-click menu belongs to stays marked while the menu is open.
    Not a reader's whole page area: there the picked words are what is marked. Nor the menu window's clear room
-   (windows/menu.tsx), which covers the screen: filled, a sticky's right click painted the whole screen (10 Nov). */
-[data-slot='context-menu-trigger'][data-state='open']:not(.pdf-reader-scroll, [data-menu-tall], [data-menu-room]) {
+   (windows/menu.tsx), which covers the screen: filled, a sticky's right click painted the whole screen (10 Nov). Nor a
+   picked row, which keeps its pick: one of nine picked rows stood grey among the other eight while their menu was open. */
+[data-slot='context-menu-trigger'][data-state='open']:not(.pdf-reader-scroll, .mf-picked, [data-menu-tall], [data-menu-room]) {
   background-color: var(--accent);
   border-radius: calc(var(--radius) - 4px);
 }
@@ -4811,7 +4813,7 @@ textarea[data-talking]::selection {
     linear-gradient(165deg, color-mix(in oklab, white 70%, var(--background)) 0%, color-mix(in oklab, var(--foreground) 5%, var(--background)) 45%, color-mix(in oklab, var(--foreground) 9%, var(--background)) 60%, color-mix(in oklab, white 35%, var(--background)) 100%);
   --mf-metal-shadow: inset 0 1px 1px color-mix(in oklab, white 90%, transparent), inset 0 -1px 2px color-mix(in oklab, var(--foreground) 14%, transparent), 0 1px 2px color-mix(in oklab, var(--foreground) 14%, transparent), 0 6px 14px -8px color-mix(in oklab, var(--foreground) 30%, transparent);
 }
-/* A card that turns over (Flip, review-view.tsx) is the size of its side that is up: at rest the side turned down is not
+/* A card that turns over (flip.tsx) is the size of its side that is up: at rest the side turned down is not
    laid out, so a long answer turned back to its question leaves no empty card (the user, 13 Nov: "spot the problem after
    closing a card"). While it turns both sides are laid out, each held to the card's height at that point of the turn
    (--flip-h, one side's own height eased into the other's by the turn) and cut to it, so its edge is drawn where it ends. */
