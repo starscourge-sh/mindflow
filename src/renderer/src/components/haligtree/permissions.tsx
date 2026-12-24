@@ -28,14 +28,14 @@ type Row = { id: Id; icon: LucideIcon; name: string; line: string }
 
 /** Writing first: what you keep, then who and when, then the rest. */
 const ROWS: Row[] = [
-  { id: 'mic', icon: Mic, name: 'Microphone', line: 'So you can keep a voice note, or record a call or a lecture.' },
-  { id: 'screen', icon: MonitorUp, name: 'Screen Recording', line: 'So a screen picture, or a recorded call, can see what is on your screen.' },
-  { id: 'contacts', icon: Contact, name: 'Contacts', line: 'So a person’s page can show their photo and where they work.' },
-  { id: 'calendar', icon: CalendarDays, name: 'Calendars', line: 'So today’s events show in the Journal and the week. Read only.' },
-  { id: 'reminders', icon: ListTodo, name: 'Reminders', line: 'So a task can go to Reminders and stay ticked in both.' },
-  { id: 'alerts', icon: BellRing, name: 'Notifications', line: 'So a task can tell you when it is due.' },
-  { id: 'camera', icon: Camera, name: 'Camera', line: 'So you can snap something you are holding, a page or a sketch, into the log of the task you are focused on.' },
-  { id: 'documents', icon: FolderOpen, name: 'Documents folder', line: 'So your book can be kept as a folder of files, and a vault in Documents can come in.' }
+  { id: 'mic', icon: Mic, name: 'Microphone', line: 'Talk a thought through before it slips, or record a lecture.' },
+  { id: 'screen', icon: MonitorUp, name: 'Screen Recording', line: 'Put a picture of your screen in a note, or record a call.' },
+  { id: 'contacts', icon: Contact, name: 'Contacts', line: 'The people in your notes get their photo and email from Contacts.' },
+  { id: 'calendar', icon: CalendarDays, name: 'Calendars', line: 'Today’s events, beside your notes and your journal.' },
+  { id: 'reminders', icon: ListTodo, name: 'Reminders', line: 'Tasks from your notes land on your iPhone. Tick them anywhere.' },
+  { id: 'alerts', icon: BellRing, name: 'Notifications', line: 'Hear when it’s time to review, or when a task or event is due.' },
+  { id: 'camera', icon: Camera, name: 'Camera', line: 'Snap a picture into the log of what you are working on.' },
+  { id: 'documents', icon: FolderOpen, name: 'Documents folder', line: 'Lets “Book as a folder” keep your book as plain files in Documents.' }
 ]
 const MAIN: Id[] = ['mic', 'screen', 'contacts', 'reminders', 'camera', 'documents']
 const SPAN = (): [string, string] => [new Date().toISOString(), new Date(Date.now() + 86400000).toISOString()]
