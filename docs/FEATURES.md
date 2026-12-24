@@ -203,7 +203,7 @@ Days add up to weeks, months and seasons.
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
 | A page for every day, week and month `pages` | Write on today’s page in the Journal, then step back to the week, the month and the year. | Switch between “Day”, “Week”, “Month” and “Year” at the foot of the Journal. | G P |  | wired |
-| Your month’s digest `wrapped` | Your week, month or year made into a book you page through: the lines you kept, what you read, your days. | Press ⌘K and choose “Your month’s digest”. | ⌘K |  | wired |
+| Your month’s digest `wrapped` | Your week, month or year on one page, in your book’s own numbers: what you wrote, added, read and remembered. | Press ⌘K and choose “Your month’s digest”. | ⌘K |  | wired |
 | The month at a glance `calendar` | Each day on the Month page shows whether it has a page, your reviews, its marked days and the cards to come. | What each mark means. Click a day to open it. | G M |  | wired |
 | An event in one line `eventwords` | Write a new event as you would say it, and the day, the hours, who is coming, the place after @ and every other friday are all read from it. | On the Calendar, make a new event and type Lunch with Sam fri 1-2pm @Cafe. |  |  | wired |
 | Mark a day `milestones` | Give a day a purpose, like Exam or Mum’s birthday, and count down to it from the Journal and the menu bar. | Right-click any day on the year, month or week, or type !milestone Exam on 3 Dec in quick capture. |  |  | wired |
@@ -211,7 +211,7 @@ Days add up to weeks, months and seasons.
 | Your week, in a paragraph `weekparagraph` | Hal AI writes your week in a few sentences from its notes as you open its page. It goes in the summary only when you say; until then the digest and the Calendar show it, marked as Hal AI’s. | Open the Week page: it is written as the page opens. |  | Apple Intelligence (Apple silicon, macOS 26) | wired |
 | Your Mac’s calendar `maccalendar` | Your calendar’s events in Today and the week, read only, once macOS has asked you. | In Settings, turn on “Your Mac's calendar”. |  |  | wired |
 | Close the day at sunset `sun` | Close the day and the scenery’s light follow the sun where you are, from your time zone, never your location. | In Settings, set “Close the day” to “At sunset”. |  |  | wired |
-| A weekly digest `digest` | On Sundays, your week’s digest arrives on Home and a notification says it is ready: what you caught, kept, reviewed and finished, and a few pages on the week. | On by default; turn it off here. |  |  | wired |
+| A weekly digest `digest` | On Sundays, your week’s digest arrives on Home and a notification says it is ready: what you wrote, added, read, remembered and finished. | On by default; turn it off here. |  |  | wired |
 
 ### Windows and your Mac (11)
 

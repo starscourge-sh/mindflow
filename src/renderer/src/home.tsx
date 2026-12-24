@@ -2985,9 +2985,9 @@ export function Home(): React.JSX.Element {
             { label: "Open the year's page", hint: 'Each month’s story, month by month', cue: 'season', run: () => setView({ id: 'yearpage' }) },
             ...noteActions({ day: false }),
             // The recap, Wrapped's way, over Stats.
-            { label: WRAP_ROW.month, hint: 'The lines you kept, what you read from, your themes, the days you wrote and the journal, a page at a time', cue: null, run: () => openWrap(wrapNow('month')) },
-            { label: WRAP_ROW.week, hint: 'A few pages on the week', cue: null, run: () => openWrap(wrapNow('week')) },
-            { label: WRAP_ROW.year, hint: 'Your year in notes, a page at a time', cue: null, run: () => openWrap(wrapNow('year')) }
+            { label: WRAP_ROW.month, hint: 'What you wrote, added, read and remembered in a month, on one page', cue: null, run: () => openWrap(wrapNow('month')) },
+            { label: WRAP_ROW.week, hint: 'What you wrote, added, read and remembered in a week, on one page', cue: null, run: () => openWrap(wrapNow('week')) },
+            { label: WRAP_ROW.year, hint: 'What you wrote, added, read and remembered in a year, on one page', cue: null, run: () => openWrap(wrapNow('year')) }
           // Each one says it came from ⌘K, for the usage counts.
           ] satisfies Action[]).map((one) => ({ ...one, run: () => (via('palette'), one.run()) }))}
           onClose={() => (setSearching(false), setSearchFor(''))}

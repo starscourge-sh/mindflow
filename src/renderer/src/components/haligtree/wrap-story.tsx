@@ -3210,5 +3210,5 @@ const boxOf = (one: Element | null): WrapFrom | undefined => {
 export const WRAP_SETTING: { title: string; note: string; more: string } = {
   title: 'Your digest, on Home',
   note: 'A week’s digest arrives on Home on its Sunday, a month’s on its last two days, the year’s from 20 December, and stays until you open it. A week’s carries its figures.',
-  more: `The lines you kept, copied out with who said them; a thought of yours beside the passage that sparked it; what you read from; an index of your themes and the words you used most; your pictures; the journal’s first and last lines; the days you wrote and the hour ideas came; what went well, focus, and planned against did; then the month in figures. ${num(MOST)} pages at most. Stats opens the year’s the same way. When one is out, a notification says so, even with ${APP_NAME} in the background; never in quiet hours. Nothing leaves this Mac.`
+  more: `What you wrote, the notes you added and where they came from, your gems, what you read and remembered, your tasks, focus time and goals, and the hours your ideas came, each beside the time before. Only what there is something in is on it, and you can set one thing for the time to come. Stats opens the year’s the same way. When one is out, a notification says so, even with ${APP_NAME} in the background; never in quiet hours. Nothing leaves this Mac.`
 }

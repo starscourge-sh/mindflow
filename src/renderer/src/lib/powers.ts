@@ -288,7 +288,7 @@ export const POWERS: Power[] = [
   // Days and seasons
   { id: 'pages', group: 'Days and seasons', name: 'A page for every day, week and month', tryIt: 'Switch between “Day”, “Week”, “Month” and “Year” at the foot of the Journal.', line: 'Write on today’s page in the Journal, then step back to the week, the month and the year.', keys: ['G P'],
     show: { view: 'day', at: '[aria-label="Week"]', text: 'Switch between “Day”, “Week”, “Month” and “Year” here.' } },
-  { id: 'wrapped', group: 'Days and seasons', name: 'Your month’s digest', tryIt: 'Press ⌘K and choose “Your month’s digest”.', line: 'Your week, month or year made into a book you page through: the lines you kept, what you read, your days.', keys: ['⌘K'],
+  { id: 'wrapped', group: 'Days and seasons', name: 'Your month’s digest', tryIt: 'Press ⌘K and choose “Your month’s digest”.', line: 'Your week, month or year on one page, in your book’s own numbers: what you wrote, added, read and remembered.', keys: ['⌘K'],
     show: { view: 'stats', text: 'Press ⌘K and choose “Your month’s digest”, or “Your year’s digest”.' } },
   { id: 'calendar', group: 'Days and seasons', name: 'The month at a glance', line: 'Each day on the Month page shows whether it has a page, your reviews, its marked days and the cards to come.', keys: ['G M'],
     show: { view: 'monthpage', at: '[data-month-legend]', text: 'What each mark means. Click a day to open it.' } },
@@ -304,7 +304,7 @@ export const POWERS: Power[] = [
     show: { view: 'settings', settings: 'What comes back to you', find: 'calendar', at: '[data-setting]', text: 'Turn it on; macOS asks once.' } },
   { id: 'sun', group: 'Days and seasons', name: 'Close the day at sunset', needs: 'every', tryIt: 'In Settings, set “Close the day” to “At sunset”.', line: 'Close the day and the scenery’s light follow the sun where you are, from your time zone, never your location.',
     show: { view: 'settings', settings: 'What comes back to you', find: 'Close the day', at: '[data-setting]', text: 'Pick “At sunset”, and a city if the time zone’s is far from you.' } },
-  { id: 'digest', group: 'Days and seasons', name: 'A weekly digest', line: 'On Sundays, your week’s digest arrives on Home and a notification says it is ready: what you caught, kept, reviewed and finished, and a few pages on the week.',
+  { id: 'digest', group: 'Days and seasons', name: 'A weekly digest', line: 'On Sundays, your week’s digest arrives on Home and a notification says it is ready: what you wrote, added, read, remembered and finished.',
     show: { view: 'settings', settings: 'What comes back to you', find: 'Your digest, on Home', at: '[data-setting]', text: 'On by default; turn it off here.' } },
 
   // Windows and your Mac
