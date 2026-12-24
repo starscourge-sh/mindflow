@@ -203,7 +203,8 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
                   <Tip key={one} label={`Give it ~${hoursSaid(one)}`}>
                     <button type="button" aria-label={`Give it ~${hoursSaid(one)}`} onClick={(event) => (event.stopPropagation(), giveLength(task, one))}
                       className={`flex h-5 min-w-6 items-center justify-center gap-1 rounded-md px-1 text-xs tabular-nums hover:bg-background hover:text-foreground ${here ? 'text-foreground' : 'text-muted-foreground'}`}>
-                      {here && <kbd className="font-sans text-[0.625rem] text-muted-foreground">{at_ + 1}</kbd>}{one}
+                      {/* Its key keeps its room on every row: come only with the lit one, it slid the lengths along under the pointer, and pressing “10” gave 15 (25 Dec). */}
+                      <kbd aria-hidden className={`font-sans text-[0.625rem] text-muted-foreground ${here ? '' : 'invisible'}`}>{at_ + 1}</kbd>{one}
                     </button>
                   </Tip>
                 ))}

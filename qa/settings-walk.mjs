@@ -535,6 +535,13 @@ try {
     check('…nothing fits yet: it says to press 1 to 5 on the lit task, and 1 moves that task up as fitting', /1 to 5/.test(said) && fitting === 1, JSON.stringify({ said: said.slice(0, 160), fitting }))
     await h.keyboard.press('Meta+z'); await wait(800)
   }
+  // Pointed at, a length stays the one under the pointer: the row's keys, coming as it lit, slid “10” away and a press gave 15.
+  const ten = await h.evaluate(() => { const rows = [...document.querySelectorAll('[data-fits] [data-fit-row]:not([data-fit-at]) [data-give-length]')]; const r = rows[1]?.querySelectorAll('button')[1]?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null })
+  if (ten) {
+    await h.mouse.move(ten.x - 3, ten.y); await h.mouse.move(ten.x, ten.y); await wait(400)
+    const under = await h.evaluate(({ x, y }) => { const one = document.elementFromPoint(x, y); return { length: one?.closest('button')?.getAttribute('aria-label') ?? '', lit: !!one?.closest('[data-fit-at]') } }, ten)
+    check('…a length pointed at on another row stays under the pointer as that row lights', under.lit && /~10 min/.test(under.length), JSON.stringify(under))
+  }
   await h.keyboard.press('Escape'); await wait(700)
   check('…Esc puts the sheet away', !(await shown('[data-fits]')))
   await openSettings()
