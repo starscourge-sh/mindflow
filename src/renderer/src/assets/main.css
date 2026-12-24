@@ -1114,16 +1114,16 @@ body {
      darkest end is still the theme's, not black. */
   background-color: oklch(from var(--mf-frame-tint) calc(0.4 - var(--mf-frame-depth, 75) * 0.0026) calc(c * 0.8) h);
 }
-/* "Grain" (Settings): the dark frame wears the same fine film grain as the note covers, as a notebook's cover does.
+/* "Leather" (Settings), its "Grain" look: the dark frame wears the same fine film grain as the note covers.
    Still: it is fixed to the frame, never moves with a scroll or redraws. The pages, cards on it, stay clean. */
-[data-frame='dark'][data-frame-grain] {
+[data-frame='dark'][data-frame-leather] {
   position: relative;
   isolation: isolate;
 }
 /* Drawn on a layer of its own under everything on the frame (the cards cover it), so the grain shows on the dark
    itself: blended into the frame's colour it was too dark to see. Light specks drawn as they are, the readers' dark
    desk grain, since blended at half strength it was barely there (the user, 18 Nov: "grain option is barely noticable"). */
-[data-frame='dark'][data-frame-grain]::before {
+[data-frame='dark'][data-frame-leather]::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -1131,6 +1131,19 @@ body {
   pointer-events: none;
   background-image: var(--frame-grain);
   background-size: 160px;
+}
+/* The two leathers (24 Dec, on trial side by side): a lit height map, blended into the frame's own colour so each
+   theme's frame stays its colour. A flat patch lights to middle grey, so overlay leaves it as it was and only the
+   relief shows. Pebbled: rounded pebbles with creases between. Smooth calf: a fine shallow wrinkle over a slow mottle. */
+[data-frame='dark'][data-frame-leather='pebbled']::before {
+  background-image: var(--leather-pebbled);
+  background-size: 200px;
+  mix-blend-mode: overlay;
+}
+[data-frame='dark'][data-frame-leather='calf']::before {
+  background-image: var(--leather-calf);
+  background-size: 240px;
+  mix-blend-mode: overlay;
 }
 :root:not([data-light]) [data-frame='dark'] {
   background-color: oklch(from var(--mf-frame-tint) calc(l * (0.45 - var(--mf-frame-depth, 75) * 0.0032)) calc(c * 0.8) h);
@@ -4029,6 +4042,9 @@ html:not([data-light]) {
   --cal-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .22 0 0 0 -.07'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 :root {
+  /* Leather for the dark frame: seamless tiles, lit from the top left (Settings, “Leather”). */
+  --leather-pebbled: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E %3Cfilter id='f' filterUnits='userSpaceOnUse' primitiveUnits='userSpaceOnUse' x='-16' y='-16' width='232' height='232' color-interpolation-filters='sRGB'%3E %3CfeTurbulence x='0' y='0' width='200' height='200' type='fractalNoise' baseFrequency='.15' numOctaves='2' seed='3' stitchTiles='stitch' result='t'/%3E %3CfeColorMatrix in='t' x='0' y='0' width='200' height='200' type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 5 0 0 0 -2.1' result='a'/%3E %3CfeOffset in='a' x='0' y='0' width='200' height='200' result='h'/%3E %3CfeTile in='h' result='ht'/%3E %3CfeGaussianBlur in='ht' stdDeviation='1.1' result='hb'/%3E%3CfeDiffuseLighting in='hb' surfaceScale='1.4' diffuseConstant='0.653' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='225' elevation='50'/%3E%3C/feDiffuseLighting%3E %3C/filter%3E%3Crect x='-16' y='-16' width='232' height='232' filter='url%28%23f%29'/%3E%3C/svg%3E");
+  --leather-calf: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E %3Cfilter id='f' filterUnits='userSpaceOnUse' primitiveUnits='userSpaceOnUse' x='-16' y='-16' width='272' height='272' color-interpolation-filters='sRGB'%3E %3CfeTurbulence x='0' y='0' width='240' height='240' type='turbulence' baseFrequency='.32' numOctaves='2' seed='5' stitchTiles='stitch' result='t'/%3E %3CfeTurbulence x='0' y='0' width='240' height='240' type='fractalNoise' baseFrequency='.02' numOctaves='2' seed='8' stitchTiles='stitch' result='m'/%3E %3CfeComposite in='t' in2='m' x='0' y='0' width='240' height='240' operator='arithmetic' k1='0' k2='.55' k3='.45' k4='0' result='c'/%3E %3CfeColorMatrix in='c' x='0' y='0' width='240' height='240' type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 0' result='h'/%3E %3CfeTile in='h' result='ht'/%3E %3CfeDiffuseLighting in='ht' surfaceScale='1.3' diffuseConstant='0.653' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='225' elevation='50'/%3E%3C/feDiffuseLighting%3E %3C/filter%3E%3Crect x='-16' y='-16' width='272' height='272' filter='url%28%23f%29'/%3E%3C/svg%3E");
   --frame-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .35 0 0 0 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   /* Dark fibre for cream paper (Wrapped Files, reader desk on a light theme). Never swapped to light speckles. */
   --wrap-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .45 0 0 0 -.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -4223,9 +4239,9 @@ html:not([data-light]) {
    at the black bars"). Back the same way on leaving. A room's scenery is its own. */
 :root[data-day-open]:not([data-in-room]) :is(body, [data-frame='dark']) { transition: background-color 150ms var(--mf-quick-in); }
 :root[data-day-writing]:not([data-in-room]) :is(body, [data-frame='dark']) { background-color: var(--background); transition: background-color 200ms var(--mf-quick-in); }
-:root[data-day-open]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { transition: opacity 150ms var(--mf-quick-in); }
-:root[data-day-writing]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { opacity: 0; transition: opacity 200ms var(--mf-quick-in); }
-:root[data-day-ready]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { will-change: opacity; }
+:root[data-day-open]:not([data-in-room]) [data-frame='dark'][data-frame-leather]::before { transition: opacity 150ms var(--mf-quick-in); }
+:root[data-day-writing]:not([data-in-room]) [data-frame='dark'][data-frame-leather]::before { opacity: 0; transition: opacity 200ms var(--mf-quick-in); }
+:root[data-day-ready]:not([data-in-room]) [data-frame='dark'][data-frame-leather]::before { will-change: opacity; }
 /* Writing alone (writing mode, and the Quiet room), the words stand straight on the page as a typing test sets them, with
    no sheet round them (the owner, 17 Dec: "should we remove the note look when in quiet pages, i.e blank monkeytype
    look"): the sheet's edge and its shade fade out, and the words grow a step. The caption is one faint

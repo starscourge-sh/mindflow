@@ -650,7 +650,7 @@ const DEFAULTS = {
   // How dark that frame is, 0 to 100: a deep shade of the theme to all but black.
   frameDepth: 75,
   /** A fine grain on the dark frame, as a notebook's cover: on by default. */
-  frameGrain: true,
+  frameLeather: 'pebbled' as 'grain' | 'pebbled' | 'calf' | 'off',
   // How much of the day, week, month and year has gone, on Home: off until turned on in Settings.
   /** Each Journal day's mood, read by Hal AI on this Mac or set by you (main/day-moods.ts): on until turned off. */
   dayMood: true,

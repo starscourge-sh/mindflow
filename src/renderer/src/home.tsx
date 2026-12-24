@@ -2758,7 +2758,7 @@ export function Home(): React.JSX.Element {
 
   return (
     <TooltipProvider delayDuration={600} skipDelayDuration={400}>
-    <div data-tab-look={settings?.tabsFade === false ? 'pills' : 'faded'} data-frame={settings?.darkFrame === false ? undefined : 'dark'} data-frame-grain={settings?.frameGrain === false ? undefined : ''} style={{ '--mf-frame-depth': settings?.frameDepth ?? 75 } as CSSProperties} className="isolate flex h-screen flex-col bg-background text-foreground">
+    <div data-tab-look={settings?.tabsFade === false ? 'pills' : 'faded'} data-frame={settings?.darkFrame === false ? undefined : 'dark'} data-frame-leather={settings?.frameLeather === 'off' ? undefined : (settings?.frameLeather ?? 'pebbled')} style={{ '--mf-frame-depth': settings?.frameDepth ?? 75 } as CSSProperties} className="isolate flex h-screen flex-col bg-background text-foreground">
       {/* Centred over the page, not the sidebar beside it. */}
       <div data-toast-lane className="contents" style={sidebar ? { [right ? '--toast-right' : '--toast-left']: sideWide ? `${sideWide + 16}px` : `${sideRem + 1}rem` } as CSSProperties : undefined}><Toaster page={view.id} /></div>
       <ExportPreview />
