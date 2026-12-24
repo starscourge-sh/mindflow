@@ -150,3 +150,15 @@ export function SheetRows<T>({ items, keyOf, cursor, estimate = 38, className = 
 
 /** "3 tasks", "1 task". */
 export const many = (n: number, [one, more]: [string, string]): string => `${num(n)} ${n === 1 ? one : more}`
+
+/** A day's page off a calendar: its month on the band, the day in worn ink, and what is said of it below. No `color`, and the band wears the theme's. */
+export function DayLeaf({ month, day, color, children, ...rest }: { month: string; day: ReactNode; color?: string | null } & Omit<React.HTMLAttributes<HTMLDivElement>, 'color'>): React.JSX.Element {
+  return (
+    <div {...rest} data-stock="plain" className="sht-leaf mf-stockpaper">
+      <header data-stock={color ?? undefined} className="mf-stockpaper" style={color ? undefined : THEME_BAND}>{month}</header>
+      <b className="mf-printed">{day}</b>
+      <small className="mf-clear">{children}</small>
+    </div>
+  )
+}
+const THEME_BAND = { '--st': 'var(--tt-brand-color-400)', '--in': 'var(--pill-on-accent, oklch(from var(--tt-brand-color-400) clamp(0.2, (0.62 - l) * 1000, 1) clamp(0, (l - 0.62) * 1000, 0.02) 100))' } as React.CSSProperties

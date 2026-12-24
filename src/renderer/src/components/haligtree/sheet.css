@@ -120,9 +120,9 @@ button:focus-visible > .sht-tick { box-shadow: inset 0 0 0 2.5px var(--ink); }
 .sht-look svg { width: 14px; height: 14px; }
 .sht-shot:is(:hover, :focus-within) .sht-look, .sht-shot[data-file] .sht-look { opacity: 1; }
 
-/* A day's own calendar page, and the lines that fill it in. */
+/* A day's page off a calendar (`DayLeaf`), and the lines that fill it in. */
 .sht-day { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0 22px; }
-.sht-leaf { width: 118px; padding-bottom: 10px; text-align: center; border-radius: 0; background: var(--st) url('../../assets/print/paper.webp') 0 0 / 480px; background-blend-mode: multiply; color: var(--in); box-shadow: 0 1px 2px #0005, 0 12px 20px -12px #0009; font-family: var(--mf-print-font); }
+.sht-leaf { flex: none; width: 118px; padding-bottom: 10px; text-align: center; border-radius: 0; background: var(--st) url('../../assets/print/paper.webp') 0 0 / 480px; background-blend-mode: multiply; color: var(--in); box-shadow: 0 1px 2px #0005, 0 12px 20px -12px #0009; font-family: var(--mf-print-font); }
 /* The band is printed as the page is: grain and flecks through its colour, its words worn by them too. */
 .sht-leaf > header { z-index: 2; display: grid; place-items: center; min-height: 25px; padding: 0 4px; background: var(--st) url('../../assets/print/paper.webp') 0 0 / 300px; background-blend-mode: multiply; color: var(--in); font-size: 12.4px; font-weight: 760; letter-spacing: -0.01em; transition: background-color 0.2s, color 0.2s; }
 .sht-leaf > header::before { background: #f7efe0; mix-blend-mode: normal; opacity: 0.5; mask-size: 300px; }
@@ -169,13 +169,10 @@ button:focus-visible > .sht-tick { box-shadow: inset 0 0 0 2.5px var(--ink); }
 /* Going back to a backup: the two days as leaves off a calendar. */
 .sht-leaves { display: flex; align-items: center; gap: 16px; margin: 4px 0 16px; }
 .sht-leaves > svg { width: 26px; height: 26px; flex: none; color: var(--soft); }
-.sht-leaf { flex: none; width: 96px; padding-bottom: 10px; text-align: center; color: var(--in); background: var(--st) url('../../assets/print/paper.webp') 0 0 / 480px; background-blend-mode: multiply; box-shadow: 0 1px 2px rgb(var(--mf-cast) / calc(0.4 * var(--mf-cast-k))), 0 10px 22px -12px rgb(var(--mf-cast) / calc(0.7 * var(--mf-cast-k))); }
-.sht-leaf header { position: relative; z-index: 2; display: grid; place-items: center; height: 23px; font-size: 11.6px; font-weight: 700; letter-spacing: 0.01em; color: #fff6ea;
-  background: #b9341f url('../../assets/print/paper.webp') 0 0 / 230px; background-blend-mode: multiply; box-shadow: inset 0 0 0 40px rgb(185 52 31 / 0.42); }
-.sht-leaf header span { mask: url('../../assets/print/worn.webp?inline') 0 0 / 210px; }
-.sht-leaf b { display: block; margin-top: 9px; font-size: 52px; line-height: 1; }
-.sht-leaf small { display: block; margin-top: 4px; font-size: 11.8px; font-weight: 560; color: color-mix(in oklab, var(--in) 74%, var(--st)); }
-.sht-leaf[data-now] { opacity: 0.5; }
+.sht-leaves > .sht-leaf { width: 96px; }
+.sht-leaves > .sht-leaf > b { font-size: 52px; }
+.sht-leaves > .sht-leaf > small { min-height: 0; padding: 0 4px; }
+.sht-leaves > .sht-leaf[data-now] { opacity: 0.5; }
 
 /* The card beside a place pointed at (tour.tsx): as wide as its words, its keys the app's own keycaps. */
 .sht.sht-tour { width: max-content; padding: 14px 14px 12px 16px; }
@@ -183,7 +180,7 @@ button:focus-visible > .sht-tick { box-shadow: inset 0 0 0 2.5px var(--ink); }
 .sht-cap { font-size: 11.6px; background: color-mix(in oklab, var(--foreground) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 13%, transparent); transition: background-color 0.12s, color 0.12s; }
 .sht-cap[data-down] { background: var(--foreground); color: var(--popover); }
 
-@media (max-width: 480px) { .sht { padding: 16px; } .sht-day { grid-template-columns: minmax(0, 1fr); } .sht-leaf { margin: 0 0 12px; } }
+@media (max-width: 480px) { .sht { padding: 16px; } .sht-day { grid-template-columns: minmax(0, 1fr); } .sht-day > .sht-leaf { margin: 0 0 12px; } }
 @media (pointer: coarse) { .sht .timer-key, .sht-seg button { min-height: 40px; } }
 :root[data-motion='off'] :is(.sht, .sht *) { transition: none !important; animation: none !important; }
 @media (prefers-reduced-motion: reduce) { :is(.sht, .sht *) { transition: none !important; animation: none !important; } }

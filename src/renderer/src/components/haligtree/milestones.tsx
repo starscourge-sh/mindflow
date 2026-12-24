@@ -17,7 +17,7 @@ import { RowMenu, type RowItem } from './row-menu'
 import { DatePicker } from './date-picker'
 import { MarkGlyph, bareIcon } from './mark-glyph'
 import { Key } from './key'
-import { Sheet, SheetCancel, SheetKeys } from './sheet'
+import { DayLeaf, Sheet, SheetCancel, SheetKeys } from './sheet'
 import { EmojiButton } from '@/components/emoji/emoji-button'
 import { Grows, Rolling, Tip, refuse, toast } from './ui'
 import { dayKey, dayMonth, dayName, dayjs, noon, num, plural, weekNumber } from '../../../../main/dates'
@@ -104,11 +104,9 @@ export function MilestoneAsker(): React.JSX.Element | null {
       }}>
         <div className="sht-day">
           {/* The day's page off a calendar: its colour on the top strip, the day in worn ink, then its icon and its name. */}
-          <div data-mark-leaf={day ? dayKey(day) : ''} data-stock="plain" className="sht-leaf mf-stockpaper" aria-hidden>
-            <header data-stock={color ?? undefined} className={`mf-stockpaper`} style={color ? undefined : ({ '--st': 'var(--tt-brand-color-400)', '--in': 'var(--pill-on-accent, oklch(from var(--tt-brand-color-400) clamp(0.2, (0.62 - l) * 1000, 1) clamp(0, (l - 0.62) * 1000, 0.02) 100))' } as React.CSSProperties)}>{on ? on.format('MMMM YYYY') : 'No day yet'}</header>
-            <b className="mf-printed">{on ? on.date() : '?'}</b>
-            <small className="mf-clear"><MarkGlyph icon={icon} /><span>{title.trim() || (on ? on.format('dddd') : '')}</span></small>
-          </div>
+          <DayLeaf color={color} month={on ? on.format('MMMM YYYY') : 'No day yet'} day={on ? on.date() : '?'} data-mark-leaf={day ? dayKey(day) : ''} aria-hidden>
+            <MarkGlyph icon={icon} /><span>{title.trim() || (on ? on.format('dddd') : '')}</span>
+          </DayLeaf>
           <div className="min-w-0">
             <div className="sht-line" style={{ gridTemplateColumns: '1fr' }}>
               <input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Launch, Mum’s birthday, Urbino…" aria-label="What the day is for" maxLength={60} className="text-heading font-semibold" />
