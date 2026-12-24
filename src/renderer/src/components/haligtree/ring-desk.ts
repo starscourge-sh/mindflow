@@ -129,9 +129,10 @@ export const deskOf = (from: string, to: string, written: string | null): Desk =
     else leaves[many].paint()
     const lay = (): void => { leaves.forEach((leaf, i) => { leaf.p = over && i < many ? 1 : 0; bend(leaf.geo, 0, leaf.at); leaf.one.visible = over ? i === many : i < 2 }); el.dataset.calendar = pages[over ? many : 0] }
     lay()
+    // Its clock says when the last page is over, never that page's own share of the run: over seven pages that came to 0.9999999999999996, so the calendar never stood, was drawn again at every frame, and a press did nothing.
     const tick = (time: number): void => {
       const t = Math.max(0, Math.min(1, (time - t0) / 1000 / takes)), far = way * (0.5 - 0.5 * Math.cos(Math.PI * t))
-      if (!over) { let top = 0; leaves.forEach((leaf, i) => { if (i === many) return; const p = Math.max(0, Math.min(1, (far - i) / OVER)); if (p !== leaf.p) (bend(leaf.geo, p, leaf.at), leaf.p = p); if (p > 0) top = i + 1 }); leaves.forEach((leaf, i) => (leaf.one.visible = leaf.p < 1 && i <= top + 1)); el.dataset.calendar = pages[top]; over = leaves.slice(0, many).every((leaf) => leaf.p === 1) }
+      if (!over) { let top = 0; leaves.forEach((leaf, i) => { if (i === many) return; const p = t === 1 ? 1 : Math.max(0, Math.min(1, (far - i) / OVER)); if (p !== leaf.p) (bend(leaf.geo, p, leaf.at), leaf.p = p); if (p > 0) top = i + 1 }); leaves.forEach((leaf, i) => (leaf.one.visible = leaf.p < 1 && i <= top + 1)); el.dataset.calendar = pages[top]; over = t === 1 }
       const busy = turn(time); draw(); frame = over && !busy ? 0 : requestAnimationFrame(tick)
     }
     const seen = new ResizeObserver(() => { const { clientWidth: w, clientHeight: h } = el; if (!w || !h) return; gl.setSize(w, h, false); eye.aspect = w / h; eye.updateProjectionMatrix(); draw() })
