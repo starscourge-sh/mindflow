@@ -371,7 +371,7 @@ export function ImportDoneCard(): React.JSX.Element {
                 </>
               ) : undone ? (
                 <>
-                  <Key main data-autofocus="" data-redo-import="" onClick={redoIt}>Put them back</Key>
+                  <Key main data-autofocus="" data-redo-import="" onClick={redoIt}>{done!.undone === 1 ? 'Put it back' : 'Put them back'}</Key>
                   <Key onClick={() => (chime('tap'), close())}>Done</Key>
                 </>
               ) : done.goOn ? (
