@@ -160,6 +160,8 @@
 /* What is studied and all that goes with it, over it and under it, on one pair of edges. In a short window it draws in
    as one, so the card's answers stay in sight: the card's height and 26.5rem, no more (a page tip at the foot among it). */
 .mf-study { width: 100%; margin-inline: auto; max-width: min(50rem, max(38rem, (100vh - 26.5rem) * 40 / 24 + 2.5rem)); }
+/* Learn mode has four answers to pick from under the card: in a window 860 high the fourth lay under the switch at the foot. */
+.mf-study[data-learn-mode] { max-width: min(50rem, max(32rem, (100vh - 32rem) * 40 / 24 + 2.5rem)); }
 /* The next cards lie under it, each in its own deck's stock. */
 .mf-card-pile { position: absolute; inset: 0; z-index: -1; }
 .mf-card-pile > i { position: absolute; inset: 0; transition: transform 300ms var(--mf-ease); box-shadow: 0 1px 2px rgb(var(--mf-cast) / calc(0.5 * var(--mf-cast-k))); }

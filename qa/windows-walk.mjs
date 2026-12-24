@@ -715,6 +715,22 @@ try {
     check('"Mary Shelley" in a note carried like its page link: a card with her name, "Open on the right", and let go there her page opens in a new side',
       !!from && /Mary Shelley/.test(seen?.card ?? '') && !!seen?.cards.includes('Open on the right') && after === before + 1 && opened,
       JSON.stringify({ chip: !!from, seen, before, after, opened }))
+    // Three sides are wider than the window: the one just opened comes whole into sight, and so does the first again as it
+    // is pressed by the part still showing. Nothing brought them: the new one stood cut by 20px, the speaker over it too (24 Dec).
+    const inSight = (which) => h.evaluate((which) => {
+      const row = document.querySelector('[data-split-area]')
+      const pane = [...row.querySelectorAll(':scope > [data-pane]')].at(which).getBoundingClientRect()
+      const box = row.getBoundingClientRect()
+      return { scrolls: row.hasAttribute('data-split-scrolls'), cut: Math.round(Math.max(box.left - pane.left, pane.right - box.right)) }
+    }, which)
+    await until(async () => (await inSight(-1)).cut <= 1, 3000)
+    const newest = await inSight(-1)
+    const first = await h.locator('[data-split-area] > [data-pane]').first().boundingBox()
+    const area = await h.locator('[data-split-area]').boundingBox()
+    await h.mouse.click((area.x + first.x + first.width) / 2, area.y + area.height - 90); await until(async () => (await inSight(0)).cut <= 1, 3000)
+    const pressed = await inSight(0)
+    check('three sides wider than the window: the one just opened stands whole in sight, and so does the first once it is pressed',
+      newest.scrolls && newest.cut <= 1 && pressed.cut <= 1, JSON.stringify({ newest, pressed }))
     // Three sides now, each a narrow page that scrolls whole: a long note's contents rail stays half way down its side as
     // the words go by. It scrolled with them and ended over the “Add a thought…” bar (22 Dec).
     const rails = await h.evaluate(async () => {

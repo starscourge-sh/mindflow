@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, 
 import { LayoutGroup, motion } from 'motion/react'
 
 import '@/assets/split.css'
-import { byKeys, EASE, growFrom, still } from '@/lib/motion'
+import { byKeys, EASE, glideWay, growFrom, still } from '@/lib/motion'
 import { takeLanding } from './split-drop'
 import { edgeProps, holdPages, type Edge } from '@/lib/edge'
 import { PANE_GAP, PANE_MIN, PaneContext, PaneWidthContext, panesFit, type PaneWidth } from '@/lib/split'
@@ -196,6 +196,26 @@ export function SplitPanes({ panes, front, sizes, onSizes, onFront, onWidth, api
       }
     }
   }, [keys]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The side with the keys stands whole in a row that scrolls: one just opened, turned to by a key, or pressed while part
+  // of it was out of sight. Pressed, it waits for the let-go, so nothing slips from under the pointer. The window made
+  // narrower takes it along at once, as its edge does.
+  const roomWas = useRef(room)
+  useEffect(() => {
+    const row = box.current
+    const resized = roomWas.current !== room
+    roomWas.current = room
+    if (!scrolls || !row) return
+    const show = (): void => {
+      const pane = row.querySelector<HTMLElement>(':scope > [data-pane-front]')
+      if (!pane) return
+      const [most, least] = [pane.offsetLeft, pane.offsetLeft + pane.offsetWidth - row.clientWidth]
+      const left = Math.max(least, Math.min(most, row.scrollLeft))
+      if (Math.abs(left - row.scrollLeft) >= 1) row.scrollTo({ left, behavior: resized ? 'instant' : glideWay() })
+    }
+    if (!row.matches(':active')) return show()
+    window.addEventListener('pointerup', show, { once: true })
+    return () => window.removeEventListener('pointerup', show)
+  }, [front, keys, scrolls, room])
   const groupOf = (pane: PaneShown): TabGroup => ({ pane: pane.key, tabs: pane.tabs, active: pane.active, front: pane.key === front })
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">

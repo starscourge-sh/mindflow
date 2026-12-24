@@ -1587,7 +1587,7 @@ export function registerHaligtree(): void {
   column('tasks', 'sites_through text')
   // When it was made a step on that goal (a digest counts the steps added in its span), and the goal's own reads by it.
   column('tasks', 'goal_linked_at text')
-  db.exec('create index if not exists tasks_by_goal on tasks(goal_id) where goal_id is not null')
+  db.exec('create index if not exists tasks_by_goal on tasks(goal_id) where goal_id is not null; create index if not exists tasks_under on tasks(step_of) where step_of is not null')
   // One kind of subtask (item 286): every task's steps become light subtasks under it, words, ticks and order kept, and
   // its steps are cleared, in one write. Safe every start: a task whose steps are gone is never read again.
   {

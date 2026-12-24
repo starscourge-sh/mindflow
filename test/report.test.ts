@@ -36,7 +36,7 @@ function book() {
       attribution text, medium text, page_url text, window_title text, origin_id text, passage text, superseded_by text, private integer not null default 0,
       captured_at text not null, exited_at text, imported_at text, remembered_at text, archived_at text, closed_at text);
     create table nuggets (id text primary key, tier text, capture_id text, title text, body text, prompt text, deck text, private integer not null default 0, created_at text, goal_at text, closed_at text, closed_how text, archived_at text, binned_at text);
-    create table tasks (id text primary key, title text not null default '', status text not null default 'open', private integer not null default 0, goal_id text, goal_linked_at text, held_at text, created_at text, completed_at text, origin_capture_id text);
+    create table tasks (id text primary key, title text not null default '', status text not null default 'open', private integer not null default 0, goal_id text, goal_linked_at text, held_at text, created_at text, completed_at text, origin_capture_id text, step_of text);
     create table task_done (task_id text, done_at text);
     create table practices (id text primary key, task_id text);
     create table sessions (id text primary key, task_id text not null default '', practice_id text, kind text, recap text, started_at text, ended_at text, abandoned_at text, paused_ms integer, over_state text, over_ms integer);

@@ -91,7 +91,7 @@ export function MarkSwatch({ color, on, later = false }: { color: string; on: bo
 /**
  * Where a field floats over the picked words: on the page they are on (a PDF's sheet, an article's column), never
  * over the grey margin beside it, and clear of every line of words: above the picked words when that is clear, else
- * under the picked line, else the nearest clear place within a line or two of there, else right under the picked words,
+ * under the picked line, else the nearest clear place within two lines of there (56px), else right under the picked words,
  * over the next lines, as every menu lies: it went on looking down a long paragraph and came up four lines away from the
  * words it asks about (24 Dec). Measured and placed before the first paint
  * (a layout effect), and `placed` says when: the field is focused only then, without scrolling, so the pane never
@@ -130,7 +130,7 @@ function usePlaced(box: React.RefObject<HTMLDivElement | null>, at: { x: number;
     const below = (at.bottom ?? at.y) + 8
     const top0 = page ? page.r.top - oy + 8 : 8
     const foot = page ? page.r.bottom - oy - height - 8 : Infinity
-    const tries = [above, below, ...Array.from({ length: 4 }, (_, n) => [above - (n + 1) * 8, below + (n + 1) * 8]).flat()]
+    const tries = [above, below, ...Array.from({ length: 6 }, (_, n) => [above - (n + 1) * 8, below + (n + 1) * 8]).flat()]
     const clear = at.bottom === undefined ? undefined : tries.find((top) => top >= top0 && top <= foot && !hides(top))
     setPlace({ left, top: clear ?? (at.bottom !== undefined && below <= foot ? below : Math.max(top0, above)) })
   }, [box, at.x, at.y, at.bottom])

@@ -52,8 +52,13 @@ async function openAtEnd(id, words, first = false, type = 'capture') {
     // A person clicks just after the line's last word: a long title wraps, and ⌘→ goes only to the end of the row
     // the caret is on, so typed words would land before the words wrapped onto the next row.
     const line = first ? lines.find((one) => one.textContent.includes(words)) : lines.at(-1)
+    // Its own last word: a sign the app draws after kept words opens what they became, and pressed instead of the
+    // words it took the next steps to that page, where they passed or failed by luck (24 Dec).
+    const texts = document.createTreeWalker(line, NodeFilter.SHOW_TEXT, (one) => (one.textContent.trim() && !one.parentElement.closest('.ProseMirror-widget') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP))
+    let last = null
+    while (texts.nextNode()) last = texts.currentNode
     const range = document.createRange()
-    range.selectNodeContents(line)
+    range.selectNodeContents(last ?? line)
     const box = [...range.getClientRects()].at(-1) ?? line.getBoundingClientRect()
     return { x: box.right - 1, y: box.top + box.height / 2 }
   }, [ED, words, first])
@@ -161,8 +166,8 @@ try {
     await openAtEnd(named, 'gives him Milton to read')
     await h.keyboard.press('Shift+Meta+ArrowLeft'); await wait(500)
     await h.locator('button[aria-label="Task"], [data-make-tasks]').filter({ visible: true }).first().click({ timeout: 5000 }).catch(() => {}); await wait(1200)
-    const made = book("select title from tasks where title like '%gives him Milton to read%'").map((one) => one.title)
-    check('the same line made a task: the name is in it', made.length === 1 && made[0].startsWith('Mary Shelley gives him'), JSON.stringify(made))
+    const made = book("select title, origin_capture_id as origin from tasks where title like '%gives him Milton%'")
+    check('the same line made a task: whole, the name in it, from this note', made.length === 1 && made[0].title === 'Mary Shelley gives him Milton to read' && made[0].origin === named, JSON.stringify(made))
     await openAtEnd(id, 'Keeps probe last line')
   }
 
