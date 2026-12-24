@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+import { watchInView } from '@/lib/in-view'
 import { arrivesOn } from '@/lib/letters'
 import { paper } from '@/lib/sound'
 import { useStill } from '@/lib/motion'
@@ -26,6 +27,12 @@ const make = async (from: string, to: string, written: string | null): Promise<D
     return null
   }
 }
+/** True once `el` is nearly in view, and from then on: no calendar is made for somebody who never comes that far down the page. `on`: it is there to be looked for. */
+export function useReached(el: React.RefObject<Element | null>, on: boolean): boolean {
+  const [reached, setReached] = useState(false)
+  useEffect(() => (on && !reached ? watchInView(el.current!, (seen) => seen && setReached(true), { ahead: '600px' }) : undefined), [on, reached]) // eslint-disable-line react-hooks/exhaustive-deps
+  return reached
+}
 type Made = React.RefObject<Promise<Desk | null> | null>
 /** Its pages take a moment to draw, so it is made ahead, a page at a time while nothing else is going on: while a note is being written, never as it is sent. */
 export function useDesk(from: string, to: string, written: string | null, wanted: boolean): Made {
@@ -46,14 +53,15 @@ const TURN = 2.3
 /** `turning`: how many seconds the pages take to go over by themselves, `delay` seconds from now; none, and it already stands at the day. */
 export function RingCalendar({ report, desk: given, written = null, turning = 0, delay = 0 }: { report: Report; /** One made ahead (`useDesk`). */ desk?: Made; /** The day of the note it holds the day for. */ written?: string | null; turning?: number; delay?: number }): React.JSX.Element | null {
   const [today, day] = [dayKey(), arrivesOn(report)]
-  const own = useDesk(today, day, written, !given && day > today)
-  const desk = given ?? own
   const host = useRef<HTMLDivElement>(null)
+  const ready = useReached(host, !given && day > today) || !!given
+  const own = useDesk(today, day, written, !given && ready)
+  const desk = given ?? own
   const on = useRef<ReturnType<Desk['start']> | null>(null)
   const calm = useStill()
   useEffect(() => {
     const el = host.current
-    if (!el) return
+    if (!el || !ready) return
     let live = true
     const at = performance.now() + delay * 1000
     desk.current ??= make(today, day, written)
@@ -63,7 +71,7 @@ export function RingCalendar({ report, desk: given, written = null, turning = 0,
       on.current?.stop()
       on.current = null
     }
-  }, [day, calm]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [day, calm, ready]) // eslint-disable-line react-hooks/exhaustive-deps
   if (day <= today) return null
   const said = dayjs(day).format('dddd D MMMM YYYY')
   return (

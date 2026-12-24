@@ -35,7 +35,7 @@
 .dp-list { overflow: hidden; }
 .dp-list ul { margin: 0; padding: 0; list-style: none; }
 .dp-list li { overflow: hidden; }
-.dp-line { display: flex; align-items: center; gap: 2px; min-height: 58px; padding: 9px 13px 9px 24px; border-top: 1px solid var(--border); font-size: 15px; }
+.dp-line { display: flex; align-items: center; gap: 2px; min-height: 61px; padding: 9px 13px 9px 24px; border-top: 1px solid var(--border); font-size: 15px; }
 .dp-line > p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .dp-line small { display: block; margin-top: 1px; font-size: 13px; color: var(--muted-foreground); }
 

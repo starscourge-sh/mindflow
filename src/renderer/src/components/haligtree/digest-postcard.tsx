@@ -14,7 +14,7 @@ import type { Report } from '../../../../main/report-shape'
 import type { Issue } from './digest-prints'
 import { LetterPin, nudgeOf, RESTS } from './letter-pin'
 import { CARD_SHADOW, H as CARD_H, PlaneRun, PostcardFace, RUN_SECONDS, W as CARD_W, type Run } from './postcard'
-import { RingCalendar, useDesk } from './ring-calendar'
+import { RingCalendar, useDesk, useReached } from './ring-calendar'
 import { Kbd, refuse, whyFailed } from './ui'
 import './digest-postcard.css'
 
@@ -111,7 +111,7 @@ function Post({ report, lands }: { report: Report; lands: string }): React.JSX.E
   const flying = !!flight && !flight.landed
   const sent = !!flight || (!writing && there.length > 0)
   const listed = mine.filter((one) => !flying || one.id !== flight.id)
-  const desk = useDesk(today, lands, today, !!letters && (!sent || !!flight))
+  const desk = useDesk(today, lands, today, useReached(slot, !!letters) && (!sent || !!flight))
 
   const send = async (): Promise<void> => {
     const body = text.trim()
@@ -238,12 +238,13 @@ function Post({ report, lands }: { report: Report; lands: string }): React.JSX.E
           <i data-past="" style={{ left: atDay(ahead), right: 0 }} />
           {ticks.map((n) => <span key={n} aria-hidden className="dp-tick" data-past={n > ahead ? '' : undefined} data-now={n === 0 ? '' : undefined} style={{ left: atDay(n) }} />)}
           <span aria-hidden className="dp-tick" data-lands="" style={{ left: atDay(ahead) }} />
+          {/* The words on the plane break where they did in the field (a paragraph's are evened out, main.css), so none of them moves as the card becomes it. */}
           <span ref={rest} className="dp-point" style={{ left: atDay(ahead) }}>
             <AnimatePresence>
               {flight?.run && !flight.landed && (
                 <motion.span key={flight.id} data-plane-flying className="absolute size-0" style={{ transformOrigin: '0 0' }} initial={{ scale: 1, opacity: 1 }} animate={{ scale: 0.04, opacity: [1, 1, 0] }} exit={{ opacity: 0, transition: { duration: 0 } }}
                   transition={{ scale: { delay: RUN_SECONDS.out - INTO, duration: INTO, ease: EASE }, opacity: { delay: RUN_SECONDS.out - INTO, duration: INTO, times: [0, 0.8, 1], ease: 'linear' } }}>
-                  <PlaneRun run={flight.run} issue={issue} face={paper(<p className="m-0 text-pretty break-words whitespace-pre-wrap">{flight.body}</p>)} onDone={() => (chime('stay'), setFlight((now) => now && { ...now, landed: true }))} />
+                  <PlaneRun run={flight.run} issue={issue} face={paper(<div className="break-words whitespace-pre-wrap">{flight.body}</div>)} onDone={() => (chime('stay'), setFlight((now) => now && { ...now, landed: true }))} />
                 </motion.span>
               )}
             </AnimatePresence>
