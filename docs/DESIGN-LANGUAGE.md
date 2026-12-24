@@ -198,6 +198,21 @@ screen in the app, use its parts, and add the new part here in the same change.
 - Never a browser `confirm` or `prompt`. `askSure(question, detail, yes, { danger, at })` for a delete or a replace (a
   red button when it deletes); `ask` and `renameHere` for a typed answer, anchored at the thing (`at`) when there is one.
 
+### A large question (`ImportSheet`, `import-sheet.tsx` and `.css`)
+
+For what is worth stopping for: which vault, which folders, how a deck comes in, what is deleted for good, going back to
+a backup. In the middle of the window, 340 to 520 wide, padding 20, corners 14, a 16px semibold heading that counts, one
+quiet line under it, the way out and the one key at its foot (`SheetKey`: the timer's keys, 30 high). Rows stand 10 out
+from the words, so a lit row's edge clears them. A long list scrolls inside it (`.ims-long`, 296 high, `VirtualList`), its
+heading and keys staying put; past a dozen rows `ListSearch` stands over them. What it asks about is shown: a deck as a
+pile of its cards, two days as calendar leaves, each note by its name.
+
+### An import's ticket (`import-done.tsx`, `import-ticket.css`)
+
+One printed ticket for every import, coming out of a slot as the notes arrive. Straight edges, a dotted line and a hole
+punched at each end of it. A count that asks something (“Pictures not found”) turns it over to the list. No sheet round it:
+the page behind goes nearly out.
+
 ### Keycap (`components/ui/kbd.tsx`, `Kbd` and `Pressed`)
 - `h-5`, `min-w-5`, `rounded-xs`, `bg-muted`, 0.625rem type, medium. Always draw a key as a keycap, even inside a sentence.
 

@@ -74,11 +74,11 @@ const waitFor = async (test, ms = 8000) => { for (const end = Date.now() + ms; D
 try {
   // Dropped on the window outside a note: the window would open the file, and imports it instead.
   await h.evaluate((url) => { location.href = url }, `file://${file}`)
-  // A deck with past reviews asks first, in the app's own sheet: "Start these fresh" is picked; this is the person's own export, so the reviews are kept.
+  // A deck with past reviews asks first, in the app's own sheet, its one box off; this is the person's own export, so it is ticked.
   // Read as a person reads it: once it has come in. Its picture and its answer were taken inside its 0.3 s fade, the
   // Journal's date showing through it (13 Dec, read in a test's frames: the probe's doing, not the sheet's).
-  await waitFor(() => h.evaluate(() => getComputedStyle(document.querySelector('[data-apkg-ask] [role="dialog"]') ?? document.body).opacity === '1' && !!document.querySelector('[data-apkg-ask]')))
-  const sheet = await h.evaluate(() => ({ text: document.querySelector('[data-apkg-ask]')?.textContent ?? '', picked: document.querySelector('[data-apkg-option][aria-checked="true"]')?.textContent }))
+  await waitFor(() => h.evaluate(() => getComputedStyle(document.querySelector('[data-apkg-ask]') ?? document.body).opacity === '1' && !!document.querySelector('[data-apkg-ask]')))
+  const sheet = await h.evaluate(() => ({ text: document.querySelector('[data-apkg-ask]')?.textContent ?? '', studied: document.querySelector('[data-apkg-option="keep"]')?.getAttribute('aria-checked') }))
   await h.screenshot({ path: join(process.env.QA_SHOTS ?? dir, 'anki-apkg-ask.png') })
   await h.evaluate(() => document.querySelector('[data-apkg-option="keep"]')?.click())
   await h.evaluate(() => document.querySelector('[data-apkg-go]')?.click())
@@ -97,7 +97,7 @@ try {
   const sound = all.find((one) => one.prompt.startsWith('Hear it'))
   check('a sound is kept and linked, on the answer side', !!sound && sound.prompt === 'Hear it' && /\[bell\.mp3\]\(haligtree:\/\/assets\/[a-f0-9]{64}\.mp3\)/.test(sound.body), sound?.body)
   const history = basic && await h.evaluate((id) => window.api.haligtree('review:history', id), basic.id)
-  check('a downloaded deck with reviews asks in the app\'s own sheet, "Start these fresh" picked', /past reviews for 2 cards/.test(sheet.text) && sheet.picked === 'Start these fresh', JSON.stringify(sheet))
+  check('a downloaded deck with reviews asks in the app\'s own sheet whether you studied it, off until ticked', /I’ve already studied this deck in Anki/.test(sheet.text) && sheet.studied === 'false', JSON.stringify(sheet))
   check('its four past reviews came with it', history?.reviews.length === 4, JSON.stringify(history?.reviews))
   check('and it keeps its schedule: due in the future, not new', !!history?.dueAt && Date.parse(history.dueAt) > Date.now() + day, history?.dueAt)
   const notice = await h.evaluate(() => document.querySelector('[data-import-done]')?.textContent ?? '')

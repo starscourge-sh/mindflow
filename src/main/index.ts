@@ -5001,18 +5001,19 @@ if (process.platform !== 'darwin') process.argv.slice(1).filter(isFinderFile).fo
  * too, into the app's own store, and its [[links]] become links to what those
  * pages became here. A note imported before, by the same path, is left as it is.
  */
-async function importVault(given?: string, picked?: string | null): Promise<void> {
+async function importVault(given?: string, picked?: string | null, whole = false): Promise<void> {
   // Obsidian's own vaults first, in a picker in the main window; the folder
   // dialog is for anything else (picked is null when it asks for it).
   if (given === undefined && picked === undefined) {
     const found = await vaultChoices()
-    // Outside the sandbox it can also go into a test book of its own (vault-picker.tsx), deleted from Settings when done.
+    // Outside the sandbox it can also go into a new book of its own (vault-picker.tsx).
     if (found.length) return inHome('haligtree:vault-pick', { into: SANDBOX ? 'the sandbox' : BOOK ? nameOf(here()) : null, here: SANDBOX ? 'the sandbox' : nameOf(here()), apart: !SANDBOX, vaults: found })
   }
   const root = given ?? picked ?? (await dialog.showOpenDialog({ title: SANDBOX ? 'Import into the sandbox: an Obsidian vault or a Notion export (unzipped)' : BOOK ? `Import into ${nameOf(here())}: an Obsidian vault or a Notion export (unzipped)` : 'Import an Obsidian vault or a Notion export (unzipped)', properties: ['openDirectory'] })).filePaths[0]
   if (!root) return
   // An Obsidian vault: which of its folders, first, each then a folder in Writing (see importFolders).
-  if (given === undefined && (await stat(join(root, '.obsidian')).then((one) => one.isDirectory(), () => false)))
+  // Asked for whole (vault-picker.tsx “Bring in 1,240 notes”), every folder is chosen and nothing more is asked.
+  if (given === undefined && !whole && (await stat(join(root, '.obsidian')).then((one) => one.isDirectory(), () => false)))
     return inHome('haligtree:import-folders', { from: 'Obsidian', root, name: basename(root), folders: await vaultFolders(root) })
   // Its notes wait to become documents until their links are in; then every
   // window hears of it, and one of them turns them into documents.
@@ -5021,8 +5022,8 @@ async function importVault(given?: string, picked?: string | null): Promise<void
   setImporting(true)
   try {
     // A test run's vault comes in as if every folder were chosen, as the chooser would offer them.
-    const every = given !== undefined && (await stat(join(root, '.obsidian')).then((one) => one.isDirectory(), () => false))
-    await busy(async () => bringVault(root, given !== undefined, every ? { folders: (await vaultFolders(root)).map((one) => one.id), signal } : undefined, signal))
+    const every = (given !== undefined || whole) && (await stat(join(root, '.obsidian')).then((one) => one.isDirectory(), () => false))
+    await busy(async () => bringVault(root, given !== undefined, every ? { folders: (await vaultFolders(root)).map((one) => one.id), signal } : undefined, signal, undefined, [], () => importVault(undefined, root, whole)))
   } finally {
     stopping = null
     setImporting(false)
@@ -5042,7 +5043,7 @@ function importProgress(at: { done: number; total: number; what: 'notes' | 'open
   const now = Date.now()
   if (at && at.done > 0 && at.done < at.total && now - importToldAt < 120) return
   importToldAt = now
-  if (home && !home.isDestroyed()) home.webContents.send('import:progress', at)
+  if (home && !home.isDestroyed()) home.webContents.send('import:progress', at && { ...at, source: importSource })
 }
 
 /**
@@ -5070,10 +5071,62 @@ async function vaultFolders(root: string): Promise<NotesFolder[]> {
   return [...[...counts].map(([id, count]): NotesFolder => ({ id, name: id || basename(root), count })), ...shut].sort((a, b) => (a.id ? 1 : 0) - (b.id ? 1 : 0) || a.name.localeCompare(b.name))
 }
 
-/** An import over: what it made is kept for “Undo import” (import-undo.ts), and its card says what came in. */
-function importOver(ids: string[], folders: string[], said: Record<string, unknown>): void {
-  const undo = keepImport(database(), said, ids, folders)
-  inHome('haligtree:import-done', { ...said, undo })
+/** Where an import comes from, as its ticket prints it: "From your Obsidian vault" over the vault's own name. */
+type ImportSource = { small: string; name: string }
+let importSource: ImportSource | null = null
+const vaultSource = (root: string, paths: string[]): ImportSource => {
+  const kind = kindOfVault(root, paths)
+  return { small: kind === 'Obsidian' ? 'From your Obsidian vault' : kind === 'Notion' ? 'From your Notion export' : 'From a folder of Markdown', name: basename(root) }
+}
+/** One file's, by what it is; `text` tells Readwise's own list of highlights from any other. */
+const fileSource = (name: string, text = ''): ImportSource => {
+  const named = name.replace(/\.[a-z0-9]+$/i, '')
+  const small = /\.(apkg|colpkg)$/i.test(name) ? 'From an Anki deck'
+    : isWord(name) ? 'From a Word document'
+      : isEpub(name) ? 'From an EPUB book'
+        : isBib(name) ? 'From a BibTeX file'
+          : /\.html?$/i.test(name) ? 'From your bookmarks'
+            : /\.csv$/i.test(name) ? (/^\uFEFF?"?Highlight"?,.*(Amazon Book ID|Readwise)/i.test(text) ? 'From your Readwise highlights' : 'From a list of highlights')
+              : /\.json$/i.test(name) ? 'From a list of highlights'
+                : /\.txt$/i.test(name) && text.includes('==========') ? 'From your Kindle'
+                  : /\.txt$/i.test(name) ? 'From a text file' : 'From a Markdown file'
+  return { small, name: named }
+}
+
+/** What an import says it did, each part a count its ticket prints (import-done.tsx). */
+type Said = { from: string; source: ImportSource; made: number; folder: { id: string; name: string } | null; filed?: string; notes: string[] } & Partial<Record<'inbox' | 'writing' | 'gems' | 'decks' | 'pictures' | 'files' | 'links' | 'already', number>> & { missing?: { link: string; title: string; names: string[] }[] }
+/** A stopped import carried on (“Go on”): what it had brought in before, so its ticket, and “Undo import”, are of the whole. */
+let carried: { ids: string[]; folders: string[]; said: Said } | null = null
+/** Carries on the one that was stopped, until another import begins or its ticket is put away. */
+let goOn: (() => Promise<void>) | null = null
+const STOPPED = 'Stopped before the end'
+/** `again`: the second part went over the first part's notes again and found them here; the rest of a list of files did not. */
+const joined = (one: Said, two: Said, again: boolean): Said => {
+  const sum: Partial<Said> = {}
+  for (const key of ['inbox', 'writing', 'gems', 'decks', 'pictures', 'files', 'links'] as const) sum[key] = (one[key] ?? 0) + (two[key] ?? 0)
+  return {
+    ...two, ...sum, from: one.from, source: one.source, folder: two.folder ?? one.folder, made: one.made + two.made,
+    already: again ? Math.max(one.already ?? 0, (two.already ?? 0) - one.made) : (one.already ?? 0) + (two.already ?? 0),
+    missing: [...(one.missing ?? []), ...(two.missing ?? [])],
+    // Its folders counted a part each: neither count is of the whole.
+    filed: undefined,
+    notes: [...new Set([...one.notes.filter((line) => !line.startsWith(STOPPED)), ...two.notes])]
+  }
+}
+/** An import over: what it made is kept for “Undo import” (import-undo.ts), and its ticket says what came in. `rest` carries on one that was stopped. */
+function importOver(madeIds: string[], madeFolders: string[], part: Said, rest?: () => Promise<void>, again = true): void {
+  const before = carried
+  carried = null
+  const ids = [...new Set([...(before?.ids ?? []), ...madeIds])]
+  const folders = [...new Set([...(before?.folders ?? []), ...madeFolders])]
+  const said = before ? joined(before.said, part, again) : part
+  const undo = keepImport(database(), { ...said, at: new Date().toISOString() }, ids, folders)
+  goOn = rest ? async () => {
+    carried = { ids, folders, said }
+    // Stopped again with nothing more in, or refused: its ticket as it stood.
+    try { await rest() } finally { if (carried) (carried = null, inHome('haligtree:import-done', { ...said, undo })) }
+  } : null
+  inHome('haligtree:import-done', { ...said, undo, goOn: !!rest })
 }
 
 /** The import under way, stopped from its chip: Apple Notes, a vault (chosen folders or the whole folder), or files and Anki decks. */
@@ -5090,7 +5143,8 @@ async function importFolders(from: 'Apple Notes' | 'Obsidian', folders: NotesFol
   setImporting(true)
   try {
     await busy(async () => {
-      if (from === 'Obsidian' && root) return bringVault(root, false, { folders: folders.map((one) => one.id), signal })
+      if (from === 'Obsidian' && root) return bringVault(root, false, { folders: folders.map((one) => one.id), signal }, undefined, undefined, [], () => importFolders(from, folders, root))
+      importSource = { small: 'From the Notes app', name: 'Apple Notes' }
       const got = await bringAppleNotes(notesReader(), folders, signal, (done, total) => importProgress({ done, total, what: 'notes', stop: true }))
       importProgress(null)
       const names = new Map(folders.map((one) => [one.id, one.name]))
@@ -5099,21 +5153,22 @@ async function importFolders(from: 'Apple Notes' | 'Obsidian', folders: NotesFol
       if (got.denied && !got.made.length) return inHome('haligtree:import-folders', { from: 'Apple Notes', refused: 'denied' })
       importOver(got.made, madeFolders, {
         from: 'Apple Notes',
+        source: importSource,
+        already: got.already,
+        filed: filedSaid(groups, got.made.length),
         folder: groups.length ? importFolder('Apple Notes') : null,
         made: got.made.length,
         writing: got.made.length,
         pictures: got.pictures,
         notes: [
-          filedSaid(groups, got.made.length),
           got.stopped ? 'Stopped before the end: bring the same folders in again to carry on. Notes already here are skipped.' : '',
           got.failed ? 'Notes stopped answering before the end: bring the same folders in again to carry on. Notes already here are skipped.' : '',
-          got.already ? `${plural(got.already, 'was', 'were')} already here, from an earlier import, and ${got.already === 1 ? 'was' : 'were'} left as ${got.already === 1 ? 'it was' : 'they were'}.` : '',
           got.unread.length ? `${plural(got.unread.length, 'note')} could not be read out of Notes and ${got.unread.length === 1 ? 'is' : 'are'} not here: ${got.unread.map((one) => quoted(one, 60)).join(', ')}. Bring the same folders in again to try ${got.unread.length === 1 ? 'it' : 'them'} again.` : '',
           got.locked ? `${num(got.locked)} locked ${got.locked === 1 ? 'note was' : 'notes were'} left in Notes: unlock ${got.locked === 1 ? 'it' : 'them'} there to bring ${got.locked === 1 ? 'it' : 'them'} in.` : '',
           got.missing ? `${plural(got.missing, 'picture or file', 'pictures and files')} could not be read out of Notes and ${got.missing === 1 ? 'was' : 'were'} left out.` : '',
           got.empty ? `${num(got.empty)} empty ${got.empty === 1 ? 'note was' : 'notes were'} skipped.` : ''
         ].filter(Boolean)
-      })
+      }, got.stopped ? () => importFolders(from, folders, root) : undefined)
     })
   } finally {
     stopping = null
@@ -5142,10 +5197,10 @@ const keptVaults = (): string[] => {
  * tags, its links. Hands back what came in.
  */
 /** Where a folder of notes came from, by what it holds: Obsidian keeps a `.obsidian` folder, Notion ends each name in a 32-character id. */
-const kindOfVault = (root: string, made: Imported[]): ImportKind =>
-  existsSync(join(root, '.obsidian')) ? 'Obsidian' : made.some((one) => one.path.split('/').some((part) => withoutNotionId(part.replace(/\.md$/i, '')) !== part.replace(/\.md$/i, ''))) ? 'Notion' : 'Markdown'
+const kindOfVault = (root: string, paths: string[]): ImportKind =>
+  existsSync(join(root, '.obsidian')) ? 'Obsidian' : paths.some((path) => path.split('/').some((part) => withoutNotionId(part.replace(/\.md$/i, '')) !== part.replace(/\.md$/i, ''))) ? 'Notion' : 'Markdown'
 
-async function bringVault(root: string, quiet: boolean, pick?: { folders: string[]; signal: AbortSignal }, stop?: AbortSignal, only?: string[], groups: string[] = []): Promise<Imported[]> {
+async function bringVault(root: string, quiet: boolean, pick?: { folders: string[]; signal: AbortSignal }, stop?: AbortSignal, only?: string[], groups: string[] = [], rest?: () => Promise<void>): Promise<Imported[]> {
   // Where it came from, so a link to one of its notes not brought in yet can bring it later.
   database().prepare('insert or replace into settings (key, value) values (?, ?)').run(VAULTS_KEPT, JSON.stringify([root, ...keptVaults().filter((one) => one !== root)].slice(0, 8)))
   // “Stop” on the chip, chosen folders or the whole folder: each note already in is whole, and stays.
@@ -5186,6 +5241,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     }
   }
   await walk(root)
+  if (!quiet) importSource = vaultSource(root, notes.map((path) => relative(root, path)))
   const fileFor = (note: string, target: string): string | undefined => {
     const name = target.trim()
     if (name.includes('/')) {
@@ -5407,7 +5463,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     // Every one a note (a quote or a word brought as a gem is a note marked to remember): its link is its id.
     ids: [],
     captures: made.filter((one) => dirOf(one.path) === dir).map((one) => one.link)
-  })), groups, kindOfVault(root, made))
+  })), groups, kindOfVault(root, made.map((one) => one.path)))
   // Counted as the Inbox holds them: a one-line to-do came in as a task (captures.ts `insert`), in Tasks, and a quote or
   // word kept as a gem is filed, marked; neither is here.
   const waits = database().prepare("select 1 from captures where id = ? and status = 'open'")
@@ -5416,9 +5472,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     `${num(made.length)} new ${made.length === 1 ? 'note' : 'notes'} from ${basename(root)}, with ${num(pictures)} pictures, ${num(attached)} files and ${num(linked)} links.`,
     // Where they went, said plainly: the Inbox, with time to sort it.
     inbox ? `${plural(inbox, 'note is', 'notes are')} in your Inbox to sort through; ${inbox === 1 ? 'it' : 'they'} won't come back to you as old notes to tidy for 30 days.` : '',
-    already && (made.length || updated) ? `${plural(already, 'was', 'were')} already here, from an earlier import, and ${already === 1 ? 'was' : 'were'} left as ${already === 1 ? 'it was' : 'they were'}.` : '',
     updated ? `${plural(updated, 'was', 'were')} changed in ${basename(root)} since the last import: ${updated === 1 ? 'its' : 'their'} words are the new ones, where${updated === 1 ? 'ver it is' : 'ver they are'} kept here.` : '',
-    !made.length && !updated && already ? `Everything is already here: ${plural(already, 'note')}.` : '',
     empty ? `${num(empty)} empty ${empty === 1 ? 'file was' : 'files were'} skipped.` : '',
     marked ? `${plural(marked, 'note came', 'notes came')} in marked private: ${marked === 1 ? 'its name sounds' : 'their names sound'} like passwords or logins.` : '',
     kept.length ? `Left out because ${kept.length === 1 ? 'it looks' : 'they look'} like passwords or keys: ${kept.join(', ')}.` : '',
@@ -5427,8 +5481,6 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     unkept.size ? `${plural(unkept.size, 'picture or file', 'pictures and files')} could not be read and stayed behind: ${[...unkept].join(', ')}.` : '',
     signal?.aborted ? `Stopped before the end: bring the same ${pick ? 'folders' : 'folder'} in again to carry on. Notes already here are skipped.` : ''
   ].filter(Boolean)
-  // Filed into Pages: said in place of the Inbox's line.
-  if (filed.length) report.splice(1, 0, filedSaid(filed, made.length - inbox))
   if (!quiet) importProgress(null)
   if (quiet) {
     if (!only) console.log(`imported ${made.length} new, ${updated} updated, ${already} already here, ${empty} empty, ${kept.length} left out, ${marked} marked private, ${pictures} pictures, ${attached} files, ${linked} links${kept.length ? ` [${kept.join(', ')}]` : ''}`)
@@ -5437,11 +5489,14 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
   // Said in the main window, on a card of its own, while the notes become documents behind it.
   // The app's name with the vault's own ("Obsidian vault “Garden”"): the folder name alone ("From Garden") read as
   // another app beside the “Obsidian” button and folder that brought it in (13 Dec, read in a test's frames).
-  const vaultKind = kindOfVault(root, made)
+  const vaultKind = kindOfVault(root, made.map((one) => one.path))
   importOver(made.map((one) => one.link), groups, {
     from: vaultKind === 'Markdown' ? basename(root) : `${vaultKind} ${vaultKind === 'Obsidian' ? 'vault' : 'export'} “${basename(root)}”`,
     // Its own folder in Imports, which the card opens (Folders: "the import's last notice opens its folder").
-    folder: filed.length ? importFolder(kindOfVault(root, made)) : null,
+    source: importSource ?? vaultSource(root, made.map((one) => one.path)),
+    already,
+    filed: filed.length ? filedSaid(filed, made.length - inbox) : undefined,
+    folder: filed.length ? importFolder(kindOfVault(root, made.map((one) => one.path))) : null,
     made: made.length,
     inbox,
     writing: made.length - inbox,
@@ -5450,8 +5505,8 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     links: linked,
     missing,
     // The card says the count and the Inbox itself: the rest of the report is what is left to say.
-    notes: pick ? report.slice(1).filter(Boolean) : report.slice(inbox ? 2 : 1)
-  })
+    notes: pick ? report.slice(1) : report.slice(inbox ? 2 : 1)
+  }, signal?.aborted ? rest : undefined)
   return made
 }
 
@@ -5522,8 +5577,8 @@ function tellMovedIn(): void {
  * backups, so a restore can itself be undone; then the app starts again on
  * the copy you chose.
  */
-/** "Go back to this copy?", asked in Haligtree's own sheet in the main window (restore-ask.tsx): true for Restore. */
-function askRestore(name: string): Promise<boolean> {
+/** "Go back to 12 December?", asked in the main window (restore-ask.tsx): true for “Go back”. */
+function askRestore(name: string, made: Date): Promise<boolean> {
   const token = `${Date.now()}-${Math.random()}`
   return new Promise((resolve) => {
     const answer = (_event: unknown, said: string, ok: boolean): void => {
@@ -5532,7 +5587,7 @@ function askRestore(name: string): Promise<boolean> {
       resolve(!!ok)
     }
     ipcMain.on('backup:restore-answer', answer)
-    inHome('haligtree:restore-ask', { name, token })
+    inHome('haligtree:restore-ask', { name, token, made: made.toISOString() })
   })
 }
 
@@ -5546,12 +5601,13 @@ async function restore(): Promise<void> {
     filters: [{ name: `${APP_NAME} database`, extensions: ['db'] }]
   })
   if (!chosen) return
-  if (!(await askRestore(basename(chosen)))) return
+  // When the copy was made: asked about by its day, and said again once the app is back on it.
+  const made = (await stat(chosen).catch(() => null))?.mtime ?? new Date()
+  if (!(await askRestore(basename(chosen), made))) return
   const live = join(app.getPath('userData'), 'haligtree.db')
   // On the copy thread, as the day's backup is: the window stays answering while the book is copied.
   await copyBook(live, join(backupDir(), 'database', `before-restore-${Date.now()}.db`))
   // Said once the app is back: which copy it is now on.
-  const made = (await stat(chosen).catch(() => null))?.mtime ?? new Date()
   await writeFile(join(app.getPath('userData'), RESTORED), JSON.stringify({ made: made.toISOString(), name: basename(chosen) })).catch(() => undefined)
   windingDown()
   shutDatabase()
@@ -5568,9 +5624,9 @@ async function restore(): Promise<void> {
  * is Anki's plain-text export, cards to be tested on.
  */
 /** Sheets asking how a deck comes in, waiting for their answer from the main window. */
-const apkgAsked = new Map<string, (choice: ApkgChoice) => void>()
-ipcMain.handle('haligtree:apkg:answer', (_event, id: string, choice: ApkgChoice) => {
-  apkgAsked.get(id)?.({ keepReviews: !!choice?.keepReviews, hold: !!choice?.hold })
+const apkgAsked = new Map<string, (choice: ApkgChoice | null) => void>()
+ipcMain.handle('haligtree:apkg:answer', (_event, id: string, choice: ApkgChoice | null) => {
+  apkgAsked.get(id)?.(choice && { keepReviews: !!choice.keepReviews, hold: !!choice.hold })
   apkgAsked.delete(id)
 })
 
@@ -5578,9 +5634,9 @@ ipcMain.handle('haligtree:apkg:answer', (_event, id: string, choice: ApkgChoice)
  * Ask, in the main window's own sheet, how a deck comes in: a stranger's past
  * reviews kept or started fresh (fresh by default, kept for your own
  * collection), and a big deck started whole or held until each topic is
- * started (held by default over HOLD_OVER new cards).
+ * started (held by default over HOLD_OVER new cards). Null: Cancel, and nothing of it comes in.
  */
-function askApkg(ask: ApkgAsk & { own: boolean }): Promise<ApkgChoice> {
+function askApkg(ask: ApkgAsk & { own: boolean }): Promise<ApkgChoice | null> {
   const id = randomUUID()
   return new Promise((resolve) => {
     apkgAsked.set(id, resolve)
@@ -5614,10 +5670,17 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
   const signal = (stopping = new AbortController()).signal
   // A deck stopped part way: nothing of it is kept (anki-apkg.ts); files before it stay, each whole.
   let stoppedAt = ''
+  // The files not come to yet, for “Go on”.
+  let left: ImportFile[] = []
+  let already = 0
+  importSource = filePaths.length === 1 ? fileSource(importName(filePaths[0])) : { small: 'From your files', name: `${num(filePaths.length)} files` }
   try {
   await busy(async () => {
     for (const [at, one] of filePaths.entries()) {
-      if (signal.aborted) break
+      if (signal.aborted) {
+        left = filePaths.slice(at)
+        break
+      }
       importProgress({ done: at + 1, total: filePaths.length, what: 'files', stop: true })
       const path = typeof one === 'string' ? one : ''
       const name = importName(one)
@@ -5662,7 +5725,7 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
           if (linkedBy.length) lines.push(`Linked from the deck’s own fields: ${linkedBy.join('; ')}. Wrong guess? “Links” on the deck in Review › Decks changes it.`)
           if (got.updated) lines.push(`${plural(got.updated, 'card was', 'cards were')} changed by this newer version, keeping your progress.`)
           if (got.paused) lines.push(`${plural(got.paused, 'card was', 'cards were')} suspended in Anki: paused here too, out of Review until you bring ${got.paused === 1 ? 'it' : 'them'} back.`)
-          if (got.already) lines.push(`${plural(got.already, 'card was', 'cards were')} already here, from an earlier import.`)
+          already += got.already
           if (got.skipped) lines.push(`${plural(got.skipped, 'card')} left out: picture-hiding cards, or a side with nothing on it.`)
           // One card as Review will ask it, so what came in is seen before it is studied.
           // Its pictures said in words after it ("with a picture"), never a raw "[picture]" inside the card's own words.
@@ -5702,6 +5765,7 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
           continue
         }
         const text = typeof one === 'string' ? await readFile(path, 'utf8') : one.text
+        if (filePaths.length === 1) importSource = fileSource(name, text)
         // A picture or a program renamed .md is not words to keep.
         if (text.includes('\u0000')) {
           lines.push(`${name}: skipped, it is not a text file`)
@@ -5735,7 +5799,10 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
         if (filePaths.length > 1) lines.push(`${plural(added, 'new note', 'new notes')} from ${name}`)
       } catch (error) {
         if (error instanceof Stopped) {
+          // Its sheet's Cancel ends the import as “Stop” does: what came before it stays.
+          stopping?.abort()
           stoppedAt = name
+          left = filePaths.slice(at)
           break
         }
         lines.push(`${name}: could not be read (${/\.json$/i.test(name) ? 'it is not a list of highlights in JSON' : whyShut(error)})`)
@@ -5747,8 +5814,8 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
     stopping = null
   }
   importProgress(null)
-  if (signal.aborted && !total) return inHome('haligtree:job-stopped', 'Stopped: nothing was imported')
-  if (signal.aborted) lines.push(stoppedAt ? `Stopped at ${stoppedAt}: nothing of it was kept. Bring it in again to carry on.` : 'Stopped before the end: bring the rest in again to carry on.')
+  if (signal.aborted && !total && !carried) return inHome('haligtree:job-stopped', 'Stopped: nothing was imported')
+  if (signal.aborted) lines.push(stoppedAt ? `Stopped at ${stoppedAt}: nothing of it was kept. Bring it in again to carry on.` : `${STOPPED}: bring the rest in again to carry on.`)
   // Bookmarks come in as cards holding their sites' pictures: the windows keep copies (link-card.ts cardsUp).
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send('imports:ready')
   // Where they went, said first, and the card's button opens it.
@@ -5760,7 +5827,9 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
   const folders = [...kept].sort((a, b) => b[1] - a[1])
   const went = [folders.length ? `${new Intl.ListFormat('en-GB').format(folders.map(([name, n], at) => (at ? `${num(n)} in “${name}”` : `${some(n)} kept in “${name}”`)))}, in Writing.` : '', inbox ? `${some(inbox)} in your Inbox.` : '', gems ? `${some(gems)} in Gems, as cards to review.` : '',
     decked ? `${some(decked)} on Review’s Decks shelf, out of Gems: start a topic when you study it.` : ''].filter(Boolean)
-  if (filePaths.length) importOver(brought.ids, brought.folders, { from: deckFrom || (filePaths.length === 1 ? importName(filePaths[0]) : `${num(filePaths.length)} files`), made: total, inbox, gems, decks: decked, folder: folders.length ? importFolder(folders[0][0]) : null, notes: [...went, ...lines] })
+  const source = importSource ?? { small: 'From', name: importName(filePaths[0]) }
+  const from = deckFrom || (filePaths.length === 1 ? importName(filePaths[0]) : `${num(filePaths.length)} files`)
+  importOver(brought.ids, brought.folders, { from, source: deckFrom ? { ...source, name: deckFrom } : source, already, made: total, inbox, gems, decks: decked, folder: folders.length ? importFolder(folders[0][0]) : null, notes: [...went, ...lines] }, left.length ? () => importFiles(left) : undefined, false)
 }
 
 /**
@@ -6653,11 +6722,11 @@ app.whenReady().then(() => {
     })
     return files.length ? importFiles(files) : undefined
   })
-  ipcMain.handle('import:run', async (_event, what: unknown, from?: unknown) => {
+  ipcMain.handle('import:run', async (_event, what: unknown, from?: unknown, whole?: unknown) => {
     if (what === 'apple-notes') return inHome('haligtree:import-folders', { from: 'Apple Notes' })
     if (what !== 'vault') return importFiles()
     if (from === null) return importVault(undefined, null)
-    if (typeof from === 'string') return (await isVault(from)) ? importVault(undefined, from) : undefined
+    if (typeof from === 'string') return (await isVault(from)) ? importVault(undefined, from, whole === true) : undefined
     return importVault()
   })
   // Apple Notes and a vault's folders: asked for, chosen in the main window's sheet, brought in, or stopped.
@@ -6669,6 +6738,12 @@ app.whenReady().then(() => {
   ipcMain.handle('haligtree:notes-import:run', (_event, from: unknown, folders: unknown, root: unknown) =>
     void importFolders(from === 'Obsidian' ? 'Obsidian' : 'Apple Notes', Array.isArray(folders) ? (folders as NotesFolder[]) : [], typeof root === 'string' ? root : undefined))
   ipcMain.handle('haligtree:notes-import:stop', () => void stopping?.abort())
+  // “Go on”: the import just stopped, carried on from where it was; its ticket ends as one.
+  ipcMain.handle('haligtree:notes-import:go-on', () => {
+    const more = goOn
+    goOn = null
+    void more?.()
+  })
   ipcMain.handle('haligtree:notes-import:privacy', () => void shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Automation'))
   ipcMain.handle('backup:restore', () => restore())
   ipcMain.on('appearance', (_event, mode: string, solid: unknown) => ((worn = { mode, solid: solid === true }), wear()))
@@ -8183,7 +8258,7 @@ app.whenReady().then(() => {
   // The QA harness imports a test vault without the folder dialog.
   if (process.env.HALIGTREE_QA_VAULT) void importVault(process.env.HALIGTREE_QA_VAULT)
   // Arrived by Import into…: the import asked for, once the main window is up.
-  void nextImport().then((next) => next && setTimeout(() => void (next.what === 'vault' ? (next.root ? importVault(undefined, next.root) : importVault()) : importFiles()), 1200))
+  void nextImport().then((next) => next && setTimeout(() => void (next.what === 'vault' ? (next.root ? importVault(undefined, next.root, next.whole) : importVault()) : importFiles()), 1200))
 
   /**
    * The key that summons it from anywhere, and puts it away again.

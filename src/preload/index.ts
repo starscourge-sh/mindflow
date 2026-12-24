@@ -678,8 +678,8 @@ const api = {
     return () => heard.off('work:busy', relay)
   },
   /** How far an import has got, for the main window's chip; null once it is over. */
-  onImportProgress: (listen: (at: { done: number; total: number; what: 'notes' | 'opening' | 'pictures' | 'cards' | 'files'; stop?: boolean } | null) => void): (() => void) => {
-    const relay = (_event: unknown, at: { done: number; total: number; what: 'notes' | 'opening' | 'pictures' | 'cards' | 'files'; stop?: boolean } | null): void => listen(at)
+  onImportProgress: (listen: (at: { done: number; total: number; what: 'notes' | 'opening' | 'pictures' | 'cards' | 'files'; stop?: boolean; source?: { small: string; name: string } | null } | null) => void): (() => void) => {
+    const relay = (_event: unknown, at: { done: number; total: number; what: 'notes' | 'opening' | 'pictures' | 'cards' | 'files'; stop?: boolean; source?: { small: string; name: string } | null } | null): void => listen(at)
     heard.on('import:progress', relay)
     return () => heard.off('import:progress', relay)
   },
@@ -790,7 +790,7 @@ const api = {
     return () => heard.off('welcome:grown', relay)
   },
   /** The menu bar's importers, from a window: an Obsidian vault, or files (Readwise, Kindle and the rest). */
-  importFrom: (what: 'vault' | 'files' | 'apple-notes', from?: string | null): Promise<void> => ipcRenderer.invoke('import:run', what, from),
+  importFrom: (what: 'vault' | 'files' | 'apple-notes', from?: string | null, whole?: boolean): Promise<void> => ipcRenderer.invoke('import:run', what, from, whole),
   /** Anki decks (.apkg) dropped on a note: imported as cards, not attached. */
   importDecks: (files: File[]): Promise<void> => ipcRenderer.invoke('import:decks', files.map((file) => webUtils.getPathForFile(file))),
   /** Markdown, text and Word files dropped on Writing: notes there, as the menu bar's import makes them. Each by its path, or a Markdown or text file with none by its words. */

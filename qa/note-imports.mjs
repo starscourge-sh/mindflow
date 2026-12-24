@@ -106,7 +106,7 @@ try {
   const done = await h.textContent('[data-import-done]')
   check('the report counts 49 in and the locked one left', done.includes('49 notes are in') && /1 locked note was left in Notes/.test(done), done.slice(0, 300))
   check('the report says where they went', /kept in 3 folders under “Apple Notes”, one for each of its folders/.test(done), done.slice(0, 400))
-  check('the report offers to open the Apple Notes folder', /Open “Apple Notes”/.test((await h.textContent('[data-open-import-folder]').catch(() => '')) ?? ''))
+  check('the report offers to open the Apple Notes folder', (await h.textContent('[data-open-import-folder]').catch(() => '')) === 'Open')
   await h.screenshot({ path: join(shots, 'apple-done.png') })
 
   const all = await articles()
@@ -232,7 +232,7 @@ try {
   await h.waitForSelector('[data-import-done]', { timeout: 30000 })
   await h.waitForTimeout(400)
   const again = await h.textContent('[data-import-done]')
-  check('a second import brings nothing twice', /Nothing new came in/.test(again) && /49 were already here/.test(again), again.slice(0, 200))
+  check('a second import brings nothing twice', /Nothing new came in/.test(again) && /left alone49/.test(again), again.slice(0, 200))
   await h.keyboard.press('Escape')
 
   // 5b. A note Notes will not give the words of: named, no empty note made of it, and there the next time (22 Dec: it
@@ -274,6 +274,10 @@ try {
   const stopped = await h.textContent('[data-import-done]')
   const long = (await articles()).filter((one) => one.title.startsWith('Long note')).length
   check('Stop ends it early and keeps what came in', /Stopped before the end/.test(stopped) && long > 0 && long < 60, `${long} of 60`)
+  // A change of mind: “Go on” brings the rest, and its ticket (so “Undo import” too) is of all sixty.
+  await h.click('[data-import-go-on]')
+  const wholeLot = await waitFor(() => h.evaluate(() => { const said = document.querySelector('[data-import-done]')?.textContent ?? ''; return /^60 notes are in/.test(said) ? said : null }), 15000)
+  check('“Go on” carries on from there, and the ticket counts all of it as one', !!wholeLot && !/Stopped before the end/.test(wholeLot) && (await articles()).filter((one) => one.title.startsWith('Long note')).length === 60, String(wholeLot ?? await h.textContent('[data-import-done]').catch(() => 'no ticket')).slice(0, 300))
   await h.keyboard.press('Escape')
 
   // 7. macOS said no: said plainly, with the way to Privacy settings.
@@ -291,7 +295,8 @@ try {
   await h.evaluate(() => void window.api.importFrom('vault'))
   await h.waitForSelector('[data-vault-picker]', { timeout: 8000 })
   await h.waitForTimeout(300)
-  await h.keyboard.press('Enter')
+  check('the vault picker says how many it would bring in', /^Bring in 10 notes$/.test(await h.textContent('[data-vault-bring]')), await h.textContent('[data-vault-bring]'))
+  await h.click('[data-vault-folders]')
   await h.waitForSelector('[data-import-folders="choose"]', { timeout: 8000 })
   await h.waitForTimeout(400)
   const vaultRows = await h.$$eval('[data-import-folder]', (all) => all.map((one) => one.textContent))
@@ -355,7 +360,7 @@ try {
   await h.screenshot({ path: join(shots, 'writing-dark.png') })
   await h.evaluate(() => void window.api.importFrom('vault'))
   await h.waitForSelector('[data-vault-picker]', { timeout: 8000 })
-  await h.keyboard.press('Enter')
+  await h.click('[data-vault-folders]')
   await h.waitForSelector('[data-import-folders="choose"]', { timeout: 8000 })
   await h.waitForTimeout(400)
   await h.screenshot({ path: join(shots, 'obsidian-choose-dark.png') })

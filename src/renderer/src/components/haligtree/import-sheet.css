@@ -1,0 +1,81 @@
+/* The sheets that ask before something large (import-sheet.tsx): which vault, which folders, how a deck comes in, what is
+   deleted for good, going back to a backup. Every colour is the theme's. Its keys are the timer's (timer.css). */
+.ims-dim { position: fixed; inset: 0; z-index: var(--layer-sheet); display: grid; place-items: center; padding: 24px 16px; background: rgb(0 0 0 / 0.42); }
+.ims {
+  --timer-on: var(--popover); --ims-soft: color-mix(in oklab, var(--foreground) 74%, var(--popover)); --ims-hair: color-mix(in oklab, var(--foreground) 9%, transparent);
+  position: relative; display: flex; flex-direction: column; width: min(var(--ims-w, 460px), 100%); max-height: calc(100vh - 48px); padding: 20px; border-radius: 14px;
+  background: var(--popover); color: var(--foreground); font-size: 14.9px; line-height: 1.45; font-variant-numeric: tabular-nums; outline: none;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 13%, transparent), 0 26px 54px -26px rgb(0 0 0 / 0.8);
+}
+.ims h2 { font-family: var(--mf-app-font, inherit); font-size: 16px; line-height: 1.32; font-weight: 600; font-style: normal; letter-spacing: 0; text-wrap: pretty; overflow-wrap: anywhere; }
+.ims-say { margin-top: 3px; font-size: 13.8px; color: var(--ims-soft); text-wrap: pretty; overflow-wrap: anywhere; }
+.ims-foot { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 18px; }
+.ims-left { margin-right: auto; }
+.timer-key.ims-bare { background: none; box-shadow: none; font-weight: 500; color: color-mix(in oklab, var(--foreground) 80%, transparent); }
+.timer-key.ims-bare:is(:hover, :focus-visible) { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 10%, transparent); }
+.timer-key.ims-bare.ims-left { margin-left: -11px; }
+.timer-key:disabled { opacity: 0.45; pointer-events: none; }
+/* Rows: 10px in from the lit edge, so their words stand under the heading's. */
+.ims-rows { flex: none; margin: 14px -10px 0; }
+.ims-rows + .ims-rows { margin-top: 0; }
+.ims-long { flex: 0 1 auto; min-height: 76px; max-height: 296px; overflow-y: auto; overscroll-behavior: contain; outline: none; }
+.ims-row { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 9px; line-height: 20px; text-align: left; cursor: pointer; outline: none; transition: background-color 0.12s; }
+.ims-row:is(:hover, :focus-visible, [data-on]) { background: color-mix(in oklab, var(--foreground) 5%, transparent); }
+.ims-row[aria-checked='true'][role='radio'] { background: color-mix(in oklab, var(--foreground) 11%, transparent); }
+/* Among rows the keys walk, the one lit row is the keys' or the pointer's, never both. */
+.ims-long[data-walk] .ims-row:not([data-on]):hover { background: none; }
+.ims-row:disabled { cursor: default; }
+.ims-row > svg, .ims-row > .ims-tick > svg { width: 16px; height: 16px; margin-top: 2px; flex: none; color: var(--ims-soft); }
+.ims-row > .ims-tick { flex: none; width: 16px; }
+.ims-row > .ims-tick > svg { color: var(--foreground); }
+.ims-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ims-main b { font-weight: 600; }
+.ims-soft { color: var(--ims-soft); font-size: 13.4px; }
+.ims-box { flex: none; display: grid; place-items: center; width: 17px; height: 17px; margin-top: 1.5px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--foreground) 46%, transparent); color: transparent; transition: background-color 0.14s, color 0.14s; }
+.ims-row > .ims-box > svg { width: 12px; height: 12px; stroke-width: 3; }
+[aria-checked='true'] > .ims-box, [aria-selected='true'] > .ims-box { background: var(--foreground); box-shadow: none; color: var(--popover); }
+[data-pickable][aria-selected='false'] > :is(.ims-main, .ims-soft) { opacity: 0.6; }
+/* Finding one: the lists' own search field (note-list.tsx ListSearch), a sheet's height. */
+.ims [data-list-search] { flex: none; height: 36px; width: 100%; margin-top: 14px; padding: 0 12px; border-radius: 9px; font-size: 13.8px; background: color-mix(in oklab, var(--foreground) 7%, transparent); }
+.ims [data-list-search] + .ims-rows { margin-top: 6px; }
+.ims-none { padding: 9px 10px; color: var(--ims-soft); font-size: 13.8px; }
+/* One of two ways, side by side. */
+.ims-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+.ims-opt { display: grid; gap: 2px; align-content: start; padding: 10px 12px; border-radius: 9px; text-align: left; cursor: pointer; outline: none; font-size: 13px; line-height: 1.38; color: var(--ims-soft); background: color-mix(in oklab, var(--foreground) 4%, transparent); box-shadow: inset 0 0 0 1px var(--ims-hair); transition: background-color 0.16s, box-shadow 0.16s; }
+.ims-opt b { font-size: 13.8px; font-weight: 600; color: var(--foreground); }
+.ims-opt:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--foreground) 8%, transparent); }
+.ims-opt[aria-checked='true'] { background: color-mix(in oklab, var(--foreground) 13%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--foreground) 62%, transparent); }
+@media (max-width: 460px) { .ims-two { grid-template-columns: 1fr; } }
+
+/* A deck as a pile of its printed cards, each one's edge lit and shaded. */
+.ims-pile { position: relative; width: 104px; height: 140px; margin: 2px 8px 10px 2px; }
+.ims-pile > .mf-cut { --at: 4px; --rl: 2px; position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 10px 11px 11px;
+  box-shadow: 1px 1px 0 #cfc3aa, 2px 2px 0 #8b8069, 3px 3px 0 #d8ccb4, 4px 4px 0 #8b8069, 5px 5px 0 #d8ccb4, 6px 6px 0 #8b8069, 7px 7px 0 #d3c7ae, 8px 8px 0 #7d735e, 9px 18px 22px -8px rgb(var(--mf-cast) / calc(0.62 * var(--mf-cast-k))); }
+.ims-pile b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-height: 1; overflow-wrap: anywhere; }
+.ims-pile small { font-size: 11.5px; font-weight: 600; letter-spacing: 0; }
+
+/* A row that says, and does nothing itself: its own key keeps it. */
+.ims-row.ims-still { cursor: default; }
+.ims-row > .ims-main + .ims-soft { flex: none; }
+.ims-keep { flex: none; min-width: 58px; font-size: 13.4px; font-weight: 600; text-align: right; cursor: pointer; outline: none; }
+.ims-keep:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
+.ims-row > :not(.ims-keep) { transition: opacity 0.16s var(--mf-ease); }
+.ims-row[data-kept] > :not(.ims-keep) { opacity: 0.45; }
+.timer-key.ims-hold { overflow: hidden; color: var(--destructive); background: color-mix(in oklab, var(--destructive) 15%, transparent); box-shadow: none; user-select: none; touch-action: none; }
+.timer-key.ims-hold:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--destructive) 22%, transparent); }
+
+/* Going back to a backup: the two days as leaves off a calendar. */
+.ims-leaves { display: flex; align-items: center; gap: 16px; margin: 4px 0 16px; }
+.ims-leaves > svg { width: 26px; height: 26px; flex: none; color: var(--ims-soft); }
+.ims-leaf { flex: none; width: 96px; padding-bottom: 10px; text-align: center; color: var(--in); background: var(--st) url('../../assets/print/paper.webp') 0 0 / 480px; background-blend-mode: multiply; box-shadow: 0 1px 2px rgb(var(--mf-cast) / calc(0.4 * var(--mf-cast-k))), 0 10px 22px -12px rgb(var(--mf-cast) / calc(0.7 * var(--mf-cast-k))); }
+.ims-leaf header { position: relative; z-index: 2; display: grid; place-items: center; height: 23px; font-size: 11.6px; font-weight: 700; letter-spacing: 0.01em; background: #b9341f; color: #fff6ea; }
+.ims-leaf b { display: block; margin-top: 9px; font-size: 52px; line-height: 1; }
+.ims-leaf small { display: block; margin-top: 4px; font-size: 11.8px; font-weight: 560; color: color-mix(in oklab, var(--in) 74%, var(--st)); }
+.ims-leaf[data-now] { opacity: 0.5; }
+
+/* A key drawn as a key, on the card that shows it (tour.tsx): its side is the shade under it, gone as it is pressed. */
+.ims-cap { display: grid; place-items: center; min-width: 48px; height: 46px; padding: 0 10px; border-radius: 9px; font: 550 19px/1 var(--mf-app-font, inherit); cursor: default;
+  --side: color-mix(in oklab, var(--popover) 60%, #000); --edge-of: color-mix(in oklab, var(--foreground) 13%, transparent);
+  background: linear-gradient(color-mix(in oklab, var(--foreground) 13%, var(--popover)), color-mix(in oklab, var(--foreground) 5%, var(--popover)));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 0 0 1px var(--edge-of), 0 3px 0 var(--side), 0 8px 12px -5px rgb(0 0 0 / 0.55); transition: translate 0.1s var(--mf-ease), box-shadow 0.1s var(--mf-ease); }
+.ims-cap[data-down] { translate: 0 3px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 0 0 1px var(--edge-of), 0 0 0 var(--side), 0 1px 2px rgb(0 0 0 / 0.4); }
