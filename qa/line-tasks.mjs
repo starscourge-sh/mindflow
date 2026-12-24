@@ -317,22 +317,20 @@ if (goal) {
   await wait(1500)
   const kept = ((await v('item', goal.id))?.glosses ?? []).find((one) => one.body === 'The offer came in')
   await shot('goal-log-picture-kept')
-  // A kept log's picture goes to the row of pictures above the logs, with its day, as a tag's page gathers its notes'
-  // pictures; the log itself is its words, one line, with a mark that says a picture is there (the owner, 20 Dec: "at
-  // scale ... like the tags page, where it becomes its own row"). A tile opens the picture big, never ringed as picked.
-  const keptRow = await h.evaluate((id) => {
-    const row = [...document.querySelectorAll('[data-line-id]')].find((one) => one.textContent.includes('The offer came in'))
-    const tile = document.querySelector(`[data-picture-row] [data-picture-tile="${id}"]`)
-    return { tall: row ? Math.round(row.getBoundingClientRect().height) : null, inRow: row ? [...row.querySelectorAll('img')].filter((one) => one.getBoundingClientRect().width > 0).length : null, mark: row ? row.querySelectorAll('[data-log-picture-mark]').length : 0, tile: !!tile && tile.getBoundingClientRect().width > 40, day: tile?.textContent.trim() ?? null }
-  }, kept?.id ?? '')
-  await h.locator(`[data-picture-row] [data-picture-tile="${kept?.id ?? ''}"]`).click()
+  // A kept log's picture stands under its own words, a small one, and opens big on a press, never ringed as picked.
+  const keptRow = await h.evaluate(() => {
+    const mark = [...document.querySelectorAll('[data-goal-log]')].find((one) => one.textContent.includes('The offer came in'))?.querySelectorAll('[data-log-picture-mark] img') ?? []
+    const box = mark[0]?.getBoundingClientRect()
+    return { pictures: mark.length, wide: Math.round(box?.width ?? 0), tall: Math.round(box?.height ?? 0) }
+  })
+  await h.locator('[data-goal-log]', { hasText: 'The offer came in' }).locator('[data-log-picture-mark]').click()
   await wait(900)
   const keptLooked = await h.locator('.mf-look[role="dialog"]').count()
   await h.keyboard.press('Escape')
   await wait(800)
-  const ringed = await h.locator('[data-line-id] [data-clue-note] img.ProseMirror-selectednode').count()
-  check('a kept log’s picture sits in the row above the logs with its day, the log one line of words with a mark, and the tile opens it big', keptRow.tall !== null && keptRow.tall < 48 && keptRow.inRow === 0 && keptRow.mark === 1 && keptRow.tile && /\d/.test(keptRow.day ?? '') && keptLooked === 1 && !ringed, JSON.stringify({ ...keptRow, keptLooked, ringed }))
-  const drawn = keptRow.tile
+  const ringed = await h.locator('[data-goal-log] img.ProseMirror-selectednode').count()
+  check('a kept log’s picture stands under its own words, once, and a press opens it big', keptRow.pictures === 1 && keptRow.wide > 40 && keptLooked === 1 && !ringed, JSON.stringify({ ...keptRow, keptLooked, ringed }))
+  const drawn = keptRow.pictures === 1
   check('a picture pasted into a goal’s log waits in the box, and is kept with its words as one log, shown in the list',
     waiting === 1 && kept?.body === 'The offer came in' && JSON.stringify(kept?.doc ?? '').includes('"image"') && drawn, JSON.stringify({ waiting, body: kept?.body, doc: !!kept?.doc, drawn }))
   // The same picture copied from a note (its link in the HTML, and itself as Markdown in the plain text, as a real
@@ -469,7 +467,7 @@ const flat = () => h.evaluate(() => ({
   parts: document.querySelectorAll('[data-goals-table] section').length,
   heads: document.querySelectorAll('[data-goals-table] [data-table-head]').length,
   names: [...document.querySelectorAll('[data-goals-table] [data-goal-row] [data-goal-name]')].map((one) => one.textContent),
-  days: [...document.querySelectorAll('[data-goals-table] [data-goal-row] [data-goal-left]')].map((one) => (one.textContent === 'Today' ? 0 : Number(one.textContent.replace('−', '-').replace(/[^\d-]/g, ''))))
+  days: [...document.querySelectorAll('[data-goals-table] [data-goal-row] [data-goal-left]')].map((one) => Number(one.getAttribute('data-goal-left')))
 }))
 const came = await flat()
 const head = h.locator('[data-goals-table] [data-sort-column="Goal"]')
@@ -482,10 +480,7 @@ const az = [...came.names].sort((a, b) => a.localeCompare(b, undefined, { numeri
 check('Goals switched to Table is one flat list, nearest day first, and its “Goal” head sorts it A to Z, then Z to A',
   came.names.length > 2 && !came.parts && came.heads === 1 && came.days.every((one, at) => !at || one >= came.days[at - 1]) &&
   JSON.stringify(named.names) === JSON.stringify(az) && JSON.stringify(turned.names) === JSON.stringify([...az].reverse()), JSON.stringify({ came, named: named.names, turned: turned.names }))
-await h.locator('[data-goals-table] [data-sort-column="Days left"]').click(); await wait(300)
-// A goal hardly begun is seen to have begun: its line of the time gone shows a start, never an empty line beside "2%".
-const starts = await h.evaluate(() => [...document.querySelectorAll('[data-goals-table] [data-goal-gone] [role=progressbar]')].map((bar) => ({ at: Number(bar.getAttribute('aria-valuenow')), px: Math.round((bar.querySelector('[data-bar-fill]').getBoundingClientRect().right - bar.getBoundingClientRect().left) * 10) / 10 })))
-check('every goal under way shows some of its line filled, however little', starts.some((one) => one.at > 0 && one.at < 5) && starts.every((one) => !one.at || one.px >= 3), JSON.stringify(starts))
+await h.locator('[data-goals-table] [data-sort-column="When"]').click(); await wait(300)
 // A person drags a goal up or down the table to put it in order, as in every list (the owner, 22 Dec: "why cant i drag to
 // order here?" ... "in a way consisstent with other pages"): sorted by day, the card says it also becomes your order, and
 // Undo gives the day's order back. Then ⌥↑ steps the keyboard's row, and nothing opens on the way.
@@ -521,7 +516,7 @@ check('every goal under way shows some of its line filled, however little', star
     JSON.stringify(mine) === JSON.stringify([day[1], day[2], day[0], ...day.slice(3)]) && /Your order/.test(said.card) && said.line && offered === 1 && JSON.stringify(back) === JSON.stringify(day)
       && JSON.stringify(second) === JSON.stringify([day[0], day[3], day[1], day[2], ...day.slice(4)]) && !(await h.locator('[data-goal-row][data-open]').count()), JSON.stringify({ day, said, mine, label, offered, back, again, second }))
   check('⌥↓ moves the goal under the keyboard\'s mark one place down', at >= 0 && JSON.stringify(stepped) === JSON.stringify(swapped), JSON.stringify({ at, second, stepped }))
-  await h.locator('[data-goals-table] [data-sort-column="Days left"]').click(); await wait(300)
+  await h.locator('[data-goals-table] [data-sort-column="When"]').click(); await wait(300)
 }
 await display()
 await h.locator('[data-panel-row]', { hasText: 'Grouping' }).locator('button').first().click(); await wait(400)

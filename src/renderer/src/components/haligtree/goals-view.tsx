@@ -1002,6 +1002,11 @@ function GoalsPage({ focus, onOpen, inTasks = false }: Shown): React.JSX.Element
   const found = <T extends Item>(list: T[]): T[] => (finding ? list.filter((one) => one.title.toLowerCase().includes(finding)) : list)
   const items = found(live)
   const sets = { won: found(placed.won), someday: found(own.order.length ? [...placed.someday].sort((a, b) => own.compare(a.id, b.id)) : placed.someday), iced: found(placed.iced), ended: found(placed.ended) }
+  // The goal open beside the list stands in it: its folded part (Someday, On ice) opens once with it, and stays as you leave it.
+  const itsPart = open && FOLDED.find(({ id }) => placed[id].some((one) => one.id === open.id))?.id
+  useEffect(() => {
+    if (itsPart && !isOpen(`part:${itsPart}`)) turn(`part:${itsPart}`, true)
+  }, [open?.id, itsPart]) // eslint-disable-line react-hooks/exhaustive-deps
   const partOpen = (id: string): boolean => (finding && id.startsWith('part:') ? true : isOpen(id))
   // Table (a row a goal, its checkpoints folding open under it) or Countdown (the days left, large, over the rest), chosen
   // in Display and kept, as Review's are.
@@ -1280,14 +1285,15 @@ function GoalsPage({ focus, onOpen, inTasks = false }: Shown): React.JSX.Element
         </> : !several.bar && <div data-list-tabs className="contents"><FloatingSwitch>
           <TabChips name="goals" float tabs={LOOKS.map((one) => ({ ...one, value: one.id }))} value={look} onChange={turnTo} />
         </FloatingSwitch></div>}
-        {look === 'list' && live.length > 0 && <p data-goals-said className="-mt-1 mb-3 px-(--list-ink) text-control text-muted-foreground">{said}{lates > 0 && <>. <b className="font-medium" style={{ color: 'var(--tt-color-text-red)' }}>{num(lates)} {lates === 1 ? 'is' : 'are'} late</b></>}</p>}
+        {look === 'list' && live.length > 0 && <p data-goals-said className="mb-3 px-(--list-ink) text-control text-muted-foreground">{said}{lates > 0 && <>. <b className="font-medium" style={{ color: 'var(--tt-color-text-red)' }}>{num(lates)} {lates === 1 ? 'is' : 'are'} late</b></>}</p>}
         {look !== 'list' ? <GoalSpan view={look} onView={turnTo} goals={all.filter((one) => !one.archivedAt)} onOpen={goalOver} /> : !listShown ? null : <div className="mf-goals g-list list-edge">
         {!items.length && !finding && !unloaded(all) && (
           // Nothing under way, with goals set or none at all: the list as it will look, with a few made-up ones, and "set a
           // goal" live in the line (the owner, 18 Dec: a plain "Nothing counting down" card stood there).
-          <Example acts={[{ label: 'New goal', run: () => void startGoal(go), attrs: { 'data-goals-try': '' } }]} tryIt={<><strong>set a goal: something you want to reach.</strong> Its checkpoints are what would show you are on the way, and what you do for it every week goes into Tasks.{freshAway.goals > 0 && ' Yours from before are under “On ice”, nothing lost: take any off it there.'}</>}>
+          // The example keeps its own room at the page's edges, as on every page: this list's is taken back off it.
+          <div className="-mx-(--list-edge)"><Example acts={[{ label: 'New goal', run: () => void startGoal(go), attrs: { 'data-goals-try': '' } }]} tryIt={<><strong>set a goal: something you want to reach.</strong> Its checkpoints are what would show you are on the way, and what you do for it every week goes into Tasks.{freshAway.goals > 0 && ' Yours from before are under “On ice”, nothing lost: take any off it there.'}</>}>
             <GoalTable {...rowsOf} plans={EXAMPLE.plans} needs={[]} rest={EXAMPLE.goals.map((one) => aimed(one, EXAMPLE.plans[one.id]))} open={undefined} cursor={undefined} chosen={[]} sort="day" onSort={() => undefined} places={NOWHERE} menuFor={() => []} />
-          </Example>
+          </Example></div>
         )}
         {items.length > 0 && table && <GoalTable {...rowsOf} needs={needs} rest={rows} sort={sort} onSort={(next) => setView({ ...view, sort: next })} onMove={several.chosen.length > 1 ? undefined : move} places={places} />}
         {items.length > 0 && !table && (
@@ -2160,7 +2166,8 @@ function Logs({ item, plan = NO_PLAN, trail = [], picked, onClear }: { item: Ite
             </> : plan.checkpoints.length > 0 && (
               <button type="button" data-log-link aria-expanded={linking} className="g-quiet" onClick={() => (chime(linking ? 'fold' : 'slide'), setLinking(!linking))}><Link2 strokeWidth={1.75} />Link to a checkpoint or step</button>
             )}
-            <Button size="sm" data-log-it className="ml-auto" disabled={!words.trim() && !picture} onClick={keep}>Log it</Button>
+            {/* Filled only once there is something to log: beside “Give it a day” it was a second filled button. */}
+            <Button size="sm" variant={words.trim() || picture ? 'default' : 'outline'} data-log-it className="ml-auto" disabled={!words.trim() && !picture} onClick={keep}>Log it</Button>
           </div>
           <Grows>{linking && !tied && (
             <div data-log-links role="listbox" aria-label="What this is about" className="g-links">

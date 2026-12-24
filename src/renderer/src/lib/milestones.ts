@@ -48,7 +48,7 @@ export function countdown(one: Milestone, today = dayKey()): string {
 }
 
 /** The next marked day from today, or null. */
-export const nextOf = (all: Milestone[], today = dayKey()): Milestone | null => all.find((one) => one.day >= today) ?? null
+export const nextOf = (all: Milestone[], today = dayKey()): Milestone | null => all.find((one) => one.day >= today && !one.reached) ?? null
 
 /** Mark a day, or change the mark on it: asked over the page (MilestoneAsker), then saved; undoable. */
 export async function markDay(day: string, existing?: Milestone | null): Promise<void> {

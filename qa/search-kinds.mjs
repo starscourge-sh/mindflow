@@ -169,8 +169,8 @@ try {
     // the book that is a first-timer's made-up example (24 Dec, the owner's copy).
     if (what === 'goal') {
       await h.waitForTimeout(700)
-      const beside = await h.evaluate(() => [...document.querySelectorAll('[data-chips="goals"] [aria-selected="true"]')].filter((one) => one.checkVisibility()).map((one) => one.getAttribute('aria-label')).join(', '))
-      check('the someday goal opened from ⌘K, put away with Esc: its own list, Someday, is on show', /Someday/.test(beside), beside || 'no tab lit')
+      const beside = await h.evaluate(() => [...document.querySelectorAll('[data-goals-part] > [aria-expanded="true"]')].filter((one) => one.checkVisibility()).map((one) => one.textContent).join(', '))
+      check('the someday goal opened from ⌘K, put away with Esc: its own part of the list, Someday, stands open', /Someday/.test(beside), beside || 'no part open')
     }
   }
   // A passage's page shows its words, not a name.
@@ -404,7 +404,7 @@ try {
   // One of each opened beside its list ends its head in the same ✕, and the ✕ puts it away (the owner, 20 Dec, of a goal
   // beside Goals: "does not have an x for close like" a task).
   const unclosed = []
-  for (const [name, id, row] of [['Writing', 'articles', 'button[data-row][data-type]'], ['Gems', 'nuggets', 'button[data-row][data-type]'], ['Questions', 'questions', 'button[data-row][data-type]'], ['Goals', 'goals', '[data-row]'], ['Tasks', 'alltasks', '[data-task-row][data-id] [data-title]']]) {
+  for (const [name, id, row] of [['Writing', 'articles', 'button[data-row][data-type]'], ['Gems', 'nuggets', 'button[data-row][data-type]'], ['Questions', 'questions', 'button[data-row][data-type]'], ['Goals', 'goals', '[data-goals-table] [data-goal-row] [data-goal-name]'], ['Tasks', 'alltasks', '[data-task-row][data-id] [data-title]']]) {
     await toList(id); await h.waitForTimeout(600)
     // The owner's copy may have none of a kind: its page then shows the faded example, which nothing opens.
     if (await h.locator('[data-pane] [data-example]').count()) { console.log(`(none of their own on ${name}, skipped)`); continue }

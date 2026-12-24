@@ -1066,6 +1066,10 @@ try {
   // Goals: a card says “Needs you now” only for the nearest day or a week without a log, and no line ends in a hanging dot
   // (the owner, 16 Dec, of one 215 days off and logged 6 days ago over ones 40 days off: "something is not making sense here").
   await h.keyboard.press('Escape'); await c.go('goals'); await wait(1200)
+  // The cards are the Countdown view's, chosen under Display as a person does (24 Dec: the page opens on its Table).
+  await h.locator('[data-page="goals"] [data-display]:visible').first().click(); await wait(400)
+  await h.locator('[data-slot="popover-content"] button', { hasText: 'Countdown' }).first().click(); await wait(400)
+  await h.keyboard.press('Escape'); await wait(700)
   const goals = await h.evaluate(() => ({
     cards: [...document.querySelectorAll('[data-need-card]')].map((one) => one.innerText.replace(/\s+/g, ' ')),
     rest: document.querySelector('[data-goals-rest]')?.textContent ?? null,

@@ -12,7 +12,7 @@ import { chime } from '@/lib/sound'
 import { wornStyle } from '@/lib/theme'
 import { useStickyDo } from '@/lib/sticky-do'
 import { rowOnly, useAppearance, useLive, haligtree, type ItemFull } from '@/lib/haligtree'
-import { useMilestones, type Milestone } from '@/lib/milestones'
+import { nextOf, useMilestones, type Milestone } from '@/lib/milestones'
 import { soon } from '@/lib/soon'
 import { Journey, NeedBody, goalInk, markOf, openOnes, useToday, warmth } from './goals-view'
 import { dayKey, num, startOfDay } from '../../../../main/dates'
@@ -161,7 +161,7 @@ export function GoalCard({ id, today, preview }: { id: string; today: string; /*
   if (!goal?.goalAt) return null
   const from = goal.goalFrom ?? dayKey(goal.createdAt)
   const warm = warmth(Math.max(left, 0))
-  const next = marks.find((one) => one.day >= today)
+  const next = nextOf(marks, today)
   return (
     <div data-private={goal.private ? '' : undefined} data-goal-card={id} data-pressing={left <= 7 ? '' : undefined} data-flat={wornStyle() === 'paper' ? '' : undefined} style={!preview ? DRAG : undefined} className={CARD}>
       {/* The once-only light of a full road: the goal's warmth all round the card, coming and going. */}
@@ -299,7 +299,7 @@ export function GoalsCard(): React.JSX.Element {
   // The days marked ahead, for every goal; a goal rested on lights its own and sets the rest aside, the list itself
   // unchanged. A goal's own day is on its lane already, named and counted, so it is never said a second time here.
   const coming: Coming[] = goals
-    .flatMap((goal): Coming[] => marksOf(goal).filter((one) => one.day >= today && one.day <= goal.goalAt!).map((mark) => ({ goal, day: mark.day, title: mark.title, icon: mark.icon, mark })))
+    .flatMap((goal): Coming[] => marksOf(goal).filter((one) => !one.reached && one.day >= today && one.day <= goal.goalAt!).map((mark) => ({ goal, day: mark.day, title: mark.title, icon: mark.icon, mark })))
     .sort((a, b) => a.day.localeCompare(b.day))
     .slice(0, 3)
   return (

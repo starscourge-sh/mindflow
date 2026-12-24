@@ -41,6 +41,8 @@ focus-wave
 focus-overrun
 meeting-record
 line-tasks
+# Goals by day, week, month and year, as someone training for a day uses them
+goals-year
 tasks-tabs-walk
 # week-walk runs as its four parts, each its own launch under 300 s: planning, the week closed, the year looked back on, the Journal's boxes
 week-walk QA_ONLY=plan

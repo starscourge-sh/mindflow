@@ -904,8 +904,8 @@ try {
       text: [document.body.innerText, ...[...document.querySelectorAll('input, textarea')].map((one) => one.value)].join(' ').replace(/\s+/g, ' ')
     }))
     await c.go('goals'); await wait(1200)
-    const card = h.locator('[data-pane-front] [data-need-card]').first()
-    const goalId = await card.getAttribute('data-need-card').catch(() => null)
+    const card = h.locator('[data-pane-front] [data-goals-table] [data-goal-row]').first()
+    const goalId = await card.getAttribute('data-goal-row').catch(() => null)
     const goalName = (await v('item', goalId).catch(() => null))?.title ?? ''
     for (const small of [false, true]) {
       await openIn(card, small)
