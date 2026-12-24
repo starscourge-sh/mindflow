@@ -451,7 +451,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       // Nothing archived yet: said once, where the line opens on the left, as the Bin's count does (the shared column).
       <span data-archive-empty className="whitespace-nowrap">Nothing archived yet</span>
     ) : undefined} count={unloaded(list) || empty ? undefined : (chosen.length && countOf(chosen)) || counted || undefined} unit={chosen.length ? ['selected', 'selected'] : ['thing', 'things']}
-      search={!unloaded(list) && total > 0 && !chosen.length && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find in Archive" />}
+      search={!unloaded(list) && total > 0 && !chosen.length && <ListSearch fold value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find in Archive" />}
       actions={chosen.length ? (
         <span className="flex items-center gap-1">
           <Tip label="Each back where it came from"><Button size="sm" variant="secondary" className="cursor-pointer" data-archive-back-picked onClick={() => back(chosen)}>{countOf(chosen) === 1 ? 'Bring back' : `Bring back ${num(countOf(chosen))}`}</Button></Tip>

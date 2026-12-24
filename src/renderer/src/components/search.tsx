@@ -1349,8 +1349,9 @@ function NotePreview({ capture, words: typed }: { capture: Capture | null; /** T
     // mid-word ("note[s], task[s]") included (13 Dec, read in a test's frames).
     one.view.dispatch(one.state.tr.setMeta(FindAndReplacePluginKey, { searchTerm: words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).map((word) => (word.length < 3 ? `\\b${word}` : word)).join('|'), useRegex: true }))
     // Found only in a note in the margin: it opens, as a press on its mark opens it. Folded, the row said the words and
-    // the page beside it had them nowhere; opened with the words on the page too, it lay over them (24 Dec).
-    const onPage = !!FindAndReplacePluginKey.getState(one.state)?.results.length
+    // the page beside it had them nowhere; opened with the words on the page too, its name counted, it lay over them (24 Dec).
+    const name = capture?.label?.toLowerCase() ?? ''
+    const onPage = !!FindAndReplacePluginKey.getState(one.state)?.results.length || words.some((word) => name.includes(word.toLowerCase()))
     let margin: Element | null = null
     for (const note of one.view.dom.querySelectorAll('.mf-margin-note')) {
       const said = !!words.length && !onPage && words.some((word) => note.textContent?.toLowerCase().includes(word.toLowerCase()))

@@ -200,7 +200,7 @@ function Sheet({ text, origin, dump = false, onClose }: { text: string; origin: 
     onClose()
     const parts = KINDS.filter((kind) => kind.id !== 'skip').map((kind) => [kind, kept.filter((row) => row.kind === kind.id).length] as const).filter(([, n]) => n)
       .map(([kind, n]) => `${num(n)} ${kind.said[n === 1 ? 0 : 1]}`)
-    const missed = unqueued ? `. ${unqueued === 1 ? 'One link' : `${num(unqueued)} links`} could not join the Queue and ${unqueued === 1 ? 'waits' : 'wait'} in the Inbox` : ''
+    const missed = unqueued ? `. ${unqueued === 1 ? 'One link' : `${num(unqueued)} links`} could not join the Reading queue and ${unqueued === 1 ? 'waits' : 'wait'} in the Inbox` : ''
     toast(`${dump ? 'Made' : 'Sorted'}: ${parts.join(', ')}${reminded ? `, ${num(reminded)} in Reminders` : ''}${missed}`, () => {
       chime('undo')
       void Promise.all([

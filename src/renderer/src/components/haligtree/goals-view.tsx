@@ -1272,7 +1272,7 @@ function GoalsPage({ focus, onOpen, inTasks = false }: Shown): React.JSX.Element
     <ReadsIn className="contents">
       {/* Sent here for one goal: the page waits for it too, so it opens on the goal beside the list, not on the list alone first;
           the goal never waits for the list, which comes in whole beside it once drawn. */}
-      <Page aside={!!open || !!coming} waiting={unloaded(all) || unloaded(own.order) || (!!focus && (coming ?? open?.id) !== focus) || !listShown} apart={sent} title="Goals" search={look === 'list' && !unloaded(all) && all.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find a goal" />}
+      <Page aside={!!open || !!coming} waiting={unloaded(all) || unloaded(own.order) || (!!focus && (coming ?? open?.id) !== focus) || !listShown} apart={sent} title="Goals" search={look === 'list' && !unloaded(all) && all.length > 0 && <ListSearch fold value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find a goal" />}
         count={several.chosen.length || undefined} unit={several.chosen.length ? ['selected', 'selected'] : ['goal', 'goals']}
         actions={several.bar ?? (look === 'list' && !unloaded(all) && all.length > 0 && <Display view={{ ...view, sort }} onChange={setView} facets={[]} sorts={table ? GOAL_SORTS : []} groups={table ? GOAL_GROUPS : []} count={items.length}
               density={density} onDensity={(next) => setView({ ...view, density: next })} densities={['compact', 'list']} names={{ list: 'Countdown', compact: 'Table' }} also={<CheerRows />} />)}
@@ -1534,10 +1534,12 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
             </p>
           )}
           <div className="g-parts">
-            <Part what="done" title="Done when">
-              <Told what="done" when={!of.still} />
-              {(item.goalDone || !of.still) && <DoneWhen item={item} still={of.still} />}
-            </Part>
+            {(item.goalDone || !of.still) && (
+              <Part what="done" title="Done when">
+                <Told what="done" when={!of.still} />
+                <DoneWhen item={item} still={of.still} />
+              </Part>
+            )}
             {(plan.checkpoints.length > 0 || !of.still) && (
               <Part what="points" title="Checkpoints">
                 <Told what="points" when={!of.still} after="done" />

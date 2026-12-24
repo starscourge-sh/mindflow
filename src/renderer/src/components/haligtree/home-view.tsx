@@ -123,8 +123,8 @@ const iconOf = (card: Pick<Card, 'type' | 'kind' | 'id' | 'gem'>): typeof Orbit 
 const kindLabel = (card: Card): string => (card.type === 'task' ? 'Task' : card.type === 'goal' ? 'Goal' : card.type === 'card' ? 'Card' : card.gem ? 'Gem' : card.kind === 'question' ? 'Question' : kindOf(card).label)
 /** A card's name without its `#tags`: the heading over it says those. */
 const nameOf = (card: Pick<Card, 'title'>): string => splitTags(card.title).text || card.title || 'New note'
-/** A few words after the name, tags out: they are said elsewhere. */
-const wordsOf = (text?: string): string => (text ? splitTags(text).text : '')
+/** A few words after the name, without the tags it ends on: they are said elsewhere. One inside a sentence is a word of it (“For allotment, in spring”), and stays as its word. */
+const wordsOf = (text = ''): string => text.replace(/(?:(?:^|\s+)#[\p{L}\p{N}_/-]+)+\s*$/u, '').replace(/(^|\s)#(?=\p{L})/gu, '$1').trim()
 /** Words only, for telling whether two say the same: no case, marks or spacing. */
 const flat = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 

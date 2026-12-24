@@ -191,7 +191,7 @@ function HomeGreeting({ className }: { className?: string }): React.JSX.Element 
   const parts: string[] = []
   // From 4 (main/day-parts.ts): before it, it is still the night before.
   if (due.length && timed.length && isMorning(now.getHours()) && dayjs(timed[0].dueAt!).hour() >= 12) parts.push(`your morning is free, the first thing due at ${clock(timed[0].dueAt!)}`)
-  else if (due.length && timed.length) parts.push(`${say(due.length)} ${due.length === 1 ? 'thing is' : 'things are'} for today, the next at ${clock(timed[0].dueAt!)}`)
+  else if (due.length && timed.length) parts.push(`${say(due.length)} ${due.length === 1 ? 'thing is' : 'things are'} for today, the first due at ${clock(timed[0].dueAt!)}`)
   else if (due.length) parts.push(`${say(due.length)} ${due.length === 1 ? 'thing is' : 'things are'} for today`)
   if (late.length) parts.push(`${late.length === 1 ? 'one from before is' : 'a few from before are'} still to do`)
   const said = parts.length ? ` ${cap(parts.join(parts[0].includes(',') ? ', and ' : ' and '))}.` : ''

@@ -2863,7 +2863,7 @@ From ${link(bookId['Frankenstein'], 'Frankenstein')}.
   gems++
 
   // --- a reading goal tied to the books on the shelf, logged as each is finished ------
-  const booksGoal = await call<string>('goal:new', 'Read twelve books this year', day(52), day(-310), 'One a month, and write a page on each.')
+  const booksGoal = await call<string>('goal:new', 'Read twelve books in a year', day(52), day(-310), 'One a month, and write a page on each.')
   for (const [text, n] of [
     ['1: Meditations. Grandad\'s copy, pencil marks and all.', 272],
     ['2: Pride and Prejudice, for the book club.', 236],

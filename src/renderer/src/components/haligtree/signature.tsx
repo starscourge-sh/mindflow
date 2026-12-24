@@ -18,7 +18,8 @@ export function Signed({ who, where, year, className = '' }: { who: string | nul
   const from = where?.trim() ?? ''
   const born = useLive(() => (from ? sources.card(name, from).then((card) => card?.born ?? '') : Promise.resolve('')), '', [name, from], undefined, 'signed-born')
   if (!name) return null
-  const when = born.trim() || year?.trim()
+  // A source whose own name says its year (“tr. George Long (1862)”) has said it already, right under this line.
+  const when = [born.trim() || year?.trim()].find((one) => one && !from.includes(one))
   return (
     <span className={`mf-signed ${className}`}>
       <span className="mf-signed-by">said by</span>

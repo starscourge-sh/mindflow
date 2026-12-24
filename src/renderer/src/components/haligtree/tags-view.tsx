@@ -187,7 +187,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
       {/* Find and Sort on the top line, where Gems, Sources and every other list keep them; they sat in the page's body here (3 Dec). */}
       <Page title="Tags" count={example ? undefined : found.length} unit={['tag', 'tags']}
         search={!example && tags.length > 12 && (
-          <ListSearch value={query} placeholder="Find a tag" className="w-40"
+          <ListSearch fold value={query} placeholder="Find a tag" className="w-40"
             onChange={(to) => (setQuery(to), setCursor(to ? 0 : -1))}
             onStep={(by) => setCursor(Math.max(0, Math.min(topics.length - 1, cursor + by * across)))}
             onDone={() => topics[Math.max(0, cursor)] && setChosen(topics[Math.max(0, cursor)].tag)} />

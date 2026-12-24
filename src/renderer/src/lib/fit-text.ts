@@ -10,7 +10,15 @@ export function useFitText(ref: RefObject<HTMLElement | null>, words: string, { 
     const fit = (): void => {
       const el = ref.current
       if (!el) return
-      const over = (): boolean => (way === 'across' ? el.scrollWidth > el.clientWidth + 1 : el.scrollHeight > el.clientHeight + 3)
+      // A field with nothing typed shows its example, which its scrollWidth leaves out: that is measured by itself.
+      const said = el instanceof HTMLInputElement && !el.value ? el.placeholder : ''
+      const pen = said ? document.createElement('canvas').getContext('2d') : null
+      const wide = (): number => {
+        const look = getComputedStyle(el)
+        pen!.font = look.font
+        return pen!.measureText(said).width + parseFloat(look.paddingLeft) + parseFloat(look.paddingRight)
+      }
+      const over = (): boolean => (pen ? wide() > el.clientWidth : way === 'across' ? el.scrollWidth > el.clientWidth + 1 : el.scrollHeight > el.clientHeight + 3)
       let size = most
       el.style.fontSize = `${size}px`
       while (size > least && over()) el.style.fontSize = `${--size}px`
