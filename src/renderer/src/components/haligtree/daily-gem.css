@@ -118,7 +118,7 @@
   .tower>div { margin-bottom: 5px; }
   .tower span { display: block; height: var(--ch); line-height: var(--ch); width: max-content; transform-origin: 0 0; font-weight: 900; letter-spacing: -.02em; text-transform: uppercase; white-space: nowrap; }
   .sheet>.shade { flex: 1 1 46px; max-height: 190px; }
-  .shade { min-height: 34px; margin: -5px -21px 0; padding: 0 21px; overflow: hidden; mask-composite: intersect; }
+  .shade { min-height: 34px; margin: -5px -21px 0; padding: 0 21px; overflow: hidden; mask: linear-gradient(#000,rgb(0 0 0/.6) calc(var(--h)*var(--l)*.5),transparent calc(var(--h)*var(--l))),repeating-linear-gradient(#000 0 1.35px,rgb(0 0 0/.18) 1.6px 2.5px,#000 2.7px); mask-composite: intersect; }
   .shade .tower { color: #17140f; transform-origin: 50% 0; transform: skewX(var(--sk)) scaleY(calc(var(--l)*-1)) translateY(calc(var(--h)*-1)); }
   :is(.tiny, .small) .shade { mask: linear-gradient(rgb(0 0 0/.66),rgb(0 0 0/.38) calc(var(--h)*var(--l)*.5),transparent calc(var(--h)*var(--l))); }
   .means { margin-top: 4px; }
