@@ -163,7 +163,9 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   const said = Number((/(\d[\d,]*) selected/.exec(picks) ?? [])[1]?.replace(/,/g, '') ?? NaN), moved = Number((/Moved (\d[\d,]*) to the Bin/.exec(s.toast) ?? [])[1]?.replace(/,/g, '') ?? NaN)
   if (said && moved) check(`${name}: ⌘A's count is the count ⌫ moved`, said === moved, `${said} selected, ${moved} moved`)
   // Emptied into the Bin is not dealt with: no Inbox zero, a line that says where they went.
-  if (emptied && !s.rows.length) {
+  // Nor the first-timer's made-up rows: Archive showed “Nothing archived yet” and its example under "Moved 987 to the
+  // Bin" (24 Dec), and its made-up rows were read as rows of its own, so this step was passed over in silence.
+  if (emptied && (!s.rows.length || (await w.evaluate((root) => !!document.querySelector(`${root} [data-example-frame]`), root)))) {
     await w.waitForTimeout(600)
     const seen = await w.evaluate((root) => ({ zero: !!document.querySelector('[data-inbox-zero]') || /Everything you caught has a place/.test(document.body.innerText), said: /The last ones are in the Bin/.test(document.body.innerText), page: (document.querySelector(root)?.innerText ?? `(${root} not on show)`).replace(/\s+/g, ' ').slice(0, 300) }), root)
     check(`${name}: emptied into the Bin, no “Inbox zero”, it says they are in the Bin`, !seen.zero && seen.said, seen.zero || !seen.said ? JSON.stringify(seen) : '')
@@ -359,7 +361,7 @@ try {
       check('Tasks: from a goal open on the Goals page, Tasks in the sidebar opens Tasks', goalOpen && pressed && came, `goal open: ${goalOpen}; pressed Tasks (${way}): ${pressed}; on show: ${shown}`)
       await h.waitForTimeout(400)
     }
-    await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' || id === 'all' })
+    await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' || id === 'all' || id === 'archived' })
   }
   // An everyday user with a book's panel open on Books in one tab and Home in another presses Home in the sidebar (or
   // the ribbon, in the owner's look): Home comes and stays. The Books page, drawn again as its tab went back, took its

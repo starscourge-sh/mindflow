@@ -3,7 +3,7 @@ import { folders, type Folder } from '@/lib/folders'
 import { isKey } from '@/lib/keys'
 import { ArchiveRestore, BookOpen, ChevronsDownUp, ChevronsUpDown, FileText, HelpCircle, Highlighter, ListChecks, Trash2, User, Users, X } from 'lucide-react'
 import { chime } from '@/lib/sound'
-import { haligtree, splitTags, unloaded, useLive } from '@/lib/haligtree'
+import { splitTags, unloaded, useLive } from '@/lib/haligtree'
 import { archived, bringBack, type ArchiveFolder, type ArchiveList, type ArchiveMarks, type ArchivePerson, type Item, type Thing } from '@/lib/archive'
 import { useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
@@ -25,6 +25,7 @@ import { FolderRow } from './side-folder-section'
 import { CaptureWindow, ItemWindow } from './note-window'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
+import { moveToBin } from '@/lib/to-bin'
 import { ROW_TILE } from './row-shape'
 import { kindOf, signOf } from '../capture-kinds/capture-kind-picker'
 import { BesideContext } from '@/lib/show-in-list'
@@ -235,22 +236,19 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     // A highlight has no place in the Bin: it is taken off in its book.
     if (!things.length && !folderIds.length) return void (marksOf(picked).length && refuse('Highlights stay in Archive. Bring them back to take one off in its book'))
     setPicked([])
-    chime('away')
     const removeFolders = (): Promise<Awaited<ReturnType<typeof folders.remove>>[]> => Promise.all(folderIds.map((id) => folders.remove(id)))
     // Put back as they were: a folder comes back whole, archived as it was, in Archive (main/folder-gone.ts).
     const putBack = (was: Awaited<ReturnType<typeof folders.remove>>[]): Promise<unknown> =>
       Promise.all(was.filter((one): one is NonNullable<typeof one> => !!one).map((one) => folders.restore(one)))
     if (!things.length) {
+      chime('away')
       void removeFolders().then((was) => toast(folderIds.length === 1 ? 'Folder moved to the Bin' : `${num(folderIds.length)} folders moved to the Bin`, () => void putBack(was).then(() => chime('undo'))))
       return
     }
-    const gems = things.filter((one) => one.table === 'nuggets').map((one) => one.id)
-    const notes = things.filter((one) => one.table === 'captures').map((one) => one.id)
-    let was: Awaited<ReturnType<typeof folders.remove>>[] = []
-    toast(things.length === 1 ? `Moved ${quoted(things[0].title, 41)} to the Bin` : `Moved ${num(things.length)} to the Bin`,
-      () => void Promise.all([putBack(was), haligtree.restoreMany(things.map((one) => ({ type: one.table === 'captures' ? 'capture' : OPENS[one.type], id: one.id })))]).then(() => chime('undo')))
-    void Promise.all([gems.length ? haligtree.toBinMany(gems) : null, notes.length ? window.api.captures.saveMany(notes.map((id) => ({ id, patch: { status: 'discarded', bin: true } }))) : null])
-      .then(removeFolders).then((done) => void (was = done))
+    // The one way to the Bin (lib/to-bin.ts), as from every other list: it says so if some could not go, and an Archive
+    // emptied by it says where the last ones went, not the first-timer's example. A folder goes once all it held is in.
+    const gone: Promise<Awaited<ReturnType<typeof folders.remove>>[]> = moveToBin(things.map((one) => ({ type: one.table === 'captures' ? 'capture' : OPENS[one.type], id: one.id })), () => void gone.then(putBack))
+      .then((n) => (n === things.length ? removeFolders() : []))
   }
   const openAt = openId ? order.indexOf(opened ? thingKey(opened) : '') : -1
   const [cursor, setCursor] = useListKeys(order.length, { onOpen: (index) => openRow(order[index]), opened: openAt, onExtend: (from, to) => picking.extend(order[from], order[to]) })
