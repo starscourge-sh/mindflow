@@ -210,6 +210,24 @@ try {
   await away(); await wait(400)
   check('its clear room lets clicks through', await electron.evaluate((_e, id) => globalThis.haligtreeThrough(id), at.id) === true)
 
+  // A picture carried over the notch from another app and on to a terminal beside it: the page is sent no moves, and
+  // the notch's whole window, far wider than what is drawn, stayed a wall until the drop (the owner, 24 Dec).
+  const ringAt = await notch.evaluate(() => { const r = document.querySelector('[data-notch-ring]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
+  const carried = await electron.evaluate(async ({ BrowserWindow, screen }, { id, ringAt }) => {
+    const box = BrowserWindow.fromId(id).getContentBounds(), own = screen.getCursorScreenPoint, rest = () => new Promise((done) => setTimeout(done, 450)), left = box.x + box.width / 2 > screen.getPrimaryDisplay().bounds.width / 2 ? box.x + 30 : box.x + box.width - 30
+    const said = []
+    globalThis.qaButton = true
+    try {
+      for (const [x, y] of [[box.x + ringAt.x, box.y + ringAt.y], [left, box.y + ringAt.y], [left, box.y + 40], [box.x + ringAt.x, box.y + ringAt.y], [box.x - 200, box.y - 200]]) {
+        screen.getCursorScreenPoint = () => ({ x: Math.round(x), y: Math.round(y) })
+        await rest(); said.push(globalThis.haligtreeThrough(id) ? 'through' : 'held')
+      }
+    } finally { screen.getCursorScreenPoint = own; delete globalThis.qaButton }
+    return said.join(' ')
+  }, { id: at.id, ringAt })
+  check('something carried across the notch can be dropped on the app beside it', carried === 'held through through held through', carried)
+  await away(); await wait(400)
+
   // 4. A goal pressed: the notch itself swells into the card, one shape, only ever larger, no ring moving.
   await notch.click(ringOf(dune.id))
   const opened = await frames('4-open', 700)

@@ -36,7 +36,7 @@ export function clearRoom(): void {
   // the pointer moves in, and a window letting clicks through has none. Taken in the clear room just outside, the
   // card's own cursors (the hand on its buttons) come with the pointer's next move onto them.
   window.addEventListener('mousemove', (event) => say(event.buttons !== 0 || !clear(event.target) || nearDrawn(event.clientX, event.clientY)), true)
-  // A file dragged in from another app sends no moves: main asks instead, point by point. Never while a button of
+  // A file dragged in from another app sends no moves: main asks instead, point by point, on the card and off it again. Never while a button of
   // our own is held (a selection run past the card keeps its hold, as above).
   let held = false
   window.addEventListener('mousedown', () => void (held = true), true)
@@ -54,5 +54,7 @@ export function clearRoom(): void {
   window.addEventListener('dragstart', () => (held = false, carry(true)), true)
   for (const kind of ['dragend', 'drop'] as const) window.addEventListener(kind, () => carry(false), true)
   window.addEventListener('mousemove', (event) => event.buttons === 0 && carry(false), true)
-  window.api.onProbe?.((x, y) => held || say(!clear(document.elementFromPoint(x, y))))
+  // Something carried: exactly what is drawn, so a drop just beside the card is the other app's. A bare pointer keeps
+  // the NEAR points the moves above gave it; one gone from the window altogether leaves nothing held.
+  window.api.onProbe?.((x, y, carried) => held || say(!clear(document.elementFromPoint(x, y)) || (!carried && solid === true && nearDrawn(x, y))))
 }

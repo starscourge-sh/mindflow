@@ -123,7 +123,7 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
     // moments, while the sandbox is still being laid down, sometimes takes the
     // renderer down inside Electron itself (about one run in eight), which no
     // person does and no app code causes.
-    await untilSeeded(() => h.evaluate(() => window.api.haligtree('sandbox:state')).catch(() => null), h)
+    await untilSeeded(() => h.evaluate(() => window.api.haligtree('sandbox:state')).catch(() => null), h, errors)
     await h.waitForTimeout(1000)
     await h.reload()
     await page.reload().catch(() => {})

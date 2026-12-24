@@ -303,22 +303,20 @@ if (goal) {
   await wait(1500)
   const kept = ((await v('item', goal.id))?.glosses ?? []).find((one) => one.body === 'The offer came in')
   await shot('goal-log-picture-kept')
-  // A kept log's picture goes to the row of pictures above the logs, with its day, as a tag's page gathers its notes'
-  // pictures; the log itself is its words, one line, with a mark that says a picture is there (the owner, 20 Dec: "at
-  // scale ... like the tags page, where it becomes its own row"). A tile opens the picture big, never ringed as picked.
-  const keptRow = await h.evaluate((id) => {
-    const row = [...document.querySelectorAll('[data-line-id]')].find((one) => one.textContent.includes('The offer came in'))
-    const tile = document.querySelector(`[data-picture-row] [data-picture-tile="${id}"]`)
-    return { tall: row ? Math.round(row.getBoundingClientRect().height) : null, inRow: row ? [...row.querySelectorAll('img')].filter((one) => one.getBoundingClientRect().width > 0).length : null, mark: row ? row.querySelectorAll('[data-log-picture-mark]').length : 0, tile: !!tile && tile.getBoundingClientRect().width > 40, day: tile?.textContent.trim() ?? null }
-  }, kept?.id ?? '')
-  await h.locator(`[data-picture-row] [data-picture-tile="${kept?.id ?? ''}"]`).click()
+  // A kept log's picture stands under its own words, a small one, and opens big on a press, never ringed as picked.
+  const keptRow = await h.evaluate(() => {
+    const mark = [...document.querySelectorAll('[data-goal-log]')].find((one) => one.textContent.includes('The offer came in'))?.querySelectorAll('[data-log-picture-mark] img') ?? []
+    const box = mark[0]?.getBoundingClientRect()
+    return { pictures: mark.length, wide: Math.round(box?.width ?? 0), tall: Math.round(box?.height ?? 0) }
+  })
+  await h.locator('[data-goal-log]', { hasText: 'The offer came in' }).locator('[data-log-picture-mark]').click()
   await wait(900)
   const keptLooked = await h.locator('.mf-look[role="dialog"]').count()
   await h.keyboard.press('Escape')
   await wait(800)
-  const ringed = await h.locator('[data-line-id] [data-clue-note] img.ProseMirror-selectednode').count()
-  check('a kept log’s picture sits in the row above the logs with its day, the log one line of words with a mark, and the tile opens it big', keptRow.tall !== null && keptRow.tall < 48 && keptRow.inRow === 0 && keptRow.mark === 1 && keptRow.tile && /\d/.test(keptRow.day ?? '') && keptLooked === 1 && !ringed, JSON.stringify({ ...keptRow, keptLooked, ringed }))
-  const drawn = keptRow.tile
+  const ringed = await h.locator('[data-goal-log] img.ProseMirror-selectednode').count()
+  check('a kept log’s picture stands under its own words, once, and a press opens it big', keptRow.pictures === 1 && keptRow.wide > 40 && keptLooked === 1 && !ringed, JSON.stringify({ ...keptRow, keptLooked, ringed }))
+  const drawn = keptRow.pictures === 1
   check('a picture pasted into a goal’s log waits in the box, and is kept with its words as one log, shown in the list',
     waiting === 1 && kept?.body === 'The offer came in' && JSON.stringify(kept?.doc ?? '').includes('"image"') && drawn, JSON.stringify({ waiting, body: kept?.body, doc: !!kept?.doc, drawn }))
   // The same picture copied from a note (its link in the HTML, and itself as Markdown in the plain text, as a real

@@ -72,7 +72,7 @@ import { registerSounds } from './sounds'
 import { dailyGemOn, pillSits, putPill, timerRuns, nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, tasksOutOfInbox, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { cardComesDown } from './goal-tuck'
-import { cursorAgain, cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
+import { buttonDown, cursorAgain, cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
 import { QUIET, fetchOutside, isOutside, setOutsideAgent, whyNot } from './outside'
 import { registerNotes } from './notes'
 import { pageColour, registerPageColour, wearsPage } from './page-colour'
@@ -1866,11 +1866,14 @@ setInterval(() => {
   pointerSeen = at
   for (const win of watched) {
     if (win.isDestroyed()) { watched.delete(win); continue }
-    // Asked while it lets the pointer through, and all through a drag begun in it: the Mac sends a page no moves while
-    // something is carried, so only this tells it the pointer left the card for the clear room.
-    if ((!through.get(win) && !carrying.has(win)) || !win.isVisible()) continue
+    if (!win.isVisible()) continue
     const box = win.getContentBounds()
-    if (at.x >= box.x && at.x < box.x + box.width && at.y >= box.y && at.y < box.y + box.height) win.webContents.send('window:probe', at.x - box.x, at.y - box.y)
+    // Asked whether it lets the pointer through or holds it: the Mac sends a page no moves while something is carried,
+    // from this app or another, so only this tells it the pointer left the card for the clear room. Asked only while it
+    // let the pointer through, a picture carried across the notch to a terminal beside it made the notch's whole window
+    // a wall until it was dropped (the owner, 24 Dec: "ghostty struggles to accept anything i drop in this area").
+    const inside = at.x >= box.x && at.x < box.x + box.width && at.y >= box.y && at.y < box.y + box.height
+    if (inside || !through.get(win)) win.webContents.send('window:probe', at.x - box.x, at.y - box.y, carrying.has(win) || buttonDown() === true)
   }
 }, 100).unref?.()
 /** Windows a drag began in (a picture carried out of quick capture), asked where the pointer is until it ends. */

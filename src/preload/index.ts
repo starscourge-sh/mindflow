@@ -540,8 +540,8 @@ const api = {
   solid: (on: boolean): void => ipcRenderer.send('window:solid', on),
   dragging: (on: boolean): void => ipcRenderer.send('window:dragging', on),
   /** Main asking, while clicks pass through, whether this point (in the window) sits over something drawn: an outside drag sends no moves. */
-  onProbe: (listen: (x: number, y: number) => void): (() => void) => {
-    const relay = (_event: unknown, x: number, y: number): void => listen(x, y)
+  onProbe: (listen: (x: number, y: number, carried: boolean) => void): (() => void) => {
+    const relay = (_event: unknown, x: number, y: number, carried: boolean): void => listen(x, y, carried)
     heard.on('window:probe', relay)
     return () => void heard.off('window:probe', relay)
   },
