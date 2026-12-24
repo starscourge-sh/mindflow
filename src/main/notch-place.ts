@@ -61,3 +61,11 @@ export const fillsEdge = (windows: Box[], area: Box, side: Side): boolean =>
     const reaches = side === 'right' ? right >= area.x + area.width - 24 : left <= area.x + 24
     return reaches && right - left >= area.width / 2 && tall >= area.height * 0.9
   })
+
+/**
+ * Whether an app is full screen on this display (a film, a talk): a window of it covers the whole of it, the menu bar's
+ * room too. Beside a camera notch the window starts under it, where a menu bar left showing would hold it lower still.
+ */
+export const coversScreen = (windows: Box[], screen: Box, area: Box, notch = 0): boolean =>
+  windows.some((one) => one.x <= screen.x && one.x + one.width >= screen.x + screen.width && one.y + one.height >= screen.y + screen.height
+    && (one.y <= screen.y || (one.y <= screen.y + notch && one.y < area.y)))

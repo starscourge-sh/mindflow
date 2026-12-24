@@ -8,6 +8,7 @@
 //   3. the welcome's goal question                     : welcome-steps (its card is this card: GoalCardPreview)
 //   4. a card stuck by hand (the goal's menu)          : sandbox-works
 //   5. the notch's “+” (a note, not a goal)            : step 9 here
+// The daily gem, which waits on the same strip: step 10.
 // Today's ring, the strip's other card: opened, ticked in and kept on screen in step 5b; as a yellow note, windows-walk.
 // Each way it leaves: its card's − , Esc, a click away (step 6), its right-click “Take it down” and its goal ending
 // (sandbox-works), its page's “Keep this goal on screen: Off”.
@@ -483,6 +484,88 @@ try {
   await wait(1500)
   const sent = await electron.evaluate(() => globalThis.qaAero)
   check('every goal a ring and the workspace switched, the notch AeroSpace parked in the corner is sent to the workspace in view', sent.includes(`move-node-to-workspace --window-id ${moved} 2`), sent.join(' | '))
+
+  // 10. The daily gem, on an ordinary morning (24 Dec). A test run never brings it by itself: haligtreeGem says the Mac was opened.
+  // An app has the screen to itself first: it waits, and nothing of it is drawn.
+  {
+  const gemDay = (yes = true) => electron.evaluate((_all, now) => globalThis.haligtreeGem(now), yes)
+  await electron.evaluate(() => { globalThis.haligtreeGemFull = true })
+  const covered = await gemDay()
+  check('the gem waits while an app is full screen', covered.due && !covered.shown, JSON.stringify(covered))
+  await electron.evaluate(() => { globalThis.haligtreeGemFull = false })
+  await gemDay(); await wait(3500)
+  const gem = electron.windows().find((w) => w.url().includes('view=gem'))
+  /** Where it is, whether its line is up, and the strip's keys in order. */
+  const gemNow = async () => ({
+    ...(await gemDay(false)),
+    said: await gem.evaluate(() => document.querySelector('[data-gem-notice].on')?.textContent ?? null),
+    drawn: await gem.evaluate(() => Number(getComputedStyle(document.querySelector('[data-gem-stamp]')).opacity) > 0.9),
+    strip: (await read()).rings.map((one) => one.key)
+  })
+  const came = await gemNow()
+  await shot(gem, '10-gem-corner')
+  check('the first time the Mac is opened that day it comes up in the corner, not in the strip', came.place === 'corner' && came.drawn && !came.strip.includes('gem:today'), JSON.stringify(came))
+  const corner = await gem.locator('[data-gem-corner]').boundingBox()
+  const room = await gem.evaluate(() => [innerWidth, innerHeight])
+  check('small, 24 from the screen’s right and foot', Math.round(corner.width) === 172 && Math.round(room[0] - corner.x - corner.width) === 24 && Math.round(room[1] - corner.y - corner.height) === 24, JSON.stringify({ corner, room }))
+  // Closed by a slip of the hand, and brought back by the line it leaves.
+  await gem.locator('[data-gem-press]').hover()
+  await gem.getByRole('button', { name: 'Close it for today' }).click(); await wait(1000)
+  const slip = await gemNow()
+  await gem.getByRole('button', { name: 'Undo' }).click(); await wait(1300)
+  const again = await gemNow()
+  check('× closes it for the day with nothing in the strip, and “Undo” puts it back in the corner', slip.place === 'none' && !slip.drawn && /Closed for today/.test(slip.said) && !slip.strip.includes('gem:today') && again.place === 'corner' && again.drawn, JSON.stringify({ slip, again }))
+  // Not now: into the strip after the first ring, the strip's other rings still as far apart.
+  await gem.locator('[data-gem-press]').hover()
+  await gem.getByRole('button', { name: /^Later today/ }).click(); await wait(1600)
+  const kept = await gemNow()
+  await notch.hover('[data-notch-ring="gem:today"]'); await wait(500)
+  const keptNamed = (await read()).names.map((one) => one.lines.join(' '))
+  await shot(notch, '10-gem-strip')
+  check('“−” sends it to the strip, second there, named as it is pointed at', kept.place === 'kept' && !kept.shown && kept.strip[1] === 'gem:today' && keptNamed.includes('Today’s gem'), JSON.stringify({ kept, keptNamed }))
+  // Pressed there it opens; Esc closes it, and opened and closed it is gone from the strip; ⌘Z brings it back.
+  await notch.click('[data-notch-ring="gem:today"]'); await wait(1200)
+  const read1 = await gemNow()
+  await shot(gem, '10-gem-open')
+  await gem.keyboard.press('Escape'); await wait(1000)
+  const shut = await gemNow()
+  await gem.keyboard.press('Meta+z'); await wait(1300)
+  const redone = await gemNow()
+  check('pressed there it opens, its place in the strip gone', read1.place === 'open' && read1.drawn && !read1.strip.includes('gem:today'), JSON.stringify(read1))
+  check('opened and closed with Esc it leaves nothing in the strip, and ⌘Z brings it back open', shut.place === 'none' && !shut.strip.includes('gem:today') && redone.place === 'open' && redone.drawn, JSON.stringify({ shut, redone }))
+  await gem.keyboard.press('Escape'); await wait(1000)
+  // Wanted again in the afternoon: the first line of the menu bar's menu. Pressed until it has nothing more to show, it opens its note.
+  const line = await electron.evaluate(() => { const one = globalThis.trayBuilt?.items[0]; one?.click(); return one?.label })
+  await wait(1500)
+  const fetched = await gemNow()
+  for (let i = 0; i < 3 && (await gemDay(false)).place === 'open'; i++) { await gem.locator('[data-gem-face]').click(); await wait(1100) }
+  const its = await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes('view=home')).isVisible())
+  const note = await h.evaluate(() => !!document.querySelector('[data-open]'))
+  check('the menu bar’s first line brings it back until midnight, and pressed through it opens its note', line === 'Today’s gem' && fetched.place === 'open' && fetched.drawn && (await gemDay(false)).place === 'none' && its && note, JSON.stringify({ line, fetched, its, note }))
+  // Its right-click menu: a thought about it, typed where the caret has landed; then its mark taken off, and put back.
+  const fetch = () => electron.evaluate(() => { const one = globalThis.trayBuilt?.items[0]; if (one?.label === 'Today’s gem') one.click(); return one?.label })
+  const choose = async (name) => {
+    await gem.locator('[data-gem-face]').click({ button: 'right' }); await wait(700)
+    await electron.windows().find((w) => w.url().includes('view=menu')).getByRole('menuitem', { name }).first().click({ timeout: 4000 }); await wait(1300)
+  }
+  await fetch(); await wait(1500)
+  await choose('Add a thought')
+  await h.keyboard.type('Gypsy kings said it better')
+  const typed = await h.evaluate(() => document.activeElement?.closest('[data-plain-field]')?.textContent ?? null)
+  check('“Add a thought” opens its note with the caret in the field for one', typed?.includes('Gypsy kings said it better'), String(typed))
+  await fetch(); await wait(1500)
+  await choose('Stop remembering')
+  const off = { ...(await gemNow()), line: await fetch() }
+  await gem.keyboard.press('Meta+z'); await wait(1500)
+  const on = { ...(await gemNow()), line: await electron.evaluate(() => globalThis.trayBuilt?.items[0].label) }
+  check('“Stop remembering” says so and takes it out of the menu bar, and ⌘Z makes it a gem again', /no longer a gem/.test(off.said) && off.place === 'none' && off.line !== 'Today’s gem' && on.place === 'open' && on.line === 'Today’s gem', JSON.stringify({ off, on }))
+  await gem.keyboard.press('Escape'); await wait(1000)
+  // Safe mode: nothing of it, in the menu bar either.
+  await v('settings:set', { safeMode: true }); await wait(600)
+  const safe = await electron.evaluate(() => globalThis.trayBuilt?.items.map((one) => one.label))
+  await v('settings:set', { safeMode: false })
+  check('safe mode keeps it out of the menu bar', !safe.includes('Today’s gem'), safe.slice(0, 4).join(' | '))
+  }
 } catch (error) {
   check(`the walk ran to its end (${String(error?.message ?? error).slice(0, 300)})`, false)
 } finally {

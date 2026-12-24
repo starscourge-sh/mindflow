@@ -1,3 +1,5 @@
+import { EXAMPLE_GEM } from '@/lib/gem-stamp'
+import { StampPicture } from './daily-gem'
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { LengthMark } from './length-mark'
 import { num, weekNumber } from '../../../../main/dates'
@@ -593,6 +595,22 @@ const ReviewDemo: Demo = ({ live }) => {
             <span className="font-medium">{({ Forgot: 'in 10 min', 'Got it': 'in 4 days' } as Record<string, string>)[grade]}</span><span className="text-[0.625rem]">{grade}</span>
           </span>
         ))}
+      </div>
+    </Col>
+  )
+}
+
+/** The stamp small in the corner, then grown as it is pressed. */
+const DailyGemDemo: Demo = ({ live }) => {
+  const at = useSteps([1300, 2400], live, 1)
+  return (
+    <Col>
+      <div className="relative h-44 overflow-hidden rounded-xl border bg-background">
+        <span className="absolute top-3 left-3 h-[3px] w-24 rounded-full bg-foreground/20" />
+        <span className="absolute top-6 left-3 h-[3px] w-16 rounded-full bg-foreground/20" />
+        <motion.div initial={false} animate={at === 1 ? { x: 0, y: 0, scale: 1 } : { x: 78, y: 44, scale: 0.44 }} transition={{ duration: 0.6, ease: EASE }} className="absolute top-[7px] left-1/2 -ml-[57px]">
+          <StampPicture gem={EXAMPLE_GEM} wide={114} />
+        </motion.div>
       </div>
     </Col>
   )
@@ -2859,7 +2877,7 @@ export const DEMOS: Record<string, Demo> = {
   board: BoardDemo, versions: VersionsDemo, find: FindDemo, aliases: AliasesDemo, calc: CalcDemo, fold: FoldDemo, bit: BitDemo, glossary: GlossaryDemo,
   review: ReviewDemo, cloze: ClozeDemo, context: ContextDemo, queue: QueueDemo, wrong: WrongDemo, suspend: SuspendDemo, questions: QuestionsDemo,
   checkback: CheckBackDemo, properties: PropertiesDemo, kinds: KindsDemo, practiseit: PractiseItDemo, goals: GoalsDemo, matrix: MatrixDemo, overdays: OverDaysDemo, routines: RoutinesDemo, focus: FocusDemo, later: LaterDemo,
-  camefrom: CameFromDemo,
+  dailygem: DailyGemDemo, camefrom: CameFromDemo,
   pages: PagesDemo, year: YearDemo, milestones: MilestonesDemo, book: BookDemo, wrapped: WrappedDemo, map: MapDemo,
   stickies: StickiesDemo, recordings: RecordingsDemo, window: WindowDemo, safe: SafeDemo, lock: LockDemo,
   vault: VaultDemo, files: FilesDemo, embeds: EmbedsDemo,

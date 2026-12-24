@@ -1,3 +1,4 @@
+import { askGloss, glossAsked, openGloss } from './components/haligtree/gloss-line'
 import { ROW_TILE, tileTint } from './components/haligtree/row-shape'
 import { ArchiveView } from './components/haligtree/archive-view'
 import { usePaintingsAhead } from './components/haligtree/scenery'
@@ -2304,6 +2305,8 @@ export function Home(): React.JSX.Element {
     else if (type === 'task-parent') askParent(id)
     // A page to sort, sent from the box or a note's window.
     else if (type === 'sort') window.dispatchEvent(new CustomEvent('haligtree:sort-out', { detail: JSON.parse(id) }))
+    // “Add a thought” on the daily gem: its note, the caret in the field for a thought.
+    else if (type === 'thought') (askGloss(id), open('capture', id), afterPaint(() => glossAsked(id) && openGloss(id)))
     // A PDF at a page, from a link followed in the box or a note's window: the reader, at that page.
     else if (type === 'pdf' && heading) window.dispatchEvent(new CustomEvent('haligtree:pdf', { detail: { ...fromPdfFocus(id), page: Number(heading) || undefined, cfi: Number(heading) ? undefined : heading } }))
     // A capture's version history, asked for in the box: opened, then once

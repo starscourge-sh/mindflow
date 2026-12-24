@@ -3,7 +3,7 @@
 // the edge only for an app that really fills the screen there.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-const { NOTCH, TIMER_ROOM, fillsEdge, holdsOut, notchMiddle, notchSpan, notchTall } = await import('../src/main/notch-place.ts')
+const { NOTCH, TIMER_ROOM, coversScreen, fillsEdge, holdsOut, notchMiddle, notchSpan, notchTall } = await import('../src/main/notch-place.ts')
 const { timerDrop } = await import('../src/main/timer-place.ts')
 
 const area = { x: 0, y: 30, width: 1440, height: 870 }
@@ -42,6 +42,18 @@ test('a full window steps it into the edge, tiled or not; a small one, one on th
   assert.equal(fillsEdge([{ x: 10, y: 40, width: 800, height: 850 }], area, 'left'), true)
   assert.equal(fillsEdge([{ x: 300, y: 200, width: 1140, height: 500 }], area, 'right'), false)
   assert.equal(fillsEdge([{ x: 1439, y: 899, width: 1440, height: 870 }], area, 'right'), false)
+})
+
+test('the day’s gem waits for a film or a talk, never for a window made as large as it goes', () => {
+  const screen = { x: 0, y: 0, width: 1440, height: 900 }
+  assert.equal(coversScreen([{ x: 0, y: 0, width: 1440, height: 900 }], screen, area), true)
+  assert.equal(coversScreen([{ x: 0, y: 30, width: 1440, height: 870 }], screen, area), false)
+  // Tiled with the menu bar hidden, and a gap all round.
+  assert.equal(coversScreen([{ x: 15, y: 15, width: 1410, height: 870 }], screen, screen), false)
+  // Beside a camera notch a film starts under it, and a large window under the menu bar, which stands lower.
+  const camera = { x: 0, y: 38, width: 1512, height: 944 }, whole = { x: 0, y: 0, width: 1512, height: 982 }
+  assert.equal(coversScreen([{ x: 0, y: 37, width: 1512, height: 945 }], whole, camera, 37), true)
+  assert.equal(coversScreen([{ ...camera }], whole, camera, 37), false)
 })
 
 test('the timer put on it adds its room at the top: no goal’s ring moves, all of it stays on the screen, and its ring is held out like the rest', () => {

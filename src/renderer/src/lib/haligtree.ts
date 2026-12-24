@@ -11,6 +11,7 @@ import { watchBands } from './video-bands'
 import type { Bucket } from '../../../main/study'
 import type { Digests } from '../../../main/kept-reports'
 import type { Report } from '../../../main/report-shape'
+import type { Stopped } from '../../../main/kept-things'
 import type { KeptFlow, KeptSpan, KeptWords, WeekHours } from '../../../main/book-charts'
 import type { Counts } from '../../../main/counts'
 import { dayKey } from '../../../main/dates'
@@ -454,6 +455,8 @@ export const haligtree = {
   reviewToday: () => call<{ seconds: number | null; kept: { prompt: string; days: number } | null; /** Cards reviewed today, in every sitting. */ done: number; last: string | null; /** Days reviewed of the last seven. */ week: number }>('review:today'),
   promote: (id: string, words?: string, bare = false) => call<string | null>('promote', id, words, bare),
   /** `forgetWho`: the source was asked for while promoting, so it goes too. */
+  /** “Stop remembering”: what the mark was, to put back with a second call; null for a note not marked. */
+  forget: (id: string, was?: Stopped) => call<Stopped | null>('forget', id, was),
   unpromote: (captureId: string, gemId: string, forgetWho = false) => call<boolean>('promote:undo', captureId, gemId, forgetWho),
   /** What it came from, what it became, and what links to it. */
   mentions: (id: string) => call<Record<'linked' | 'unlinked' | 'out' | 'named', { type: string; id: string; title: string; snippet: string; private?: number; /** On a named note: the words that name it in this one. */ words?: string }[]> & { me: string }>('mentions', id),
@@ -839,7 +842,7 @@ function readOnce<T>(by: unknown, key: string | null, read: () => Promise<T>): P
   if (was) return was as Promise<{ next: T; json: string }>
   const now = ask()
   mine.set(key, now)
-  // Forgotten after this moment, its read too, so a view's own arrow is never held on to.
+  // Stopped after this moment, its read too, so a view's own arrow is never held on to.
   setTimeout(() => (mine.delete(key), mine.size || asking.delete(by)), 0)
   return now
 }

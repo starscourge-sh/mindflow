@@ -102,6 +102,7 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
+import { DailyGemSample } from './daily-gem'
 import { AccentSwatches, barChoices, BlurSample, boxHintChoices, boxPlaceChoices, boxScreenChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, FoldSample, handChoices, LineJumpSample, LineNumbersSample, ListPictureSample, LockSample, meaningChoices, MotionSample, OffersSample, paperChoices, pictureSizeChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, timerMarkChoices, timerShowsChoices, TimeGoneSample, TempusSample, TitleTopSample, TranscribeSample, TypePauseSample, TypewriterSample, widthChoices, Win, Words, WritingViewChoice } from './settings-show'
 import { markOf } from './timer-mark'
 import { useDeskAway } from '@/lib/desk-away'
@@ -1104,6 +1105,11 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <ComeBackRows settings={settings} />
           <Setting title="Private ones too" note="Your private notes and gems come back in the Feed too, each with its lock mark." more="Off to start. A private one is never shared, made a picture or used in the Feed's cards from Hal AI, and stays out during quiet hours. The Feed has the same switch at its top." keywords="feed private locked gems notes include come back">
             <Switch checked={settings.feedPrivate === true} onCheckedChange={(feedPrivate) => set({ feedPrivate })} />
+          </Setting>
+          {/* Its own stamp shows what it is: up in the corner of a small screen while on, gone the way it goes when off. */}
+          <Setting title="A gem a day" note="The first time you open your Mac each day, one thing you kept comes up in the corner of the screen, printed as a stamp." more="Press it to open it, “−” to have it wait at the screen’s edge until midnight, or “×” to close it for the day. About every other day it is a question of yours, its answer covered. It never comes in a meeting, in quiet hours or over a full-screen app, and a private one never comes at all." keywords="daily gem stamp corner morning day remember resurface question notice desktop today's gem">
+            <DailyGemSample on={settings.dailyGem !== false} />
+            <Switch checked={settings.dailyGem !== false} onCheckedChange={(dailyGem) => set({ dailyGem })} aria-label="A gem a day" />
           </Setting>
           <Setting title="“Start here” on Home" note="The card at the top of Home: the day's one thing, your Inbox and today's Feed." more="Its × hides it until tomorrow; this turns it off until you turn it back on." keywords="home start here today card sticker inbox feed morning hide">
             <Switch checked={settings.homeStartHere !== false} onCheckedChange={(homeStartHere) => set({ homeStartHere })} aria-label="“Start here” on Home" />
