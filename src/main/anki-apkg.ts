@@ -14,7 +14,7 @@ import { cut } from './clip'
 import { existsSync, readFileSync } from 'fs'
 import { imageSize } from 'image-size'
 import { fromAddOn, fromAnki, inShares, type Cover, type Hide, type Occlusion } from './occlusion'
-import { kindFieldsOf, kindTags, tagWord, whoFieldOf } from './deck-fields'
+import { deckNames, kindFieldsOf, kindTags, tagWord, whoFieldOf } from './deck-fields'
 import { PICTURE_END } from './media-words'
 
 /** What one .apkg brought in, for the import's notice. */
@@ -22,7 +22,7 @@ export type ApkgCounts = {
   cards: number; decks: number; pictures: number; sounds: number; skipped: number; already: number; paused: number
   /** Cards a newer version of the deck changed in place, keeping their progress. */
   updated: number
-  /** The decks the cards came from, by their own names ("Great Works of Art: Artists, Titles"). */
+  /** The decks the cards came from, as a person says them (deck-fields.ts deckNames). */
   names: string[]
   /** New cards held until their topic is started. */
   held: number
@@ -269,18 +269,6 @@ function drawn(template: string, values: Map<string, string>, number: number, si
 
 /** The fields a template names, {{Field}} or {{filter:Field}}. */
 const named = (template: string): Set<string> => new Set([...template.matchAll(/\{\{(?![#^/])([^}]+)\}\}/g)].map((match) => match[1].split(':').pop()!.trim()))
-
-/** A deck's name as a person says it: "Great Works of Art::Artists" is "Great Works of Art: Artists". */
-const deckNames = (full: string[]): string[] => {
-  const tops = new Map<string, string[]>()
-  for (const name of full) {
-    const [top, ...rest] = name.split('::').map((part) => part.trim())
-    const parts = tops.get(top) ?? []
-    if (rest.length) parts.push(rest.join(': '))
-    tops.set(top, parts)
-  }
-  return [...tops].map(([top, parts]) => (parts.length ? `${top}: ${[...new Set(parts)].join(', ')}` : top))
-}
 
 /**
  * An Anki deck package (.apkg or a whole collection, .colpkg): every card a
