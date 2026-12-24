@@ -42,6 +42,8 @@
 .itk-stub b { min-width: 88px; font-size: 46px; }
 .itk-stub small { margin-top: 3px; }
 .itk-bars { flex: none; width: 90px; height: 52px; background: repeating-linear-gradient(90deg, var(--in) 0 1px, transparent 1px 3.5px, var(--in) 3.5px 4.5px, transparent 4.5px 6px, var(--in) 6px 7.5px, transparent 7.5px 9px, var(--in) 9px 10px, transparent 10px 12.5px, var(--in) 12.5px 14.5px, transparent 14.5px 15.5px, var(--in) 15.5px 17px, transparent 17px 19px, var(--in) 19px 20px, transparent 20px 21px, var(--in) 21px 22.5px, transparent 22.5px 24.5px, var(--in) 24.5px 25.5px, transparent 25.5px 27px, var(--in) 27px 30px, transparent 30px 31px); }
+/* A short window: the ticket goes without its painting, so its keys are always in sight. */
+@media (max-height: 660px) { .itk-dim { padding-block: 12px; } .itk-paper figure { display: none; } }
 /* Its other side. */
 .itk-paper[data-back] { position: absolute; inset: 0; display: flex; flex-direction: column; transform: rotateY(180deg); }
 .itk-paper[data-back] .itk-head { flex: none; padding-top: 8px; }

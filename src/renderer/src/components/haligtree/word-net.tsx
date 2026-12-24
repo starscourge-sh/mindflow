@@ -85,7 +85,7 @@ export function WordNetSheet(): React.JSX.Element | null {
     <div data-wordnet role="dialog" aria-label={`Define ${word}`} className="wn-slip mf-cut mf-define-arrive fixed! top-16 left-1/2 z-[70] -translate-x-1/2" data-stock="plain">
       <h2 className="wn-word" style={{ '--wn': `${size}px` } as React.CSSProperties}>{word}</h2>
       {entry === undefined ? <p className="mt-3"><Orb label="Opening WordNet…" /></p> : !senses.length ? <p className="wn-soft mt-3">WordNet has no entry for “{word}”.</p> : (
-        <div className="wn-senses mf-more mf-clear" data-all={every ? '' : undefined} data-pick={many ? '' : undefined} role={many ? 'radiogroup' : undefined} aria-label={many ? 'Meanings' : undefined}>
+        <div className="wn-senses mf-more mf-clear" data-pick={many ? '' : undefined} role={many ? 'radiogroup' : undefined} aria-label={many ? 'Meanings' : undefined}>
           {(every || !more ? senses : senses.slice(0, FEW)).map((sense, at) => {
             const words = (
               <>

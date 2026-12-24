@@ -59,7 +59,7 @@ export function DeleteAsk<T extends { type: string; id: string; title: string; p
       <h2>{one ? `Delete this ${noun} for good?` : going.length ? <>Delete {going.length === 1 ? 'this' : 'these'} <Rolling text={num(going.length)} /> {going.length === 1 ? noun : `${noun}s`} for good?</> : 'You are keeping them all'}</h2>
       <p className="ims-say">There is no way back after this.{long && lengths ? ' The longest are on top, as they are the ones you would miss.' : ''}</p>
       {long && <ListSearch value={find} onChange={setFind} onDone={() => undefined} placeholder="Find one to keep" className="w-full" />}
-      <div className="ims-rows ims-long mf-more" role="list" aria-label="What is deleted">
+      <div className={`ims-rows ims-long mf-more ${one ? 'min-h-0!' : ''}`} role="list" aria-label="What is deleted">
         {shown.length ? (
           <VirtualList items={shown} keyOf={key} estimate={38} rowClass="">
             {(each) => {

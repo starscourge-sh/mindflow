@@ -5,8 +5,8 @@
 .wn-slip > * { flex: none; }
 .wn-word { font-family: var(--mf-print-font); font-size: var(--wn, 53px); font-weight: 760; line-height: 1; letter-spacing: -0.055em; overflow-wrap: anywhere; }
 .wn-soft { color: var(--soft); font-weight: 520; }
+.wn-slip > .wn-senses { flex: 0 1 auto; }
 .wn-senses { min-height: 0; margin: 6px -10px 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.wn-senses[data-all] { flex: 0 1 auto; }
 .wn-sense { display: block; width: 100%; padding: 8px 10px 9px; text-align: left; outline: none; }
 .wn-senses[data-pick] .wn-sense { cursor: pointer; opacity: 0.72; transition: opacity 0.16s var(--mf-ease), background-color 0.16s var(--mf-ease); }
 .wn-senses[data-pick] .wn-sense:is(:hover, :focus-visible) { opacity: 1; background: color-mix(in oklab, var(--in) 7%, transparent); }
