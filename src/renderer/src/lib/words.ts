@@ -194,7 +194,7 @@ export const WORDS: Word[] = [
     forms: ['Digest', 'Digests'],
     line: 'Your week, month or year, told back to you on one page',
     origin: 'Latin digesta, things set in order',
-    here: '**Your week, month or year, told back to you on one page.** It arrives on Home as the span comes to its end, and covers what you caught, kept and finished.',
+    here: '**Your week, month or year, told back to you on one page.** It arrives on Home as the span comes to its end, and covers what you wrote, added, read, remembered and finished.',
     try: 'Ask ⌘K for your month’s digest, or your year’s.',
     history: 'The Digesta was the Roman emperor Justinian’s great sorting of the law in 533: centuries of judgements, cut down and set in order. Ever since, a digest has meant much, made short and arranged to be read.',
     see: ['season', 'review', 'kept']
