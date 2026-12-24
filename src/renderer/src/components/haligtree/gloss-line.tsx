@@ -35,6 +35,10 @@ const said = (one: Gloss): string => `Your thought, ${ago(one.createdAt)}:`
 
 /** Open the gloss line for this item, wherever it is on screen: what the ; key does. */
 export const openGloss = (id: string): void => void window.dispatchEvent(new CustomEvent('haligtree:gloss', { detail: id }))
+/** A thought asked for on a note that is only now being opened (“Add a thought” on the daily gem): its page takes it up as it comes. */
+let wanted: string | null = null
+export const askGloss = (id: string): void => void (wanted = id)
+export const glossAsked = (id: string): boolean => wanted === id && ((wanted = null), true)
 
 /**
  * ; on the item in front of you (⌘; while a field has the keys): the one key
