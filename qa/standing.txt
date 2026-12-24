@@ -47,6 +47,9 @@ week-walk QA_ONLY=plan
 week-walk QA_ONLY=week
 week-walk QA_ONLY=year
 week-walk QA_ONLY=journal
+# the week's plain page, from the sidebar's stamp: three figures, a gem opened over it, one thing for next week, the year; and a first-timer's empty week
+digests QA_ONLY=page
+digests QA_ONLY=page QA_FIRST=1
 # every digest read page by page on a Sunday evening; parts so each stays well inside a job's time: light and wide,
 # then dark on a narrower window (side arrows gone) and dark on a small one (the slider the whole window)
 digests QA_ONLY=week

@@ -4,12 +4,15 @@
 // its ticket on Home, the month's and the year's from ⌘K. Each is turned through by the keys, held on every page (P),
 // and each page read as it stands: nothing cut off or spilling out of the card, nothing over anything else. The opening,
 // one turn and the close are read frame by frame for anything that jumps.
-//   qa/run-one.sh out-x digests [QA_ONLY=week|month|year] [QA_SHOTS=/some/folder] [QA_LOOKS=light,dark] [QA_FIRST=1]
+//   qa/run-one.sh out-x digests [QA_ONLY=page|week|month|year] [QA_SHOTS=/some/folder] [QA_LOOKS=light,dark] [QA_FIRST=1]
 //     [QA_LOOK=dark] [QA_WIDTH=620]
 // QA_LOOK: the look the whole walk is read in (the owner, 13 Dec: every digest page "light and dark, wide and narrow");
 // QA_WIDTH: the window's width (under 1151 the foot's ‹ › take over from the side arrows, under 640 the slider is the
 // whole window). The standing set walks light at 1300, and dark at 1000 and at 620.
 // QA_FIRST=1: a brand-new book with a first week in it (four notes), not the sandbox: pages with almost nothing to say.
+// QA_ONLY=page: the plain page every way to a digest opens since 24 Dec (digest-page.tsx), as an everyday reader has it on
+// a Sunday evening; with QA_FIRST=1, as a first-timer who has put nothing in yet. The week, month and year parts turn
+// through the told digest (wrap-story.tsx Story), which nothing opens now: they wait with it.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -816,7 +819,100 @@ const openFrom = async (period) => {
   return jumps
 }
 
+/** The plain page, once every part of it is drawn: its report's id. */
+const pageUp = async () => {
+  await h.waitForSelector('[data-digest-page][data-whole]', { timeout: 15000 })
+  return h.locator('[data-digest-page]').getAttribute('data-wrap-story')
+}
+const partsNow = () => h.evaluate(() => [...document.querySelectorAll('[data-digest-page] [data-part]')].map((one) => one.dataset.part))
+const spills = () => h.evaluate(() => { const box = document.querySelector('[data-digest-page] [data-page-scroll]'); return box.scrollWidth - box.clientWidth })
+const scrolled = () => h.evaluate(() => Math.round(document.querySelector('[data-digest-page] [data-page-scroll]').scrollTop))
+/** Sunday evening, writing: the week's stamp in the sidebar is pressed, the page read, a gem looked at, and next week given one thing. */
+const everydayWeek = async () => {
+  await h.locator('aside [data-side-row]', { hasText: /^Writing/ }).first().click()
+  const stamp = h.locator('[data-wrap-corner^="week:"] button').first()
+  // Late in December the year's is out beside it, and has the corner first.
+  if (await stamp.waitFor({ timeout: 8000 }).then(() => true, () => false)) await stamp.click()
+  else (console.log('the corner holds another digest: the week is opened from ⌘K'), await openFrom('week'))
+  const id = await pageUp()
+  const report = await v('report', id)
+  const said = async (name) => { const one = h.locator(`[data-digest-page] [data-count="${name}"] [data-figure]`).first(); await one.scrollIntoViewIfNeeded(); await wait(1200); return (await one.innerText()).replace(/\s+/g, '') }
+  const counts = [['Words you wrote', report.words.n], ['Gems you made', report.gems.made.n], ['Pages you read', report.pages.n], ['Cards you answered', report.cards.n], ['Tasks you finished', report.tasks.n]].filter(([, n]) => n).slice(0, 3)
+  const read = []
+  for (const [name, n] of counts) read.push([name, await said(name), n.toLocaleString('en')])
+  check('three figures on the page are the report’s own', read.length === 3 && read.every(([, seen, is]) => seen === is), JSON.stringify(read))
+  check('the page never scrolls sideways', (await spills()) <= 1, String(await spills()))
+  await shot('page-week')
+  const gem = h.locator('[data-digest-page] [data-part="Your gems"] button[data-digest-opens^="capture:"]').first()
+  await gem.scrollIntoViewIfNeeded(); await wait(500)
+  const [name, place] = [await gem.locator('[data-whole]').getAttribute('data-whole').catch(() => null), await scrolled()]
+  await gem.click()
+  await h.waitForSelector('[data-over-page]', { timeout: 8000 }); await wait(1200)
+  const over = await h.evaluate(() => { const r = document.querySelector('[data-over-page]').getBoundingClientRect(); return { onTop: !!document.elementFromPoint(r.x + r.width / 2, r.y + 20)?.closest('[data-over-page]'), text: document.querySelector('[data-over-page]').innerText.slice(0, 300) } })
+  check('a gem pressed opens over the page', over.onTop, JSON.stringify({ name, ...over }))
+  await shot('page-gem')
+  await h.keyboard.press('Escape')
+  await h.waitForSelector('[data-over-page]', { state: 'detached', timeout: 5000 })
+  check('Esc puts the gem away and the page is where it was', (await h.locator('[data-digest-page]').count()) === 1 && Math.abs((await scrolled()) - place) <= 1, JSON.stringify({ place, now: await scrolled() }))
+  // The one thing for next week, on its line, kept with Return.
+  const thing = 'Finish the chapter on tides'
+  const line = h.locator('#mf-dg-target')
+  await line.scrollIntoViewIfNeeded()
+  await line.fill(thing); await line.press('Enter')
+  await h.waitForSelector('[data-digest-target="set"]', { timeout: 5000 })
+  await shot('page-target')
+  // A year of a full book, from the same page: no frame of it is held up.
+  await h.evaluate(() => {
+    const seen = (window.__gaps = { most: 0, on: true })
+    let last = performance.now()
+    const tick = (now) => { seen.most = Math.max(seen.most, now - last); last = now; if (seen.on) requestAnimationFrame(tick) }
+    requestAnimationFrame(tick)
+  })
+  await h.locator('[data-digest-span="year"]').click()
+  await h.waitForSelector('[data-digest-page][data-wrap-story^="year:"][data-whole]', { timeout: 20000 })
+  const most = await h.evaluate(() => ((window.__gaps.on = false), Math.round(window.__gaps.most)))
+  check('the year opens with no frame over 34 ms', most <= 34, `${most} ms`)
+  await shot('page-year')
+  await h.locator('[data-digest-page] [data-page-scroll]').focus()
+  await h.keyboard.press('Escape')
+  await h.waitForSelector('[data-digest-page]', { state: 'detached', timeout: 5000 })
+  await s.go('alltasks')
+  check('what was written for next week is in Tasks', (await h.getByText(thing).count()) > 0)
+}
+/** A first-timer opens the week's digest before there is anything in it: it says so in words, and has no row of noughts. */
+const emptyWeek = async () => {
+  await openFrom('week')
+  const report = await v('report', await pageUp())
+  const parts = await partsNow()
+  const text = await h.locator('[data-digest-page]').innerText()
+  check('an empty week says it in words, as your first', /Your first week/.test(text) && /You didn’t write on any day/.test(text), text.slice(0, 200))
+  check('only what there is something in has a part, and the last is for next week', !parts.includes('What you wrote') && parts.includes('Your gems') === !report.gems.ever && parts.at(-1) === 'For next week', JSON.stringify(parts))
+  check('nothing on it is counted as none the week before', !/None the week before|\b0 the week before/.test(text))
+  await shot('page-first')
+  // The wrong thing pressed: “Set it” with nothing written does nothing, and the year is one press away and back.
+  check('there is nothing to set until something is written', await h.locator('[data-digest-target] button').isDisabled())
+  await h.locator('[data-digest-span="year"]').click()
+  await h.waitForSelector('[data-digest-page][data-wrap-story^="year:"][data-whole]', { timeout: 15000 })
+  await h.locator('[data-digest-span="week"]').click()
+  await h.waitForSelector('[data-digest-page][data-wrap-story^="week:"][data-whole]', { timeout: 15000 })
+  await h.locator('[data-digest-close]').click()
+  await h.waitForSelector('[data-digest-page]', { state: 'detached', timeout: 5000 })
+}
+
 try {
+  if (ONLY[0] === 'page') {
+    if (FIRST) {
+      await v('onboarding:set', { welcomed: new Date().toISOString(), newsSeen: true, welcoming: false, pageHints: false })
+      await v('settings:set', { sounds: false, hintRate: 0, wrapOffer: true, wrapsSeen: [] })
+      await h.reload(); await wait(3000)
+      await s.size(WIDTH, 860)
+    }
+    if (LOOK !== 'light') (await s.look(LOOK), await wait(1200))
+    await (FIRST ? emptyWeek() : everydayWeek())
+    // Nothing below is of this page.
+    ONLY.length = 0
+  }
+  if (ONLY.length) {
   if (FIRST) {
     // A first week: a few things kept, as a person new to the app would have them.
     await v('onboarding:set', { welcomed: new Date().toISOString(), newsSeen: true, welcoming: false, pageHints: false })
@@ -1396,6 +1492,7 @@ try {
     await shot('month-worst-hours')
     await leave()
     await wait(2000)
+  }
   }
 } catch (error) {
   check('ran', false, error.stack?.split('\n').slice(0, 3).join(' < '))
