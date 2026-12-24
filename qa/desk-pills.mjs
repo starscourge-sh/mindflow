@@ -542,6 +542,24 @@ try {
   const its = await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes('view=home')).isVisible())
   const note = await h.evaluate(() => !!document.querySelector('[data-open]'))
   check('the menu bar’s first line brings it back until midnight, and pressed through it opens its note', line === 'Today’s gem' && fetched.place === 'open' && fetched.drawn && (await gemDay(false)).place === 'none' && its && note, JSON.stringify({ line, fetched, its, note }))
+  // Its right-click menu: a thought about it, typed where the caret has landed; then its mark taken off, and put back.
+  const fetch = () => electron.evaluate(() => { const one = globalThis.trayBuilt?.items[0]; if (one?.label === 'Today’s gem') one.click(); return one?.label })
+  const choose = async (name) => {
+    await gem.locator('[data-gem-face]').click({ button: 'right' }); await wait(700)
+    await electron.windows().find((w) => w.url().includes('view=menu')).getByRole('menuitem', { name }).first().click({ timeout: 4000 }); await wait(1300)
+  }
+  await fetch(); await wait(1500)
+  await choose('Add a thought')
+  await h.keyboard.type('Gypsy kings said it better')
+  const typed = await h.evaluate(() => document.activeElement?.closest('[data-plain-field]')?.textContent ?? null)
+  check('“Add a thought” opens its note with the caret in the field for one', typed?.includes('Gypsy kings said it better'), String(typed))
+  await fetch(); await wait(1500)
+  await choose('Stop remembering')
+  const off = { ...(await gemNow()), line: await fetch() }
+  await gem.keyboard.press('Meta+z'); await wait(1500)
+  const on = { ...(await gemNow()), line: await electron.evaluate(() => globalThis.trayBuilt?.items[0].label) }
+  check('“Stop remembering” says so and takes it out of the menu bar, and ⌘Z makes it a gem again', /no longer a gem/.test(off.said) && off.place === 'none' && off.line !== 'Today’s gem' && on.place === 'open' && on.line === 'Today’s gem', JSON.stringify({ off, on }))
+  await gem.keyboard.press('Escape'); await wait(1000)
   // Safe mode: nothing of it, in the menu bar either.
   await v('settings:set', { safeMode: true }); await wait(600)
   const safe = await electron.evaluate(() => globalThis.trayBuilt?.items.map((one) => one.label))
