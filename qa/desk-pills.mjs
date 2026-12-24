@@ -104,7 +104,7 @@ try {
   const heldTo = await how()
   check('“Hold to give it up”: a click leaves the goal open, a hold ends it', pressed === null && heldTo === 'let go', JSON.stringify({ pressed, heldTo }))
   // Its road then says how it stood, in words that go together (it read “1 day past left when it ended”).
-  const stood = await h.locator('[data-goal-left]:visible').first().evaluate((one) => `${one.textContent} ${one.nextElementSibling.textContent}`)
+  const stood = await h.locator('[data-road-card] [data-goal-left]:visible').first().evaluate((one) => `${one.textContent} ${one.nextElementSibling.textContent}`)
   check('an ended goal says how late it ended', stood === '1 day past the day when it ended', stood)
   // Nothing is still to come on a road that is over (23 Dec frames: “the hollow ones still to come” over a road with none).
   const rule = await h.locator('[data-road-rule]:visible').first().textContent()
@@ -146,8 +146,8 @@ try {
   const numberOf = (id) => rest.rings.find((one) => one.key === `goal:${id}`)?.number
   check('the rings read the days their pages say: 215 and 40', numberOf(odyssey) === '215' && numberOf(long) === '40', JSON.stringify(rest.rings.map((one) => one.number)))
   await c.go('goals'); await wait(600)
-  const page = await h.evaluate((id) => document.querySelector(`[data-need-card="${id}"] [data-need-days]`)?.textContent?.trim() ?? null, dune.id)
-  check('the Dune ring and its card on the Goals page say one number', !!page && numberOf(dune.id) === page, `page ${page}`)
+  const page = await h.evaluate((id) => document.querySelector(`[data-goal-row="${id}"] [data-goal-left]`)?.getAttribute('data-goal-left') ?? null, dune.id)
+  check('the Dune ring and its row on the Goals page say one number', !!page && numberOf(dune.id) === page, `page ${page}`)
 
   // 2. Five goals: three rings of their own and one that says “+2”; the notch stretches for it in one glide and shrinks back.
   // Whatever notice the main window puts up while they gather, however briefly (the owner, 21 Dec: "what is this toast that

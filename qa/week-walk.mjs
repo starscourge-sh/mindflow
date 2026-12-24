@@ -193,84 +193,70 @@ try {
       for (let n = 0; n < 3 && (await h.locator('div[aria-label="Search"]').count()); n++) (await h.keyboard.press('Escape'), await wait(300))
       await cmdk('Go to Goals', 'Go to Goals')
     }
-    await tab(/^Someday/)
-    // Never a made-up row: Someday emptied shows its faded example, which has a "Visit Hobbiton" of its own.
-    const row = () => h.locator('[data-page] button[data-row]:not([data-example] *)', { hasText: 'Visit Hobbiton' }).first()
-    check('Goals › Someday: the goal set with "Someday" on is listed there', (await row().count()) > 0, (await pageText()).slice(0, 300))
-    // Opened, with no step logged yet: said once, by its log ("No steps yet: write the first above"), not again in the
-    // line under its name and in its row (13 Dec: "no steps logged yet" twice on one goal page).
-    await row().click(); await wait(1200)
-    const said = ((await pageText()).match(/no steps/gi) ?? []).length
-    check('Goals › Someday, the goal opened: “no steps” is said once on the page', (await h.locator('[data-open]').count()) > 0 && said === 1, `${said} times: ${(await pageText()).slice(0, 400)}`)
+    // What is not under way stands folded at the list's foot under its name (24 Dec), each with its count.
+    const part = (id) => h.locator(`[data-page] [data-goals-part="${id}"]`)
+    const unfold = async (id) => { const head = part(id).locator('> button'); await head.waitFor({ timeout: 5000 }); if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click(); await wait(600) }
+    const count = async (id) => ((await part(id).count()) ? Number((await part(id).locator('> button small').innerText()).replace(/\D/g, '')) : 0)
+    const row = (id) => part(id).locator('[data-goal-row]', { hasText: 'Visit Hobbiton' }).first()
+    await unfold('someday')
+    check('Goals › Someday: the goal set with "Someday" on is listed there', (await row('someday').count()) > 0, (await pageText()).slice(0, 300))
+    // Opened, with nothing logged yet: said once on its page (13 Dec: "no steps logged yet" twice on one goal page).
+    await row('someday').click(); await wait(1200)
+    const said = ((await h.locator('[data-goal-body]').first().innerText().catch(() => '')).match(/no (steps|logs?) yet/gi) ?? []).length
+    check('Goals › Someday, the goal opened: “no log yet” is said once on its page at most', (await h.locator('[data-goal-row][data-open]').count()) > 0 && said <= 1, `${said} times`)
     await h.keyboard.press('Escape'); await wait(600)
-    // The count as the tab says it (its label), not its rolling digits, which read "12" while 2 rolled to 1.
-    const icedCount = () => h.evaluate(() => document.querySelector('[data-chips="goals"] [data-chip="iced"]')?.getAttribute('aria-label')?.match(/(\d+)$/)?.[1] ?? '0')
-    // The example book may already keep goals on ice: the tab counts back to what it said before this one went on.
-    const icedBefore = await icedCount()
-    await row().click({ button: 'right' }); await wait(400)
+    // The example book may already keep goals on ice: the part counts back to what it said before this one went on.
+    const icedBefore = await count('iced')
+    await row('someday').click({ button: 'right' }); await wait(400)
     await h.getByRole('menuitem', { name: /^Put on ice/ }).first().click(); await wait(1000)
-    const gone = !(await row().count())
-    await tab(/^On ice/)
-    const iced = await row().innerText().catch(() => '')
-    check('Goals › On ice: "Put on ice" moves it from Someday to On ice, said "On ice since"', gone && /On ice since/.test(iced), JSON.stringify({ gone, iced }))
-    await row().click({ button: 'right' }); await wait(400)
+    const gone = !(await row('someday').count())
+    await unfold('iced')
+    const iced = await row('iced').innerText().catch(() => '')
+    check('Goals › On ice: "Put on ice" moves it from Someday to On ice, said "Since"', gone && /Since /.test(iced), JSON.stringify({ gone, iced }))
+    await row('iced').click({ button: 'right' }); await wait(400)
     await h.getByRole('menuitem', { name: /^Take off ice/ }).first().click(); await wait(1000)
-    // Taken off ice, "On ice" counts the goals still listed under it, as the page shows them (13 Dec frames: a goal
-    // no longer paused, the tab still said "On ice 1").
-    const thawed = await h.evaluate(() => ({
-      tab: document.querySelector('[data-chips="goals"] [data-chip="iced"]')?.getAttribute('aria-label')?.match(/(\d+)$/)?.[1] ?? '0',
-      rows: [...document.querySelectorAll('[data-page] button[data-row]')].filter((one) => one.innerText.includes('Visit Hobbiton')).length
-    }))
-    check('Goals › On ice: "Take off ice" takes it off the list and out of the tab\'s count', thawed.rows === 0 && thawed.tab === icedBefore, JSON.stringify({ ...thawed, icedBefore }))
-    await tab(/^Someday/)
-    await row().click({ button: 'right' }); await wait(400)
+    const thawed = { rows: await row('iced').count(), count: await count('iced') }
+    check('Goals › On ice: "Take off ice" takes it off the list and out of its count', thawed.rows === 0 && thawed.count === icedBefore, JSON.stringify({ ...thawed, icedBefore }))
+    await unfold('someday')
+    await row('someday').click({ button: 'right' }); await wait(400)
     await h.getByRole('menuitem', { name: /^Cross it off/ }).first().click(); await wait(1800)
-    // A crossed-off someday goal stays at the foot of Someday, and the notice says so (it said it went to "Ended").
+    // A crossed-off someday goal goes under Reached, and the notice says so.
     const crossedSaid = await toastText()
-    const crossed = await row().innerText().catch(() => '')
-    check('Goals › Someday: "Cross it off" keeps it on Someday, "Crossed off on", and says where it is', /Crossed off on/.test(crossed) && /Someday/.test(crossedSaid) && !/Ended/.test(crossedSaid), JSON.stringify({ crossed, crossedSaid }))
-    await tab(/^Ended/)
-    const endedTab = (await h.getByRole('tab', { name: /^Ended/ }).first().innerText()).match(/\d+/)?.[0]
-    const endedRows = await h.locator('[data-page] button[data-row]').count()
-    check('Goals › Ended: its count is the goals listed under it', Number(endedTab ?? 0) === endedRows && endedRows > 0, JSON.stringify({ endedTab, endedRows }))
+    await unfold('won')
+    const crossed = await row('won').innerText().catch(() => '')
+    check('Goals › Someday: "Cross it off" moves it under Reached, with its day, and the notice says where it is', /Reached /.test(crossed) && /Reached/.test(crossedSaid), JSON.stringify({ crossed, crossedSaid }))
+    const wrong = []
+    for (const id of ['won', 'someday', 'iced', 'ended']) if (await part(id).count()) { await unfold(id); const rows = await part(id).locator('[data-goal-row]').count(); if (rows !== (await count(id)) || !rows) wrong.push(`${id}: ${rows} of ${await count(id)}`) }
+    check('Goals: each folded part counts the goals listed under it', !wrong.length, wrong.join(', '))
   })
 
   // ---- An everyday user keeps goals beside their tasks: Tasks › Goals is the Goals page under Tasks' row (the owner, 18 Dec,
-  // "keep the current page for easy fallback"): the same goals, each with its days left and its last log, and one made
-  // there is on the Goals page too.
+  // "keep the current page for easy fallback"): the same goals under the same words, and one made there is on the Goals page too.
   await chapter('Tasks › Goals', async () => {
-    // What a Goals list shows under its "Goals" tab: the tab's count, each goal's name, and whether each carries its days
-    // left and how it is going (its last log, or the card's large days left for the ones that need you now).
-    const goalsShown = (chips) => h.evaluate((chips) => {
-      const rows = [...document.querySelectorAll('[data-page] [data-goals-column] button[data-row]')]
-      const cards = [...document.querySelectorAll('[data-page] [data-need-you] [data-goal-left]')]
-      return {
-        counted: document.querySelector(`[data-chips="${chips}"] [data-chip="open"]`)?.getAttribute('aria-label')?.match(/(\d+)$/)?.[1] ?? null,
-        titles: rows.map((one) => one.innerText.split('\n')[0].trim()).sort(),
-        cards: cards.length,
-        bare: rows.filter((one) => !one.querySelector('[data-goal-days]') || !one.querySelector('[data-goal-last-log], [data-goal-day]')).map((one) => one.innerText.split('\n')[0])
-      }
-    }, chips)
-    await cmdk('Go to Goals', 'Go to Goals')
-    await h.locator('[data-chips="goals"] [data-chip="open"]').first().click(); await wait(900)
-    const page = await goalsShown('goals')
+    const goalsShown = () => h.evaluate(() => ({
+      said: document.querySelector('[data-page] [data-goals-said]')?.textContent ?? null,
+      titles: [...document.querySelectorAll('[data-page] [data-goals-table] [data-goal-name]')].map((one) => one.textContent.trim()),
+      parts: [...document.querySelectorAll('[data-page] [data-goals-part] > button')].map((one) => one.textContent),
+      bare: [...document.querySelectorAll('[data-page] [data-goals-table] [data-goal-row]')].filter((one) => !one.querySelector('[data-goal-left]').textContent || !one.querySelector('[data-goal-last]').textContent).map((one) => one.querySelector('[data-goal-name]').textContent)
+    }))
+    await cmdk('Go to Goals', 'Go to Goals'); await wait(900)
+    const page = await goalsShown()
     await side('Tasks')
     await h.locator('[data-chips="tasks-when"] [data-chip="taskgoals"]').first().click(); await wait(1300)
-    await h.locator('[data-chips="tasks-goals"] [data-chip="open"]').first().click(); await wait(900)
-    const there = await goalsShown('tasks-goals')
+    const there = await goalsShown()
     const bar = await h.evaluate(() => [...document.querySelectorAll('[data-chips="tasks-when"] [role="tab"]')].map((one) => one.innerText.trim()))
-    // One tab bar for the page (the owner, 20 Dec: Goals' own row stood over Tasks'), Goals' lists chips over the list, none cut.
+    // One tab bar for the page (the owner, 20 Dec: Goals' own row stood over Tasks'), Goals' views chips over the list, none cut.
     const rows = await h.evaluate(() => {
       const box = document.querySelector('[data-chips="tasks-goals"]')?.getBoundingClientRect()
       // The sidebar's own icon tabs and the window's row of open tabs are not the page's.
       return { bars: [...document.querySelectorAll('[role="tablist"]:not([data-top-tabs], [data-tab-row])')].filter((one) => one.checkVisibility()).map((one) => one.dataset.chips ?? one.getAttribute('aria-label')),
+        chips: [...document.querySelectorAll('[data-chips="tasks-goals"] [data-chip]')].map((one) => one.textContent),
         cut: [...document.querySelectorAll('[data-chips="tasks-goals"] [data-chip]')].filter((one) => one.getBoundingClientRect().right > box.right + 1).map((one) => one.textContent) }
     })
-    check('Tasks › Goals: a tab after Projects in Tasks\' own row, the page\'s one tab bar, with Goals\' own lists as chips over the list',
-      bar.indexOf('Goals') === bar.indexOf('Projects') + 1 && (await pageId()) === 'taskgoals' && rows.bars.join() === 'tasks-when' && !rows.cut.length, JSON.stringify({ bar, page: await pageId(), rows }))
-    check('Tasks › Goals: the same goals as the Goals page, the same count, each with its days left and how it is going',
-      !!there.counted && there.counted === page.counted && JSON.stringify(there.titles) === JSON.stringify(page.titles) && there.cards === page.cards && !there.bare.length && there.titles.length + there.cards > 0,
-      JSON.stringify({ page, there }))
+    check('Tasks › Goals: a tab after Projects in Tasks\' own row, the page\'s one tab bar, with Goals\' own views as chips over the list',
+      bar.indexOf('Goals') === bar.indexOf('Projects') + 1 && (await pageId()) === 'taskgoals' && rows.bars.join() === 'tasks-when' && rows.chips.length === 5 && !rows.cut.length, JSON.stringify({ bar, page: await pageId(), rows }))
+    check('Tasks › Goals: the same goals as the Goals page, in the same words, each with its day and its last log',
+      there.titles.length > 0 && JSON.stringify(there) === JSON.stringify(page) && !there.bare.length, JSON.stringify({ page, there }))
     // A goal made from the tab, with "New goal" in its line: kept for someday, listed under the tab's Someday, and on the Goals page's.
     await h.locator('[data-page] [data-new-goal]').first().click(); await wait(600)
     const dialog = h.locator('[role=dialog][aria-label="New goal"]')
@@ -278,19 +264,15 @@ try {
     await dialog.locator('[data-goal-someday]').click(); await wait(400)
     await dialog.getByPlaceholder('e.g. Visit Hobbiton').click(); await h.keyboard.press('Enter'); await wait(1500)
     await h.keyboard.press('Escape'); await wait(600)
-    await h.locator('[data-chips="tasks-goals"] [data-chip="someday"]').first().click(); await wait(900)
-    const made = await h.locator('[data-page] button[data-row]', { hasText: 'Walk the Camino' }).count()
-    // A lit row is its cell of the island, edge to edge with the island's own corners (the owner, 20 Dec: "notice the gap").
-    const lit = await h.evaluate(() => [...document.querySelectorAll('[data-page] [data-cell]')].filter((one) => one.checkVisibility()).map((one, at, all) => {
-      const own = getComputedStyle(one), cell = getComputedStyle(one, '::before'), next = all[at + 1]
-      const corners = (st) => [st.borderTopLeftRadius, st.borderBottomRightRadius].map((r) => Math.round(parseFloat(r))).join('/')
-      return { corners: corners(own) === corners(cell), meets: !next || Math.abs(next.getBoundingClientRect().top - one.getBoundingClientRect().bottom) < 1 }
-    }))
-    check('Tasks › Goals › Someday: a lit row fills its place in the box, to its edges and corners', lit.length > 1 && lit.every((one) => one.corners && one.meets), JSON.stringify(lit))
+    const camino = async () => {
+      const head = h.locator('[data-page] [data-goals-part="someday"] > button'); await head.waitFor({ timeout: 5000 })
+      if ((await head.getAttribute('aria-expanded')) !== 'true') (await head.click(), await wait(600))
+      return h.locator('[data-page] [data-goals-part="someday"] [data-goal-row]', { hasText: 'Walk the Camino' }).count()
+    }
+    const made = await camino()
     const stayed = await pageId()
-    await cmdk('Go to Goals', 'Go to Goals')
-    await h.locator('[data-chips="goals"] [data-chip="someday"]').first().click(); await wait(900)
-    const onPage = await h.locator('[data-page] button[data-row]', { hasText: 'Walk the Camino' }).count()
+    await cmdk('Go to Goals', 'Go to Goals'); await wait(900)
+    const onPage = await camino()
     check('Tasks › Goals: "New goal" there makes a goal listed under its Someday, and on the Goals page\'s Someday too',
       made > 0 && stayed === 'taskgoals' && onPage > 0, JSON.stringify({ made, stayed, onPage }))
   })

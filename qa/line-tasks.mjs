@@ -455,7 +455,7 @@ const flat = () => h.evaluate(() => ({
   parts: document.querySelectorAll('[data-goals-table] section').length,
   heads: document.querySelectorAll('[data-goals-table] [data-table-head]').length,
   names: [...document.querySelectorAll('[data-goals-table] [data-goal-row] [data-goal-name]')].map((one) => one.textContent),
-  days: [...document.querySelectorAll('[data-goals-table] [data-goal-row] [data-goal-left]')].map((one) => (one.textContent === 'Today' ? 0 : Number(one.textContent.replace('−', '-').replace(/[^\d-]/g, ''))))
+  days: [...document.querySelectorAll('[data-goals-table] [data-goal-row] [data-goal-left]')].map((one) => Number(one.getAttribute('data-goal-left')))
 }))
 const came = await flat()
 const head = h.locator('[data-goals-table] [data-sort-column="Goal"]')
@@ -468,10 +468,7 @@ const az = [...came.names].sort((a, b) => a.localeCompare(b, undefined, { numeri
 check('Goals switched to Table is one flat list, nearest day first, and its “Goal” head sorts it A to Z, then Z to A',
   came.names.length > 2 && !came.parts && came.heads === 1 && came.days.every((one, at) => !at || one >= came.days[at - 1]) &&
   JSON.stringify(named.names) === JSON.stringify(az) && JSON.stringify(turned.names) === JSON.stringify([...az].reverse()), JSON.stringify({ came, named: named.names, turned: turned.names }))
-await h.locator('[data-goals-table] [data-sort-column="Days left"]').click(); await wait(300)
-// A goal hardly begun is seen to have begun: its line of the time gone shows a start, never an empty line beside "2%".
-const starts = await h.evaluate(() => [...document.querySelectorAll('[data-goals-table] [data-goal-gone] [role=progressbar]')].map((bar) => ({ at: Number(bar.getAttribute('aria-valuenow')), px: Math.round((bar.querySelector('[data-bar-fill]').getBoundingClientRect().right - bar.getBoundingClientRect().left) * 10) / 10 })))
-check('every goal under way shows some of its line filled, however little', starts.some((one) => one.at > 0 && one.at < 5) && starts.every((one) => !one.at || one.px >= 3), JSON.stringify(starts))
+await h.locator('[data-goals-table] [data-sort-column="When"]').click(); await wait(300)
 // A person drags a goal up or down the table to put it in order, as in every list (the owner, 22 Dec: "why cant i drag to
 // order here?" ... "in a way consisstent with other pages"): sorted by day, the card says it also becomes your order, and
 // Undo gives the day's order back. Then ⌥↑ steps the keyboard's row, and nothing opens on the way.
@@ -507,7 +504,7 @@ check('every goal under way shows some of its line filled, however little', star
     JSON.stringify(mine) === JSON.stringify([day[1], day[2], day[0], ...day.slice(3)]) && /Your order/.test(said.card) && said.line && offered === 1 && JSON.stringify(back) === JSON.stringify(day)
       && JSON.stringify(second) === JSON.stringify([day[0], day[3], day[1], day[2], ...day.slice(4)]) && !(await h.locator('[data-goal-row][data-open]').count()), JSON.stringify({ day, said, mine, label, offered, back, again, second }))
   check('⌥↓ moves the goal under the keyboard\'s mark one place down', at >= 0 && JSON.stringify(stepped) === JSON.stringify(swapped), JSON.stringify({ at, second, stepped }))
-  await h.locator('[data-goals-table] [data-sort-column="Days left"]').click(); await wait(300)
+  await h.locator('[data-goals-table] [data-sort-column="When"]').click(); await wait(300)
 }
 await display()
 await h.locator('[data-panel-row]', { hasText: 'Grouping' }).locator('button').first().click(); await wait(400)

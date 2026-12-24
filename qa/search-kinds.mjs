@@ -169,8 +169,8 @@ try {
     // the book that is a first-timer's made-up example (24 Dec, the owner's copy).
     if (what === 'goal') {
       await h.waitForTimeout(700)
-      const beside = await h.evaluate(() => [...document.querySelectorAll('[data-chips="goals"] [aria-selected="true"]')].filter((one) => one.checkVisibility()).map((one) => one.getAttribute('aria-label')).join(', '))
-      check('the someday goal opened from ⌘K, put away with Esc: its own list, Someday, is on show', /Someday/.test(beside), beside || 'no tab lit')
+      const beside = await h.evaluate(() => [...document.querySelectorAll('[data-goals-part] > [aria-expanded="true"]')].filter((one) => one.checkVisibility()).map((one) => one.textContent).join(', '))
+      check('the someday goal opened from ⌘K, put away with Esc: its own part of the list, Someday, stands open', /Someday/.test(beside), beside || 'no part open')
     }
   }
   // A passage's page shows its words, not a name.

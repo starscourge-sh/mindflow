@@ -294,8 +294,8 @@ try {
     const iced = rows("select f.id from fresh_away f join nuggets n on n.id = f.id where f.kind = 'goal' and n.closed_how = 'on ice'").map((one) => one.id)
     const stillOpen = n("select count(*) from nuggets where tier = 'goal' and goal_at is not null and closed_at is null and binned_at is null and archived_at is null")
     await c.go('goals'); await wait(1200)
-    const needs = await h.evaluate(() => [...document.querySelectorAll('[data-need-card]')].filter((one) => one.checkVisibility()).map((one) => one.innerText.replace(/\s+/g, ' ').slice(0, 60)))
-    await check('Goals: every goal with a day is on ice, none needs you now', iced.length > 0 && stillOpen === 0 && needs.length === 0, JSON.stringify({ iced: iced.length, stillOpen, needs }))
+    const needs = await h.evaluate(() => [...document.querySelectorAll('[data-need-card], [data-goals-table] [data-goal-row]')].filter((one) => one.checkVisibility() && !one.closest('[data-example]')).map((one) => one.innerText.replace(/\s+/g, ' ').slice(0, 60)))
+    await check('Goals: every goal with a day is on ice, none stands under way', iced.length > 0 && stillOpen === 0 && needs.length === 0, JSON.stringify({ iced: iced.length, stillOpen, needs }))
     await c.go('monthpage'); await wait(1500)
     const month = await h.evaluate(() => ({
       keep: [...document.querySelectorAll('[data-keep-drop="month"] [data-keep-row]')].map((one) => one.getAttribute('data-keep-row')),
