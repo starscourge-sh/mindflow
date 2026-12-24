@@ -299,7 +299,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
               <span className="flex items-center gap-1.5"><span className="flex gap-0.5"><Kbd>↑</Kbd><Kbd>↓</Kbd></span> move</span>
               <span className="flex items-center gap-1.5"><span className="flex gap-0.5"><Kbd>←</Kbd><Kbd>→</Kbd></span> more or less time</span>
               <span className="flex items-center gap-1.5"><Kbd>↵</Kbd> start</span>
-              <span className="flex items-center gap-1.5"><Kbd>1</Kbd>-<Kbd>5</Kbd> a length</span>
+              <span className="flex items-center gap-1.5"><Kbd>1</Kbd> to <Kbd>5</Kbd> a length</span>
               <span className="flex items-center gap-1.5"><Kbd>esc</Kbd> close</span>
             </>
           )}

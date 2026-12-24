@@ -301,7 +301,7 @@ function Sorting({ text, origin, onClose }: { text: string; origin: string | nul
   return (
     <Sheet label="Sort this out" width={540} keyed={keyed} onClose={close} mark={{ 'data-sort-out': '' }}>
       <h2>{many(rows.length, ['thing', 'things'])} on this page</h2>
-      <p data-sort-note className="sht-say">{origin ? 'From your note.' : 'From the page you pasted.'} Each line becomes what it says beside it; nothing moves until you press “Sort them”.</p>
+      <p data-sort-note className="sht-say">{origin ? 'From your note.' : 'From the page you pasted.'} Each line becomes what it says beside it, and nothing moves until you press “Sort them”.</p>
       <p data-sort-counts className="sht-sums mt-2!">
         {sums.map(([kind, n]) => {
           const said = <><b>{num(n)}</b> {kind.said[n === 1 ? 0 : 1]}</>
