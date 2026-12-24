@@ -164,7 +164,22 @@ const everydayWeek = async () => {
   const over = await h.evaluate(() => { const r = document.querySelector('[data-over-page]').getBoundingClientRect(); return { onTop: !!document.elementFromPoint(r.x + r.width / 2, r.y + 20)?.closest('[data-over-page]'), text: document.querySelector('[data-over-page]').innerText.slice(0, 300) } })
   check('a gem pressed opens over the page', over.onTop, JSON.stringify({ name, ...over }))
   await shot('page-gem')
-  await h.keyboard.press('Escape')
+  // Written in there, its own menus stand in front of both pages: the list a “/” opens and the right-click menu. Each goes with one Esc, the note staying.
+  await h.locator('[data-over-page] .ProseMirror p').last().click(); await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter'); await h.keyboard.type('/', { delay: 30 }); await wait(700)
+  const front = (sel) => h.evaluate((sel) => {
+    const at = [...document.querySelectorAll(sel)].find((one) => one.checkVisibility() && one.getBoundingClientRect().height > 40)?.getBoundingClientRect()
+    return !!at && !!document.elementFromPoint(at.x + at.width / 2, at.y + Math.min(at.height / 2, 60))?.closest(sel)
+  }, sel)
+  const slash = await front('.tiptap-slash-menu, [data-selector="tiptap-slash-dropdown-menu"]')
+  await shot('page-gem-slash')
+  await h.keyboard.press('Escape'); await h.keyboard.press('Backspace'); await h.keyboard.press('Backspace'); await wait(300)
+  await h.locator('[data-over-page] .ProseMirror p').last().click({ button: 'right' }); await wait(500)
+  const right = await front('[role="menu"][data-state="open"]')
+  await shot('page-gem-menu')
+  await h.keyboard.press('Escape'); await wait(400)
+  check('in a note open over the digest, the “/” list and the right-click menu stand in front, and Esc closes the menu, not the note', slash && right && (await h.locator('[data-over-page]').count()) === 1, JSON.stringify({ slash, right }))
+  await h.keyboard.press('Escape'); await wait(300)
+  if (await h.locator('[data-over-page]').count()) await h.keyboard.press('Escape')
   await h.waitForSelector('[data-over-page]', { state: 'detached', timeout: 5000 })
   check('Esc puts the gem away and the page is where it was', (await h.locator('[data-digest-page]').count()) === 1 && Math.abs((await scrolled()) - place) <= 1, JSON.stringify({ place, now: await scrolled() }))
   // The one thing for next week, on its line, kept with Return.
