@@ -66,11 +66,11 @@ const parsed = <T>(json: string | null | undefined, none: T): T => {
 }
 
 type Task = {
-  id: string; goal: string; title: string; status: string; private: number; due: string | null; allDay: number; rule: string | null; ends: string | null; completed: string | null; held: string | null
+  id: string; goal: string; title: string; status: string; private: number; due: string | null; by: string | null; allDay: number; rule: string | null; ends: string | null; completed: string | null; held: string | null
   made: string; linked: string | null; checkpoint: string | null; stepIn: string | null
   practice: string | null; min: number | null; odd: string | null; was: string | null; goes: number | null; stopped: string | null; begun: string | null
 }
-const TASKS = `select t.id, t.goal_id as goal, t.title, t.status, t.private, t.due_at as due, t.all_day as allDay, t.recurrence as rule, t.repeat_until as ends, t.completed_at as completed, t.held_at as held,
+const TASKS = `select t.id, t.goal_id as goal, t.title, t.status, t.private, t.due_at as due, t.deadline_at as by, t.all_day as allDay, t.recurrence as rule, t.repeat_until as ends, t.completed_at as completed, t.held_at as held,
     t.created_at as made, t.goal_linked_at as linked, t.checkpoint_id as checkpoint, t.step_in as stepIn,
     p.id as practice, p.target_min as min, p.odd, p.was, p.goes, p.stopped_on as stopped, p.created_at as begun
   from tasks t left join practices p on p.rowid = (select min(q.rowid) from practices q where q.task_id = t.id and q.off = 0 and q.binned_at is null)
@@ -81,6 +81,7 @@ const timeOf = (due: string | null): string => {
   const at = new Date(due ?? '')
   return Number.isNaN(at.getTime()) ? '' : `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
 }
+const dayOr = (at: string | null): string | null => at && dayKey(at)
 /** A repeating task with “Practise it” on, as the goal's plan reads it. */
 const practiceOf = (one: Task): Practice => {
   const over = one.status === 'dropped' ? 'stopped' : one.status === 'done' ? 'finished' : one.held ? 'maybe' : null
@@ -111,7 +112,7 @@ export function plansOf(db: DatabaseSync, goal?: string): Record<string, GoalPla
   for (const one of (goal ? tasks.all(goal) : tasks.all()) as Task[]) {
     if (one.practice && one.rule) of(one.goal).practices.push(practiceOf(one))
     else if (one.status !== 'dropped') of(one.goal).steps.push({
-      id: one.id, checkpoint: one.checkpoint && known.has(one.checkpoint) ? one.checkpoint : null, title: one.title, private: !!one.private, day: one.due && dayKey(one.due),
+      id: one.id, checkpoint: one.checkpoint && known.has(one.checkpoint) ? one.checkpoint : null, title: one.title, private: !!one.private, day: dayOr(one.due ?? one.by),
       done: one.status === 'done' ? dayKey(one.completed ?? one.made) : null, session: one.stepIn, repeats: !!one.rule
     })
   }
@@ -304,7 +305,7 @@ export const planActs = (db: DatabaseSync, tools: Tools) => {
       if (!one) return
       const [hour, minute] = (one.due && !one.allDay ? timeOf(one.due) : '09:00').split(':').map(Number)
       if (isDay(to.day)) db.prepare('update tasks set due_at = ?, all_day = ?, step_in = null, notified_at = null where id = ?').run(noon(to.day).hour(hour).minute(minute).startOf('minute').toISOString(), one.due ? one.allDay : 1, id)
-      else db.prepare('update tasks set due_at = null, all_day = 0, span_end = null, step_in = ?, notified_at = null where id = ?').run(to.session ?? '', id)
+      else db.prepare('update tasks set due_at = null, deadline_at = null, all_day = 0, span_end = null, step_in = ?, notified_at = null where id = ?').run(to.session ?? '', id)
     },
     addPractice: (goal: string, one: { name: string; days: number[]; min: number; at: string | null }): string => {
       const id = randomUUID()

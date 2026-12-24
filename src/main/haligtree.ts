@@ -97,7 +97,7 @@ import { STORED_PICTURE } from './media-words'
 import { bookName } from './clean-title'
 import { bookNamer } from './find-files'
 import { broughtBack } from './start-fresh'
-import { LIGHT } from './light-subtask'
+import { LIGHT, LONE_STEP } from './light-subtask'
 import { gatherTagged } from './projects'
 import { ROT_AT_ONCE, backOf, type BackDials } from './come-back'
 
@@ -5294,7 +5294,7 @@ export function registerHaligtree(): void {
   handle('tasks', (withHidden?: boolean) => (rollOver(db, dayKey()), db.prepare(`select ${TASK}, ${FROM} as fromId,
     coalesce((select case when private then 'Private note' else ${LABEL} end from captures where id = ${FROM}), (select title from nuggets where id = ${FROM}), (select f.title from tasks f where f.id = ${FROM})) as fromTitle,
     case when exists (select 1 from tasks f where f.id = ${FROM}) then 'task' end as fromType
-    from tasks where (held_at is null or status = 'done') and not ${RESTING} and (? or snoozed_until is null or snoozed_until <= date('now', 'localtime') or status = 'dropped')
+    from tasks where (held_at is null or status = 'done') and not ${RESTING} and not ${LONE_STEP} and (? or snoozed_until is null or snoozed_until <= date('now', 'localtime') or status = 'dropped')
       and (? or status != 'done' or coalesce(completed_at, created_at) >= ?)
     order by status, case priority when 0 then 5 else priority end, coalesce(sort_order, 1e12), due_at is null, due_at, created_at`).all(settings().showSnoozed || withHidden === true ? 1 : 0, withHidden === true ? 1 : 0, freshSince(db))))
   // A fresh start: every open task on hold at once, nothing deleted; Undo takes back exactly that run.

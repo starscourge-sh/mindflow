@@ -1,0 +1,215 @@
+/* Goals: a checkpoint's stone, a step's circle, and the pages that lay a goal's plan out (goal-*.tsx). One ink
+   throughout, the theme's own; `.mf-goals` is worn by each page and by each popover it opens. */
+.mf-goals {
+  --g-bg: var(--background);
+  --g-ink: var(--foreground);
+  --g-soft: var(--muted-foreground);
+  --g-edge: color-mix(in srgb, var(--g-ink) 11%, transparent);
+  --g-hair: color-mix(in srgb, var(--g-ink) 7%, transparent);
+  --g-line: color-mix(in srgb, var(--g-ink) 20%, transparent);
+  --g-late: color-mix(in oklab, var(--tt-color-text-red) 78%, var(--g-ink));
+  --g-lime: #e3f69a;
+  --g-ease: cubic-bezier(0.42, 0, 0.58, 1);
+  font-variant-numeric: tabular-nums;
+}
+:root:is(.light, .paper, [data-light]) .mf-goals { --g-lime: #a8c935; }
+.mf-goals .mf-island { --g-bg: var(--card); }
+.g-late { color: var(--g-late) !important; }
+
+/* THE STONE: a checkpoint, wherever it stands. A thin outline; reached, one ink with a single fold, light on one side. */
+.g-stone { display: block; flex: none; width: 0.875rem; height: 0.875rem; overflow: visible; transition: scale 0.14s var(--g-ease, ease); }
+.g-stone path { fill: var(--g-bg, var(--background)); stroke: color-mix(in srgb, currentColor 60%, transparent); stroke-width: 1.5; stroke-linejoin: round; }
+.g-stone path + path { fill: none; stroke: none; }
+.g-stone[data-on] path { fill: currentColor; stroke: none; }
+.g-stone[data-on] path + path { fill: color-mix(in oklab, currentColor 74%, var(--g-bg, var(--background))); }
+.g-tick:is(:hover, :focus-visible) .g-stone:not([data-on]) path:first-child { stroke: currentColor; }
+/* A goal reached is the one thing here with a colour: the lime a finished timer turns to. */
+.g-stone[data-goal] { color: var(--g-lime); }
+.g-tick[data-goal][aria-checked='true'] > i { border-color: var(--g-lime); background: var(--g-lime); color: #26300c; }
+.g-stone[data-fresh] { animation: g-shine 0.7s var(--g-ease, ease); }
+@keyframes g-shine {
+  0% { filter: brightness(1); scale: 0.7; }
+  35% { filter: brightness(1.7); scale: 1.28; }
+  100% { filter: brightness(1); scale: 1; }
+}
+:root[data-motion='off'] .g-stone[data-fresh] { animation: none; }
+
+/* What is pressed when it is done: a stone for a checkpoint, a circle for everything else. Room for a finger round both. */
+.g-tick { position: relative; display: block; flex: none; width: 1.125rem; height: 1.125rem; margin-top: 0.0625rem; cursor: pointer; }
+.g-tick::after { content: ''; position: absolute; inset: -0.375rem; border-radius: 50%; }
+.g-tick .g-stone { width: 1.125rem; height: 1.125rem; }
+.g-tick:is(:hover, :focus-visible) .g-stone { scale: 1.14; }
+.g-tick > i { display: grid; place-items: center; width: 100%; height: 100%; border: 1.5px solid color-mix(in srgb, var(--g-ink, var(--foreground)) 48%, transparent); border-radius: 50%; color: var(--g-bg, var(--background)); transition: background-color 0.16s, border-color 0.16s; }
+.g-tick:is(:hover, :focus-visible) > i { border-color: var(--g-ink, var(--foreground)); }
+.g-tick > i svg { width: 0.75rem; height: 0.75rem; stroke-width: 3; opacity: 0; scale: 0.6; transition: opacity 0.12s, scale 0.16s var(--g-ease, ease); }
+.g-tick[aria-checked='true'] > i { border-color: var(--g-ink, var(--foreground)); background: var(--g-ink, var(--foreground)); }
+.g-tick[aria-checked='true'] > i svg { opacity: 1; scale: 1; }
+.g-tick:disabled { cursor: default; }
+
+/* A goal's icon: a line one in the ink, an emoji, or a picture of your own. */
+.g-face { display: grid; flex: none; place-items: center; width: 1rem; height: 1rem; margin-top: 0.125rem; color: var(--g-soft, var(--muted-foreground)); font-style: normal; }
+.g-face > :is(svg, img) { width: 100%; height: 100%; }
+.g-face > img { border-radius: 0.25rem; object-fit: cover; }
+.g-face > b { font: 400 0.875em/1 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; font-size: 0.8235rem; white-space: nowrap; }
+.g-face[data-large] { width: 1.375rem; height: 1.375rem; margin-top: 0; color: var(--g-ink, var(--foreground)); }
+.g-face[data-large] > b { font-size: 1.1765rem; }
+.g-icons { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.125rem; }
+.g-icons > button { display: grid; place-items: center; aspect-ratio: 1; border-radius: 0.5rem; font-size: 1.0625rem; line-height: 1; cursor: pointer; transition: background-color 0.12s; }
+.g-icons > button svg { width: 1rem; height: 1rem; }
+.g-icons > button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--g-ink) 8%, transparent); }
+.g-icons > button[aria-pressed='true'] { background: color-mix(in srgb, var(--g-ink) 16%, transparent); }
+
+/* What is finished looks finished, as in Tasks: its words struck through, quieter. */
+.g-done { color: var(--g-soft); text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 62%, transparent); }
+
+/* A CHECKPOINT AND ITS STEPS, as a tree: in the list under their goal, and on the goal's page. */
+.g-tree { position: relative; margin: 0 0 0.5rem; padding-left: 1.5625rem; }
+.g-branch { position: relative; }
+:is(.g-branch, .g-tree .g-step)::before {
+  content: '';
+  position: absolute;
+  top: -0.375rem;
+  left: -1rem;
+  width: 0.6875rem;
+  height: 1.4375rem;
+  border: solid var(--g-line);
+  border-width: 0 0 1px 1px;
+  border-bottom-left-radius: 0.375rem;
+  pointer-events: none;
+}
+:is(.g-branch, .g-tree .g-step):not([data-last])::after { content: ''; position: absolute; top: 0; bottom: 0; left: -1rem; width: 1px; background: var(--g-line); pointer-events: none; }
+.g-kid { position: relative; display: flex; align-items: flex-start; gap: 0.5625rem; min-height: 2.125rem; padding: 0.4375rem 0; line-height: 1.25rem; }
+.g-kid > .g-name { min-width: 0; font-weight: 500; text-wrap: pretty; }
+.g-kid > .g-when { flex: none; margin-left: auto; }
+.g-tree .g-steps { padding-left: 1.6875rem; }
+.g-step { display: flex; position: relative; align-items: flex-start; gap: 0.5rem; min-height: 1.875rem; padding: 0.25rem 0; font-size: 0.8118rem; line-height: 1.25rem; }
+.g-step > div { flex: 1; min-width: 0; }
+.g-steps .g-tick { width: 1.0625rem; height: 1.0625rem; }
+/* Words changed where they stand. */
+.g-word { display: block; field-sizing: content; width: 100%; padding: 0; border: 0; border-radius: 0.3125rem; background: none; resize: none; overflow: hidden; line-height: 1.4; text-wrap: pretty; cursor: text; outline: none; transition: background-color 0.12s; }
+.g-word:hover { background: color-mix(in srgb, var(--g-ink) 5%, transparent); }
+.g-word:focus { background: color-mix(in srgb, var(--g-ink) 8%, transparent); }
+/* A line that is not there yet: dashed until it is one. */
+.g-adder { display: flex; align-items: center; gap: 0.5625rem; min-height: 2.125rem; font-size: 0.8118rem; color: var(--g-soft); }
+.g-adder > button:not(.g-when) { display: flex; align-items: center; gap: 0.5625rem; min-height: 1.375rem; cursor: pointer; }
+.g-adder > button:is(:hover, :focus-visible) { color: var(--g-ink); }
+.g-adder .g-when { margin-left: auto; }
+.g-dash { display: block; flex: none; width: 1rem; height: 1rem; margin: 0 0.0625rem; border: 1.4px dashed color-mix(in srgb, var(--g-ink) 42%, transparent); border-radius: 50%; }
+.g-dash[data-point] { width: 0.75rem; height: 0.75rem; margin: 0 0.1875rem; border-radius: 2px; rotate: 45deg; }
+/* When: a day in quiet words, pressed to change it. */
+.g-when { font-size: 0.8118rem; line-height: 1.25rem; color: var(--g-soft); white-space: nowrap; }
+button.g-when, .g-when button { cursor: pointer; }
+button.g-when:is(:hover, :focus-visible) { color: var(--g-ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
+.g-ask { color: var(--g-soft); text-decoration: underline dotted color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: 3px; }
+/* When a step is done: in which session, or on which day. Asked only as its row is pointed at. */
+.g-note { display: inline-flex; align-items: flex-start; gap: 0.3125rem; max-width: 100%; margin-top: 0.0625rem; font-size: 0.7529rem; line-height: 1.0625rem; color: var(--g-soft); cursor: pointer; text-align: left; }
+.g-note svg { flex: none; width: 0.75rem; height: 0.75rem; margin-top: 0.15rem; }
+.g-note:is(:hover, :focus-visible) { color: var(--g-ink); }
+.g-note[data-ask] { position: absolute; top: 0.25rem; right: 0; margin: 0; padding: 0 0.125rem 0 0.5rem; background: var(--g-bg); line-height: 1.25rem; opacity: 0; transition: opacity 0.14s; }
+:is(.g-step, .g-pr):is(:hover, :focus-within) .g-note[data-ask], .g-note[data-ask][data-state='open'] { opacity: 1; }
+/* How many of how many, and what folds them open. */
+.g-fold { display: inline-flex; flex: none; align-items: center; gap: 0.125rem; height: 1.5rem; margin: -0.125rem 0; padding: 0 0.1875rem 0 0.375rem; border-radius: 0.4375rem; font-size: 0.7529rem; color: var(--g-soft); cursor: pointer; }
+.g-fold svg { width: 0.8125rem; height: 0.8125rem; transition: rotate 0.2s var(--g-ease); }
+.g-fold[aria-expanded='true'] svg { rotate: 90deg; }
+.g-fold:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--g-ink) 8%, transparent); color: var(--g-ink); }
+/* The “+” of a task's row, in the margin, as the row is pointed at. */
+.g-plus { position: absolute; top: 0.3125rem; left: -1.6875rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 0.4375rem; color: var(--g-soft); opacity: 0; cursor: pointer; transition: opacity 0.14s, background-color 0.12s; }
+.g-plus svg { width: 0.9375rem; height: 0.9375rem; }
+:is(.g-row, .g-kid):is(:hover, :focus-within, [data-cursor]) > .g-plus, .g-plus:focus-visible { opacity: 1; }
+.g-plus:hover { background: color-mix(in srgb, var(--g-ink) 10%, transparent); color: var(--g-ink); }
+/* The way from the row to its “+”, so the pointer never leaves the row on it. */
+:is(.g-row, .g-kid)::before { content: ''; position: absolute; top: 0; left: -1.75rem; width: 1.75rem; height: 100%; }
+.g-pic { display: block; flex: none; cursor: pointer; }
+.g-pic img { width: 2.125rem; height: 1.625rem; border-radius: 0.3125rem; object-fit: cover; transition: filter 0.12s; }
+.g-pic:is(:hover, :focus-visible) img { filter: brightness(1.1); }
+.g-pic[data-large] { width: fit-content; margin-top: 0.4375rem; }
+.g-pic[data-large] img { width: auto; max-width: min(14.4rem, 100%); height: auto; max-height: 10.5rem; border-radius: 0.5rem; }
+/* What a part is, beside its name. */
+.g-about { display: inline-grid; place-items: center; width: 1.375rem; height: 1.375rem; margin: -0.1875rem 0 -0.1875rem 0.1875rem; border-radius: 50%; color: color-mix(in srgb, var(--g-soft) 76%, transparent); vertical-align: middle; cursor: help; }
+.g-about svg { width: 0.8438rem; height: 0.8438rem; }
+.g-about:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--g-ink) 8%, transparent); color: var(--g-ink); }
+.g-head { display: flex; align-items: center; font-size: 0.8118rem; font-weight: 500; line-height: 1.25rem; color: var(--g-soft); }
+.g-go { display: inline-flex; flex: none; align-items: center; gap: 0.375rem; height: 1.75rem; padding: 0 0.625rem; border: 1px solid color-mix(in srgb, var(--g-ink) 16%, transparent); border-radius: 0.5rem; font-size: 0.7529rem; font-weight: 500; white-space: nowrap; cursor: pointer; transition: scale 0.12s, background-color 0.12s; }
+.g-go svg { width: 0.875rem; height: 0.875rem; }
+.g-go:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--g-ink) 8%, transparent); }
+.g-go:active { scale: 0.97; }
+.g-quiet { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--g-soft); cursor: pointer; transition: color 0.12s; }
+.g-quiet svg { width: 0.875rem; height: 0.875rem; }
+.g-quiet:is(:hover, :focus-visible) { color: var(--g-ink); }
+
+/* THE CHECKPOINTS IN A ROW on the goal's page: a line through them, dashed on to the one that is not there yet. */
+.g-points { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 1.5rem 0; }
+.g-point { position: relative; min-width: 0; padding-right: 1.125rem; font-size: 0.8118rem; }
+.g-point::before { content: ''; position: absolute; top: 1.8235rem; left: 0; right: 0; height: 1px; background: var(--g-line); }
+.g-point[data-on]::before { background: color-mix(in srgb, var(--g-ink) 62%, transparent); }
+.g-point[data-new]::before { border-top: 1px dashed color-mix(in srgb, var(--g-ink) 30%, transparent); background: none; }
+.g-point > .g-day { display: block; height: 1.1765rem; font-size: 0.7529rem; }
+.g-point > .g-dot { display: flex; position: relative; align-items: center; height: 1.2941rem; margin-bottom: 0.2941rem; }
+.g-dot .g-tick { margin: 0; }
+.g-dot .g-dash { margin: 0; width: 0.75rem; height: 0.75rem; border-radius: 2px; rotate: 45deg; background: var(--g-bg); }
+.g-point > .g-word, .g-point > .g-new { font-size: 0.8765rem; font-weight: 500; }
+.g-point > small { display: block; margin: 0.0625rem 0 0.4375rem; font-size: 0.7529rem; color: var(--g-soft); }
+.g-point .g-adder { min-height: 1.75rem; font-size: 0.7529rem; }
+.g-point .g-dash:not([data-point]) { width: 0.875rem; height: 0.875rem; }
+.g-new > .g-dash, .g-new > button > .g-dash { display: none; }
+
+/* EVERY WEEK: one row a practice, its days on a line, its time, how long it takes. */
+.g-pr, .g-letters7 { display: grid; grid-template-columns: minmax(0, 1fr) 11.5294rem 4.7059rem 7.1765rem 1.6471rem; gap: 0 0.8235rem; align-items: start; }
+.g-pr { position: relative; min-height: 2.4706rem; padding: 0.3529rem 0; line-height: 1.25rem; }
+.g-pr > div { position: relative; min-width: 0; padding-top: 0.2941rem; font-size: 0.8765rem; }
+.g-pr > div > b { font-weight: 500; }
+.g-pr > .g-when { justify-self: end; margin-top: 0.2941rem; }
+.g-pr .g-note { display: flex; }
+.g-pr .g-note[data-ask] { position: static; padding: 0; opacity: 0; }
+.g-note[data-still] { cursor: inherit; }
+.g-note[data-still]:hover { color: var(--g-soft); }
+.g-letters7 { height: 1.1765rem; grid-template-columns: minmax(0, 1fr) repeat(7, 1.6471rem) 15.4118rem; gap: 0; font-size: 0.7529rem; color: var(--g-soft); }
+.g-letters7 > span { text-align: center; }
+.g-letters7 > span:first-child { grid-column: 2; }
+.g-letters7 > b { padding-right: 2.4706rem; text-align: right; font-size: 0.8118rem; font-weight: 600; color: var(--g-ink); white-space: nowrap; }
+.g-days { display: grid; grid-template-columns: repeat(7, 1.6471rem); position: relative; margin-top: -0.0588rem; }
+.g-days::before { content: ''; position: absolute; left: 0.8235rem; right: 0.8235rem; top: 50%; height: 1px; background: var(--g-line); }
+.g-days button { position: relative; display: grid; place-items: center; height: 1.8824rem; cursor: pointer; }
+.g-days i { width: 0.2941rem; height: 0.2941rem; border-radius: 50%; background: color-mix(in srgb, var(--g-ink) 34%, var(--g-bg)); transition: width 0.16s var(--mf-ease), height 0.16s var(--mf-ease), background-color 0.16s, scale 0.16s var(--mf-ease); }
+.g-days [aria-pressed='true'] i { width: 0.7059rem; height: 0.7059rem; background: var(--g-ink); }
+.g-days button:is(:hover, :focus-visible) i { scale: 1.35; }
+.g-min { display: flex; align-items: center; justify-content: space-between; height: 1.7647rem; font-size: 0.8118rem; font-weight: 500; white-space: nowrap; }
+:is(.g-min button, .g-out) { display: grid; place-items: center; width: 1.5294rem; height: 1.5294rem; border-radius: 0.4706rem; color: var(--g-soft); cursor: pointer; transition: background-color 0.12s, color 0.12s, opacity 0.14s; }
+:is(.g-min button, .g-out):is(:hover, :focus-visible):not(:disabled) { background: color-mix(in srgb, var(--g-ink) 8%, transparent); color: var(--g-ink); }
+:is(.g-min button, .g-out):disabled { opacity: 0.35; cursor: default; }
+:is(.g-min, .g-out) svg { width: 0.8235rem; height: 0.8235rem; }
+.g-pr .g-out { margin-top: 0.1176rem; opacity: 0; }
+.g-pr:is(:hover, :focus-within) .g-out { opacity: 1; }
+.g-goes { grid-column: 2 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 0.8235rem; min-height: 1.75rem; font-size: 0.8118rem; color: var(--g-soft); }
+.g-under { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.4118rem; margin-top: 0.4706rem; font-size: 0.8118rem; }
+.g-newpr { display: grid; flex: 1 0 100%; grid-template-columns: minmax(0, 1fr) auto auto 7.1765rem auto; align-items: center; gap: 0.5rem 0.8235rem; padding: 0.4706rem 0.4706rem 0.4706rem 0.7647rem; border: 1px dashed color-mix(in srgb, var(--g-ink) 26%, transparent); border-radius: 0.7059rem; }
+.g-newpr input { min-width: 0; background: none; font-size: 0.8765rem; outline: none; }
+.g-newpr input::placeholder { color: var(--g-soft); }
+.g-letters { display: flex; gap: 0.25rem; }
+:is(.g-letters, .g-hours) button { height: 1.6471rem; border-radius: 0.4706rem; text-align: center; font-size: 0.7529rem; font-weight: 500; color: var(--g-soft); background: color-mix(in srgb, var(--g-ink) 7%, transparent); cursor: pointer; transition: background-color 0.12s, color 0.12s; }
+.g-letters button { width: 1.6471rem; }
+:is(.g-letters, .g-hours) button:is(:hover, :focus-visible) { color: var(--g-ink); }
+:is(.g-letters, .g-hours) button[aria-pressed='true'] { background: var(--g-ink); color: var(--g-bg); }
+.g-hours { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr)); gap: 0.25rem; padding: 0.375rem; }
+:is(.g-oneweek, .g-odd) { display: flex; align-items: center; gap: 0.5rem; padding: 0.3529rem; border-radius: 0.6471rem; background: color-mix(in srgb, var(--g-ink) 6%, transparent); font-size: 0.8118rem; line-height: 1.25rem; }
+.g-oneweek { gap: 0.25rem; margin: -0.1765rem 0 0.7059rem -0.3529rem; }
+.g-oneweek > b { min-width: 9.4rem; text-align: center; font-weight: 600; }
+.g-oneweek > span { flex: 1; margin-left: 0.5882rem; color: var(--g-soft); }
+.g-odd { align-items: flex-start; margin-top: 0.4706rem; padding: 0.5294rem 0.5294rem 0.5294rem 0.7647rem; }
+.g-odd > span { flex: 1; min-width: 0; }
+.g-odd > span > b { font-weight: 500; }
+.g-odd > .g-go { margin: -0.2353rem 0; }
+@container goal (width < 40rem) {
+  .g-pr { grid-template-columns: 11.5294rem minmax(0, 1fr) 7.1765rem 1.6471rem; padding-bottom: 0.7059rem; }
+  .g-pr > div { grid-column: 1 / -1; }
+  .g-pr > .g-goes { grid-column: 1 / -1; justify-content: flex-start; }
+  .g-letters7 { grid-template-columns: 1fr; height: auto; margin-bottom: 0.2353rem; }
+  .g-letters7 > span { display: none; }
+  .g-letters7 > b { padding: 0; text-align: left; }
+  .g-days i { position: relative; }
+  .g-days button { font-size: 0.7529rem; }
+  .g-newpr { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .g-newpr input { grid-column: 1 / -1; }
+  .g-letters { grid-column: 1 / -1; }
+  .g-newpr > .g-when { justify-self: start; }
+}
