@@ -162,6 +162,16 @@ try {
   const counted = await h.evaluate(() => document.querySelector('[data-page="articles"] [data-list-count]')?.textContent.trim())
   check('and the line over it still says what is there', counted === '1 folder', String(counted))
   await shot('writing-folder-only')
+  // Home's “Pick your first #tag”: a #tag typed in a note is the step, however it got there. It only ticked for a tag
+  // picked in the welcome, so a person with ten tags was still asked for their first (24 Dec).
+  await h.locator('[data-page="articles"] [data-folder-name="Ideas"]').first().click(); await wait(900)
+  await h.locator('button[data-row][data-type="capture"]:visible').first().click(); await wait(1200)
+  await h.locator('[data-pane]:visible .ProseMirror').first().click()
+  await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter'); await h.keyboard.type('For #allotment, in spring', { delay: 20 }); await wait(1500)
+  await c.go('home'); await wait(1200)
+  const tagStep = h.locator('[aria-label="Getting started"] button', { hasText: /first (#tag|tag)/ })
+  check('Getting started\'s first #tag is ticked by a #tag typed in a note', (await tagStep.count()) === 0 || await tagStep.isDisabled(), (await h.evaluate(() => document.querySelector('[aria-label="Getting started"]')?.innerText ?? 'the guide is done')).slice(0, 300))
+  await shot('guide-tag')
 } catch (error) {
   check('ran', false, error.stack)
 } finally {

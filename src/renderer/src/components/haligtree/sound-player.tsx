@@ -28,18 +28,6 @@ export const clock = (seconds: number): string => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`
 }
 
-/**
- * A recording by what it is and how long: 'Voice note · 0:56', never its file
- * name's '.m4a' or its size. One dropped in keeps its own name, without the
- * extension.
- */
-export function soundTitle(name: string | null | undefined, seconds: number | null): string {
-  const said = /^voice note\b/i.test(name ?? '') || !name ? 'Voice note' : name.replace(/\.[a-z0-9]{2,5}$/i, '')
-  if (!seconds) return said
-  // Past an hour, 2:00:00, never '120:00'.
-  return `${said} · ${clock(seconds)}`
-}
-
 type Shared = {
   src: string
   /** The length kept with it, so the player knows it before the sound is read. */
@@ -63,6 +51,8 @@ export function SoundPlayer(props: Shared & {
   inline?: boolean
   /** Its name on the quiet line ("Voice note"; its length is the time on the right); left out where the place already names it. */
   name?: string
+  /** Its name pressed, to change it where it stands (lib/sound-names.ts); left out where it cannot be. */
+  onRename?: (at: Element) => void
   status?: React.ReactNode
 }): React.JSX.Element {
   return <Player {...props} />
@@ -94,9 +84,10 @@ export function VideoPlayer(props: Shared & {
   return <Player {...props} video />
 }
 
-function Player({ src, name, length, onLength, onPlaying, onPlace, status, className, inline, video = false, poster, from, autoPlay, windowKeys, onShape, onOpenOwn, pictureStyle }: Shared & {
+function Player({ src, name, onRename, length, onLength, onPlaying, onPlace, status, className, inline, video = false, poster, from, autoPlay, windowKeys, onShape, onOpenOwn, pictureStyle }: Shared & {
   inline?: boolean
   name?: string
+  onRename?: (at: Element) => void
   status?: React.ReactNode
   video?: boolean
   poster?: string | null
@@ -390,7 +381,9 @@ function Player({ src, name, length, onLength, onPlaying, onPlace, status, class
       <span data-sound-time className="tiptap-media-time mf-sound-time" style={{ minWidth: `${Math.max(flat ? 5 : 0, clock(end).length)}ch` }}>{clock(shown)}</span>
       {flat ? speedButton : <div className="mf-sound-under">
         {/* Cut short in a narrow note, the whole name shows in the app's own tip (ui/title-tips.tsx; none while it shows in full). */}
-        {name && <span className="tiptap-attachment-name mf-sound-name" title={name}>{name}</span>}
+        {name && (onRename
+          ? <button type="button" data-sound-control data-sound-name aria-label={`Rename ${name}`} title={`Rename “${name}”`} className="tiptap-attachment-name mf-sound-name" onMouseDown={(event) => (event.preventDefault(), event.stopPropagation())} onClick={(event) => (event.stopPropagation(), onRename(event.currentTarget))}>{name}</button>
+          : <span className="tiptap-attachment-name mf-sound-name" title={name}>{name}</span>)}
         {name && status && <span className="mf-sound-dot" aria-hidden>·</span>}
         {status && <span data-sound-control className="mf-sound-status">{status}</span>}
         {/* At the line's end, under the time. */}

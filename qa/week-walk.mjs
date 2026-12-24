@@ -692,7 +692,16 @@ try {
     await s.v('task:save', ferry.id, { stepOf: trip.id })
     const tape = await s.v('task:add', 'Tape the boxes today', undefined, false)
     await s.v('task:save', tape.id, { stepOf: van.id })
+    // Work over days that began last week and runs through this one: its week names it, under today (24 Dec: only the
+    // week it began in did).
+    const run = await s.v('task:add', 'Strip the hall wallpaper', undefined, false)
+    const daysOff = (n) => { const one = new Date(); one.setHours(12, 0, 0, 0); one.setDate(one.getDate() + n); return one }
+    const ends = daysOff(8)
+    await s.v('task:save', run.id, { due: daysOff(-8).toISOString(), spanEnd: `${ends.getFullYear()}-${String(ends.getMonth() + 1).padStart(2, '0')}-${String(ends.getDate()).padStart(2, '0')}` })
     await cmdk("Week's page", "Week's page"); await wait(900)
+    const named = await h.evaluate((id) => document.querySelectorAll(`[data-week-tasks] [data-task-row][data-id="${id}"]`).length, run.id)
+    check("Week's page: a task over days that began before the week and runs through it is named once", named === 1, `${named} rows`)
+    await s.v('task:save', run.id, { spanEnd: null })
     const weekTree = () => h.evaluate(([van, tape, ferry, trip]) => {
       const row = (id) => document.querySelector(`[data-week-tasks] [data-task-row][data-id="${id}"]`)
       const line = document.querySelector(`[data-week-tasks] [data-parent-line="${trip}"]`)
@@ -986,7 +995,7 @@ try {
       return { needs: name.scrollWidth, has: name.clientWidth, inRow: n.left >= r.left - 1 && n.right <= r.right + 1, left: Math.round(n.left - r.left), right: Math.round(r.right - n.right) }
     })
     check("Journal › Year: the month's name under the strokes is whole, not cut, and inside the row", !!nameCut && nameCut.needs <= nameCut.has && nameCut.inRow, JSON.stringify(nameCut))
-    // The forty questions under the fold: the round ↓ shows, clear of the switch; pressed, the page goes down a screenful
+    // The year's questions under the fold: the round ↓ shows, clear of the switch; pressed, the page goes down a screenful
     // at a time, and at the foot it goes.
     const yearCue = await pageCue()
     check('Journal › Year: more under the fold, the round ↓ shows, over the Day/Week/Month/Year switch and clear of “New”', yearCue.left > 8 && yearCue.shown && !!yearCue.pill && !yearCue.onPill && !yearCue.onNew && yearCue.at.bottom <= yearCue.pill.top, JSON.stringify(yearCue))
@@ -996,9 +1005,9 @@ try {
     check('Journal › Year: pressed, the ↓ takes the page down a screenful at a time, and at its foot the ↓ is gone', steps.length > 1 && steps.every((top, at) => top > (steps[at - 1] ?? yearCue.top)) && yearEnd.left <= 8 && !yearEnd.shown, JSON.stringify({ steps, yearEnd }))
     // A year's question asks for "A line or two": Return starts the second line, never leaves the box (the owner, 16 Dec:
     // "a line or two, yet 'enter' leaves the input").
-    const ask = h.locator('[data-page] [data-field^="1. "] [contenteditable="true"]').first()
+    const ask = h.locator('[data-page] [data-field="What was the best thing that happened?"] [contenteditable="true"]').first()
     await ask.scrollIntoViewIfNeeded(); await ask.click(); await h.keyboard.type('First line'); await h.keyboard.press('Enter'); await h.keyboard.type('second line'); await wait(300)
-    const asked2 = await h.evaluate(() => { const box = document.querySelector('[data-page] [data-field^="1. "]'); return { lines: box?.querySelectorAll('.ProseMirror > p').length ?? 0, still: !!box?.contains(document.activeElement) } })
+    const asked2 = await h.evaluate(() => { const box = document.querySelector('[data-page] [data-field="What was the best thing that happened?"]'); return { lines: box?.querySelectorAll('.ProseMirror > p').length ?? 0, still: !!box?.contains(document.activeElement) } })
     check('Journal › Year: a question\'s box takes a second line on Return and keeps the caret', asked2.lines === 2 && asked2.still, JSON.stringify(asked2))
     await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.mouse.click(4, 300); await wait(600)
     await h.locator('[data-year-marks] button[aria-current="date"]').click(); await wait(1300)
@@ -1221,7 +1230,7 @@ try {
     // Read at rest: nothing focused and the pointer away, so no box wears its hover or writing edge.
     const boxLook = async () => (await h.mouse.move(5, 5), await h.evaluate(() => document.activeElement?.blur?.()), await wait(400), h.evaluate(() => {
       const page = document.querySelector('[data-page]')
-      // The Year's questions are one box per part, a row each: the box is the part's, the padding and words its rows'.
+      // The Year's questions are one box, a row each: the box is theirs, the padding and words its rows'.
       const box = page?.querySelector('[data-write-box]:not([data-year-box] > *)') ?? page?.querySelector('[data-year-box]')
       if (!box) return { box: false, ruled: page?.querySelectorAll('.mf-ruled').length ?? 0 }
       const row = box.matches('[data-year-box]') ? box.querySelector('[data-write-box]') : box
@@ -1268,9 +1277,10 @@ try {
       return { ref: ref && [Math.round(ref.left), Math.round(ref.width)], parts: parts.map((one) => [Math.round(one.left), Math.round(one.width)]), names: [...document.querySelectorAll('[data-page="yearpage"] [data-group]')].map((one) => one.dataset.group) }
     })
     const same = (one) => !!one?.ref && one.parts.length > 0 && one.parts.every(([left, width]) => Math.abs(left - one.ref[0]) <= 1 && Math.abs(width - one.ref[1]) <= 1)
-    check('Journal › Year: where your notes went and its forty questions share the column of the year\'s strokes, one left edge and one width', same(yearEdges), JSON.stringify(yearEdges))
+    check('Journal › Year: where your notes went and its five questions share the column of the year\'s strokes, one left edge and one width', same(yearEdges), JSON.stringify(yearEdges))
     check('Journal › Year: it says only what no digest does: your own answers and where your notes are now', yearEdges.names.includes('Where your notes went') && yearEdges.names.every((name) => /^Where your notes went$|in your own words$/.test(name)), JSON.stringify(yearEdges.names))
-    // The questions read as a list, not a form: one box for the part's ten, a line each, and an empty one's example
+    // The questions are five (forty until the owner asked "who is answering 40 questions?", 24 Dec) and read as a list,
+    // not a form: one box for them all, a line each, and an empty one's example
     // fainter than words (the owner, 18 Dec: forty boxes all saying "A line or two" read as already answered).
     const asked = await h.evaluate(() => {
       const part = document.querySelector('[data-year-questions]')
@@ -1280,7 +1290,7 @@ try {
       const alpha = empty ? getComputedStyle(empty, '::before').color : null
       return { boxes, rows, example: alpha }
     })
-    check('Journal › Year: a part\'s ten questions are one box, a line each, their example fainter than words', asked.boxes === 1 && asked.rows === 10 && /rgba?\(.*,\s*0?\.\d+\)|color-mix|\/\s*0?\.\d+\)$/.test(asked.example ?? ''), JSON.stringify(asked))
+    check('Journal › Year: five questions in one box, a line each, their example fainter than words', asked.boxes === 1 && asked.rows === 5 && /rgba?\(.*,\s*0?\.\d+\)|color-mix|\/\s*0?\.\d+\)$/.test(asked.example ?? ''), JSON.stringify(asked))
     const keys = ['radius', 'fill', 'edge', 'pad', 'label', 'words']
     // What differs from the Day's, page by page: the whole of each look ran past the log's line.
     const differs = Object.fromEntries(['week', 'month', 'year'].map((one) => [one, Object.fromEntries([...keys, 'box', 'ruled', 'italic'].filter((key) => key === 'box' ? !looks[one].box : key === 'ruled' ? looks[one].ruled > 0 : key === 'italic' ? looks[one].italic : looks[one][key] !== day[key]).map((key) => [key, looks[one][key]]))]).filter(([, one]) => Object.keys(one).length))

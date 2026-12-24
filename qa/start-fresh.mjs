@@ -69,6 +69,8 @@ try {
     // A light subtask is no task of its own (it is counted nowhere): only under its task, and it goes with it.
     tasks: n(`select count(*) from tasks where status = 'open' and not ${LIGHT}`),
     highlights: n('select count(*) from pdf_highlights'),
+    // Days, not rows: each day has a row for every note written in, so ten notes in a day read as ten days (24 Dec).
+    days: n('select count(distinct case when words > 0 then day end) from word_days'),
     // A gem waiting in the Inbox (P keeps it there) is put away with the gems.
     inbox: n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null and remembered_at is null"),
     // The Journal, the Calendar's own events, routines offered and named people, as the old book had them.
@@ -96,6 +98,7 @@ try {
   // Writing's notes are said on two lines, those at its top and those in a folder: together, every one kept.
   await check('the plan says the book’s own counts: folders, Writing’s notes (top and in folders), gems, open tasks, highlights',
     (shown.folders ?? 0) === before.folders && shown.gems === before.gems && (shown.pages ?? 0) + (shown.notes ?? 0) === before.pages && shown.tasks === before.tasks && shown.highlights === before.highlights, JSON.stringify({ shown, before }))
+  await check('the days of words written are counted as days', (shown.word_days ?? 0) === before.days, JSON.stringify({ said: shown.word_days ?? 0, days: before.days }))
   await check('it says where the copy goes before anything happens', /before start fresh/.test(await h.locator('[data-fresh-backup]').textContent()))
   // A first-timer clicks the hold button instead of holding it: nothing happens.
   // The plan is long: its button brought into view first, as a person scrolls to it (raw pointer moves never scroll).

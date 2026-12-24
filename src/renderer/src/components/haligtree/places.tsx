@@ -75,7 +75,7 @@ export const SECTIONS: (Place & { key: string })[] = [
   // W, not G: G G is a list's first row, as in Vim.
   { id: 'feed', label: 'Feed', icon: Newspaper, key: 'w', tint: 'pink', group: 'Library' },
   // What you mean to read next, in order, Spotify's way.
-  { id: 'queue', label: 'Queue', icon: ListVideo, key: 'b', tint: 'blue', group: 'Library' },
+  { id: 'queue', label: 'Reading queue', icon: ListVideo, key: 'b', tint: 'blue', group: 'Library' },
   // The books and papers you read: what is in hand, what is next, what you finished (reading/reading-page.tsx). Its id is
   // `reading` and its words are “Books”: in this code a "book" is a notebook. G and the semicolon: every letter is taken.
   { id: 'reading', label: 'Books', icon: BookOpen, key: ';', tint: 'orange', group: 'Library' },

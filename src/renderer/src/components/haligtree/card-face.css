@@ -2,7 +2,8 @@
    right (or across the top when it is that wide), and a foot. Printed on the shared cut card (print.css). Every size of the
    card being studied is a share of its width, so it is one drawing at any size; a small card in All cards is set in the
    app's own sizes, to be read among many. */
-.mf-card-room { container: mf-card / inline-size; min-width: 0; }
+/* `mf-stand`: where a card this narrow stands up. */
+.mf-card-room { container: mf-card mf-stand / inline-size; min-width: 0; }
 .mf-side {
   display: grid;
   aspect-ratio: 40 / 24;
@@ -159,9 +160,11 @@
 .mf-stage:has(> * > [data-turning]) { z-index: 3; }
 /* What is studied and all that goes with it, over it and under it, on one pair of edges. In a short window it draws in
    as one, so the card's answers stay in sight: the card's height and 26.5rem, no more (a page tip at the foot among it). */
-.mf-study { width: 100%; margin-inline: auto; max-width: min(50rem, max(38rem, (100vh - 26.5rem) * 40 / 24 + 2.5rem)); }
+.mf-study { --beside: 26.5rem; --least: 38rem; width: 100%; margin-inline: auto; max-width: min(50rem, max(var(--least), (100vh - var(--beside)) * 40 / 24 + 2.5rem)); }
 /* Learn mode has four answers to pick from under the card: in a window 860 high the fourth lay under the switch at the foot. */
-.mf-study[data-learn-mode] { max-width: min(50rem, max(32rem, (100vh - 32rem) * 40 / 24 + 2.5rem)); }
+.mf-study[data-learn-mode] { --beside: 32rem; --least: 32rem; --low: 16rem; }
+/* Drawn in for a low window, not a narrow one, its card still lies on its side: stood up it is taller, and the answers go under again. */
+@container page (min-width: 36.5rem) { .mf-study[data-learn-mode] .mf-card-room { container-name: mf-card; } }
 /* The next cards lie under it, each in its own deck's stock. */
 .mf-card-pile { position: absolute; inset: 0; z-index: -1; }
 .mf-card-pile > i { position: absolute; inset: 0; transition: transform 300ms var(--mf-ease); box-shadow: 0 1px 2px rgb(var(--mf-cast) / calc(0.5 * var(--mf-cast-k))); }
@@ -169,8 +172,8 @@
 .mf-card-pile > i > b::before { content: none; }
 .mf-ground { position: absolute; inset: auto 1.5% 0; height: 60%; z-index: -2; box-shadow: 0 8px 18px -4px rgb(var(--mf-cast) / calc(0.55 * var(--mf-cast-k))), 0 26px 50px -18px rgb(var(--mf-cast) / calc(0.6 * var(--mf-cast-k))); }
 /* A narrow window: the card stands up, its words, its picture, its foot; no taller than leaves its answers in sight. */
-@container mf-card (max-width: 34rem) {
-  .mf-side:not([data-small]) { width: 100%; aspect-ratio: 20 / 27; max-height: clamp(20rem, 100vh - 26rem, 34rem); padding: 1.2rem; grid-template: fit-content(62%) minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.7rem; }
+@container mf-stand (max-width: 34rem) {
+  .mf-side:not([data-small]) { width: 100%; aspect-ratio: 20 / 27; max-height: clamp(var(--low, 20rem), 100vh - var(--beside, 26rem), 34rem); padding: 1.2rem; grid-template: fit-content(62%) minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.7rem; }
   /* The picture takes what the words leave; more of them, and it gives way as it does beside them. */
   .mf-side:not([data-small])[data-gives]:not([data-lay='wide']) { grid-template: fit-content(74%) minmax(0, 1fr) auto / minmax(0, 1fr); }
   .mf-side:not([data-small]) > .mf-side-head { grid-area: 1 / 1; }
@@ -262,7 +265,7 @@
 .mf-turn { align-self: flex-start; height: 1.9rem; padding: 0 0.7rem; border: max(1px, 0.14cqw) solid currentColor; border-radius: 0; font-size: max(0.75rem, 1.7cqw); font-weight: 600; cursor: pointer; transition: background-color 120ms var(--mf-ease), scale 120ms var(--mf-ease); }
 .mf-turn:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--in) 12%, transparent); }
 .mf-turn:active { scale: 0.97; }
-@container mf-card (max-width: 34rem) {
+@container mf-stand (max-width: 34rem) {
   .mf-huge { font-size: 6.1rem; }
   .mf-huge[data-long] { font-size: 4rem; }
   .mf-sheet, .mf-sheet[data-many] { grid-template: none / repeat(4, minmax(0, 1fr)); gap: 6px; }

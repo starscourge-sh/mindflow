@@ -4,6 +4,7 @@ import { execFile } from 'child_process'
 import { userInfo } from 'os'
 import { join } from 'path'
 import { database } from './captures'
+import { noteTags } from './book-tags'
 import { hushWhile, startedMoment } from './celebrate'
 
 /**
@@ -100,6 +101,26 @@ function stuckNotes(): boolean {
   }
 }
 
+/**
+ * A #tag of theirs on a note or a task, read the way the Tags page reads them (book-tags.ts). Found once it is marked, so
+ * a book is read for it only until then.
+ */
+function tagged(): boolean {
+  try {
+    const rows = database().prepare(`select title, body, fields from captures where status != 'discarded' and (title like '%#%' or body like '%#%' or fields like '%"tag%')
+      union all select title, notes, null from tasks where status != 'dropped' and (title like '%#%' or notes like '%#%')`).iterate() as Iterable<{ title: string; body: string; fields: string | null }>
+    for (const row of rows) if (noteTags(row.title, row.body, row.fields).length) return mark('space'), true
+  } catch {
+    // A book still being laid down: asked again at the next look.
+  }
+  return false
+}
+/** A step written down as done, with when. */
+function mark(step: string): void {
+  const now = read<Progress>('onboarding', { marks: {}, hidden: false, doneAt: null })
+  if (!now.marks?.[step]) write('onboarding', { ...now, marks: { ...now.marks, [step]: new Date().toISOString() } })
+}
+
 /** Getting started, each step worked out from what is really there. `tag` is the renderer's, which owns tags. */
 function steps(marks: Marks): Record<string, boolean> {
   return {
@@ -115,7 +136,7 @@ function steps(marks: Marks): Record<string, boolean> {
     search: !!marks.search,
     // From the welcome's questions and the checklist's longer list.
     card: any("select 1 from nuggets where tier = 'card' limit 1"),
-    space: !!read<Setup>('setup', NO_SETUP).space || !!marks.space,
+    space: !!read<Setup>('setup', NO_SETUP).space || !!marks.space || tagged(),
     import: any('select 1 from captures where imported_at is not null limit 1') || any("select 1 from nuggets where source != '' limit 1"),
     goal: any("select 1 from nuggets where tier = 'goal' limit 1"),
     tour: !!marks.tour
@@ -190,9 +211,7 @@ export function registerOnboarding(): void {
     return state()
   })
   ipcMain.handle('haligtree:onboarding:mark', (_event, step: unknown) => {
-    if (typeof step !== 'string') return state()
-    const now = read<Progress>('onboarding', { marks: {}, hidden: false, doneAt: null })
-    if (!now.marks?.[step]) write('onboarding', { ...now, marks: { ...now.marks, [step]: new Date().toISOString() } })
+    if (typeof step === 'string') mark(step)
     return state()
   })
   // Every step done: the day is written down once, and the celebration given

@@ -64,7 +64,7 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
     </ul>
   )
   return (
-    <Setting title="Archive almost everything" anchor="start-fresh" note="All at once, then bring back only what you choose from the Archive page, your highlights and the passages kept from them too. **Deleted for good:** your place in each book, PDFs with no note and no highlight, and every stat. A whole copy is made first."
+    <Setting title="Archive almost everything" anchor="start-fresh" note="All at once, then bring back only what you choose: from the Archive page, your highlights and the passages kept from them too; from here, the Journal, the Calendar’s own events and milestones. **Deleted for good:** your place in each book, PDFs with no note and no highlight, and every stat. A whole copy is made first."
       more="Every folder, page, gem, deck and project is archived where it is, open tasks wait in their archived projects, those in none in one called “From before”, goals with a day go on ice, and the Journal, the Calendar’s own events, milestones and the pages of people with nothing left in sight are put away, to bring back from here. Highlights wait in Archive under their book, and come back where they stood in it, with the passages kept from them. Apple Calendar is left as it is. The Inbox stays as it is, or its captures from before a day you pick go into one dated folder in Archived. A whole copy of the book is made first."
       keywords="start fresh over clean slate reset archive put away bring back own obsidian test pdf highlights passages stats"
       below={<>

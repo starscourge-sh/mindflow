@@ -9,6 +9,9 @@ import { meets } from './needs'
 import { sessionsRenamed } from './running'
 import { clock } from './dates'
 import { transcriptLines, type MeetingLine } from './meeting-doc'
+import { mayName, nameSound, soundNow, whenHeld } from './sounds'
+import { soundName } from './sound-words'
+import { voicesToName } from './media'
 
 /**
  * Long names made short by Apple Intelligence on this Mac (the user, 17 Nov: "an option to auto rename long notes
@@ -26,7 +29,8 @@ import { transcriptLines, type MeetingLine } from './meeting-doc'
 import { isLong } from './long-rule'
 export { isLong }
 
-export type Long = { kind: 'capture' | 'task'; id: string; name: string }
+/** `sound`: a voice note, its `id` the recording's own address (sounds.ts). */
+export type Long = { kind: 'capture' | 'task' | 'sound'; id: string; name: string }
 export type Renamed = Long & { to: string }
 /** Which long ones: one page's (the Inbox's notes, Tasks' open tasks), these alone (a row's own, the open tabs'), or, left out, every one kept. */
 export type Which = 'inbox' | 'tasks' | { ids: string[] }
@@ -35,7 +39,7 @@ export type Which = 'inbox' | 'tasks' | { ids: string[] }
  * short name given, and `wrote`: the body (or a task's description) as the rename left it, so Undo can tell what was
  * changed since and never writes over it.
  */
-type Was = { kind: 'capture' | 'task'; id: string; title: string; body: string | null; aliases: string | null; named: number; heading?: string; to?: string; wrote?: string }
+type Was = { kind: Long['kind']; id: string; title: string; body: string | null; aliases: string | null; named: number; heading?: string; to?: string; wrote?: string }
 
 type Doc = { type: 'doc'; content?: { type: string; attrs?: Record<string, unknown>; content?: unknown[] }[] }
 const text = (words: string): { type: 'text'; text: string } => ({ type: 'text', text: words })
@@ -85,6 +89,11 @@ function longOnes(which?: Which): Long[] {
 
 function rename(one: Renamed): Was | null {
   const db = database()
+  if (one.kind === 'sound') {
+    // A name typed since is the person's.
+    const was = mayName(one.id) ? nameSound(one.id, one.to) : null
+    return was === null ? null : { kind: 'sound', id: one.id, title: was, body: null, aliases: null, named: 0, to: soundName(soundNow(one.id)) }
+  }
   if (one.kind === 'task') {
     const row = db.prepare('select title, notes from tasks where id = ?').get(one.id) as { title: string; notes: string | null } | undefined
     if (!row || row.title !== one.name) return null
@@ -140,7 +149,9 @@ function putBack(list: Was[]): void {
   // Each goes back only as far as it still stands as the rename left it (25 Nov: background renames "overwrite without
   // checking what is there now"): a name typed since, or words written since, stay.
   for (const one of list) {
-    if (one.kind === 'task') {
+    if (one.kind === 'sound') {
+      if (soundName(soundNow(one.id)) === one.to) nameSound(one.id, one.title || 'Voice note')
+    } else if (one.kind === 'task') {
       const now = db.prepare('select title, notes from tasks where id = ?').get(one.id) as { title: string; notes: string | null } | undefined
       if (!now || (one.to !== undefined && now.title !== one.to)) continue
       // Its description goes back only if untouched since; else the long words stay in it, above what was added.
@@ -218,17 +229,24 @@ function recorded(id: string): Recorded | null {
 }
 
 /** Its topic: the event's title where it came from one, else Apple Intelligence's reading of its first minutes. */
-async function topicOf(one: Recorded): Promise<string | null> {
-  if (one.event) return one.event
-  if (!one.said.trim()) return null
+const topicOf = async (one: Recorded): Promise<string | null> => one.event || saidTopic(one.said, 'conversation')
+
+/** How each kind of recording is asked about: a talk between people, or one person's note to themselves. */
+const ASKED = {
+  conversation: 'You name a recorded conversation from the start of its transcript, the way a person names a meeting in their calendar: what it was about and, when a name is said, with whom.',
+  voice: 'You name a short voice note someone spoke to themselves from the start of its transcript, the way they would name it to find it again: what it is about.'
+}
+/** What was said, as a name of a few words; null when nothing was, or the model found none. */
+async function saidTopic(words: string, kind: keyof typeof ASKED): Promise<string | null> {
+  if (!words.trim()) return null
   const said = await shaped<{ topic: string }>(
-    'You name a recorded conversation from the start of its transcript, the way a person names a meeting in their calendar: what it was about and, when a name is said, with whom.',
-    one.said.slice(0, 1500),
-    { type: 'object', properties: [{ name: 'topic', type: 'string', description: 'Two to six words, in the transcript\'s own language, under 56 characters ("Pricing call with Sam", "Launch plan stand-up"). Never the words "recording", "transcript" or "conversation". No quotation marks and no full stop' }] },
-    () => ({ topic: `${one.said.replace(/^\[[^\]]*\][^:]*:\s*/, '').split(/\s+/).slice(0, 3).join(' ').replace(/[,.;:!?]+$/, '')} (a stand-in topic)` }))
+    ASKED[kind],
+    words.slice(0, 1500),
+    { type: 'object', properties: [{ name: 'topic', type: 'string', description: `Two to six words, in the transcript's own language, under 56 characters (${kind === 'voice' ? '"Ideas for the seminar", "What to pack for Urbino"' : '"Pricing call with Sam", "Launch plan stand-up"'}). Never the words "recording", "transcript" or "conversation"${kind === 'voice' ? ', nor "voice note"' : ''}. No quotation marks and no full stop` }] },
+    () => ({ topic: `${words.replace(/^\[[^\]]*\][^:]*:\s*/, '').split(/\s+/).slice(0, 3).join(' ').replace(/[,.;:!?]+$/, '')} (a stand-in topic)` }))
   // The dot is what parts a name from its day and time (saidName), so one in the topic is a dash.
   const topic = 'error' in said ? '' : String(said.topic ?? '').replace(/\s*·\s*/g, ' - ').trim()
-  return topic && topic.length <= 60 && !/^recording\b/i.test(topic) ? topic : null
+  return topic && topic.length <= 60 && !/^(?:recording|voice note)\b/i.test(topic) ? topic : null
 }
 
 /** A rename the app made, told to the main window: its name rolls in, and (unless quiet) a notice offers Undo. */
@@ -261,6 +279,24 @@ export async function nameRecording(id: string): Promise<void> {
   changed()
 }
 
+/**
+ * A voice note whose words are in, named by what was said as a recording is (`saidTopic`), on its own `name`: every use
+ * of it, and Files. `ask`: a note open in the asking window holds it, so the name is only given back, for that note's
+ * own editor to take (renderer lib/transcribe.ts); else it is given here, and said in the main window unless `quiet`.
+ * Null: it keeps the name it has.
+ */
+async function nameVoice(src: string, words: string, how: 'ask' | 'tell' | 'quiet'): Promise<{ to: string; was: string } | null> {
+  if (how !== 'ask') await whenHeld(src)
+  if (!mayName(src) || !(await canName())) return null
+  const to = await saidTopic(words, 'voice')
+  if (!to || how === 'ask') return to ? { to, was: '' } : null
+  const from = soundName(soundNow(src))
+  // Looked at again as it is written (`rename`): renamed while the model read it, it is the person's.
+  const was = rename({ kind: 'sound', id: src, name: from, to })
+  if (was && how === 'tell') told({ id: src, from, to, was: [was] })
+  return was && { to, was: was.title }
+}
+
 /** The meeting notes still under the name they were kept with, newest first, for the backfill. */
 /** Each with whether its name comes from its event (`fromEvent`), not from what was said. */
 function recordingsToName(): (Long & { fromEvent: boolean })[] {
@@ -269,8 +305,8 @@ function recordingsToName(): (Long & { fromEvent: boolean })[] {
   const ids = database().prepare(`select id from captures where source = 'Meeting' and status != 'discarded' and private = 0 and (${LABEL} like 'Recording, %' or body like '%"event":{%') order by captured_at desc limit 2000`).all() as { id: string }[]
   return ids.flatMap(({ id }) => {
     const one = recorded(id)
-    return one && (one.said.trim() || one.event) ? [{ kind: 'capture' as const, id, name: one.name, fromEvent: !!one.event }] : []
-  })
+    return one && (one.said.trim() || one.event) ? [{ kind: 'capture' as Long['kind'], id, name: one.name, fromEvent: !!one.event }] : []
+  }).concat(voicesToName().filter((one) => mayName(one.src)).map((one) => ({ kind: 'sound', id: one.src, name: soundName(one.name), fromEvent: false })))
 }
 
 /** As each note or task is made, with "Name long notes for me" on: named in the background, its long name kept. */
@@ -295,10 +331,13 @@ export function registerLongNames(on: () => boolean, ai: () => boolean, main: ()
   // The backfill: none offered where Apple Intelligence is off or missing.
   ipcMain.handle('haligtree:names:recordings', async () => ((await canName()) ? recordingsToName() : []))
   ipcMain.handle('haligtree:names:recording', async (_event, id: unknown) => {
+    const voice = voicesToName().find((one) => one.src === id)
+    if (voice) return saidTopic(voice.said, 'voice')
     const one = recorded(String(id ?? ''))
     const topic = one && (await topicOf(one))
     return one && topic ? saidName(topic, one.at) : null
   })
+  ipcMain.handle('haligtree:names:voice', (_event, src: unknown, words: unknown, how: unknown) => nameVoice(String(src ?? ''), String(words ?? ''), how === 'ask' || how === 'quiet' ? how : 'tell'))
   ipcMain.handle('haligtree:names:long', (_event, which: unknown) => {
     const ids = (which as { ids?: unknown } | null | undefined)?.ids
     return longOnes(which === 'inbox' || which === 'tasks' ? which : Array.isArray(ids) ? { ids: ids.map(String) } : undefined)
@@ -306,7 +345,7 @@ export function registerLongNames(on: () => boolean, ai: () => boolean, main: ()
   ipcMain.handle('haligtree:names:ask', (_event, name: unknown) => askName(String(name ?? '')))
   ipcMain.handle('haligtree:names:apply', (_event, list: unknown) => {
     const done = (Array.isArray(list) ? list : []).flatMap((one: Renamed) => {
-      const was = one && typeof one.to === 'string' && one.to.trim() ? rename({ kind: one.kind === 'task' ? one.kind : 'capture', id: String(one.id), name: String(one.name), to: one.to.trim() }) : null
+      const was = one && typeof one.to === 'string' && one.to.trim() ? rename({ kind: one.kind === 'task' || one.kind === 'sound' ? one.kind : 'capture', id: String(one.id), name: String(one.name), to: one.to.trim() }) : null
       return was ? [was] : []
     })
     if (done.length) changed()

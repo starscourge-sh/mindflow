@@ -1098,7 +1098,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             <Proofread editor={editor} ask={!writingNote} />
             </div>
             )}
-            {boardShown && <Board key={`${open.id}-${rev}`} editor={editor} id={open.id} tools={tools} />}
+            {boardShown && <Board key={`${open.id}-${rev}`} editor={editor} id={open.id} tools={tools} onNote={board.toggle} />}
             {/* A thought on it, pinned under the page, its earlier ones a click away. */}
             {/* From the first frame: its height is the same whatever it holds, and coming a frame late it pushed the page up. */}
             <ThoughtDock id={open.id} hidden={boardShown} />

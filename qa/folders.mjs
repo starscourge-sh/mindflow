@@ -183,6 +183,17 @@ try {
     await h.keyboard.press('Escape')
     await wait(250)
   }
+  // The same menu from the sidebar's top (the owner, 24 Dec: "should open on right click of here too"): on Search, and on the
+  // bare strip above it, which also moves the window.
+  for (const [where, spot] of [['Search', 'aside [data-tour="search"]'], ['the strip above Search', 'aside [data-side-top] > [data-drag-strip]']]) {
+    const top = await h.locator(spot).first().boundingBox()
+    if (top) await h.mouse.click(top.x + top.width / 2, top.y + top.height / 2, { button: 'right' })
+    await wait(300)
+    const given = await h.locator('[data-slot="context-menu-content"]').first().textContent({ timeout: 1000 }).catch(() => '')
+    check(`a right-click on ${where} gives the sidebar's own menu`, /New note/.test(given ?? '') && /Customize sidebar/.test(given ?? ''), given?.slice(0, 80))
+    await h.keyboard.press('Escape')
+    await wait(250)
+  }
   // Back to the sidebar's top, by the wheel, for Writing's rows below.
   if (sideBox) {
     await h.mouse.move(sideBox.x + sideBox.width / 2, sideBox.y + sideBox.height / 2)
@@ -738,6 +749,16 @@ try {
   await h.keyboard.press('Escape')
   await wait(400)
   check('the card typed stands under “To do”', await until(() => h.evaluate(() => [...document.querySelectorAll('[data-board] [data-lane]')].find((lane) => lane.querySelector('[data-lane-name]')?.textContent.trim() === 'To do')?.querySelector('[data-board-card]')?.textContent.includes('Draft the reading list') ?? false)))
+  // A line of theirs under “Done” is on no card: the list says so at its foot, and a press shows it in the note.
+  await h.keyboard.press('Meta+Alt+KeyB'); await wait(700)
+  await h.locator('[data-pane]:visible .ProseMirror h2, [data-pane]:visible .ProseMirror h3', { hasText: 'Done' }).last().click()
+  await h.keyboard.press('End'); await h.keyboard.press('Enter'); await h.keyboard.type('Only the finished ones, by month', { delay: 15 }); await wait(700)
+  await h.keyboard.press('Meta+Alt+KeyB'); await wait(700)
+  const others = await h.evaluate(() => [...document.querySelectorAll('[data-board] [data-lane]')].map((lane) => `${lane.querySelector('[data-lane-name]')?.textContent.trim()}: ${lane.querySelector('[data-in-note]')?.textContent.trim() ?? ''}`.trim()))
+  await h.locator('[data-board] [data-in-note]').first().click().catch(() => {}); await wait(900)
+  const shownThere = await h.evaluate(() => ({ board: !!document.querySelector('[data-board]'), on: getSelection().anchorNode?.parentElement?.closest('p')?.textContent ?? '' }))
+  check('a board says what in the note is on no card, and a press goes to it in the note', others.join(' | ') === 'To do: | Doing: | Done: 1 other thing in the note' && !shownThere.board && shownThere.on === 'Only the finished ones, by month', JSON.stringify({ others, shownThere }))
+  await h.keyboard.press('Meta+Alt+KeyB'); await wait(700)
   const boardRow = h.locator(`aside [data-side-thing="${boardId}"]`)
   if (!(await boardRow.count())) { await fRow.hover(); await h.locator(`aside [data-folder-fold="${thesis.id}"]`).click(); await wait(600) }
   check('its row in the tree wears the board sign', await until(async () => (await boardRow.locator('svg.lucide-square-kanban').count()) === 1))
@@ -1411,14 +1432,20 @@ try {
       await closed.scrollIntoViewIfNeeded(); await closed.click(); await wait(900)
       await more(other).click({ timeout: 4000 }).catch(() => {}); await wait(400)
       await h.locator('[role="menuitem"]', { hasText: 'Make it private' }).last().click({ timeout: 4000 }).catch(() => {}); await wait(800)
-      // Its tab too: the name stood plain there, over a page blurred everywhere else (24 Dec). Not with the pointer on it.
-      await h.mouse.move(900, 500); await wait(300)
-      const tabName = await h.evaluate(() => {
-        const one = document.querySelector('[data-tabs] [data-tab-on] [data-tab-name]')
-        const veiled = one && [one, ...one.querySelectorAll('*'), ...(one.closest('.private-text') ? [one.closest('.private-text')] : [])].some((each) => /blur\(/.test(getComputedStyle(each).filter))
+      // Its tab too (24 Dec): plain while it is open, for its words are on the page, and blurred once another tab is on
+      // show. Not with the pointer on it.
+      const tabName = (which) => h.evaluate((which) => {
+        const one = [...document.querySelectorAll('[data-tabs] [data-tab-name]')].find((each) => (which === 'on') === !!each.closest('[data-tab-on]') && (which === 'on' || each.hasAttribute('data-private')))
+        const veiled = one && [one, ...one.querySelectorAll('*')].some((each) => /blur\(/.test(getComputedStyle(each).filter))
         return { name: !!one, veiled: !!veiled, off: document.documentElement.hasAttribute('data-noblur') }
-      })
-      check('…made private while open: its name is blurred in its tab (plain, if “Blur private notes” is off)', tabName.name && (tabName.veiled || tabName.off), JSON.stringify(tabName))
+      }, which)
+      await h.mouse.move(900, 500); await wait(300)
+      const openTab = await tabName('on')
+      await h.keyboard.press('Meta+t'); await wait(900)
+      const leftTab = await tabName('off')
+      await h.keyboard.press('Meta+w'); await wait(700)
+      check('…made private while open: its name is plain in its tab, as its words are on the page, and blurred there once another tab is on show (plain, if “Blur private notes” is off)',
+        openTab.name && !openTab.veiled && leftTab.name && (leftTab.veiled || leftTab.off), JSON.stringify({ openTab, leftTab }))
       await nested.click(); await wait(900)
       // The keys gone on to the next row: the one they are on shows its name too.
       await h.mouse.move(900, 500); await h.keyboard.press('ArrowDown'); await wait(400)

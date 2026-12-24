@@ -50,13 +50,13 @@ export function QueuePanel({ queue, at, read, onJump, onMove, onRemove, onClose,
   return (
     <aside
       data-queue-panel=""
-      aria-label="Queue"
+      aria-label="Reading queue"
       // Narrow, as quick capture's panel is: rows fill it, their words 8px in from the row's edge.
       style={{ '--list-edge': '0px', '--list-ink': '0.5rem' } as React.CSSProperties}
       className="absolute top-12 right-3 bottom-3 z-20 flex w-[19rem] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-(--mf-shadow-lift) [-webkit-app-region:no-drag]"
     >
       <header className="flex shrink-0 items-center justify-between py-2 pr-2 pl-4">
-        <h2 className="text-body font-semibold">Queue</h2>
+        <h2 className="text-body font-semibold">Reading queue</h2>
         <Tip label="Hide the queue  ⇧⌘U">
           <button type="button" aria-label="Hide the queue" onClick={onClose} className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
             <X className="size-3.5" />

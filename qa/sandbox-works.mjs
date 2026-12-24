@@ -415,11 +415,14 @@ try {
   // Part way down, the sticker in view and off its place: picked up and put down there.
   await h.evaluate(() => { for (const one of document.querySelectorAll('*')) if (one.scrollTop > 120 && one.querySelector('.hg-sticker')) one.scrollTop = 120 }); await wait(400)
   const held = h.locator('.hg-sticker').first()
-  const heldAt = await held.boundingBox()
-  if (heldAt) {
-    const at = { x: heldAt.x + heldAt.width / 2, y: heldAt.y + heldAt.height / 2 }
+  const near = await held.boundingBox()
+  if (near) {
+    const at = { x: near.x + near.width / 2, y: near.y + near.height / 2 }
     // The pointer rests on the sticker first, as a hand does: the line's grip came up over it and took the press.
-    await h.mouse.move(at.x, at.y); await wait(250); await h.mouse.down(); await h.mouse.move(at.x + 20, at.y + 30, { steps: 6 }); await wait(80); await h.mouse.up(); await wait(900)
+    await h.mouse.move(at.x, at.y); await wait(250)
+    // Where it is as it is picked up: read before the rest, it was still gliding its last 3 points after the scroll.
+    const heldAt = await held.boundingBox()
+    await h.mouse.down(); await h.mouse.move(at.x + 20, at.y + 30, { steps: 6 }); await wait(80); await h.mouse.up(); await wait(900)
     const landed = await h.locator('.hg-sticker').evaluateAll((all, want) => Math.min(...all.map((one) => { const r = one.getBoundingClientRect(); return Math.hypot(r.x - want.x, r.y - want.y) })), { x: heldAt.x + 20, y: heldAt.y + 30 })
     check('carried part way down a note, a sticker stays where it is let go', heldAt.y > 100 && landed <= 3, `${landed.toFixed(1)}px off, lifted at ${Math.round(heldAt.y)}`)
     await h.keyboard.press('Meta+z'); await wait(500)

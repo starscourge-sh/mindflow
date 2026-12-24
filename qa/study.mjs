@@ -340,8 +340,10 @@ try {
   check('reminder: says how many and how long', /^\d+ cards?, about \d+ minutes?$/.test(said ?? ''), String(said))
   // One reminder, not two: Haligtree's own card when it can be seen, the Mac's notification only when it cannot (the screen locked).
   // The card's window may still be loading its page: give it a moment to say where it is.
-  await wait(1500)
-  const told = await c.electron.evaluate(({ BrowserWindow }) => (globalThis.__notified ?? 0) + BrowserWindow.getAllWindows().filter((one) => one.webContents.getURL().includes('view=nudge')).length)
+  const cardsUp = () => c.electron.evaluate(({ BrowserWindow }) => (globalThis.__notified ?? 0) + BrowserWindow.getAllWindows().filter((one) => one.webContents.getURL().includes('view=nudge')).length)
+  await waitFor(async () => (await cardsUp()) > 0)
+  await wait(1000)
+  const told = await cardsUp()
   check('reminder: it went out once, as a card or a notification', told === 1, `${told}`)
   check('reminder: once a day', (await v('review:reminder:now')) === null)
   await v('settings:set', { reviewReminder: null })
@@ -466,12 +468,21 @@ try {
       if (!shotLearn) {
         await shot('learn-mode')
         shotLearn = true
-        // All four in sight at once, clear of the switch at the foot.
-        learnt.under = await h.evaluate(() => {
+        // All four in sight at once, clear of the switch at the foot, the card lying on its side as it does in Review; and
+        // in a narrow window too, where the card stands up (24 Dec: drawn in for a low window, it stood up there as well).
+        const under = () => h.evaluate(() => {
           const last = [...document.querySelectorAll('[data-choices] button')].at(-1)?.getBoundingClientRect()
           const foot = document.querySelector('[data-chips="review"]')?.getBoundingClientRect()
-          return last && foot ? Math.round(last.bottom - foot.top) : null
+          const card = document.querySelector('[data-learn-mode] [data-card-face="front"]')?.getBoundingClientRect()
+          return { under: last && foot ? Math.round(last.bottom - foot.top) : null, card: card ? [Math.round(card.width), Math.round(card.height)] : null }
         })
+        learnt.wide = await under()
+        await c.size(760, 860)
+        await wait(700)
+        learnt.narrow = await under()
+        await shot('learn-mode-narrow')
+        await c.size(1280, 860)
+        await wait(700)
       }
       // The wrong answers are of the same subject: other cards of its deck, where it has any (a Matrix question was offered Leonardo's words).
       const decks = everyCard.find((one) => one.prompt === asked)?.tags ?? []
@@ -497,7 +508,9 @@ try {
     await h.keyboard.press('Enter')
     await wait(250)
   }
-  check('learn mode shows every answer to pick from, clear of the switch at the foot', learnt.under !== undefined && learnt.under !== null && learnt.under <= 0, `${learnt.under} px under it`)
+  const clear = (one) => !!one?.card && one.under !== null && one.under <= 0
+  check('learn mode shows every answer to pick from, clear of the switch at the foot, its card on its side', clear(learnt.wide) && learnt.wide.card[0] > learnt.wide.card[1] * 1.5, JSON.stringify(learnt.wide))
+  check('and in a narrow window', clear(learnt.narrow), JSON.stringify(learnt.narrow))
   check('learn mode draws its wrong answers from the card\'s own deck', !!learnt.beside && !learnt.beside.length, JSON.stringify(learnt.beside ?? 'no deck with four cards came up'))
   check('learn mode shows the card itself, and turns it to its answer once yours is written', learnt.card && learnt.answer, JSON.stringify(learnt))
   check('learn mode ends with each new card learnt', await has('[data-learn-done]'), await text('[data-learn-mode]'))

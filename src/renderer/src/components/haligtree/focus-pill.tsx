@@ -1,3 +1,4 @@
+import { ANSWER, READ, TAKE_BACK } from '../../../../main/waits'
 import { Confetti } from './confetti'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Paperclip, Volume2, VolumeX, X as XSmall } from 'lucide-react'
@@ -1125,14 +1126,12 @@ function After({ stage, id, place, onDone, away = null, early = false, bare = fa
   )
 }
 
-/** Ended early and left alone: how long the band waits before it folds away. */
-const EARLY_SHOWN = 8000
 /**
  * The end of a session, one screen (the owner, 7 Dec: "there is another question after that"). Everything still asked
  * is here at once, each part optional: how it went, where to pick up next time, and, after working past the time,
  * whether those minutes count. One "Done" closes all of it; its cross and Esc do exactly what "Done" does, and
  * nothing is asked after it. What was typed is kept, with ⌘Z to take it back; what was left alone is simply not kept.
- * Left alone for a minute it closes as Done (an early end folds away sooner). Go again or Keep going keep what was typed first.
+ * Left alone for two minutes it closes as Done (an early end folds away sooner). Go again or Keep going keep what was typed first.
  */
 function EndScreen({ id, ms, onDone, early = false, bare = false, onBack, onFold }: { id: string; ms: number; onDone: () => void; early?: boolean; bare?: boolean; onBack?: () => void; onFold?: () => void }): React.JSX.Element {
   const [recap, setRecap] = useState('')
@@ -1179,8 +1178,8 @@ function EndScreen({ id, ms, onDone, early = false, bare = false, onBack, onFold
   }
   const closing = useRef(closes)
   closing.current = closes
-  // Untouched for a minute it closes (what was typed is kept); ended early, the band folds away on its own sooner.
-  const wait = usePatience(folding ? EARLY_SHOWN : 60_000, folding ? onFold! : () => closing.current(), !typed)
+  // Untouched for two minutes it closes (what was typed is kept); ended early, the band folds away on its own sooner.
+  const wait = usePatience(folding ? READ : ANSWER, folding ? onFold! : () => closing.current(), !typed)
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => void (event.key === 'Escape' && (event.preventDefault(), closing.current()))
     window.addEventListener('keydown', onKey)
@@ -1293,8 +1292,8 @@ function AwayBand({ away, onDone }: { away: Away; onDone: () => void }): React.J
 
 /** A session just abandoned: said, with Undo, for a few seconds, then it folds away. Undo puts it back running. */
 function Abandoned({ id, onDone }: { id: string; onDone: () => void }): React.JSX.Element {
-  // Five seconds, but never while the pointer rests on it or the timer is hidden.
-  const wait = usePatience(5000, onDone)
+  // As long as every “Undo”, but never while the pointer rests on it or the timer is hidden.
+  const wait = usePatience(TAKE_BACK, onDone)
   // The same Undo for ⌘Z, here or in the main window: it puts the session back, or says it could not.
   // Its sound is the key's or the button's: “back” from here, “undo” from the main window's ⌘Z.
   useEffect(() => offerUndo('Session abandoned', () => haligtree.unabandonSession(id).then((back) => void (!back && (chime('nope'), onDone())))), [id]) // eslint-disable-line react-hooks/exhaustive-deps

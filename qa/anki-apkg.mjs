@@ -130,7 +130,7 @@ try {
   // filters over the folders), and stand under the lit “Deck pictures” until it is pressed.
   await waitFor(() => h.evaluate(() => !!document.querySelector('[data-files-display]')))
   const own = await h.evaluate(async () => (await window.api.haligtree('media:list')).filter((one) => one.deck).map((one) => one.src))
-  const drawnOf = () => h.evaluate((srcs) => [...document.querySelectorAll('[data-media-grid] [data-media][data-src]')].filter((one) => srcs.includes(one.dataset.src)).length, own)
+  const drawnOf = () => h.evaluate((srcs) => [...document.querySelectorAll('[data-page="media"] :is([data-media], [data-recent-file])[data-src]')].filter((one) => srcs.includes(one.dataset.src)).length, own)
   const atFirst = await drawnOf()
   // By the mouse, where each is seen: after the deck dropped on the window Playwright waits for a page that never comes
   // (the window refused to open the file), so its own click on a named thing never lands in this walk.
@@ -146,6 +146,11 @@ try {
   await waitFor(async () => (await drawnOf()) > 0)
   const deckPictures = await drawnOf()
   check('Files keeps the deck\'s pictures out of its folders, and “Deck pictures” in the page\'s ⋯ shows them', own.length >= 1 && atFirst === 0 && deckPictures >= 1, JSON.stringify({ own: own.length, atFirst, deckPictures }))
+  // Its one chip stands lit over them, no folders between, and pressing it goes back to the person's own files.
+  const chips = await h.evaluate(() => [...document.querySelectorAll('[data-media-kinds] button')].filter((one) => one.checkVisibility()).map((one) => one.innerText.trim()))
+  await press('[data-media-decks] button')
+  await waitFor(() => h.evaluate(() => !document.querySelector('[data-media-decks]')))
+  check('“Deck pictures” asked for: only that filter stands over them, and pressing it brings the folders back', chips.join() === 'Deck pictures' && (await drawnOf()) === 0 && await h.evaluate(() => !!document.querySelector('[data-page="media"] [data-files-piles]')), JSON.stringify(chips))
   await c.go('review')
   await h.evaluate(() => document.querySelector('[data-review-tab="decks"]')?.click())
   await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck-shelf]')))

@@ -61,7 +61,8 @@ try {
   // Opened as a person opens it: from the Journal, where the book opens, by its row in the sidebar. Every frame of
   // the way, nothing of the Journal stays over the note: its floating "Day Week Month Year" stood over the note's
   // "A thought for later…" bar, its dark pill torn off above it, while the Journal's page was being taken down.
-  const sideList = '[data-menu-room].mf-fade-end'
+  // By its own mark: the closed rail of icons beside it fades as it does (24 Dec), and was read in its place.
+  const sideList = '[data-side-scroll]'
   check('the book opens on the Journal', await h.locator('[data-page="day"]').count() === 1)
   await h.evaluate(() => {
     const left = []
@@ -85,7 +86,8 @@ try {
   const foot = await h.evaluate((list) => {
     const box = document.querySelector(list)
     const pill = document.querySelector('[data-more-below] button')?.getBoundingClientRect()
-    const strip = parseFloat(getComputedStyle(box).getPropertyValue('--mf-pill-clear')) || 0
+    // Where its rows are faded to nothing, read off the mask it is drawn with, whichever rule draws it.
+    const strip = Number([...getComputedStyle(box).maskImage.matchAll(/100% - ([\d.]+)px/g)].at(-1)?.[1] ?? 0)
     const bottom = box.getBoundingClientRect().bottom
     return { pill: pill ? [Math.round(pill.top), Math.round(pill.bottom)] : null, strip: [Math.round(bottom - strip), Math.round(bottom)] }
   }, sideList)
@@ -803,10 +805,11 @@ try {
       if (!col) return null
       const room = Number(/0px 0px 0px ([\d.]+)px/.exec(getComputedStyle(col).boxShadow)?.[1] ?? 0)
       // One wash in the box and round it: a list row's own fill once lay over it, and the box stood darker than its room.
-      return { room, over: getComputedStyle(col).backgroundColor, gap: col.nextElementSibling ? col.nextElementSibling.getBoundingClientRect().left - col.getBoundingClientRect().right : null }
+      const look = getComputedStyle(col)
+      return { room, washes: (look.backgroundImage !== 'none') + (look.backgroundColor !== 'rgba(0, 0, 0, 0)'), gap: col.nextElementSibling ? col.nextElementSibling.getBoundingClientRect().left - col.getBoundingClientRect().right : null }
     }, sel)
     await shot('column-picked')
-    check('a column picked by its handle wears one tint with room round the words, short of the next column, and nothing moves', !!tint && tint.room >= 8 && tint.over === 'rgba(0, 0, 0, 0)' && (tint.gap === null || tint.room < tint.gap / 2) && (await edges()) === before, JSON.stringify(tint))
+    check('a column picked by its handle wears one tint with room round the words, short of the next column, and nothing moves', !!tint && tint.room >= 8 && tint.washes === 1 && (tint.gap === null || tint.room < tint.gap / 2) && (await edges()) === before, JSON.stringify(tint))
     await h.keyboard.press('Escape'); await wait(200)
   }
   // The picture's bar, kept short (the owner, 16 Dec: "surely size and justification can be grouped into submenus and

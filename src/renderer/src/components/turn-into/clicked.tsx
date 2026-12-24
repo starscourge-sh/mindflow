@@ -282,8 +282,8 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
       openIn.length === 1 && openIn[0],
       // A link to one line: that line shown here instead, live (what its preview card once offered).
       !!id && !!editor.state.doc.nodeAt(pos)?.attrs.block && { label: "Sync this line here", edits: true, data: "line-here", run: () => showLineHere(editor, pos) },
-      // Spotify's two verbs, for the note it leads to, as one line, as every row's menu keeps them (row-menu.tsx "Queue").
-      queue.length > 0 && { label: "Queue", data: "queue", run: () => undefined, sub: queue },
+      // Spotify's two verbs, for the note it leads to, as one line, as every row's menu keeps them (row-menu.tsx "Reading queue").
+      queue.length > 0 && { label: "Reading queue", data: "queue", run: () => undefined, sub: queue },
       !!id && { label: "Copy link", data: "copy-link", run: () => copyLink(id, label) },
       !!id && type !== "capture" && own && {
         label: "Rename…", edits: true,

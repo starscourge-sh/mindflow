@@ -23,7 +23,7 @@ import './kept-ring.css'
 const SPANS: { value: KeptSpan; label: string; said: string }[] = [{ value: 'month', label: 'This month', said: 'this month' }, { value: 'year', label: 'This year', said: 'this year' }, { value: 'all', label: 'All years', said: 'yet' }]
 /** What each part is, said under its name, and what a few more of what is inside it are called. */
 const MEANS: Partial<Record<FromKind | WentKind, string>> = {
-  pdf: 'Passages from PDFs you read', book: 'Passages from books', own: 'Notes you marked to remember', web: 'Passages from pages you read online', person: 'Things somebody said', film: 'Quotes from them', none: 'Nothing says where they are from',
+  pdf: 'Gems from PDFs you read', book: 'Gems from books', own: 'Notes you marked to remember', web: 'Gems from pages you read online', person: 'Things somebody said', film: 'Quotes from them', none: 'Nothing says where they are from',
   gem: 'Notes and passages you made gems', writing: 'Filed there, not made a gem', question: 'Notes that ask something', word: 'Words with their meaning', task: 'The whole note, or each line of a list',
   inbox: 'Not sorted yet', done: 'Dealt with, and out of the Inbox', bin: 'Thrown away, and can come back'
 }

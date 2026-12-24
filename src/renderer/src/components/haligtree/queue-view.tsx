@@ -267,7 +267,7 @@ export function QueueView(): React.JSX.Element {
     lines: ['separator', ...pickLines(live.includes(row.id) && live.length > 1 ? live.length : 1, { picked: live.includes(row.id), all: allPicked, toggle: () => toggle(row.id), selectAll, clear })]
   })
   return (
-    <Page title="Queue" search={!loading && (all.queue.length > 0 || all.read.length > 0) && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find in the queue" />} count={live.length || queue.length} unit={live.length ? ['selected', 'selected'] : ['to read', 'to read']}
+    <Page title="Reading queue" search={!loading && (all.queue.length > 0 || all.read.length > 0) && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find in the queue" />} count={live.length || queue.length} unit={live.length ? ['selected', 'selected'] : ['to read', 'to read']}
       actions={live.length > 0 ? (
         <span data-queue-bar className="flex items-center gap-1">
           <Tip label="Into Read, dated today"><Button variant="ghost" size="sm" onClick={() => markRead(live)}>Mark as read</Button></Tip>

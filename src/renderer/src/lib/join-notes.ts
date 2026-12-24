@@ -57,7 +57,7 @@ export async function joinNotes(keep: NoteSide, other: NoteSide, said: (added: n
     if (!stayed) window.dispatchEvent(new CustomEvent('haligtree:came-back', { detail: [other.id] }))
     // Written in since the join: its words stay as they are, nothing of them lost, and the other is back beside it.
     if (back === 'both') refuse('The note was written in since, so it keeps both sets of words; the other is out of the Bin')
-  })), 'success', mark ? { label: 'Show what came over', key: 'S', run: () => showJoined(mark, opens, keep.id) } : seeTheBin, undefined, 8000)
+  })), 'success', mark ? { label: 'Show what came over', key: 'S', run: () => showJoined(mark, opens, keep.id) } : seeTheBin)
   // The note opens on where it happened: scrolled to the divider, what came over lit a moment.
   if (mark) showJoined(mark, opens, keep.id)
   return true

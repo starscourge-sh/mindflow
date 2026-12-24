@@ -72,10 +72,10 @@ export { heldFor }
 const cluesSaid = (n: number): string => (n ? `${plural(n, 'clue')}` : 'no clues yet')
 
 /**
- * Under Questions' tabs, only when it is true: that open questions no longer come back, with the way to turn them on.
+ * Over the questions, only when it is true and one of yours is open: that they no longer come back, with the way to turn them on.
  * The tabs name each list themselves; a line restating what each holds read as text slapped on (21 Nov).
  */
-export function QuestionsSaid(): React.JSX.Element | null {
+export function QuestionsSaid({ open }: { /** Whether a question of yours is open. */ open: boolean }): React.JSX.Element | null {
   const settings = useLive(haligtree.settings, null as Settings | null)
   // The page waits for it, so the line below never drops in after the page shows.
   useReading(!settings)
@@ -87,8 +87,7 @@ export function QuestionsSaid(): React.JSX.Element | null {
     void haligtree.setSettings({ ...(why === 'hints' ? { hintRate: 0.1 } : {}), comeBack: { ...settings!.comeBack, questions: { ...settings!.comeBack?.questions, on: true } } })
       .then(() => toast('Open questions can come back to you now', () => void haligtree.setSettings(was)))
   }
-  // On every list of the page, so switching lists moves nothing under it.
-  if (!why) return null
+  if (!why || !open) return null
   return (
     <p data-questions-back-off={why} className="mb-1 flex flex-wrap items-center gap-x-2 text-body text-foreground/90">
       <span><strong className="font-semibold">Open questions don’t come back to you now:</strong> {why === 'hints' ? 'hints are off in Settings.' : 'questions are off in “What comes back” in Settings.'}</span>

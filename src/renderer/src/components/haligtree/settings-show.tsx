@@ -18,13 +18,12 @@ import './timer.css'
 import { drawingFor } from './grain'
 import { Chips } from './display'
 import { Button } from '@/components/ui/button'
-import { Kbd, Tip, Typed, refuse, toast } from './ui'
+import { Kbd, Rolling, Tip, Typed, refuse, toast } from './ui'
 import { BOX_TIPS, quietLine } from './box-tips'
 import { HUES, hueName, markInk, pickBookColor, type Book, type Hue } from '@/lib/books'
 import { InkDot, Swatch as ColourSwatch } from './dot'
 import { LOOKS, pickLook, type Look } from './place-homes'
 import type { Settings } from '@/lib/haligtree'
-import { clockInName } from '../../../../main/dates'
 import { entry, inText, MODES, STYLES } from '../../../../main/cite-style'
 
 /**
@@ -1032,7 +1031,7 @@ const SAID = ['Pick up eggs on the way home, and the bread if they have it.', 'A
  * then (on) the Orb listening and its words coming in under it as plain
  * paragraphs, labelled, as a note shows them. Off, the recording stays as it is.
  */
-export function TranscribeSample({ on }: { on: boolean }): React.JSX.Element {
+export function TranscribeSample({ on, named }: { on: boolean; /** Hal AI is on: it is named once its words are in. */ named: boolean }): React.JSX.Element {
   const [stage, setStage] = useState<'kept' | 'listening' | 'words'>(on ? 'words' : 'kept')
   // The value last seen: it plays only on a real change, never on a first run.
   const last = useRef(on)
@@ -1056,7 +1055,7 @@ export function TranscribeSample({ on }: { on: boolean }): React.JSX.Element {
       <div className="flex w-72 max-w-full flex-col gap-2 rounded-lg border border-border/60 bg-background p-3">
         <div className="flex items-center gap-2 rounded-md bg-muted/60 px-2.5 py-2 text-control">
           <AudioLines className="size-4 shrink-0 text-muted-foreground" />
-          <span className="truncate">Voice note 31 Oct {clockInName('2026-10-31T15:51:00')}</span>
+          <Rolling className="truncate" by="word" text={on && named && stage === 'words' ? 'Shopping and Mum' : 'Voice note, 31 Oct'} />
         </div>
         {stage === 'listening' && <Orb state="listening" label="Listening…" />}
         {stage === 'words' && <p className="text-meta font-semibold text-muted-foreground">Transcript</p>}

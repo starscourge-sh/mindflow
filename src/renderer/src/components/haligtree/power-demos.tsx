@@ -2150,6 +2150,19 @@ const CallsDemo: Demo = ({ live }) => {
   )
 }
 
+/** A voice note kept, its words written under it, then its name from them. */
+const VoiceNoteDemo: Demo = ({ live }) => {
+  const at = useSteps([900, 1300, 2600], live, 2)
+  return (
+    <Col>
+      <div className="flex flex-col gap-1.5 rounded-lg border bg-background px-3 py-2">
+        <Rolling className="text-control font-medium text-foreground" by="word" text={at === 2 ? 'Ideas for the seminar' : 'Voice note, 24 Dec'} />
+        <span className={`text-control text-muted-foreground transition-opacity duration-300 ${at ? 'opacity-100' : 'opacity-0'}`}>For the seminar, start with the letter, then ask who it was for.</span>
+      </div>
+    </Col>
+  )
+}
+
 /** A note that starts with a picture, offered a name from its words. */
 const UntitledDemo: Demo = ({ live }) => {
   const at = useSteps([1200, 1700, 2600], live, 2)
@@ -2836,7 +2849,7 @@ export const DEMOS: Record<string, Demo> = {
   proofread: ProofreadDemo, searchwords: SearchWordsDemo, typedmarks: TypedMarksDemo, askk: AskKDemo, tellit: TellItDemo, eventwords: EventWordsDemo, credit: CreditDemo,
   ribbon: RibbonDemo, tilt: TiltDemo,
   taskwords: TaskWordsDemo, pdfcard: PdfCardDemo, feed: FeedDemo, lookitup: LookItUpDemo,
-  calls: CallsDemo, untitled: UntitledDemo, writinghelp: WritingHelpDemo, faces: FacesDemo, reminders: RemindersDemo, away: AwayDemo,
+  calls: CallsDemo, voicenote: VoiceNoteDemo, untitled: UntitledDemo, writinghelp: WritingHelpDemo, faces: FacesDemo, reminders: RemindersDemo, away: AwayDemo,
   hint: HintDemo, chaptercards: ChapterCardsDemo, anotherway: AnotherWayDemo, weekparagraph: WeekParagraphDemo, sun: SunDemo, split: SplitDemo, finder: FinderDemo, share: ShareDemo,
   offers: OffersDemo,
   scan: ScanDemo,

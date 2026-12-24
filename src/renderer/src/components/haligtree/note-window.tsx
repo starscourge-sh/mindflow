@@ -315,7 +315,7 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
         />
         </div>
         )}
-        {boardShown && <Board key={`${id}-${rev}`} editor={editor} id={id} tools={tools} />}
+        {boardShown && <Board key={`${id}-${rev}`} editor={editor} id={id} tools={tools} onNote={board.toggle} />}
         <ThoughtDock id={id} hidden={boardShown} />
       </div>
       {(!boardShown || propsOut) && <CaptureProps capture={meta} onOpen={away} fold={!boardShown} />}

@@ -83,7 +83,7 @@ export const linksLine = (n: number, run: () => void): Line => ({ id: 'links', l
 /** Drafted study cards from the note open (note-questions.tsx `makeQuestions`). */
 export const STUDY = { label: 'Make study cards from it', hint: 'Drafts cards to keep or drop; kept ones go into Review' } as const
 /** Remembering a note, one or several: the mark that puts it on Gems. */
-export const REMEMBER_HINT = 'Shows on Gems. A term comes back as a question in Review'
+export const REMEMBER_HINT = 'Shows on Gems. With a question on it, it comes back in Review'
 
 /** One island of a note's menu: its name and its lines, as row-menu.tsx draws a `{ island }`. */
 export type NoteIsland<T> = { island: string; rows: (T | Line | false | null | undefined)[] }

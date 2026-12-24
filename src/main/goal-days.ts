@@ -1,5 +1,6 @@
 import dayjs, { type ConfigType, type Dayjs } from 'dayjs'
 import { plural } from './dates.ts'
+import { TAKE_BACK } from './waits.ts'
 
 /**
  * A goal's dates, worked out the same way in the main process (the menu bar,
@@ -13,6 +14,9 @@ const dayKey = (date?: ConfigType): string => dayjs(date).format('YYYY-MM-DD')
 /** A day's noon, safe from a clock change at midnight. */
 const noon = (day: string): Dayjs => dayjs(day).hour(12)
 const num = (n: number): string => n.toLocaleString('en')
+
+/** How long a goal ticked as reached can still be taken back, in ms: its notice's “Undo” stays this long, and the confetti waits for it. */
+export const CHEER_WAIT = TAKE_BACK
 
 /** Whole calendar days from one day to another: 1 from today to tomorrow. */
 export const daysBetween = (from: string, to: string): number => Math.round(noon(to).diff(noon(from), 'hour') / 24)

@@ -15,6 +15,7 @@ import { IN_PICTURE } from './picture-lines'
 import { BOOK_END, MEDIA_ADDED as ADDED, PDF_TITLES, addedRows, bookTitle, kindByEnd } from './find-files'
 import { wordsOf } from './blocks'
 import { turnsInto } from './mac-convert'
+import { unnamedSound, wordless } from './sound-words'
 import { AUDIO_END, VIDEO_END, sniff, type AddResult, type MediaKind, type Taken } from './media-words'
 
 /**
@@ -69,6 +70,8 @@ export type Media = {
   letGoAt?: string
   /** A recording's length in seconds, once its waveform has been worked out (kept beside it as `.peaks`); a video's once a player has read it. */
   seconds?: number
+  /** A recording a note holds with no words under it yet: what Files' “Transcribe” is for. */
+  wordless?: boolean
   /** When it was last opened as itself (looked at, read, played), from any window. */
   openedAt?: string
   /** A video: where it was left, in seconds, and when (Files' "Carry on watching"). */
@@ -175,7 +178,7 @@ function mediaIn(body: string | null): Found[] {
   } catch {
     return []
   }
-  type Part = { words: string; timed?: boolean } | { node: 'image' | 'attachment'; src: string; name: string; size: number; caption: string; /** A recording's words, as kept on it (renderer lib/transcribe.ts). */ said?: string }
+  type Part = { words: string; timed?: boolean } | { node: 'image' | 'attachment'; src: string; name: string; size: number; caption: string; /** A recording's words, as kept on it (renderer lib/transcribe.ts). */ said?: string; wordless?: boolean }
   const parts: Part[] = []
   if (typeof doc === 'string') {
     // Words kept as Markdown (an import never opened): a picture is ![..](src), a file [name](src).
@@ -189,11 +192,11 @@ function mediaIn(body: string | null): Found[] {
       for (const [, bang, label, src] of found) parts.push({ node: bang ? 'image' : 'attachment', src, name: bang ? '' : label, size: 0, caption: bang ? label : '' })
     }
   } else if (doc && typeof doc === 'object') {
-    const walk = (node: Doc): void => {
+    const walk = (node: Doc, at = 0, beside: Doc[] = [node]): void => {
       if (node.type === 'image' || node.type === 'attachment') {
         const attrs = node.attrs ?? {}
         const said = Array.isArray(attrs.transcript) ? (attrs.transcript as { text?: unknown }[]).map((one) => String(one?.text ?? '')).join('\n') : ''
-        parts.push({ node: node.type, src: String(attrs.src ?? ''), name: String(attrs.name ?? ''), size: Number(attrs.size) || 0, caption: [attrs.caption, attrs.alt, attrs.title].filter((one) => typeof one === 'string' && one).join(' '), ...(said ? { said } : {}) })
+        parts.push({ node: node.type, src: String(attrs.src ?? ''), name: String(attrs.name ?? ''), size: Number(attrs.size) || 0, caption: [attrs.caption, attrs.alt, attrs.title].filter((one) => typeof one === 'string' && one).join(' '), ...(said ? { said } : {}), ...(node.type === 'attachment' && AUDIO_END.test(String(attrs.src)) && wordless(beside, at) ? { wordless: true } : {}) })
         return
       }
       if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'codeBlock') {
@@ -201,7 +204,7 @@ function mediaIn(body: string | null): Found[] {
         if (words) parts.push({ words, timed: TIMED.test(words) })
         return
       }
-      node.content?.forEach(walk)
+      node.content?.forEach((one, at) => walk(one, at, node.content))
     }
     walk(doc as Doc)
   }
@@ -221,12 +224,12 @@ function mediaIn(body: string | null): Found[] {
       if (!('words' in line) || !line.timed) break
       said.push(line.words)
     }
-    found.push({ src: part.src, kind, name: part.name, size: part.size, near: [part.caption, before && cut(before.words, 200), after && cut(after.words, 200)].filter(Boolean).join(' · '), ...(said.length ? { said: said.join('\n') } : {}) })
+    found.push({ src: part.src, kind, name: part.name, size: part.size, near: [part.caption, before && cut(before.words, 200), after && cut(after.words, 200)].filter(Boolean).join(' · '), ...(said.length ? { said: said.join('\n') } : {}), ...(part.wordless ? { wordless: true } : {}) })
   })
   return found
 }
 
-type Found = Pick<Media, 'src' | 'kind' | 'name' | 'size' | 'near'> & { /** A recording's transcript, for Files' search only: never sent with the list. */ said?: string }
+type Found = Pick<Media, 'src' | 'kind' | 'name' | 'size' | 'near' | 'wordless'> & { /** A recording's transcript, for Files' search only: never sent with the list. */ said?: string }
 /** A transcript's line, as transcribe.ts writes it: a time first. */
 const TIMED = /^\[(?:\d{1,2}:)?\d{1,2}:[0-5]\d\]/
 
@@ -620,6 +623,7 @@ export function allMedia(): Media[] {
         was.private ||= use.private
         was.name ||= one.name
         was.size ||= one.size
+        if (one.wordless) was.wordless = true
         if (one.near) was.near = `${was.near} · ${one.near}`
       } else tiles.set(tile, { ...one, type: row.type, id: row.id, title, private: !!row.private, at: row.at, ...(row.deck ? { deck: true } : {}), uses: [use], added: false, gone: false, how: 'attachment' })
     }
@@ -701,6 +705,13 @@ let media: { at: MediaStamp; all: Media[]; transcripts: Map<string, string> } | 
  */
 let library: { at: MediaStamp; srcs: string[] } | null = null
 const keptFiles = (): string[] => (library && sameStamp(library.at) ? library.srcs : (allMedia(), library!.srcs))
+
+/** The voice notes with their words in and no name of their own yet, newest first, for Settings' “Name 12 recordings…” (long-names.ts). */
+export const voicesToName = (): { src: string; name: string; said: string }[] =>
+  allMedia().flatMap((one) => {
+    const said = one.kind === 'audio' && !one.deck && !one.private && !one.gone && unnamedSound(one.name) && media!.transcripts.get(one.src)
+    return said ? [{ src: one.src, name: one.name, said }] : []
+  })
 
 const HASHED = /assets\/([a-f0-9]{64})\./
 const hashOf = (src: string): string => HASHED.exec(src)?.[1] ?? ''

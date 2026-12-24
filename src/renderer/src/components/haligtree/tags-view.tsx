@@ -410,7 +410,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
                       : <span className="private-text truncate">{name.text || 'New note'}</span>}
                     <Tags tags={name.tags.filter((one) => one !== chosen)} />
                   </span>
-                  <span className="text-xs text-muted-foreground">{typeSaid(item.type)}</span>
+                  <span className="text-xs text-muted-foreground">{typeSaid(item.type, item.id, item.kind)}</span>
                 </button>
                 </RowMenu>
               )

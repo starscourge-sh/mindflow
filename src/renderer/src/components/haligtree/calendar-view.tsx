@@ -387,7 +387,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // A glide for the button; by T, or with Motion off or Reduce motion, there at once.
   // The same glide as Month's (lib/snap.ts, the calm one), set off once the day asked for is drawn: a second press turns
   // it on its way, a touch or the wheel stops it where it is.
-  const [nowAsk, setNowAsk] = useState<{ keys: boolean } | null>(null)
+  // `at`: the minute of the day asked for, an event's own, else now's.
+  const [nowAsk, setNowAsk] = useState<{ keys: boolean; at?: number } | null>(null)
   const toNow = (): void => setNowAsk({ keys: byKeys() })
   const nowGlide = useRef<Landing | null>(null)
   useLayoutEffect(() => {
@@ -396,7 +397,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
     const instant = nowAsk.keys || glideWay() === 'instant'
     const set = (): void => {
       const now = new Date()
-      const to = Math.max(0, Math.min(hours.scrollHeight - hours.clientHeight, ((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR - hours.clientHeight / 2))
+      const to = Math.max(0, Math.min(hours.scrollHeight - hours.clientHeight, ((nowAsk.at ?? now.getHours() * 60 + now.getMinutes()) / 60) * HOUR - hours.clientHeight / 2))
       if (nowGlide.current?.running) return nowGlide.current.aim(to)
       if (instant || Math.abs(hours.scrollTop - to) < 0.5) return void (hours.scrollTop = to)
       const one = landOn(hours.scrollTop, 0, to, (value) => void (hours.scrollTop = value), () => void (nowGlide.current = null), CALM)
@@ -536,7 +537,10 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
     void eventsApi.one(key).then(async (one) => {
       if (!one) return
       const next = one.repeat && !key.includes('@') ? (await eventsApi.between(dayjs().startOf('day').toISOString(), dayjs().add(2, 'year').toISOString())).find((time) => time.series === key) : null
-      setAnchor(dayjs((next ?? one).start).startOf('day'))
+      const begins = dayjs((next ?? one).start)
+      setAnchor(begins.startOf('day'))
+      // Its hour in the middle of the hours too: an early or a late one was opened out of sight (24 Dec).
+      if (!one.allDay) setNowAsk({ keys: byKeys(), at: begins.diff(begins.startOf('day'), 'minute') })
       setPanel({ event: next?.key ?? key })
     })
   }, [focus])

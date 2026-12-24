@@ -71,9 +71,9 @@ export const statusSaid = (status: string, keptIn?: string | null): string => {
   return ({ open: 'Open', promoted: 'Saved as a gem', resolved: 'Done with', discarded: 'In the Bin', filed: '', asked: '' } as Record<string, string>)[status] ?? status
 }
 
-/** What a kind of thing is called on screen: the code's gem is a gem; a note kept in Writing is a note like any other. */
-export const typeSaid = (type: string, id = ''): string => type === 'pdf' ? bookSaid(id) :
-  ({ capture: 'Capture', question: 'Question', goal: 'Goal', task: 'Task', card: 'Card', event: 'Event', day: 'Journal', highlight: 'Highlight', web: 'Web page', media: 'File' } as Record<string, string>)[type] ?? type
+/** What a kind of thing is called on screen: a note by its own kind (a passage, a word), a book by its file. */
+export const typeSaid = (type: string, id = '', kind?: string | null): string => type === 'pdf' ? bookSaid(id) : type === 'capture' ? kindById(kind ?? 'note').label :
+  ({ question: 'Question', goal: 'Goal', task: 'Task', card: 'Card', event: 'Event', day: 'Journal', highlight: 'Highlight', web: 'Web page', media: 'File' } as Record<string, string>)[type] ?? type
 
 /** The ways out of a capture, each one key where a card has the focus. */
 export const EXITS = [
