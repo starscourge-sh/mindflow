@@ -755,7 +755,7 @@ try {
   await wait(1500)
   const unusedSaid = await said('[role="dialog"][aria-label="Unused pictures and files"]')
   check('Free up space: "Find unused files…" opens its sheet, which says what it found', unused && unusedSaid.length > 10, unusedSaid.slice(0, 160))
-  check('…a picture no note holds is among them, though the Mac has read it', await until(() => h.evaluate(() => /Picture/.test(document.querySelector('[data-unused-grid]')?.textContent ?? ''))), unusedSaid.slice(0, 300))
+  check('…a picture no note holds is among them, though the Mac has read it', await until(() => h.evaluate(() => !!document.querySelector('[data-unused-grid] [role="checkbox"][aria-label^="Picture"]'))), unusedSaid.slice(0, 300))
   await h.keyboard.press('Escape'); await wait(700)
   check('…Esc puts it away', !(await shown('[role="dialog"][aria-label="Unused pictures and files"]')))
 

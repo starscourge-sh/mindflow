@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react'
 import { chime, click } from '@/lib/sound'
 import { haligtree } from '@/lib/haligtree'
 import { byKeys } from '@/lib/motion'
-import { Button } from '@/components/ui/button'
+import { AudioLines, Film, Maximize2 } from 'lucide-react'
+import { openLook } from '@/components/image/image-look'
+import { openFileLook } from '@/components/attachment/file-look'
 import { dayMonth, num } from '../../../../main/dates'
-import { Decoded, FIRST_PICTURES, Kbd, Rolling, Typed, refuse, toast, whyFailed } from './ui'
-import { ReadsIn } from '@/lib/reads-in'
+import { AUDIO_END, VIDEO_END } from '../../../../main/media-words'
+import { Decoded, FIRST_PICTURES, Rolling, Typed, refuse, toast, whyFailed } from './ui'
 import { small } from '@/lib/small-picture'
 import { Orb } from './orb'
-import { Check, FileText } from '@/components/ui/icons'
+import { MANY, Sheet, SheetCancel, SheetKey, SheetKeys, SheetRows, SheetTick, TickAll } from './sheet'
+import { FileText } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
 
 type Found = { name: string; size: number; image: boolean; at: number }
@@ -34,6 +37,13 @@ const held = (): string[] => {
  * when it came in: "Picture, 14 Sep".
  */
 const named = (one: Found): string => `${one.image ? 'Picture' : (one.name.split('.').pop() ?? '').toUpperCase()}, ${dayMonth(one.at)}`
+/** Looked at whole, before it is let go: a picture in the app's viewer, a video or any other file in its look. */
+function lookAt(one: Found, tile: Element | null): void {
+  const src = `haligtree://assets/${one.name}`
+  chime('open')
+  if (one.image) void openLook(src, tile, named(one))
+  else void openFileLook({ src, name: `${named(one)}.${one.name.split('.').pop()}`, kind: VIDEO_END.test(one.name) ? 'video' : 'document', gone: false }, tile)
+}
 /** Past this a picture is not drawn as a tile: decoding it would stall the window. */
 const DRAWN = 30e6
 
@@ -83,7 +93,7 @@ export function UnusedFiles(): React.JSX.Element | null {
       setOpen(false)
       if (!moved) return refuse('Nothing was moved: a note may have taken them up since')
       chime('away')
-      toast(`Moved ${num(moved)} to the Bin, ${bytes(size)} freed. Finder can put any back.`)
+      toast(`Moved ${num(moved)} to the Mac’s Bin, ${bytes(size)} freed. Finder can put any back.`)
     }, (error: unknown) => refuse(`They weren't moved to the Bin: ${whyFailed(error)}.`, 'error')).finally(() => setMoving(false))
   }
 
@@ -91,6 +101,8 @@ export function UnusedFiles(): React.JSX.Element | null {
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent): void => {
+      // A file being looked at over the sheet has the keys: its Esc puts only that away.
+      if (document.querySelector('.mf-look')) return
       if (event.key === 'Escape') close()
       else if (event.key === 'Enter' && event.metaKey) move()
       else return
@@ -103,80 +115,60 @@ export function UnusedFiles(): React.JSX.Element | null {
 
   if (!open) return null
   const total = chosen.reduce((sum, one) => sum + one.size, 0)
+  const pictures = (lot: Found[]): string => (lot.every((one) => one.image) ? (lot.length === 1 ? 'picture' : 'pictures') : lot.length === 1 ? 'file' : 'files')
+  const across = innerWidth <= 480 ? 3 : 4
+  const rows = Array.from({ length: Math.ceil(list.length / across) }, (_, at) => list.slice(at * across, at * across + across))
+  const flip = (one: Found): void => {
+    click('soft')
+    setKept((was) => {
+      const next = new Set(was)
+      if (!next.delete(one.name)) next.add(one.name)
+      return next
+    })
+  }
   return (
-    <div className={`fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[8vh] ${keyed ? '' : 'animate-in fade-in-0 duration-150'}`} onMouseDown={close}>
-      <div
-        role="dialog"
-        aria-label="Unused pictures and files"
-        className={`flex max-h-[80vh] w-[min(44rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border bg-background shadow-(--mf-panel-shadow) ${keyed ? '' : 'animate-in zoom-in-95 duration-150'}`}
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="border-b px-4 py-3">
-          <h2 className="text-heading">Unused pictures and files</h2>
-          <p className="text-meta text-muted-foreground">
-            {Array.isArray(found) && found.length
-              ? <><Rolling text={chosen.length} /> {chosen.length === 1 ? 'file' : 'files'} no note uses, <Rolling text={bytes(total)} />. Click one to keep it.</>
-              : 'Ones no note, old version or page points at any more. Anything added in the last day is left alone.'}
-          </p>
-        </div>
-
-        {/* Faded at an edge while there is more past it (mf-more). */}
-        <div className="mf-more min-h-0 flex-1 overflow-y-auto p-4">
-          {!found && <div className="flex justify-center py-6"><Orb label="Looking through your notes…" stop={() => (close(), toast('Stopped: nothing was moved', undefined, 'info'))} /></div>}
-          {found && !Array.isArray(found) && <p className="py-4 text-control text-muted-foreground">{found.error} Nothing was moved.</p>}
-          {Array.isArray(found) && !found.length && <p className="py-4 text-control text-muted-foreground"><Typed text="Nothing unused: every picture and file is in a note or in Files." delay={200} /></p>}
-          {list.length > 0 && (
-            // Comes in whole, its first pictures drawn in its first frame (small copies, never a whole photo for a square).
-            <ReadsIn data-unused-grid="" className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
-              {list.map((one, at) => {
-                const keep = kept.has(one.name)
+    <Sheet label="Unused pictures and files" width={500} keyed={keyed} onClose={close}>
+      <h2>{!found ? 'Pictures and files no note uses' : !Array.isArray(found) ? 'It could not look' : !list.length ? 'Nothing unused' : !chosen.length ? 'Nothing chosen'
+        : <><Rolling text={chosen.length} /> {pictures(chosen)} no note uses, <Rolling text={bytes(total)} /></>}</h2>
+      {found && !Array.isArray(found) ? <p className="sht-say">{found.error} Nothing was moved.</p>
+        : found && !list.length ? <p className="sht-say"><Typed text="Every picture and file is in a note or in Files." delay={200} /></p>
+        : <p className="sht-say">They go to the Mac’s Bin, so you can still put one back. Anything added since yesterday is left alone.{list.length > MANY && ' The largest are first.'}</p>}
+      {!found && <div className="flex justify-center pt-8 pb-3"><Orb label="Looking through your notes…" stop={() => (close(), toast('Stopped: nothing was moved', undefined, 'info'))} /></div>}
+      {list.length > 0 && (
+        // Four to a row, each row's pictures read once it is near: small copies, never a whole photo for a square.
+        <SheetRows items={rows} keyOf={(row) => row[0].name} estimate={112} className="mt-[15px]" mark={{ 'data-unused-grid': '' }}>
+          {(row, line) => (
+            <div className="sht-contact pb-2" style={{ '--across': across } as React.CSSProperties}>
+              {row.map((one) => {
+                const drawn = one.image && one.size < DRAWN && !broken.has(one.name)
+                const Kind = AUDIO_END.test(one.name) ? AudioLines : VIDEO_END.test(one.name) ? Film : FileText
                 return (
-                  <button
-                    key={one.name}
-                    type="button"
-                    aria-pressed={!keep}
-                    title={keep ? 'Keeping it: click to clear it after all' : 'Click to keep this one'}
-                    onClick={() => {
-                      click('soft')
-                      setKept((was) => {
-                        const next = new Set(was)
-                        if (keep) next.delete(one.name)
-                        else next.add(one.name)
-                        return next
-                      })
-                    }}
-                    className="group flex min-w-0 flex-col gap-1.5 rounded-lg p-1 text-left transition-colors hover:bg-accent/60"
-                  >
-                    <span data-set-aside={keep ? '' : undefined} className="relative flex aspect-square items-center justify-center overflow-hidden rounded-md border bg-accent/30">
-                      {one.image && one.size < DRAWN && !broken.has(one.name)
-                        ? <Decoded src={small(`haligtree://assets/${one.name}`, 640)} ahead={at < FIRST_PICTURES} className="size-full object-cover"
-                            onError={() => setBroken((was) => new Set(was).add(one.name))} />
-                        : <span className="flex flex-col items-center gap-1 text-muted-foreground"><FileText className="size-6" /><span className="text-meta uppercase">{one.name.split('.').pop()}</span></span>}
-                      <span className={`absolute top-1.5 right-1.5 flex size-4.5 items-center justify-center rounded-full border transition-colors ${keep ? 'border-foreground/30 bg-background' : 'border-transparent bg-primary text-primary-foreground'}`}>
-                        {!keep && <Check className="size-3" strokeWidth={3} />}
+                  <div key={one.name} className="sht-shot" data-file={one.image ? undefined : ''}>
+                    <button type="button" role="checkbox" aria-checked={!kept.has(one.name)} aria-label={`${named(one)}, ${bytes(one.size)}`} title={`${named(one)}. ${kept.has(one.name) ? 'Kept: click to let it go after all' : 'Click to keep it'}`} onClick={() => flip(one)}>
+                      <span className="sht-pic">
+                        {drawn ? <Decoded src={small(`haligtree://assets/${one.name}`, 256)} ahead={line * across < FIRST_PICTURES} className="size-full object-cover" onError={() => setBroken((was) => new Set(was).add(one.name))} />
+                          : <Kind className="size-6" />}
                       </span>
-                    </span>
-                    <span className="flex min-w-0 flex-col px-0.5 text-meta leading-tight">
-                      <span className="truncate text-(--mf-muted-strong)">{named(one)}</span>
-                      <span className="text-muted-foreground tabular-nums">{keep ? 'Keeping' : bytes(one.size)}</span>
-                    </span>
-                  </button>
+                      <SheetTick />
+                      <span className="block truncate tabular-nums">{!one.image && `${named(one).split(',')[0]}, `}{bytes(one.size)}</span>
+                    </button>
+                    <button type="button" data-unused-look className="sht-look" aria-label={`Look at ${named(one)}`} title="Look at it" onClick={(event) => lookAt(one, event.currentTarget.parentElement?.querySelector('img') ?? null)}><Maximize2 /></button>
+                  </div>
                 )
               })}
-            </ReadsIn>
+            </div>
           )}
-        </div>
-
-        <div className="flex items-center gap-2 border-t px-4 py-3">
-          <p className="min-w-0 flex-1 text-control text-foreground/85"><strong className="font-semibold text-foreground">Nothing is deleted.</strong> They go to the Mac's Bin, so any can be put back.</p>
-          <Button variant="ghost" size="sm" onClick={close}>Cancel <Kbd>Esc</Kbd></Button>
-          {list.length > 0 && (
-            <Button size="sm" disabled={!chosen.length || moving} onClick={move}>
-              Move <Rolling text={chosen.length} /> to the Bin <Kbd className="border-primary-foreground/30 bg-transparent text-primary-foreground">⌘↵</Kbd>
-            </Button>
-          )}
-        </div>
+        </SheetRows>
+      )}
+      <div className="sht-foot">
+        {list.length > MANY && <TickAll className="sht-left" all={!kept.size} onAll={(on) => setKept(on ? new Set() : new Set(list.map((one) => one.name)))} />}
+        <SheetKeys><SheetCancel onClick={close}>{list.length || !found ? 'Cancel' : 'Close'}</SheetCancel>
+        {list.length > 0 && (
+          <SheetKey main cap="⌘↵" capSaid="Command Return" disabled={!chosen.length || moving} onClick={move}>
+            {!chosen.length ? `Choose a ${pictures(list.slice(0, 1))}` : <>Move <Rolling text={chosen.length} /> to the Mac’s Bin</>}
+          </SheetKey>
+        )}</SheetKeys>
       </div>
-    </div>
+    </Sheet>
   )
 }
