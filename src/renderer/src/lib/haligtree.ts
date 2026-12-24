@@ -417,7 +417,7 @@ export const haligtree = {
   bringDeleted: (folder: string) => call<string | { failed: string } | null>('deleted-books:bring', folder),
   dropDeleted: (folder: string) => call<boolean>('deleted-books:drop', folder),
   /** The scenes in these folders so far; copies of new pictures are made in the background. */
-  scenery: (folders: string[], use: 'scenery' | 'covers' = 'scenery') => call<{ scenes: Scene[]; scanning: boolean }>('scenery', folders, use),
+  scenery: (folders: string[], use: 'scenery' | 'covers' = 'scenery') => call<{ scenes: Scene[]; scanning: boolean; /** How many pictures are in each folder, small copies made or not. */ holds: Record<string, number> }>('scenery', folders, use),
   /** A folder of pictures, picked in the system's own chooser. */
   sceneryFolder: () => call<string | null>('scenery:folder'),
   /** What a celebration can play: the chosen folder's, or the one named. */
