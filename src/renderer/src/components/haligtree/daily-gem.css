@@ -58,7 +58,7 @@
   .mark span { display: block; height: var(--ch); white-space: nowrap; font-weight: 900; text-transform: uppercase; line-height: var(--ch); width: max-content; transform-origin: 0 0; letter-spacing: -.035em; }
   .o { position: relative; font-style: normal; }
   .o::before, .o::after { content: ""; position: absolute; left: 50%; top: 50%; translate: calc(-50% - .018em) -50%; }
-  .o::before { width: 58%; height: .5em; border-radius: 50%; background: #17140f; }
+  .o::before { width: 58%; height: .5em; border-radius: 50%; corner-shape: round; background: #17140f; }
   .o::after { width: 66%; height: .68em; background: #eee4cf; clip-path: polygon(50% 0,54% 36%,60% 44%,100% 50%,60% 56%,54% 64%,50% 100%,46% 64%,40% 56%,0 50%,40% 44%,46% 36%); }
 
   /* Your own words: after HORIZONS. */
@@ -98,7 +98,7 @@
   .bust { position: relative; container-type: size; margin: 0 -21px; min-height: 150px; }
   .sheet>.bust { flex: 1 1 0; }
   .bust i, .bust b { position: absolute; }
-  .disc { left: 41%; top: 4cqh; height: 88cqh; aspect-ratio: 1; border-radius: 50%; background: var(--disc); translate: -50% 0; }
+  .disc { left: 41%; top: 4cqh; height: 88cqh; aspect-ratio: 1; border-radius: 50%; corner-shape: round; background: var(--disc); translate: -50% 0; }
   .bust b { left: 41%; top: 4cqh; height: 88cqh; translate: -50% 0; display: grid; place-items: center; font: 900 92cqh/1 Archivo,Arial,sans-serif; font-stretch: 112%; color: var(--ink); letter-spacing: -.04em; }
   .quote.long .bust>* { left: 30%; }
   .quote .mark { margin-top: 12px; gap: 9px; }
@@ -195,7 +195,7 @@
   .peek.on { visibility: visible; }
   .press { position: absolute; inset: 0; cursor: pointer; outline: none; }
   .win:has(~ .peek.on .press:is(:hover, :focus-visible)) { translate: 0 -5px; }
-  .away { position: absolute; left: -9px; top: -9px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--popover); color: var(--popover-foreground); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.4); opacity: 0; scale: 0.86; cursor: pointer; outline: none; transition: opacity 0.16s var(--ease), scale 0.16s var(--ease); }
+  .away { position: absolute; left: -9px; top: -9px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; corner-shape: round; background: var(--popover); color: var(--popover-foreground); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.4); opacity: 0; scale: 0.86; cursor: pointer; outline: none; transition: opacity 0.16s var(--ease), scale 0.16s var(--ease); }
   .away svg { width: 13px; height: 13px; stroke-width: 2.2; }
   .away.wait { left: 23px; }
   .peek:is(:hover, :focus-within) .away { opacity: 1; scale: 1; }
