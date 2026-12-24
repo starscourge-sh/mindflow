@@ -340,8 +340,10 @@ try {
   check('reminder: says how many and how long', /^\d+ cards?, about \d+ minutes?$/.test(said ?? ''), String(said))
   // One reminder, not two: Haligtree's own card when it can be seen, the Mac's notification only when it cannot (the screen locked).
   // The card's window may still be loading its page: give it a moment to say where it is.
-  await wait(1500)
-  const told = await c.electron.evaluate(({ BrowserWindow }) => (globalThis.__notified ?? 0) + BrowserWindow.getAllWindows().filter((one) => one.webContents.getURL().includes('view=nudge')).length)
+  const cardsUp = () => c.electron.evaluate(({ BrowserWindow }) => (globalThis.__notified ?? 0) + BrowserWindow.getAllWindows().filter((one) => one.webContents.getURL().includes('view=nudge')).length)
+  await waitFor(async () => (await cardsUp()) > 0)
+  await wait(1000)
+  const told = await cardsUp()
   check('reminder: it went out once, as a card or a notification', told === 1, `${told}`)
   check('reminder: once a day', (await v('review:reminder:now')) === null)
   await v('settings:set', { reviewReminder: null })

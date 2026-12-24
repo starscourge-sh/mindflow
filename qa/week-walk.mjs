@@ -746,7 +746,7 @@ try {
     const run = await s.v('task:add', 'Strip the hall wallpaper', undefined, false)
     const daysOff = (n) => { const one = new Date(); one.setHours(12, 0, 0, 0); one.setDate(one.getDate() + n); return one }
     const ends = daysOff(8)
-    await s.v('task:save', run.id, { dueAt: daysOff(-8).toISOString(), spanEnd: `${ends.getFullYear()}-${String(ends.getMonth() + 1).padStart(2, '0')}-${String(ends.getDate()).padStart(2, '0')}` })
+    await s.v('task:save', run.id, { due: daysOff(-8).toISOString(), spanEnd: `${ends.getFullYear()}-${String(ends.getMonth() + 1).padStart(2, '0')}-${String(ends.getDate()).padStart(2, '0')}` })
     await cmdk("Week's page", "Week's page"); await wait(900)
     const named = await h.evaluate((id) => document.querySelectorAll(`[data-week-tasks] [data-task-row][data-id="${id}"]`).length, run.id)
     check("Week's page: a task over days that began before the week and runs through it is named once", named === 1, `${named} rows`)
