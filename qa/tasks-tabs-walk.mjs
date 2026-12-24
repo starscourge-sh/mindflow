@@ -64,8 +64,8 @@ try {
   // and 3 at 700; a moment's card made three).
   await h.waitForTimeout(2500)
   const corner = await h.evaluate(() => {
-    const list = document.querySelector('[data-menu-room].mf-fade-end').getBoundingClientRect()
-    const rows = [...document.querySelectorAll('[data-menu-room].mf-fade-end [data-side-row]')].filter((one) => { const r = one.getBoundingClientRect(); return r.height > 0 && r.top >= list.top && r.bottom <= list.bottom }).length
+    const list = document.querySelector('[data-side-scroll]').getBoundingClientRect()
+    const rows = [...document.querySelectorAll('[data-side-scroll] [data-side-row]')].filter((one) => { const r = one.getBoundingClientRect(); return r.height > 0 && r.top >= list.top && r.bottom <= list.bottom }).length
     const cards = [...(document.querySelector('[data-corner-dock]')?.children ?? [])].filter((one) => one.getBoundingClientRect().height > 0).length
     return { rows, cards, list: Math.round(list.height) }
   })

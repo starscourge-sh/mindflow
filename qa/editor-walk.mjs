@@ -61,7 +61,8 @@ try {
   // Opened as a person opens it: from the Journal, where the book opens, by its row in the sidebar. Every frame of
   // the way, nothing of the Journal stays over the note: its floating "Day Week Month Year" stood over the note's
   // "A thought for later…" bar, its dark pill torn off above it, while the Journal's page was being taken down.
-  const sideList = '[data-menu-room].mf-fade-end'
+  // By its own mark: the closed rail of icons beside it fades as it does (24 Dec), and was read in its place.
+  const sideList = '[data-side-scroll]'
   check('the book opens on the Journal', await h.locator('[data-page="day"]').count() === 1)
   await h.evaluate(() => {
     const left = []
