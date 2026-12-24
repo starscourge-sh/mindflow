@@ -1678,8 +1678,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     // Words picked by the same press that carries something: never. Picked words were let go of once, as the carry began,
     // and the browser went on from where the press was made, lighting the words of every page the card crossed (24 Dec).
     const onSelect = (event: Event): void => void (down && event.preventDefault())
+    // Stopping the pick is not enough where the press is in a note's own words: the browser still counts the button as
+    // picking, and starts afresh in the next note the card is over (“Morpheus h”, 25 Dec). So the press itself is ours
+    // there, once the note has had it (its click still opens the link): last, not first.
+    const onPress = (event: MouseEvent): void => void (down?.source.node.closest('.ProseMirror') && event.preventDefault())
     window.addEventListener('pointerdown', onDown, true)
     window.addEventListener('selectstart', onSelect, true)
+    window.addEventListener('mousedown', onPress)
     window.addEventListener('pointermove', onMove, true)
     window.addEventListener('pointerup', onUp, true)
     window.addEventListener('pointercancel', reset, true)
@@ -1692,6 +1697,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     return () => {
       window.removeEventListener('pointerdown', onDown, true)
       window.removeEventListener('selectstart', onSelect, true)
+      window.removeEventListener('mousedown', onPress)
       window.removeEventListener('pointermove', onMove, true)
       window.removeEventListener('pointerup', onUp, true)
       window.removeEventListener('pointercancel', reset, true)

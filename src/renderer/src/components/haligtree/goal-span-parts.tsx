@@ -168,14 +168,14 @@ export function hold(event: React.PointerEvent<HTMLElement>, move: (x: number, y
     on = true
     move(to.clientX - x0, to.clientY - y0)
   }
-  const over = (kept: boolean): void => {
+  const over = (kept: boolean, told = on): void => {
     el.removeEventListener('pointermove', moved)
     el.removeEventListener('pointerup', let_)
     el.removeEventListener('pointercancel', drop)
     el.removeEventListener('lostpointercapture', drop)
     window.removeEventListener('keydown', key, true)
     if (el.hasPointerCapture(id)) el.releasePointerCapture(id)
-    if (!on) return
+    if (!told) return
     delete document.documentElement.dataset.dragging
     // Its own click, where the browser sends one, comes straight after the pointer is let go; the next press ends the wait.
     const press = (click: Event): void => (click.stopPropagation(), click.preventDefault())
@@ -186,10 +186,11 @@ export function hold(event: React.PointerEvent<HTMLElement>, move: (x: number, y
   const let_ = (): void => over(true)
   const drop = (): void => over(false)
   const key = (press: KeyboardEvent): void => {
-    if (press.key !== 'Escape' || !on) return
+    // Before its first few pixels too: Esc then a last pull of the hand carried it after all.
+    if (press.key !== 'Escape') return
     press.preventDefault()
     press.stopPropagation()
-    over(false)
+    over(false, true)
   }
   el.addEventListener('pointermove', moved)
   el.addEventListener('pointerup', let_)

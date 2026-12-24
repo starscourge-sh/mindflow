@@ -3,7 +3,7 @@
 // For the standing goals walk: `goalsYear({ h, check, s })` starts anywhere and leaves its one goal behind it.
 // It wants any day but a Sunday (`sandbox({ at, weekday })`): its session is moved to the day after, in the same week.
 import { pathToFileURL } from 'node:url'
-import { checks } from './harness.mjs'
+import { checks, until } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 
 const DAY = 864e5
@@ -98,17 +98,17 @@ export async function goalsYear({ h, check, s }) {
   await pull(400)
   await h.keyboard.press('Escape')
   await h.mouse.up()
-  check('Esc puts a held checkpoint back', await dayOf(made.first) === on(five))
+  check('Esc puts a held checkpoint back', await dayOf(made.first) === on(five), await dayOf(made.first))
   await mark(made.first).focus()
   await h.keyboard.press('ArrowRight')
   await said('is on')
   check('→ on a checkpoint is a week later', await dayOf(made.first) === on(five + 7))
   await undo()
-  await h.waitForFunction(async ([goal, id, day]) => (await window.api.haligtree('goals:plan'))[goal].checkpoints.find((one) => one.id === id).day === day, [made.goal, made.first, on(five)])
+  await until(async () => (await dayOf(made.first)) === on(five) && Math.abs((await mark(made.first).boundingBox()).x - at.x) < 1)
   await pull(600)
   await h.mouse.up()
   // Asked of the plan itself: the notice of the week later may still be fading, with the same words.
-  const stopped = await h.waitForFunction(async ([goal, id, day]) => (await window.api.haligtree('goals:plan'))[goal].checkpoints.find((one) => one.id === id).day === day, [made.goal, made.first, on(ten - 1)], { timeout: 4000 }).then(() => true, () => false)
+  const stopped = await until(async () => (await dayOf(made.first)) === on(ten - 1), 4000)
   check('dragged past the next checkpoint, it stops the day before it', stopped, `${await dayOf(made.first)}, not ${on(ten - 1)}`)
   await undo()
   // The hours you have: never filled in by the app; typed, the weeks that ask too much are said.
@@ -117,7 +117,7 @@ export async function goalsYear({ h, check, s }) {
   await h.keyboard.press('Enter')
   check('the hours you have are typed in place', await said('You have 1 hour a week now') && await h.evaluate(async () => (await window.api.haligtree('settings')).goalHours) === 1)
   await undo()
-  await h.waitForFunction(async (hours) => (await window.api.haligtree('settings')).goalHours === hours, had)
+  await until(async () => (await h.evaluate(async () => (await window.api.haligtree('settings')).goalHours)) === had)
   return made
 }
 
