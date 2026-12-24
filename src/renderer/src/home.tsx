@@ -189,6 +189,7 @@ import { SwipeBack, placesFrom } from '@/components/haligtree/swipe-back'
 import { calendarAside, calendarPalette, revealOnCalendar } from '@/lib/calendar-scope'
 import { dated, dayKey, daysFromToday, noon, num, plural, wrapNow } from '../../main/dates'
 import { WRAP_ROW, WrapCorner, WrapSheet, openWrap, useWrapReady } from '@/components/haligtree/digest-out'
+import { ALL } from '@/components/haligtree/digest-page'
 import { kMeansLink } from './extensions/link-tidy'
 import { APP_NAME } from '../../main/name'
 import { countUse, takeWay, via, type Via } from '@/lib/usage'
@@ -2993,7 +2994,8 @@ export function Home(): React.JSX.Element {
             // The recap, the digest, over Stats.
             { label: WRAP_ROW.month, hint: 'What you wrote, added, read and remembered in a month, on one page', cue: null, run: () => openWrap(wrapNow('month')) },
             { label: WRAP_ROW.week, hint: 'What you wrote, added, read and remembered in a week, on one page', cue: null, run: () => openWrap(wrapNow('week')) },
-            { label: WRAP_ROW.year, hint: 'What you wrote, added, read and remembered in a year, on one page', cue: null, run: () => openWrap(wrapNow('year')) }
+            { label: WRAP_ROW.year, hint: 'What you wrote, added, read and remembered in a year, on one page', cue: null, run: () => openWrap(wrapNow('year')) },
+            { label: 'Your digests', hint: 'Every week, month and year of yours, kept as it was the day its digest was made', cue: null, run: () => openWrap(ALL) }
           // Each one says it came from ⌘K, for the usage counts.
           ] satisfies Action[]).map((one) => ({ ...one, run: () => (via('palette'), one.run()) }))}
           onClose={() => (setSearching(false), setSearchFor(''))}

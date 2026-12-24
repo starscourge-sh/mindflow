@@ -23,6 +23,11 @@
 .mf-dg .dt { margin-top: 1rem; }
 .mf-dg h1.mf-dg-title { margin: 1.55rem 0.3rem 0; font-family: inherit; font-size: 1.5rem; font-style: normal; font-weight: 500; line-height: 1.25; letter-spacing: -0.012em; }
 .mf-dg-sum { max-width: 62ch; margin: 0.5rem 0.3rem 0; font-size: 1.0625rem; line-height: 1.5; color: var(--dg-soft); text-wrap: pretty; }
+.mf-dg-made { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0.8rem 0.3rem 0; font-size: var(--text-meta); line-height: 1.5; color: var(--dg-soft); }
+.mf-dg-made > p { max-width: 74ch; text-wrap: pretty; }
+.mf-dg-made > button { flex: none; color: var(--foreground); }
+.mf-dg-back { display: flex; align-items: center; gap: 0.4rem; min-height: 1.75rem; margin-bottom: 0.6rem; font-size: var(--text-control); font-weight: 500; color: var(--dg-soft); cursor: pointer; transition: color 150ms var(--mf-ease); }
+.mf-dg-back:is(:hover, :focus-visible) { color: var(--foreground); }
 .mf-dg-part { margin-top: 3.4rem; scroll-margin-top: 1.5rem; }
 .mf-dg-say { max-width: 70ch; margin: 0.6rem 0.3rem 0; color: var(--dg-soft); text-wrap: pretty; }
 

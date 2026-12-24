@@ -1,14 +1,14 @@
-import { useRef, useState, type ReactNode } from 'react'
-import { motion } from 'motion/react'
-import { EASE, byKeys, shift, useFirstVisit } from '@/lib/motion'
+import { useState, type ReactNode } from 'react'
 
 import { chime } from '@/lib/sound'
 import { Button } from '@/components/ui/button'
 import { useLive } from '@/lib/haligtree'
-import { Highlight, useFluidHover } from './glide'
+import { openWrap } from './digest-out'
+import { ALL } from './digest-page'
+import { Earlier, earlierOf, useDigests } from './past-digests'
 import { SectionHead } from './ui'
 import { issues, type PastIssue } from '@/lib/issues'
-import { dayjs, noon, plural, weekNumber } from '../../../../main/dates'
+import { dayjs, noon, plural } from '../../../../main/dates'
 
 
 /**
@@ -32,9 +32,6 @@ export const weekSpan = (monday: string): string => {
   const end = start.add(6, 'day')
   return start.month() === end.month() ? `${start.format('D')}–${end.format("D MMM 'YY")}` : `${start.format('D MMM')} – ${end.format("D MMM 'YY")}`
 }
-/** The week of the year, Monday first, as a calendar prints it. */
-const weekOfYear = (monday: string): number => weekNumber(noon(monday))
-
 /** Facts in a row, set in the typewriter face, a quiet dot between each. */
 export function IssueLine({ parts, className = '' }: { parts: ReactNode[]; className?: string }): React.JSX.Element {
   return (
@@ -47,88 +44,65 @@ export function IssueLine({ parts, className = '' }: { parts: ReactNode[]; class
 }
 
 /**
- * Earlier weeks or months: the three before this one, each a card with its
- * dates and its headline; picked, the page turns to it. Weeks and months
- * with no page yet still show, with how much was caught in them, since the
- * point is that they come back to you.
+ * Earlier weeks or months: the digests of the last few before this one, each its own small ticket with what you said it
+ * was about, which opens it as it was kept (the owner, 24 Dec, who had here three grey cards saying "9 caught · no page
+ * yet"). Under them the way to every earlier page itself.
  */
 export function EarlierPages({ scale, current, onPick }: { scale: 'week' | 'month'; current: string; onPick: (start: string) => void }): React.JSX.Element | null {
   const past = useLive(() => issues.past(scale, current, 3), [] as PastIssue[], [scale, current])
-  // The page's one short stagger, the first visit only, never by keys (lib/motion.ts, rule 4).
-  const firstVisit = useFirstVisit(`issues:${scale}`)
-  const [enter] = useState(() => firstVisit && !byKeys())
-  // Every week or month before those three, by year: out of the way until asked for, never gone.
+  const id = `${scale}:${current}`
+  const digests = useDigests(({ kept, left }) => left > 0 && !earlierOf(id, kept)?.whole, id)
+  const earlier = digests && earlierOf(id, digests.kept)
+  // Every week or month before this one, by year: out of the way until asked for, never gone.
   const [browsing, setBrowsing] = useState(false)
-  const all = useLive(() => (browsing ? issues.past(scale, current, scale === 'week' ? 520 : 120) : Promise.resolve([] as PastIssue[])), [] as PastIssue[], [scale, current, browsing])
-  const older = all.slice(3)
+  const older = useLive(() => (browsing ? issues.past(scale, current, scale === 'week' ? 520 : 120) : Promise.resolve([] as PastIssue[])), [] as PastIssue[], [scale, current, browsing])
   const years = [...new Set(older.map((issue) => issue.start.slice(0, 4)))]
-  // The cards answer the hand as every other list does: one light glides to the nearest.
-  const cards = useRef<HTMLOListElement | null>(null)
-  const hover = useFluidHover(cards, { items: ':scope > li', axis: 'xy' })
   if (!past.length) return null
+  const about = (start: string): string => { const one = past.find((issue) => issue.start === start); return one ? headlineOf(scale, one) : '' }
   return (
-    <section className="list-out mt-16 border-t pt-8" aria-label={scale === 'week' ? 'Earlier weeks' : 'Earlier months'}>
+    <section data-earlier={scale} className="list-out mt-16 border-t pt-8" aria-label={scale === 'week' ? 'Earlier weeks' : 'Earlier months'}>
       {/* Headed as every other part of the Week's and Month's pages is ("The week's review", "Keep or drop"): the one
           section head (ui.tsx SectionHead), its number from the page's count, at the page's left edge, never a centred
           display title of its own (the owner, 27 Nov). */}
       <SectionHead chip="Pages" title={scale === 'week' ? 'Earlier weeks' : 'Earlier months'} className="mb-3 list-ink" />
-      <ol ref={cards} data-hover-quiet {...hover.handlers} className="relative isolate grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11.5rem,1fr))]">
-        <Highlight light={hover.light} className="rounded-xl bg-accent/45" />
-        {past.map((issue, index) => {
-          const headline = scale === 'week' ? issue.fields.theme || firstLine(issue.fields.summary) : firstLine(issue.fields.season)
-          // A month with no page is titled by its name, so its line above says only the year: "Nov '26" over "November"
-          // said the month twice (UI pass, 3 Dec), where a week's line drops its dates for the same reason.
-          const date = scale === 'week' ? `Week ${weekOfYear(issue.start)}` : dayjs(issue.start).format(headline ? "MMM 'YY" : 'YYYY')
-          return (
-            <motion.li key={issue.key} initial={enter ? { opacity: 0, transform: shift('translateY(8px)') } : false} animate={{ opacity: 1, transform: shift('translateY(0px)') }} transition={{ delay: Math.min(index, 3) * 0.02, duration: 0.18, ease: EASE }}>
-                <button type="button" onClick={() => (chime('season'), onPick(issue.start))}
-                  className="mf-island group flex h-full w-full flex-col items-center gap-2 rounded-xl border bg-accent/25 px-4 pt-4 pb-5 text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <IssueLine className="justify-center" parts={[date, !!headline && scale === 'week' && weekSpan(issue.start)]} />
-                  <span className={`line-clamp-3 ${SERIF} text-[1.0625rem] leading-snug text-balance ${headline ? 'text-foreground' : 'text-muted-foreground italic'}`}>
-                    {headline || (scale === 'week' ? weekSpan(issue.start) : dayjs(issue.start).format('MMMM'))}
-                  </span>
-                  <span className="mt-auto pt-1 text-meta text-muted-foreground">
-                    {issue.captures ? `${plural(issue.captures, 'note')} added` : 'No notes added'}{headline ? '' : ' · no page yet'}
-                  </span>
-                </button>
-            </motion.li>
-          )
-        })}
-      </ol>
-      {past.length === 3 && (
-        <div data-archive={browsing ? 'open' : 'shut'} className="mt-6 flex flex-col items-center">
+      {earlier && <Earlier list={earlier.list} said={about} onOpen={openWrap} />}
+      <div data-archive={browsing ? 'open' : 'shut'} className="mt-6 flex flex-col items-center">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {earlier && <Button variant="outline" size="sm" data-all-digests onClick={() => openWrap(ALL)}>All your digests</Button>}
           <Button variant="ghost" size="sm" onClick={() => (chime(browsing ? 'fold' : 'open'), setBrowsing(!browsing))}>
             {browsing ? 'Close the archive' : scale === 'week' ? 'Browse every earlier week' : 'Browse every earlier month'}
           </Button>
-          {browsing && (older.length ? (
-            <div className="mt-4 flex w-full flex-col gap-5">
-              {years.map((year) => (
-                <section key={year} aria-label={year}>
-                  <h3 className="mb-1 text-body font-semibold text-foreground tabular-nums">{year}</h3>
-                  <ol className="flex flex-col">
-                    {older.filter((issue) => issue.start.startsWith(year)).map((issue) => {
-                      const headline = scale === 'week' ? issue.fields.theme || firstLine(issue.fields.summary) : firstLine(issue.fields.season)
-                      return (
-                        <li key={issue.key} data-archive-row={issue.key}>
-                          <button type="button" onClick={() => (chime('season'), onPick(issue.start))}
-                            className="flex w-full items-baseline gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/50">
-                            <span className="w-32 shrink-0 text-control text-(--mf-muted-strong) tabular-nums">{scale === 'week' ? weekSpan(issue.start) : dayjs(issue.start).format('MMMM')}</span>
-                            <span className={`min-w-0 flex-1 truncate text-body ${headline ? 'text-foreground' : 'text-muted-foreground'}`}>{headline || 'No page'}</span>
-                            <span className="shrink-0 text-control text-muted-foreground tabular-nums">{issue.captures ? `${plural(issue.captures, 'note')} added` : 'No notes added'}</span>
-                          </button>
-                        </li>
-                      )
-                    })}
-                  </ol>
-                </section>
-              ))}
-            </div>
-          ) : <p className="mt-3 text-body text-foreground/85">Nothing older than these three yet.</p>)}
         </div>
-      )}
+        {browsing && (
+          <div className="mt-4 flex w-full flex-col gap-5">
+            {years.map((year) => (
+              <section key={year} aria-label={year}>
+                <h3 className="mb-1 text-body font-semibold text-foreground tabular-nums">{year}</h3>
+                <ol className="flex flex-col">
+                  {older.filter((issue) => issue.start.startsWith(year)).map((issue) => {
+                    const headline = headlineOf(scale, issue)
+                    return (
+                      <li key={issue.key} data-archive-row={issue.key}>
+                        <button type="button" onClick={() => (chime('season'), onPick(issue.start))}
+                          className="flex w-full items-baseline gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/50">
+                          <span className="w-32 shrink-0 text-control text-(--mf-muted-strong) tabular-nums">{scale === 'week' ? weekSpan(issue.start) : dayjs(issue.start).format('MMMM')}</span>
+                          <span className={`min-w-0 flex-1 truncate text-body ${headline ? 'text-foreground' : 'text-muted-foreground'}`}>{headline || 'No page'}</span>
+                          <span className="shrink-0 text-control text-muted-foreground tabular-nums">{issue.captures ? `${plural(issue.captures, 'note')} added` : 'No notes added'}</span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ol>
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   )
 }
 
 /** The first sentence or line of something written, for a headline. */
 const firstLine = (text?: string): string => (text ?? '').split(/(?<=[.!?])\s|\n/)[0]?.trim() ?? ''
+/** What you said it was about: a week's theme, a month's season. */
+const headlineOf = (scale: 'week' | 'month', { fields }: PastIssue): string => (scale === 'week' ? fields.theme || firstLine(fields.summary) : firstLine(fields.season))

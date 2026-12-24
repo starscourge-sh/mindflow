@@ -288,7 +288,7 @@ export const POWERS: Power[] = [
   // Days and seasons
   { id: 'pages', group: 'Days and seasons', name: 'A page for every day, week and month', tryIt: 'Switch between “Day”, “Week”, “Month” and “Year” at the foot of the Journal.', line: 'Write on today’s page in the Journal, then step back to the week, the month and the year.', keys: ['G P'],
     show: { view: 'day', at: '[aria-label="Week"]', text: 'Switch between “Day”, “Week”, “Month” and “Year” here.' } },
-  { id: 'wrapped', group: 'Days and seasons', name: 'Your month’s digest', tryIt: 'Press ⌘K and choose “Your month’s digest”.', line: 'Your week, month or year on one page, in your book’s own numbers: what you wrote, added, read and remembered.', keys: ['⌘K'],
+  { id: 'wrapped', group: 'Days and seasons', name: 'Your month’s digest', tryIt: 'Press ⌘K and choose “Your month’s digest”.', line: 'Your week, month or year on one page, in your book’s own numbers: what you wrote, added, read and remembered. Each is kept as it was the day it was made: ⌘K, then “Your digests”, lists them all, and “Save as PDF” makes one a file.', keys: ['⌘K'],
     show: { view: 'stats', text: 'Press ⌘K and choose “Your month’s digest”, or “Your year’s digest”.' } },
   { id: 'calendar', group: 'Days and seasons', name: 'The month at a glance', line: 'Each day on the Month page shows whether it has a page, your reviews, its marked days and the cards to come.', keys: ['G M'],
     show: { view: 'monthpage', at: '[data-month-legend]', text: 'What each mark means. Click a day to open it.' } },

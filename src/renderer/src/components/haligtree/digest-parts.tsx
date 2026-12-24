@@ -32,7 +32,7 @@ import { weekChoices, WeekChart } from './week-chart'
  */
 
 export type Paint = 'theme' | 'one' | 'none'
-export type Part = { title: string; body: ReactNode }
+export type Part = { title: string; body: ReactNode; /** Something for you to do, which a printed page leaves out. */ asks?: true }
 const sum = (list: number[]): number => list.reduce((all, n) => all + n, 0)
 const inline = (icon: React.ElementType): React.JSX.Element => { const One = icon; return <One aria-hidden className="mf-dg-icon" /> }
 /** A drawing in a table's own line, before its words. */
@@ -475,9 +475,9 @@ function Waiting({ r }: { r: Report }): React.JSX.Element {
   const { inbox, oldest, questions } = r.waiting
   return (
     <>
-      <p className="mf-dg-say">As of today.</p>
+      <p className="mf-dg-say">{r.made ? `As of ${dated(r.made, 'dddd D MMMM')}, when this was made.` : 'As of today.'}</p>
       <Pair>
-        {inbox > 0 && <Box title="In your Inbox"><Row name="Waiting now" what="New notes you haven’t sorted yet" value={num(inbox)} />{oldest && <Row name="Oldest" value={dated(oldest, 'D MMMM')} />}</Box>}
+        {inbox > 0 && <Box title="In your Inbox"><Row name={r.made ? 'Waiting then' : 'Waiting now'} what="New notes you haven’t sorted yet" value={num(inbox)} />{oldest && <Row name="Oldest" value={dated(oldest, 'D MMMM')} />}</Box>}
         {questions.n > 0 && (
           <Box title="Questions with no answer yet" fact="Newest first">
             {questions.newest.map((one) => <Row key={one.id} icon={<KindIcon kind="question" />} name={one.name === null ? PRIVATE : <TwoLines text={one.name} />} value={dayjs(one.asked).isAfter(dayjs().subtract(7, 'day')) ? dayjs(one.asked).format('ddd D') : dayjs(one.asked).isSame(dayjs(), 'year') ? dayjs(one.asked).format('MMMM') : dayjs(one.asked).format('MMMM YYYY')} opens={{ type: 'capture', id: one.id }} />)}
@@ -528,7 +528,7 @@ export function partsOf(r: Report, paint: Paint, note: ReactNode): Part[] {
     { title: `What you didn’t do ${NOW[r.period]}`, there: not.length > 0, body: <Box title={`But you did ${thenOf(r)}`}>{not.map((one) => <Row key={one.no} icon={one.icon} name={one.no} what={`${one.did} ${num(one.n)} ${thenOf(r)}.`} />)}</Box> },
     { title: 'Waiting for you', there: r.waiting.inbox > 0 || r.waiting.questions.n > 0, body: <Waiting r={r} /> },
     // The week, month or year after it has gone by: there is nothing left to aim at in it.
-    { title: `For ${nextOf(r).name}`, there: nextOf(r).end >= dayKey(), body: <><p className="mf-dg-say">The last thing you do here.</p><Target r={r} />{note}</> }
+    { title: `For ${nextOf(r).name}`, there: nextOf(r).end >= dayKey(), asks: true, body: <><p className="mf-dg-say">The last thing you do here.</p><Target r={r} />{note}</> }
   ]
   return all.filter((one) => one.there)
 }

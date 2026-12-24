@@ -852,16 +852,16 @@ function keptRoom(win: BrowserWindow, next: Electron.Rectangle): boolean {
   return true
 }
 
-function load(win: BrowserWindow, query = ''): void {
+function load(win: BrowserWindow, query = ''): Promise<void> {
   // The sandbox says so in every window's address, the one thing a page knows before it runs.
   if (SANDBOX) query = `${query || '?'}${query ? '&' : ''}sandbox=1`
   // Just restarted into (or out of) the sandbox: the main window finishes the moment the last run began.
   if (process.argv.includes('--show-home') && query.includes('view=home')) query += `&arrived=1&bars=${barsHere()}`
   const page = pageFor(query)
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    win.loadURL(`${process.env['ELECTRON_RENDERER_URL'].replace(/\/$/, '')}/${page}${query}`)
+    return win.loadURL(`${process.env['ELECTRON_RENDERER_URL'].replace(/\/$/, '')}/${page}${query}`)
   } else {
-    win.loadFile(join(__dirname, '../renderer', page), { search: query })
+    return win.loadFile(join(__dirname, '../renderer', page), { search: query })
   }
 }
 
@@ -7366,6 +7366,33 @@ app.whenReady().then(() => {
     return true
   })
 
+  // Letter where the Mac is set to a country that uses it, A4 everywhere else.
+  const paperHere = (): string => (/[-_](US|CA|MX|PH|CL|CO|VE)$/i.test(app.getLocaleCountryCode() ? `-${app.getLocaleCountryCode()}` : app.getLocale()) ? 'letter' : 'A4')
+  const escaped = (text: string): string => text.replace(/[&<>"]/g, (one) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[one]!)
+  /** What it is and its page number, at the foot of every page, as wide as its words. */
+  const pdfFoot = (title: string, wide = '352pt'): string => `<div style="width:100%;font:8pt -apple-system,system-ui,sans-serif;color:#8d877c"><div style="width:${wide};margin:0 auto;display:flex;justify-content:space-between"><span>${escaped(title)}</span><span class="pageNumber"></span></div></div>`
+
+  // A digest as a PDF: a page of its own (src/renderer/digest.html) draws all of it on white paper in a hidden window,
+  // and that is what is printed, so nothing on the page you are reading moves or changes.
+  ipcMain.handle('digest-pdf', async (_event, id: unknown, name: unknown) => {
+    if (typeof id !== 'string' || typeof name !== 'string') return false
+    const { canceled, filePath } = await dialog.showSaveDialog({ defaultPath: `${name}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+    if (canceled || !filePath) return false
+    return busy(async () => {
+      const printer = new BrowserWindow({ show: false, width: 860, height: 1100, webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, offscreen: true, backgroundThrottling: false } })
+      try {
+        await load(printer, `?${new URLSearchParams({ view: 'digest', id, paper: paperHere() })}`)
+        // It says when it is whole (windows/digest.tsx), or what stopped it.
+        const why = (await printer.webContents.executeJavaScript('window.digestDrawn')) as string | null
+        if (why) throw new Error(why)
+        await writeFile(filePath, await printer.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, scale: 0.86, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: pdfFoot(name, '516pt') }))
+        return true
+      } finally {
+        printer.destroy()
+      }
+    })
+  })
+
   // A PDF, laid out by the same engine that drew the document on screen. An
   // offscreen window rather than the real one, so printing cannot disturb what
   // is on the page, and a small sheet because the editor's own styles are not
@@ -7380,9 +7407,7 @@ app.whenReady().then(() => {
     // that step down in size with more room above than below, task boxes drawn, quotes and callouts in a quiet
     // band, pictures whole and never cut across a page, the title and page number at the foot of every page.
     const title = name.replace(/\.pdf$/i, '')
-    // Letter where the Mac is set to a country that uses it, A4 everywhere else.
-    const paper = /[-_](US|CA|MX|PH|CL|CO|VE)$/i.test(app.getLocaleCountryCode() ? `-${app.getLocaleCountryCode()}` : app.getLocale()) ? 'letter' : 'A4'
-    const sheet = `@page{size:${paper};margin:22mm 0 20mm}
+    const sheet = `@page{size:${paperHere()};margin:22mm 0 20mm}
       html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
       body{font:11pt/1.55 "New York","Iowan Old Style",Charter,Georgia,serif;color:#1c1b19;margin:0 auto;max-width:32em;padding:0 2em;
         font-variant-numeric:oldstyle-nums proportional-nums;hanging-punctuation:first;text-rendering:optimizeLegibility;orphans:3;widows:3}
@@ -7414,8 +7439,6 @@ app.whenReady().then(() => {
       [data-margin]::before{content:attr(data-margin);position:absolute;right:calc(100% + 1.2em);top:.2em;width:8em;font:italic 8.5pt/1.35 "New York","Iowan Old Style",Charter,Georgia,serif;
         color:#6b665d;text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:normal}
       .tiptap-note-link-icon,[data-drag-handle],button{display:none}`
-    const escaped = (text: string): string => text.replace(/[&<>"]/g, (one) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[one]!)
-    const foot = `<div style="width:100%;font:8pt -apple-system,system-ui,sans-serif;color:#8d877c"><div style="width:352pt;margin:0 auto;display:flex;justify-content:space-between"><span>${escaped(title)}</span><span class="pageNumber"></span></div></div>`
 
     // The beam turns in every window while the PDF is laid out and written.
     return busy(async () => {
@@ -7433,7 +7456,7 @@ app.whenReady().then(() => {
           preferCSSPageSize: true,
           displayHeaderFooter: true,
           headerTemplate: '<span></span>',
-          footerTemplate: foot
+          footerTemplate: pdfFoot(title)
         })
         await writeFile(filePath, pdf)
         return true

@@ -19,6 +19,7 @@ registerHooks({
 })
 const { bookReport } = await import('../src/main/report.ts')
 const { figuresOf } = await import('../src/main/report-shape.ts')
+const { keepReport, keptDigests, keptReport, makeKeptReports, unmade, veiled } = await import('../src/main/kept-reports.ts')
 const { bookFunctions } = await import('../src/main/book-words.ts')
 const { makeFindTables } = await import('../src/main/find-files.ts')
 const { makeShownDays } = await import('../src/main/shown-days.ts')
@@ -62,7 +63,7 @@ function book() {
     for (const row of rows) db.prepare(`insert into ${table} (${Object.keys(row).join(', ')}) values (${Object.keys(row).map(() => '?').join(', ')})`).run(...Object.values(row))
   }
   return {
-    put,
+    db, put,
     note: (id: string, day: string, time: string, words: string, more: Record<string, string | number> = {}, ...links: string[]) => put('captures', { id, captured_at: at(day, time), body: page(words, ...links), ...more }),
     wrote: (day: string, id: string, typed: string, kind = 'capture') => addWords(db, { at: new Date(at(day)), id, kind, typed }),
     focus: (id: string, day: string, seconds: number, more: Record<string, string> = {}) => put('sessions', { id, kind: 'focus', started_at: at(day), ended_at: new Date(Date.parse(at(day)) + seconds * 1000).toISOString(), ...more }),
@@ -243,4 +244,36 @@ test('no gems yet: a year says so once, and stands beside the same days of the y
   assert.deepEqual([year.gems.ever, year.gems.made.n, year.gems.newest, year.gems.from.rows], [false, 0, [], []])
   assert.deepEqual(figuresOf(year as Report), [{ what: 'notes', n: 4 }])
   assert.deepEqual([year.curious!.lead, year.curious!.names[0].times], ['added', 4])
+})
+
+test('kept: a week is counted once, and its digest says the same after its notes are deleted, renamed or made private', async () => {
+  const b = book()
+  makeKeptReports(b.db)
+  for (const day of ['2026-11-30', '2026-12-02', '2026-12-08', '2026-12-09', '2026-12-15']) {
+    b.note(`n${day}`, day, '10:00', `Something about the harbour on ${day}`, { remembered_at: at(day, '11:00') })
+    b.wrote(day, `n${day}`, 'words of my own about the harbour')
+  }
+  const today = '2026-12-16'
+  // Its own week still runs, and so does the month: only what is over is counted, the newest first.
+  assert.deepEqual(unmade(b.db, today), ['week:2026-12-07', 'week:2026-11-30', 'month:2026-11'])
+  for (const id of unmade(b.db, today)) keepReport(b.db, { ...(await b.report(id, today)), pictures: null }, new Date('2026-12-16T09:00:00'))
+  assert.deepEqual(unmade(b.db, today), [], 'one with too little in it is not counted again and again')
+  assert.deepEqual(keptDigests(b.db).map((one) => one.id), ['week:2026-12-07', 'week:2026-11-30'], 'November had one note, which is no digest')
+
+  const was = keptReport(b.db, 'week:2026-12-09')!
+  assert.equal(was.added.n, 2)
+  assert.equal(was.made, new Date('2026-12-16T09:00:00').toISOString())
+  b.db.exec("delete from captures where id = 'n2026-12-08'; update captures set private = 1 where id = 'n2026-12-09'")
+  assert.equal((await b.report('week:2026-12-07', today)).added.n, 1, 'counted again it would have lost one')
+  const now = veiled(b.db, keptReport(b.db, 'week:2026-12-07')!)
+  assert.equal(now.added.n, 2)
+  assert.deepEqual(figuresOf(now), figuresOf(was))
+  assert.match(JSON.stringify(was), /harbour on 2026-12-09/)
+  assert.doesNotMatch(JSON.stringify(now), /harbour on 2026-12-09/, 'one made private since is counted, and named no more')
+  // Kept again (its pictures looked at since), it keeps the day it was made on.
+  assert.equal(keepReport(b.db, was, new Date('2026-12-20T09:00:00')).made, was.made)
+
+  b.put('settings', { key: 'startFresh', value: JSON.stringify({ at: at('2026-12-16', '12:00') }) })
+  assert.deepEqual(keptDigests(b.db), [], 'what “Start fresh…” put away is in no list')
+  assert.equal(keptReport(b.db, 'week:2026-12-07'), null)
 })

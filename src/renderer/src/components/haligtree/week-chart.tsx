@@ -114,7 +114,7 @@ function Week({ span, choices, paint }: { span: ChartSpan; choices: WeekChoice[]
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pb-3 text-meta">
           <span className="flex items-center gap-[0.1875rem]"><Fades className="mr-1.5">{said.minutes ? 'Less' : 'Fewer'}</Fades>
             {[0, 1, 2, 3, 4, 5].map((i) => <i key={i} aria-hidden className="mf-week-key" style={{ background: css(shade(i / 5)) }} />)}<span className="ml-1.5">More</span></span>
-          <Fades>{near ? 'Drag or scroll to move along it.' : above ? 'Press a square to see it close up.' : 'Drag to turn it. Press a column to see it close up.'}</Fades>
+          <span data-print-off><Fades>{near ? 'Drag or scroll to move along it.' : above ? 'Press a square to see it close up.' : 'Drag to turn it. Press a column to see it close up.'}</Fades></span>
         </div>
       </div>
       <Grows inner="mf-week-facts text-meta">

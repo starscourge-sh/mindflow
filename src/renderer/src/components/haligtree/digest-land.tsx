@@ -105,7 +105,7 @@ export function WordsLandscape({ used, now, paint, lit, onLit, onGone }: {
       </div>
       <div className="mf-dg-land-key">
         <span>One line for {step === 1 ? 'each time' : `every ${num(step)} times`} you wrote it, a thick one for every {num(step * 5)}.</span>
-        <Fades>{view.close ? 'Drag or scroll to move over the land.' : 'Drag to turn it. Press a hill to see it close up.'}</Fades>
+        <span data-print-off><Fades>{view.close ? 'Drag or scroll to move over the land.' : 'Drag to turn it. Press a hill to see it close up.'}</Fades></span>
       </div>
     </div>
   )

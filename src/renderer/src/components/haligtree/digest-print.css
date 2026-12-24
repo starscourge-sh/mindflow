@@ -1,0 +1,14 @@
+/* A digest on paper (windows/digest.tsx): its page (digest-page.css) as wide as it stands on the screen, broken between its boxes. */
+:root[data-print], [data-print] :is(body, #root) { height: auto; overflow: visible; background: #fff; }
+[data-print] {
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  .mf-dg-column { position: static; width: 800px; max-width: none; margin: 0 auto; padding: 0; }
+  .dt { margin-top: 0; }
+  .dt-stock { box-shadow: none; }
+  .mf-dg-part { margin-top: 2.4rem; }
+  :is(.mf-dg-box, .mf-dg-row, .mf-dg-count, .mf-dg-chart, .mf-dg-land, .mf-week, .mf-dg-table tr, .dt) { break-inside: avoid; }
+  .mf-dg-box:has(> :last-child > :nth-child(9)) { break-inside: auto; }
+  :is([data-section-head], .mf-dg-say, .mf-dg-box > :first-child) { break-after: avoid; }
+  /* Paper cannot be pressed: no switch, no key, no word about pressing. */
+  :is([data-slot='button'], [data-chips], [data-print-off]) { display: none; }
+}

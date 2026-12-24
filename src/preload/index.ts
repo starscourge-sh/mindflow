@@ -173,6 +173,9 @@ const api = {
   exportPdf: (name: string, html: string): Promise<boolean> =>
     ipcRenderer.invoke('export-pdf', name, html),
 
+  /** A digest ("week:2026-12-14") as a PDF at a path the user picks; false when they cancel. */
+  digestPdf: (id: string, name: string): Promise<boolean> => ipcRenderer.invoke('digest-pdf', id, name),
+
   /** Copy a stored file somewhere the user picks, under its original name. */
   saveFileAs: (src: string, name: string): Promise<boolean> =>
     ipcRenderer.invoke('save-file-as', src, name),

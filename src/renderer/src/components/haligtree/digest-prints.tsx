@@ -69,10 +69,10 @@ const PAINTED = Object.entries(import.meta.glob('../../assets/scenery/*.webp', {
   .filter((one) => !/moon|night|twilight|dnieper/.test(one.name))
 const hashOf = (text: string): number => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0
 /** The painting a span is printed with: the same one on its ticket, its postcard and its stamp, whenever it is opened. */
-export const paintingFor = (period: Period, from: string): { src: string; title: string; credit: string | null } => {
+export const paintingFor = (period: Period, from: string): { src: string; name: string; title: string; credit: string | null } => {
   const one = PAINTED[hashOf(`issue:${period}:${from}`) % PAINTED.length]
   const credit = paintingCredit(one.name)
-  return { src: one.src, title: credit ?? one.name, credit }
+  return { ...one, title: credit ?? one.name, credit }
 }
 
 const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']

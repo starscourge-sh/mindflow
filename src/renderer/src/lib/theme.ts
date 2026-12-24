@@ -177,7 +177,8 @@ export function applyTheme(theme: Theme, remember = true, crossfade = true): voi
     // whatever was behind it through its words, text over text, and macOS
     // blurs nothing behind a window this small and tilted. Its frost is drawn
     // instead, from the desktop picture (components/haligtree/frost.tsx).
-    const sticky = new URLSearchParams(location.search).get("view") === "sticky"
+    const view = new URLSearchParams(location.search).get("view")
+    const sticky = view === "sticky"
     if ((theme.startsWith("custom-") && isLight(theme)) || sticky) document.documentElement.dataset.solid = ""
     else delete document.documentElement.dataset.solid
     // Native bits (a time field, a scrollbar) follow light or dark, imported themes included.
@@ -186,10 +187,10 @@ export function applyTheme(theme: Theme, remember = true, crossfade = true): voi
     tellSurface()
     // The window is see-through over macOS's frosted backing: it has to be dark frosting under a dark theme, or the
     // text lands on white. A solid theme hides the backing, so the Mac's own dialogs (Save, Open) may follow the Mac
-    // instead (main decides). A sticky is solid whatever the theme: it says nothing.
+    // instead (main decides). A sticky is solid whatever the theme, and a page being printed is on nobody's screen: they say nothing.
     // Told only when it changes: each telling redraws the frosting.
     const appearance = `${isLight(theme) ? "light" : "dark"}${solidColour() ? " solid" : ""}`
-    if (!sticky && appearance !== told) window.api?.setAppearance?.(isLight(theme) ? "light" : "dark", !!solidColour())
+    if (!sticky && view !== "digest" && appearance !== told) window.api?.setAppearance?.(isLight(theme) ? "light" : "dark", !!solidColour())
     if (!sticky) told = appearance
     // Read, so the new colours are worked out while no ease has a length.
     if (crossfade) void getComputedStyle(document.documentElement).color

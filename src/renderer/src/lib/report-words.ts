@@ -1,5 +1,5 @@
 import { figuresOf, type Came, type CameKind, type Counted, type Named, type Report, type ReportKind } from '../../../main/report-shape'
-import { dated, dayjs, howLong, num, plural } from '../../../main/dates'
+import { dated, dayjs, dayKey, howLong, num, plural } from '../../../main/dates'
 
 /**
  * The plain report's own words (components/haligtree/digest-page.tsx): its title, its days, and how it says the span
@@ -21,6 +21,10 @@ const run = (from: string, to: string): string => {
   if (from === to) return b.format('D MMMM YYYY')
   return `${a.format(a.isSame(b, 'month') ? 'D' : a.isSame(b, 'year') ? 'D MMMM' : 'D MMMM YYYY')} to ${b.format('D MMMM YYYY')}`
 }
+/** Whether its numbers are settled: kept as they were the day it was made, or still counted each time it is opened (main/kept-reports.ts). */
+export const madeSays = (r: Report): string =>
+  r.made ? `Kept as it was on ${dated(r.made, 'dddd D MMMM')}, the day it was made. What you change or delete later changes nothing here.`
+    : r.to >= dayKey() ? `The ${r.period} is still running, so this is counted again each time you open it. It is kept for good from ${dated(dayjs(r.to).add(1, 'day').format('YYYY-MM-DD'), 'dddd D MMMM')}.` : ''
 /** The days it counts, as its title and its boxes say them. */
 export const datesOf = (r: Report): string =>
   r.period === 'week' ? run(r.from, r.till)
@@ -105,11 +109,6 @@ export const summaryOf = (r: Report): string => {
   return [days, notes, r.gems.back.n ? `You went back to your gems ${times(r.gems.back.n)}.` : ''].filter(Boolean).join(' ')
 }
 
-/** A digest is said to be out only with something to tell: at least two kinds of thing, and five in all. */
-export const enough = (r: Report): boolean => {
-  const done = [r.added.n, r.gems.made.n, Math.max(r.wrote.on, r.journal?.days ?? 0), r.pages.n, r.tasks.n, r.cards.n].filter((n) => n > 0)
-  return done.length >= 2 && sum(done) >= 5
-}
 const FIGURE_SAYS = {
   words: { did: 'written', holds: 'what you wrote', weighs: 1 / 50 },
   notes: { did: 'added', holds: 'the notes you added', weighs: 1 },
@@ -118,10 +117,12 @@ const FIGURE_SAYS = {
   tasks: { did: 'finished', holds: 'your tasks', weighs: 1 },
   cards: { did: 'answered', holds: 'your cards', weighs: 1 / 2 }
 } as const
+/** "44 notes added", "1 gem made". */
+export const figureSaid = ({ what, n }: ReturnType<typeof figuresOf>[number]): string => `${plural(n, what.slice(0, -1))} ${FIGURE_SAYS[what].did}`
 /** The one figure its stamp prints, one of the ticket's own: "44 notes added". The biggest, a gem weighing three notes, and fifty words or two answers one. */
 export const headlineOf = (r: Report): string => {
   const [top] = figuresOf(r).sort((a, b) => b.n * FIGURE_SAYS[b.what].weighs - a.n * FIGURE_SAYS[a.what].weighs)
-  return top ? `${plural(top.n, top.what.slice(0, -1))} ${FIGURE_SAYS[top.what].did}` : ''
+  return top ? figureSaid(top) : ''
 }
 /** What is in it, in one line: "what you wrote, the notes you added and your gems, beside the week before". */
 export const holdsOf = (r: Report): string => `${andList(figuresOf(r).slice(0, 4).map(({ what }) => FIGURE_SAYS[what].holds))}${r.first ? '' : `, beside the ${r.period} before`}`

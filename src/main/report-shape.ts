@@ -60,6 +60,8 @@ export type Report = {
   id: string; period: Period; from: string; to: string
   /** The last day counted: today while the span still runs. */
   till: string
+  /** When it was made and kept (kept-reports.ts): its span was over, and nothing in it has been counted again since. None while the span runs, and with too little in it to keep. */
+  made?: string
   /** The span before, over as many days as this one has had (span-before.ts). */
   prior: { from: string; till: string; whole: boolean }
   /** Nothing was added or written before this span: there is no “before” to say. */
@@ -156,3 +158,9 @@ export type Report = {
 export const figuresOf = (report: Report): { what: 'words' | 'notes' | 'gems' | 'pages' | 'tasks' | 'cards'; n: number }[] =>
   ([['words', report.words], ['notes', report.added], ['gems', report.gems.made], ['pages', report.pages], ['tasks', report.tasks], ['cards', report.cards]] as const)
     .flatMap(([what, { n }]) => (n ? [{ what, n }] : []))
+
+/** A digest is said to be out, and is kept, only with something to tell: at least two kinds of thing, and five in all. */
+export const enough = (r: Report): boolean => {
+  const done = [r.added.n, r.gems.made.n, Math.max(r.wrote.on, r.journal?.days ?? 0), r.pages.n, r.tasks.n, r.cards.n].filter((n) => n > 0)
+  return done.length >= 2 && done.reduce((all, n) => all + n, 0) >= 5
+}

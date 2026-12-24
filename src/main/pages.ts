@@ -6,6 +6,7 @@ const VIEWS = new Map([
   ['nudge', 'nudge.html'],
   ['meeting', 'meeting.html'],
   ['look', 'look.html'],
+  ['digest', 'digest.html'],
   ['sticky', 'sticky.html'],
   ['notch', 'notch.html'],
   ['menu', 'menu.html']
