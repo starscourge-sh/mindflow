@@ -783,6 +783,7 @@ try {
         gripKept.push(await h.evaluate(() => !!document.querySelector('.mf-column-grip:not([hidden])')))
       }
       landed = await h.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.mf-column-grip'), [grip.x, grip.y])
+      await shot('column-reached')
     }
   }
   check('a column’s handle, reached for in a straight line from a line of the column, stays the whole way and is under the pointer at the end', gripKept.length === 12 && gripKept.every(Boolean) && landed, JSON.stringify({ reach, gripKept, landed }))

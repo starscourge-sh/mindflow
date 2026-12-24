@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ProgressBar } from './progress-bar'
-import { call, useLive } from '@/lib/haligtree'
+import { NO_TASKS, call, useLive } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { heroOpen } from '@/lib/hero'
 import { articlesOnTheGo } from '@/lib/note-place'
@@ -101,7 +101,7 @@ function Card({ cover, title, where, onOpen, data, share, label, grows = true }:
  * click back to where you were.
  */
 export function useResumeCards(onView: (id: string, focus?: string) => void): React.ReactNode[] {
-  const sitting = useLive(() => call<Sitting>('review:sitting'), { done: 0, left: 0, last: null } as Sitting, [], ['item'])
+  const sitting = useLive(() => call<Sitting>('review:sitting'), { done: 0, left: 0, last: null } as Sitting, [], NO_TASKS)
   const [draft, setDraft] = useState(draftWords)
   // Quick capture writes its draft in its own window: read again as it changes there.
   useEffect(() => {
@@ -111,7 +111,7 @@ export function useResumeCards(onView: (id: string, focus?: string) => void): Re
   }, [])
   const articles = articlesOnTheGo().slice(0, 3)
   // The Review card wears a deck's own cover when a deck has cards waiting.
-  const shelves = useLive(() => call<Shelf[]>('decks:list'), [] as Shelf[], [], ['item'])
+  const shelves = useLive(() => call<Shelf[]>('decks:list'), [] as Shelf[], [], NO_TASKS)
   const deckCover = shelves.find((one) => one.cover && (one.due > 0 || one.fresh > 0))?.cover ?? null
   return [
     sitting.done > 0 && sitting.left > 0 && (

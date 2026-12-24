@@ -63,6 +63,15 @@ const wordsOf = (editor: Editor | undefined, body: unknown): Words => (editor &&
 const asText = (words: Words): string => ('text' in words ? words.text : JSON.stringify(words.doc.toJSON()))
 const sameWords = (a: Words, b: Words): boolean => ('doc' in a && 'doc' in b ? a.doc === b.doc || a.doc.eq(b.doc) : asText(a) === asText(b))
 
+/** The note, day or week each editor was made for (`useSameWords` `ready`). */
+const madeFor = new WeakMap<Editor, string>()
+/**
+ * The editor of the note a page is on now, or null while its own is still being drawn: the page keeps the editor it was
+ * last told of, the note before's, until then (0.15 s), and what the page says of its note was read from that one: the
+ * count in its bar, its board, a question's clues, the notes its foot offers (24 Dec).
+ */
+export const editorOf = (editor: Editor | null, id: string | undefined): Editor | null => (editor && madeFor.get(editor) === id ? editor : null)
+
 /** Where `b` parts from `a`: the shared start, how much of `a` it cut, and what it put in. */
 const edit = (a: string, b: string): { at: number; cut: number; put: string } => {
   let at = 0
@@ -394,6 +403,7 @@ export function useSameWords(table: WordsTable, id: string | undefined, loaded: 
     ready: (editor) => {
       const { id: at, loaded: body } = read.current
       open.current = at ? { id: at, base: body, sent: wordsOf(editor, body), editor } : null
+      if (at) madeFor.set(editor, at)
       if (open.current) seen.current = [open.current, ...seen.current.slice(0, 4)]
       if (open.current) editor.on('destroy', () => leaving(editor))
       // The editor's own shape of the words is not an edit: a step that changed nothing itself, followed by the line it

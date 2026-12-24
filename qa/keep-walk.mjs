@@ -125,11 +125,19 @@ const footClear = async (name) => {
 // left and width: every frame of every tab pressed).
 const glideSeen = async (chips, value) => {
   const out = await h.evaluate(async ({ chips, value }) => {
-    const bar = document.querySelector(`[data-chips="${chips}"]`)
-    const tabs = [...bar.querySelectorAll('[role="tab"]')]
+    // The bar on show, looked for in every frame: a page whose tab is another page (the Feed's “Liked”) draws its own bar
+    // anew, and the one pressed is gone.
+    let bar, tabs, ink, row
+    const look = () => {
+      const all = [...document.querySelectorAll(`[data-chips="${chips}"]`)].filter((one) => one.checkVisibility())
+      bar = all.find((one) => one.querySelector(`[data-chip="${value}"][aria-selected="true"]`)) ?? all[0]
+      if (!bar) return false
+      tabs = [...bar.querySelectorAll('[role="tab"]')]
+      ink = bar.querySelector('[data-chip-ink]'); row = ink?.firstElementChild
+      return !!row
+    }
+    if (!look()) return { frames: 0, slips: 0, widest: 0, most: 0, none: true }
     const most = Math.max(...tabs.map((one) => one.getBoundingClientRect().width))
-    const ink = bar.querySelector('[data-chip-ink]'), row = ink?.firstElementChild
-    if (!row) return { frames: 0, slips: 0, widest: 0, most, none: true }
     const seen = () => { const clip = getComputedStyle(ink).clipPath; return parseFloat(/100% - ([\d.]+)px/.exec(clip)?.[1] ?? '999') - parseFloat(/([\d.]+)px round/.exec(clip)?.[1] ?? '0') }
     const box = () => [ink.offsetLeft, ink.offsetWidth].join()
     const lies = box()
@@ -141,6 +149,7 @@ const glideSeen = async (chips, value) => {
     const end = performance.now() + 700
     while (performance.now() < end) {
       await new Promise((go) => requestAnimationFrame(go))
+      if (!look()) continue
       frames++
       if (Math.abs(place() - rest) > 1.5) slips++
       widest = Math.max(widest, seen())

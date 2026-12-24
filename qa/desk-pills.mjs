@@ -402,6 +402,9 @@ try {
   // 9. The “+”: it says “New note”; pressed, a note out on the desktop to type in. Folded with a goal open, both fold at once.
   // The goal just ended takes its ring with it and the “+” moves up a place: pointed at once it stands still.
   await notch.waitForFunction((sel) => !document.querySelector(sel), ringOf(late), { timeout: 8000 }); await wait(700)
+  // Today's yellow list, kept on screen since step 5, goes back into its ring: a new note stands clear of a card already
+  // beside the strip, so it would stand under that one instead of level with the “+”.
+  await electron.windows().find((w) => w.url().includes('type=today')).click('[data-sticky-close]'); await wait(1500)
   await notch.mouse.move(...await centre('plus')); await wait(500)
   const plusSays = (await read()).names
   check('the “+” says “New note”, and no other name is out', plusSays.length === 1 && plusSays[0].lines.join() === 'New note', JSON.stringify(plusSays))

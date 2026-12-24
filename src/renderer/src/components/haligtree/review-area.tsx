@@ -1,7 +1,7 @@
 import { FloatingSwitch } from './tab-chips'
 import { ReviewToolbar, ToolbarCompact, ToolbarSlot } from './review-toolbar'
 import { useEffect, useRef, useState } from 'react'
-import { haligtree, useLive } from '@/lib/haligtree'
+import { NO_TASKS, haligtree, useLive } from '@/lib/haligtree'
 import { TabChips } from './tab-chips'
 import { chime } from '@/lib/sound'
 import { GraduationCap } from 'lucide-react'
@@ -123,7 +123,7 @@ export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen:
   // Today's cards, in place of the old Today tab: pressed while you study. Offered once there is a card to study: on an
   // empty Review it was the page's one filled button, over "Your first cards", and led nowhere (13 Dec frames).
   // Not read again while you study (Study now, or a deck): every grade is a write, and this counts every card in the book.
-  const rounds = useLive(haligtree.buckets, null, [], ['item'], undefined, tab === 'today' || studying !== null)
+  const rounds = useLive(haligtree.buckets, null, [], NO_TASKS, undefined, tab === 'today' || studying !== null)
   const anyCard = !rounds || Object.entries(rounds).some(([round, n]) => round !== 'starred' && round !== 'paused' && n > 0)
   const studyNow = anyCard && (
     <>

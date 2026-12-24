@@ -2157,7 +2157,10 @@ export function Home(): React.JSX.Element {
     // A note kept in Writing, opened from anywhere else (⌘K, a link), opens in Writing where it lives: its folder's
     // page, or the top. A gem the same: Gems' own page kept a second list of the folder's notes beside the note, beside
     // the sidebar's tree (the owner, 12 Dec, a gem in reading-list).
-    const kept = type === 'capture' ? keptCaptures[id] : undefined
+    // Its folder read from the note itself first: a passage kept a moment ago opened at Writing's top, since the lists had
+    // not heard of its folder yet, and as they did the page took it for moved away and opened the note beside it (24 Dec).
+    const read = type === 'capture' ? peekRead<{ folderId?: string | null }>('capture', id) : undefined
+    const kept = type !== 'capture' ? undefined : read ? read.folderId : keptCaptures[id]
     if (kept) return { id: 'folders', folder: kept, focus: id, tab: tabOfKind(type) }
     // A question opens on Questions, its own section (the owner, 20 Dec), from wherever it is reached.
     if (type === 'capture' && (questions.some((one) => one.id === id) || (known.get(id)?.capture ?? peekRead<{ kind?: string }>('capture', id))?.kind === 'question')) return { id: 'questions', focus: id }

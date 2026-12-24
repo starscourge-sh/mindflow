@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { chime } from '@/lib/sound'
 import { refuse, toast } from './ui'
 import { deckTagOf, deckTitle } from './decks'
-import { haligtree, useLive } from '@/lib/haligtree'
+import { NO_TASKS, haligtree, useLive } from '@/lib/haligtree'
 import { plural } from '../../../../main/dates'
 import { CardForm, CardFormFoot } from './card-form'
 
@@ -27,7 +27,7 @@ export function NewCard({ deck: aimed, onClose }: { deck?: string; onClose: () =
   const tag = deckTagOf(deck)
   const marks = [tag, ...tags].filter(Boolean)
   // The deck's names for its two sides ("English", "Spanish"), when it has them: the deck itself or the nearest one above it.
-  const named = useLive(haligtree.tagStudy, null as Awaited<ReturnType<typeof haligtree.tagStudy>> | null, [], ['item'])?.sides ?? {}
+  const named = useLive(haligtree.tagStudy, null as Awaited<ReturnType<typeof haligtree.tagStudy>> | null, [], NO_TASKS)?.sides ?? {}
   const sides = tag ? named[tag] ?? Object.entries(named).filter(([parent]) => tag.startsWith(`${parent}-`)).sort((a, b) => b[0].length - a[0].length)[0]?.[1] ?? null : null
   const save = (): void => {
     if (!question.trim()) return void (ask.current?.focus(), refuse('Write the question first'))

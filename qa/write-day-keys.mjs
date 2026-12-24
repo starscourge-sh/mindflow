@@ -105,14 +105,18 @@ try {
   check('A blank note waits in its tab while another tab is looked at, and is not kept once that tab closes empty; the one written in stays', !!blank && waited && back !== null && !after.some((one) => one.id === blank.id) && after.some((one) => one.id === made[0]?.id) && after.length === before.length + 1,
     JSON.stringify({ blank: blank?.id, waited, back, kept: `${before.length} to ${after.length}`, tabs: (await tabs()).length }))
   // Left for another page in the same tab: gone, and Back goes to the page before it.
-  await go('reading'); await wait(900)
+  // Two pages no tab is open on: one that has a tab is gone to there, and the blank note rightly waits in its own (the
+  // owner had opened Calendar in a tab since: 24 Dec).
+  const named = await h.evaluate(() => [...document.querySelectorAll('[data-tabs] [data-tab]')].map((one) => one.dataset.dragTitle))
+  const [first, second] = [['reading', 'Books'], ['calendar', 'Calendar'], ['map', 'Map'], ['questions', 'Questions'], ['queue', 'Queue']].filter(([, name]) => !named.includes(name)).map(([id]) => id)
+  await go(first); await wait(900)
   await h.keyboard.press('Meta+n')
   await blankUp()
-  await h.keyboard.press('Escape'); await go('calendar'); await wait(2600)
+  await h.keyboard.press('Escape'); await go(second); await wait(2600)
   const left = (await kept()).length
   await h.keyboard.press('Meta+['); await wait(900)
   const page = await h.evaluate(() => [...document.querySelectorAll('[data-page]')].filter((one) => one.checkVisibility()).map((one) => one.dataset.page).join(', '))
-  check('A note made with ⌘N and left empty for another page is gone, and Back goes past it to Books', left === after.length && page.includes('reading'), JSON.stringify({ left, was: after.length, page }))
+  check('A note made with ⌘N and left empty for another page is gone, and Back goes past it to the page before', left === after.length && page.includes(first), JSON.stringify({ left, was: after.length, page, first, second }))
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (error) {
   check('the probe ran to its end', false, error.message)

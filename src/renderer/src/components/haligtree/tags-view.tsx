@@ -18,7 +18,7 @@ const LANDS = [
   { id: '7', label: 'In a week', said: 'a week from the day' }
 ] as const
 
-import { unloaded, useLive, haligtree, type Pin, type Task, type TagRead } from '@/lib/haligtree'
+import { NO_TASKS, unloaded, useLive, haligtree, type Pin, type Task, type TagRead } from '@/lib/haligtree'
 import { taskName, useEvery } from '@/lib/tasks'
 import { tagHolds } from '@/lib/tag-picks'
 import { useHere } from '@/lib/split'
@@ -162,10 +162,10 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
   const lines = useMemo(() => Array.from({ length: Math.ceil(topics.length / across) }, (_, at) => topics.slice(at * across, at * across + across)), [topics, across])
   // A tag open to read has the keys for its own notes (↑ ↓ ↵, tag-read.tsx); the list of tags is clicked meanwhile.
   const [cursor, setCursor] = useListKeys(example ? 0 : topics.length, { onOpen: (index) => setChosen(topics[index].tag), across, enabled: !(chosen && tab === 'read') })
-  const speaking = useLive(haligtree.tagSpeak, {} as Record<string, string>, [], ['item'])
+  const speaking = useLive(haligtree.tagSpeak, {} as Record<string, string>, [], NO_TASKS)
   // The deck's own settings sheet, opened from the Manage tab's link, beside it.
   const [deckSheet, setDeckSheet] = useState<HTMLElement | null>(null)
-  const study = useLive(haligtree.tagStudy, { sides: {}, timer: {}, place: {}, typed: {}, newPerDay: {}, retention: {} } as Awaited<ReturnType<typeof haligtree.tagStudy>>, [], ['item'])
+  const study = useLive(haligtree.tagStudy, { sides: {}, timer: {}, place: {}, typed: {}, newPerDay: {}, retention: {} } as Awaited<ReturnType<typeof haligtree.tagStudy>>, [], NO_TASKS)
   const current = tags.find((one) => one.tag === chosen)
   // How ready each tag with an exam date is, for the open tag's bar.
   const exams = useLive(haligtree.exams, [] as Awaited<ReturnType<typeof haligtree.exams>>)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { chime } from '@/lib/sound'
-import { call, haligtree, unloaded, useLive } from '@/lib/haligtree'
+import { NO_TASKS, call, haligtree, unloaded, useLive } from '@/lib/haligtree'
 import { num, plural } from '../../../../main/dates'
 import { Decoded, NewButton, FIRST_PICTURES, Grows, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, askSure, refuse, toast, undoably } from './ui'
 import { cn } from '@/lib/cn'
@@ -78,9 +78,9 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
   const { pictures: gallery, links: linking } = place
   const setGallery = (deck: string | null): void => onPlace({ ...place, pictures: deck })
   const setLinking = (deck: string | null): void => onPlace({ ...place, links: deck })
-  const shelves = useLive(() => call<Shelf[]>('decks:list'), null as Shelf[] | null, [], ['item'])
+  const shelves = useLive(() => call<Shelf[]>('decks:list'), null as Shelf[] | null, [], NO_TASKS)
   const own = useOwnDecks()
-  const study = useLive(haligtree.tagStudy, { sides: {}, timer: {}, place: {}, typed: {}, newPerDay: {}, retention: {} } as Awaited<ReturnType<typeof haligtree.tagStudy>>, [], ['item'])
+  const study = useLive(haligtree.tagStudy, { sides: {}, timer: {}, place: {}, typed: {}, newPerDay: {}, retention: {} } as Awaited<ReturnType<typeof haligtree.tagStudy>>, [], NO_TASKS)
   const compact = useToolbarCompact()
   // The deck whose settings are open, beside its pocket or row.
   const [sheet, setSheet] = useState<{ tag: string; name: string; at: HTMLElement } | null>(null)
@@ -226,7 +226,7 @@ function NamingTile({ inside, onDone }: { inside?: string; onDone: (words: strin
 
 /** A deck's pictures as a gallery, each once, with who made it under it; clicked, its card opens. */
 function Gallery({ deck, onOpen }: { deck: string; onOpen: (type: string, id: string) => void }): React.JSX.Element {
-  const pictures = useLive(() => call<{ id: string; src: string; who: string | null }[]>('decks:pictures', deck), null as { id: string; src: string; who: string | null }[] | null, [deck], ['item'])
+  const pictures = useLive(() => call<{ id: string; src: string; who: string | null }[]>('decks:pictures', deck), null as { id: string; src: string; who: string | null }[] | null, [deck], NO_TASKS)
   if (unloaded(pictures)) return <div className="h-24" />
   return (
     // Comes in whole, its first pictures drawn in its first frame (each a small copy, never a whole photo for a square).
@@ -310,7 +310,7 @@ async function shareDeck(tag: string, name: string): Promise<void> {
  */
 function BookCoverage(): React.JSX.Element | null {
   // Cards made from a PDF are your own: a shared deck's are never read for this.
-  const all = useLive(() => call<BrowsedCard[]>('cards:own'), [] as BrowsedCard[], [], ['item'])
+  const all = useLive(() => call<BrowsedCard[]>('cards:own'), [] as BrowsedCard[], [], NO_TASKS)
   const [every, setEvery] = useState(false)
   const books = [...Map.groupBy(all.filter((card) => card.made === 'pdf' && card.source), (card) => card.source)].filter(([, cards]) => coverageOf(cards)).sort((a, b) => b[1].length - a[1].length)
   if (!books.length) return null

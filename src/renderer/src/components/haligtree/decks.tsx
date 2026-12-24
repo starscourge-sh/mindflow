@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NAMING_MENU, NameInMenu } from './name-in-place'
 import { chime } from '@/lib/sound'
-import { call, haligtree, useLive } from '@/lib/haligtree'
+import { NO_TASKS, call, haligtree, useLive } from '@/lib/haligtree'
 import { plural } from '../../../../main/dates'
 import { toast } from './ui'
 import type { BrowsedCard } from './card-browser'
@@ -117,13 +117,13 @@ export function ownDecks(cards: BrowsedCard[], made: string[]): OwnDeck[] {
 /** Your own decks, live. */
 export function useOwnDecks(): OwnDeck[] | null {
   // Your own cards only: a shared deck's are no deck of yours, and a 30,000-card one kept Decks waiting for all of them.
-  const cards = useLive(() => call<BrowsedCard[]>('cards:own'), null as BrowsedCard[] | null, [], ['item'])
-  const made = useLive(haligtree.madeDecks, null as string[] | null, [], ['item'])
+  const cards = useLive(() => call<BrowsedCard[]>('cards:own'), null as BrowsedCard[] | null, [], NO_TASKS)
+  const made = useLive(haligtree.madeDecks, null as string[] | null, [], NO_TASKS)
   return useMemo(() => (cards && made ? ownDecks(cards, made) : null), [cards, made])
 }
 
 /** The decks made by hand, live: what ⌘K and the pockets add to the tags that hold cards. */
-export const useMadeDecks = (): string[] => useLive(haligtree.madeDecks, [] as string[], [], ['item'])
+export const useMadeDecks = (): string[] => useLive(haligtree.madeDecks, [] as string[], [], NO_TASKS)
 
 export const cardsSaid = (n: number): string => `${plural(n, 'card')}`
 

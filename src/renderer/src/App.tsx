@@ -1019,7 +1019,7 @@ export default function App(): React.JSX.Element {
   // "+name" on the first line: a clue for a question you are holding, or a
   // log for a goal, not a capture. The open questions and goals, to find
   // which one the name means.
-  const held = useLive(() => Promise.all([haligtree.questions(), haligtree.items('goal')]).then((lists) => lists.flat().filter((one) => !one.closedAt && !one.archivedAt)), [] as AnyKept[], [], ['item'])
+  const held = useLive(() => Promise.all([haligtree.questions(), haligtree.items('goal')]).then((lists) => lists.flat().filter((one) => !one.closedAt && !one.archivedAt)), [] as AnyKept[], [], NO_TASKS)
   // The Mac's own model reads a line the wording's rules cannot (a task with no date, someone's words), once the
   // words rest; only where the Mac has Apple Intelligence, and never over a kind picked by hand (main/write.ts `ai:kind`).
   const reads = useHas('ai')

@@ -45,16 +45,17 @@ const mainAsks = async (act) => {
   await act()
   return await s.electron.evaluate(() => { const { prepare, ...asked } = globalThis.__asked; process.getBuiltinModule('node:sqlite').DatabaseSync.prototype.prepare = prepare; return asked })
 }
-// How many weeks of the Calendar's month are drawn while `act` runs: each one drawn works out its number twice, from its
-// year's 1 January, so those dates are counted. A count, so a busy Mac reads the same.
+// How many weeks of the month's run were drawn again while `act` ran: React hands an element new props each time the part
+// it is in is drawn, so a week whose number still holds the ones it had was left alone. (Counted by the week numbers worked
+// out, the page's own heading was counted as twelve more: 24 Dec.)
 const weeksDrawn = async (act) => {
   await h.evaluate(() => {
-    const Own = window.Date
-    window.__weeks = { Own, n: 0 }
-    window.Date = new Proxy(Own, { construct: (to, how, by) => (how.length === 3 && how[1] === 0 && how[2] === 1 && window.__weeks.n++, Reflect.construct(to, how, by)) })
+    const props = (one) => one[Object.keys(one).find((key) => key.startsWith('__reactProps$'))]
+    const was = [...document.querySelectorAll('[data-month-run] [data-week-number]')].map((one) => [one, props(one)])
+    window.__weeks = () => was.filter(([one, had]) => one.isConnected && props(one) !== had).length
   })
   await act()
-  return await h.evaluate(() => { const { Own, n } = window.__weeks; window.Date = Own; return Math.round(n / 2) })
+  return await h.evaluate(() => window.__weeks())
 }
 const shutsSoftly = (rows) => rows.length > 0 && rows.every((one) => one.whole > 20 && one.between >= 3 && one.last <= 4)
 try {
@@ -423,7 +424,7 @@ try {
     if (!card) return null
     const big = card.querySelector('.text-2xl')?.textContent.trim() ?? ''
     const text = card.innerText.replace(/\s+/g, ' ')
-    return { big, times: big ? text.split(big).length - 1 : 0, bar: !!card.querySelector('[data-plan-bar][data-over] [data-plan-over]'), full: /full length/.test(text), axis: card.querySelector('[data-focus-bars]') ? [...card.querySelectorAll('[data-bars-axis] span')].map((one) => ({ said: one.textContent, cut: one.scrollWidth > one.clientWidth })) : null, said: /One bar a session/.test(text), text: text.slice(0, 160) }
+    return { big, times: big ? text.split(big).length - 1 : 0, bar: !!card.querySelector('[data-plan-bar][data-over] [data-plan-over]'), full: /full length/.test(text), axis: card.querySelector('[data-focus-bars]') ? [...card.querySelectorAll('[data-bars-axis] > span')].map((one) => ({ said: one.textContent, cut: one.scrollWidth > one.clientWidth })) : null, said: /One bar a session/.test(text), text: text.slice(0, 160) }
   })
   check('a task\'s "Focus so far" says its time once, its plan and the time over it as one bar, and never "ran its full length"; its session bars say under them which session each is (the owner, 14 Dec: five bars with no labels)', !!focusCard && focusCard.times === 1 && focusCard.bar && !focusCard.full && (focusCard.axis === null || (focusCard.said && focusCard.axis.length === 2 && focusCard.axis.every((one) => /\d/.test(one.said) && !one.cut))), JSON.stringify(focusCard))
   {
@@ -463,7 +464,7 @@ try {
     const seen = (window.__threePaper = { frames: 0, bare: [] })
     const start = performance.now()
     const look = () => {
-      const three = JSON.parse(Object.entries(localStorage).filter(([key]) => key.startsWith('three:')).sort().at(-1)?.[1] ?? '[]')
+      const three = JSON.parse(Object.entries(localStorage).filter(([key]) => /^three:[\d-]+$/.test(key)).sort().at(-1)?.[1] ?? '[]')
       const rows = [...document.querySelectorAll('[data-pane] [data-task-row]')].filter((row) => (three.includes(row.dataset.id) || three.includes(row.dataset.subtaskOf)) && row.getBoundingClientRect().height)
       const bands = [...document.querySelectorAll('[data-three-band]')].map((one) => one.getBoundingClientRect())
       if (rows.length) seen.frames++
@@ -1331,12 +1332,15 @@ try {
       return await h.evaluate(() => ({ rows: [...document.querySelectorAll('[data-task-row]')].filter((one) => one.checkVisibility()).length, maybe: document.querySelector('[data-on-hold]')?.innerText.match(/Maybe\s*(\d+)/)?.[1] ?? null, done: document.querySelector('[data-done-fold]')?.innerText.match(/Done\s*(\d+)/)?.[1] ?? null }))
     }
     const tagged = await byTag(), back = await byTag()
-    check('Tasks filtered by a tag worn only in Maybe: the filter offers it, and only “Maybe 1” and the “Done 2” that wear it are left', tagged.rows === 0 && tagged.maybe === '1' && tagged.done === '2' && back.rows > 0 && +back.done > 2, JSON.stringify({ tagged, back }))
+    check('Tasks filtered by a tag worn only in Maybe: the filter offers it, and only “Maybe 1” and the “Done 2” that wear it are left', tagged.rows === 0 && tagged.maybe === '1' && tagged.done === '2' && back.rows > 5, JSON.stringify({ tagged, back }))
     // Three picked with ⌘ held, then done from the bar: they leave together, each shut a little at a time, and ⌘Z has all three back.
     const three = ['Sort the slides', 'Post the parcel', 'Mend the lamp']
     for (const one of three) await s.v('task:add', `${one} today`, null, true)
     await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(1200)
     const lot = (name) => h.locator('[data-task-row]').filter({ hasText: name }).first()
+    // Written last, they stand last: the list is wheeled down to them, as only the rows near the window are drawn.
+    await h.mouse.move(700, 500)
+    for (let n = 0; n < 20 && !(await lot(three.at(-1)).isVisible().catch(() => false)); n++) { await h.mouse.wheel(0, 500); await h.waitForTimeout(200) }
     for (const one of three) await lot(one).locator('button[data-row]').first().click({ modifiers: ['Meta'], position: { x: 60, y: 10 }, timeout: 4000 }).catch(() => null)
     const lotLeft = await leaving('[data-task-row]', three, () => h.getByRole('button', { name: 'Complete 3', exact: true }).first().click({ timeout: 4000 }).catch(() => null))
     await h.waitForTimeout(600)

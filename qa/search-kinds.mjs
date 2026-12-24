@@ -162,15 +162,16 @@ try {
       const tips = await h.evaluate(() => [...document.querySelectorAll('[data-hint-line]')].filter((one) => one.checkVisibility()).map((one) => one.getAttribute('data-hint-line')))
       check('the task opened: no list tip under its page', !tips.length, JSON.stringify(tips))
     }
-    // A goal stands beside the list it is in: one kept for someday stood beside the Goals tab, and with no dated goal in
-    // the book that is a first-timer's made-up example (24 Dec, the owner's copy).
-    if (what === 'goal') {
-      const beside = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] [aria-pressed="true"]')].filter((one) => one.checkVisibility()).map((one) => one.getAttribute('aria-label')).join(', '))
-      check('the someday goal opened from ⌘K stands beside Someday, the list it is in', /Someday/.test(beside), beside || 'no tab lit')
-    }
     if (shots) await h.screenshot({ path: `${shots}/opened-${what.replace(/\W+/g, '-')}.png` })
     await h.keyboard.press('Escape')
     await h.waitForTimeout(300)
+    // A goal put away shows the list it is in: one kept for someday stood on the Goals tab, and with no dated goal in
+    // the book that is a first-timer's made-up example (24 Dec, the owner's copy).
+    if (what === 'goal') {
+      await h.waitForTimeout(700)
+      const beside = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] [aria-pressed="true"]')].filter((one) => one.checkVisibility()).map((one) => one.getAttribute('aria-label')).join(', '))
+      check('the someday goal opened from ⌘K, put away with Esc: its own list, Someday, is on show', /Someday/.test(beside), beside || 'no tab lit')
+    }
   }
   // A passage's page shows its words, not a name.
   // A term's meaning is one of its Properties, not in its words: found by it, the row says so and the preview shows it.
@@ -363,6 +364,8 @@ try {
   const signs = {}
   for (const id of ['nuggets', 'recent']) {
     await go(id)
+    // In Gems by its chip, as a person looks for one: passages stand last, under every other gem.
+    if (id === 'nuggets') await h.locator('[data-pane]:visible [data-kind-chips] button', { hasText: /^Passage/ }).first().click()
     const row = h.locator('[data-pane]:visible button[data-row]', { hasText: 'Zephyrgemname' }).first()
     await row.waitFor({ timeout: 4000 }).catch(() => {})
     signs[id] = await row.locator('svg').first().getAttribute('class', { timeout: 2000 }).then((all) => all.match(/lucide-[\w-]+/)?.[0], () => 'no row')

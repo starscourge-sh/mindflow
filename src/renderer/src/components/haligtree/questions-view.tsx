@@ -48,7 +48,7 @@ import { ThoughtDock } from './thought-bar'
 import { age, ago, dayjs, dayMonth, daysAgo, heldFor, num, plural } from '../../../../main/dates'
 import { MenuButton } from './collection-header'
 import { call } from '@/lib/haligtree'
-import { readAgain, useSameWords } from '@/lib/same-words'
+import { editorOf, readAgain, useSameWords } from '@/lib/same-words'
 import { firstSentences, pageFor, pauseLine, useWiki } from '@/lib/wiki'
 import type { Answer } from '../../../../main/define'
 import BulbSvg from '@/components/ui/bulb-svg'
@@ -490,7 +490,8 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
   const locked = useNoteLocked('captures', item.id)
   const [past, setPast] = useState<{ body: unknown; key: string } | null>(null)
   // The open editor, for its size in the bar and the notes its words link to.
-  const [editor, setEditor] = useState<Editor | null>(null)
+  const [drawn, setEditor] = useState<Editor | null>(null)
+  const editor = editorOf(drawn, item.id)
   const [restored, setRestored] = useState<{ body: unknown; rev: number } | null>(null)
   const reread = (id: string): void => void readAgain(haligtree.item(id), (fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 })))
   // Saved as every note's words are (lib/same-words.ts): only over the words it was opened on, so the same question

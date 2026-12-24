@@ -8,7 +8,7 @@ import { Layers, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { chime } from '@/lib/sound'
 import { keySaid } from '@/lib/keys'
-import { call, haligtree, useLive, type Due } from '@/lib/haligtree'
+import { NO_TASKS, call, haligtree, useLive, type Due } from '@/lib/haligtree'
 import { canSplit, openAside, useHere } from '@/lib/split'
 import { ofTheWriting } from '@/lib/writing-floats'
 import { binItem } from '@/lib/to-bin'
@@ -376,7 +376,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   // Marked for the probes and the Performance panel: how long the cards take to come, and to be drawn (card-shelves.tsx).
   // The decks made by hand, empty ones too: where "Move to deck…" can send a card.
   const made = useMadeDecks()
-  const cards = useLive(() => (performance.mark('cards:asked'), call<BrowsedCard[]>('cards:all').then((all) => (performance.mark('cards:came'), all))), null as BrowsedCard[] | null, [], ['item'])
+  const cards = useLive(() => (performance.mark('cards:asked'), call<BrowsedCard[]>('cards:all').then((all) => (performance.mark('cards:came'), all))), null as BrowsedCard[] | null, [], NO_TASKS)
   // Each card's front, for naming the step a card opened is in Back's menu.
   useEffect(() => void (cards && nameCards(cards)), [cards])
   const compact = useToolbarCompact()
