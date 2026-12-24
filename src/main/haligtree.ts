@@ -818,6 +818,8 @@ export const whenSafeMode = (tell: (on: boolean) => void): void => void (safeMod
 
 /** Told of each in-app nudge (see nudge.ts): the card window shows it. */
 /** Gives back whether the card could be shown (not with the screen locked): if not, the Mac's notification goes instead. */
+/** A task's reminder, and when it comes (null: never). */
+export type AlertAgain = { id: string; at: string | null }
 let nudgeTold: (nudge: Nudge) => boolean = () => false
 export const whenNudge = (tell: (nudge: Nudge) => boolean): void => void (nudgeTold = tell)
 
@@ -6109,26 +6111,38 @@ export function registerHaligtree(): void {
     // Named as every list names it: "Send the invoice", never "#work Send the invoice". A private one is never named
     // on a card or in the Mac's notifications, which no blur covers, as a done one's card leaves its name out.
     const named = (task: { title: string; private: number }): string => (task.private ? 'A private task' : nameWithoutTags(task.title) || task.title)
-    for (const task of dueAlerts(db, Date.now(), notify, heldSince)) {
-      db.prepare('update tasks set notified_at = ?, alert_again_at = ? where id = ?').run(now(), new Date(Date.now() + AGAIN).toISOString(), task.id)
-      // One alert for one thing: Haligtree's card, or the Mac's notification when the card cannot be seen.
-      if (!nudgeTold({ kind: 'task', id: task.id, title: named(task), again: false }) && told) new Notification({ title: named(task), body: 'Due now', silent: !sounds }).show()
-    }
+    const due = dueAlerts(db, Date.now(), notify, heldSince)
+    for (const task of due) db.prepare('update tasks set notified_at = ?, alert_again_at = ? where id = ?').run(now(), new Date(Date.now() + AGAIN).toISOString(), task.id)
     // The second time is the last: after it, the task waits in Today, quietly.
-    for (const task of againAlerts(db, Date.now(), notify)) {
-      db.prepare('update tasks set alert_again_at = null where id = ?').run(task.id)
-      if (!nudgeTold({ kind: 'task', id: task.id, title: named(task), again: true }) && told) new Notification({ title: named(task), body: 'Still due', silent: !sounds }).show()
+    const again = againAlerts(db, Date.now(), notify).filter((one) => !due.some((task) => task.id === one.id))
+    for (const task of again) db.prepare('update tasks set alert_again_at = null where id = ?').run(task.id)
+    // One alert for one thing: Haligtree's card, all of them on it, or the Mac's notification when the card cannot be seen.
+    const tasks = [...due.map((task) => ({ task, again: false })), ...again.map((task) => ({ task, again: true }))].map(({ task, again }) => ({ id: task.id, title: named(task), at: task.at, again }))
+    if (tasks.length && !nudgeTold({ kind: 'task', tasks }) && told) {
+      const [one] = tasks
+      new Notification(tasks.length === 1 ? { title: one.title, body: one.again ? 'Still due' : 'Due now', silent: !sounds } : { title: `${num(tasks.length)} tasks due`, body: `${tasks.slice(0, 3).map((task) => task.title).join(', ')}${tasks.length > 3 ? ` and ${num(tasks.length - 3)} more` : ''}`, silent: !sounds }).show()
     }
     heldSince = null
   }
   setInterval(checkAlerts, 30_000)
   // The card's answers: later (asked once more then), or seen (not asked again).
-  handle('alert:later', (id: string, ms: number) => write(db.prepare('update tasks set alert_again_at = ? where id = ?').run(new Date(Date.now() + Math.max(60_000, ms)).toISOString(), id).changes > 0))
-  handle('alert:seen', (id: string) => write(db.prepare('update tasks set alert_again_at = null where id = ?').run(id).changes > 0))
+  // When these tasks ask again (never: no more reminders), all in one write; gives back when each would have, for Undo.
+  handle('alert:again', (asks: AlertAgain[]): AlertAgain[] => {
+    const was = db.prepare('select alert_again_at as at from tasks where id = ?')
+    const put = db.prepare('update tasks set alert_again_at = ? where id = ?')
+    const before = asks.map(({ id }) => ({ id, at: (was.get(id) as { at: string | null } | undefined)?.at ?? null }))
+    atomically(() => asks.forEach(({ id, at }) => put.run(at, id)))
+    return write(before)
+  })
   // For the QA runs: the alerts and the review reminder looked at now rather than within half a minute.
   handle('alerts:check', () => (checkAlerts(), remindNow()))
-  handle('review:later', (ms: number) => write(db.prepare("insert or replace into nudges (key, day) values ('review-again', ?)").run(new Date(Date.now() + Math.max(60_000, ms)).toISOString()).changes > 0))
-  handle('review:seen', () => write(db.prepare("delete from nudges where key = 'review-again'").run().changes > 0))
+  // The same for the review's reminder.
+  handle('review:again', (at: string | null): string | null => {
+    const was = (db.prepare("select day from nudges where key = 'review-again'").get() as { day: string } | undefined)?.day ?? null
+    if (at) db.prepare("insert or replace into nudges (key, day) values ('review-again', ?)").run(at)
+    else db.prepare("delete from nudges where key = 'review-again'").run()
+    return write(was)
+  })
   setInterval(remindNow, 30_000)
 
   // --- the numbers: observations with a comparison, never a score to keep up. Every count of things in a span comes
@@ -6525,7 +6539,7 @@ function remindNow(): string | null {
     const waiting = reviewCount()
     if (!waiting || dayKey(again.day) !== dayKey()) return null
     const said = `${plural(waiting, 'card')} still waiting`
-    if (!nudgeTold({ kind: 'review', text: said, again: true }) && Notification.isSupported()) {
+    if (!nudgeTold({ kind: 'review', text: said, again: true, cards: waiting, minutes: null }) && Notification.isSupported()) {
       const note = new Notification({ title: 'Still time to review', body: said, silent: !sounds })
       note.on('click', () => void ipcMain.emit('home:open', {}, 'view', 'review'))
       note.show()
@@ -6541,10 +6555,10 @@ function remindNow(): string | null {
   const ms = (db.prepare('select avg(min(ms, 60000)) as ms from (select ms from review_log where ms is not null order by reviewed_at desc limit 200)').get() as { ms: number | null }).ms
   const time = minutesFor(cards, ms)
   const text = `${plural(cards, 'card')}, about ${plural(time, 'minute')}`
-  // Haligtree's card, with Review now and In an hour; left alone, it asks once more in an hour.
+  // Haligtree's card, with “Review now” and “In an hour”; left alone, it asks once more in an hour.
   db.prepare("insert or replace into nudges (key, day) values ('review-again', ?)").run(new Date(Date.now() + 3600_000).toISOString())
   // The Mac's own notification only when the card cannot be seen (the screen locked): one reminder, not two.
-  if (!nudgeTold({ kind: 'review', text, again: false }) && Notification.isSupported()) {
+  if (!nudgeTold({ kind: 'review', text, again: false, cards, minutes: time }) && Notification.isSupported()) {
     const note = new Notification({ title: 'Time to review', body: `${text}. They keep, if now is not a good time.`, silent: !sounds })
     // Opens Review in the main window, the way any other part of Haligtree sends you there.
     note.on('click', () => void ipcMain.emit('home:open', {}, 'view', 'review'))

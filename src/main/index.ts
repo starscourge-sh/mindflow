@@ -127,7 +127,7 @@ import { floatingPanel, glassShapes, nonActivating, registerGlass, claimForce, s
 import { coversScreen, fillsEdge, NOTCH, NOTCH_WINDOW, notchMiddle, notchTall, STEP, TIMER_ROOM } from './notch-place'
 import { timerDrop, type TimerPlace, type TimerWhere } from './timer-place'
 import { dailyGem, dailyState, dailyWaits, gemSaid, stillGem, type DailyGem, type GemAsk } from './daily-gem'
-import { stopGem, unstopGem, type Stopped as GemStopped } from './kept-things'
+import { plainOf, stopGem, unstopGem, type Stopped as GemStopped } from './kept-things'
 import { keyIds } from './book-feed'
 import type { NotchRing, NotchState, RingWords } from './goal-glance'
 import { registerPeople } from './people'
@@ -179,7 +179,7 @@ import { registerFreeSites } from './free-sites'
 import { registerWordLog } from './word-log'
 import { registerSite } from './site'
 import { frostWindow, registerFrost } from './frost'
-import { BOOK, SANDBOX, arrived, barsHere, assetElsewhere, carriesWelcome, handedOff, windingDown, onHandOff, readShelf, realRoot, registerSandbox, relaunch, restartNow, useDataFolder, writeShelf } from './sandbox'
+import { BOOK, SANDBOX, arrived, barsHere, assetElsewhere, carriesWelcome, handedOff, windingDown, onHandOff, realRoot, registerSandbox, relaunch, restartNow, useDataFolder } from './sandbox'
 import { shortPath, untoldMove } from './old-data'
 import { openOutside, showOutside } from './app-folder'
 import { books, copyBook, here, nameOf, nextImport, registerBooks } from './books'
@@ -1566,6 +1566,10 @@ function offerPractice(offer: Offer): void {
 /** A practice started, answered or past its time, anywhere: its card in the corner goes, with nothing more said. */
 function offerOver(id: string): void {
   if (cornerOffer?.id === id) cornerHolds(null)
+  dropCard(id)
+}
+/** What a card in the corner is about is settled some other way: it goes, with nothing more said. */
+function dropCard(id: string): void {
   const win = nudgeWins.get('corner')?.win
   if (win && !win.isDestroyed()) win.webContents.send('nudge:drop', id)
 }
@@ -2088,17 +2092,32 @@ function takeDownSticky(win: BrowserWindow | null, title: string): void {
   if (goal) takenDown.beacon = { was: goal.beacon }
   stick(type, id, false)
   if (goal) setGoalBeacon(id, 'off')
-  const seen = (one: BrowserWindow | null | undefined): one is BrowserWindow => !!one && !one.isDestroyed() && one.isVisible()
-  const voice = [home, prompt].find(seen)
-  voice?.webContents.send('sticky:taken', title)
+  // Said by the window you are in; with neither in front, by the corner's card, over whatever you are doing.
+  const voice = homeInFront() ? home : prompt && !prompt.isDestroyed() && prompt.isFocused() ? prompt : null
+  if (voice) voice.webContents.send('sticky:taken', title)
+  else showNudge({ kind: 'sticky', id: key, title, words: stickyWords(type, id), tint: goal || /^goals?$/.test(type) ? null : takenDown.tint ?? STICKY_TINT, count: 1 })
   updateTray()
   setTimeout(updateTray, ANSWER + 50)
+}
+/** A note's first words, for the small picture of its sticky; none for what is private or is no note. */
+function stickyWords(type: string, id: string): string {
+  if (type !== 'capture') return ''
+  const note = database().prepare('select body, private from captures where id = ?').get(id) as { body: string; private: number } | undefined
+  return !note || note.private ? '' : plainOf(note.body).replace(/\s+/g, ' ').trim().slice(0, 140)
+}
+/** The stickies shown or hidden by the key or a menu. Hidden, the corner's card says how many went, with the way back. */
+function turnStickies(on = !stickyPrefs().shown): void {
+  const out = [...stickies].filter(([key, win]) => !win.isDestroyed() && (win.isVisible() || peeking.has(key))).length
+  showStickies(on)
+  if (on) dropCard('all')
+  else if (out) showNudge({ kind: 'sticky', id: 'all', title: '', words: '', tint: STICKY_TINT, count: out })
 }
 /** Back where it was, with its colour, coming in as any sticky does. */
 function putStickyBack(): void {
   if (!canPutBack() || !takenDown) return
   const { type, id, bounds, tint, asked, beacon, pill } = takenDown
   takenDown = null
+  dropCard(`${type}:${id}`)
   byHand(`${type}:${id}`)
   stuck.push({ type, id, bounds, tint, ...(asked ? { asked } : {}), ...(pill ? { pill } : {}) })
   stick(type, id, true, bounds)
@@ -5981,7 +6000,7 @@ function updateDock(): void {
       { label: 'New note in a small window', click: () => smallWindows?.open(null) },
       { label: 'Today', click: () => sendHome('view', 'today', undefined, 'window') },
       ...awayItems(),
-      { label: 'Show sticky notes', type: 'checkbox', checked: stickiesTicked(), click: (item) => void showStickies(item.checked) }
+      { label: 'Show sticky notes', type: 'checkbox', checked: stickiesTicked(), click: (item) => turnStickies(item.checked) }
     ])
   )
 }
@@ -6167,7 +6186,7 @@ function updateTray(): void {
           // Away for a meeting or quiet hours: said first, with the way to have them out all the same.
           ...awayItems(),
           // Ticked as they are on the screen; chosen, they come out or go away as the tick now says.
-          { label: 'Show sticky notes', type: 'checkbox', checked: stickiesTicked(), accelerator: chordFor('⌃⌥⌘N'), click: (item) => void showStickies(item.checked) },
+          { label: 'Show sticky notes', type: 'checkbox', checked: stickiesTicked(), accelerator: chordFor('⌃⌥⌘N'), click: (item) => turnStickies(item.checked) },
           { label: 'Bring them here', enabled: !safe && !deskHidden && stickies.size > 0, click: () => gatherStickies() },
           ...(safe ? [] : tuckItems()),
           // What is on the desk, each by name with what it is now: chosen, a pill opens and stays, an open card folds.
@@ -6263,12 +6282,6 @@ app.whenReady().then(() => {
   registerSessionLog()
   // Time's up and kept going: the active minutes past the end, counted only while the Mac is in use.
   registerOverrun()
-  // The Mac slept while this book's session was kept running from another book: the sleep rule applies now, as it would have then.
-  const slept = readShelf().keptSlept ?? []
-  if (slept.some((one) => one.book === here())) {
-    for (const one of slept) if (one.book === here()) sleptThrough(one.at, sleepChoice())
-    writeShelf({ ...readShelf(), keptSlept: slept.filter((one) => one.book !== here()) })
-  }
   registerFocusStats()
   // Websites blocked while a focus round runs: said under the pill.
   registerSiteBlock({ notify: (notice) => void showNudge(notice) })
@@ -6345,6 +6358,7 @@ app.whenReady().then(() => {
     },
     close: () => { if (meetingWin && !meetingWin.isDestroyed()) (meetingWin.setClosable(true), meetingWin.close()) },
     openNote: (id) => sendHome('capture', id, undefined, 'window'),
+    inFront: homeInFront,
     // Told, not brought forward: the notice waits in the main window for whenever it is next looked at.
     leftChanged: () => void (home && !home.isDestroyed() && home.webContents.send('meeting:left'))
   })
@@ -6865,9 +6879,6 @@ app.whenReady().then(() => {
     sleptAt = null
     if (at === null || Date.now() - at < 60_000) return
     const ended = sleptThrough(at, sleepChoice())
-    // A session kept running in another book: its book applies the same rule when it next opens.
-    const shelf = readShelf()
-    if (!SANDBOX && shelf.kept && shelf.kept !== here()) writeShelf({ ...shelf, keptSlept: [...(shelf.keptSlept ?? []), { book: shelf.kept, at }] })
     const said = ended.find((one) => !one.timer) ?? ended[0]
     if (said) timerPage()?.webContents.send('focus:slept', said)
   })
@@ -6900,7 +6911,6 @@ app.whenReady().then(() => {
   // The pill opening into the island: its window grows down first, from
   // the top it hangs from, and goes back once the pill has closed again.
   // The pill naming a session left running in another book: clicked, back to that book, by the main window's own switch.
-  ipcMain.handle('haligtree:books:go', (_event, id: unknown) => inHome('haligtree:book-switch', String(id)))
   // Whether the pointer is over the pill's window now, asked once as its right-click menu is put away: the page
   // heard nothing while the Mac's menu was over it (focus-pill.tsx hears the rest from its own pointer events).
   ipcMain.handle('focus:pointer', (event) => {
@@ -7031,7 +7041,8 @@ app.whenReady().then(() => {
   ipcMain.on('nudge:size', (event, height: unknown) => {
     const win = nudgeHeld(event.sender)?.win
     if (!win) return
-    const next = Math.round(Math.max(0, Math.min(520, Number(height) || 0)))
+    const area = screen.getDisplayMatching(win.getBounds()).workArea
+    const next = Math.round(Math.max(0, Math.min(area.height - 16, Number(height) || 0)))
     // "Empty" said before the page had the card just sent is old news: its last card slid away as the new one was on
     // its way (late on a locked Mac, where the page draws no frames and its slide ends late). Taken as said, it hid the
     // window with the new card in it, and that card was never seen. The page says its new height once the card is in.
@@ -7219,16 +7230,8 @@ app.whenReady().then(() => {
     applyStickies()
     updateTray()
   })
-  // “Bring it back”, from the nudge card: a sticky hidden on its own before cards folded into pills, out again where it was.
-  ipcMain.on('sticky:unhide', (_event, key: unknown) => {
-    const one = stuckAs(String(key))
-    if (!one?.hidden) return
-    delete one.hidden
-    keepStuck()
-    byHand(String(key))
-    if (!stickyPrefs().shown) return void showStickies(true)
-    applyStickies()
-  })
+  // “Bring it back”, from the nudge card: the sticky just taken down, or all of them hidden.
+  ipcMain.on('sticky:unhide', (_event, key: unknown) => void (key === 'all' ? showStickies(true) : putStickyBack()))
   // Its corner grip: the window is not resizable (see stick), so the size is set
   // here, once a frame at most (the page sends no more). Pulled past its least or
   // most, it gives up to 6 points, as a rubber band would, and springs back to
@@ -8221,7 +8224,7 @@ app.whenReady().then(() => {
     take('⌥⌘.', () => smallWindows?.open(null))
     take('⇧⌘.', () => void areaIntoBox())
     // Safe mode's ⌥⌘S is the menu bar's (app-menu.ts), not the whole Mac's: taken here, it was VS Code's and Xcode's “Save All” too.
-    take('⌃⌥⌘N', keyed(() => showStickies()))
+    take('⌃⌥⌘N', keyed(() => turnStickies()))
     // Every open card folded into its pill, and pressed again, the ones it folded opened: the menus' line, from anywhere.
     take(FOLD_KEY, () => foldDesk())
     // Only while the timer is on (Settings, Focus): off, these two keys stay every other app's.
