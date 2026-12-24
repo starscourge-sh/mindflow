@@ -1,0 +1,19 @@
+/* A word's meaning, printed on a slip as a page of a dictionary is (word-net.tsx): the printed things' paper and worn ink (print.css). */
+.wn-slip { --at: 6px; --rl: 2px; width: min(390px, calc(100vw - 2rem)); max-height: calc(100vh - 6rem); display: flex; flex-direction: column; padding: 24px 24px 20px; font-size: 13px; line-height: 1.42; user-select: text;
+  background: var(--edge), var(--st) url('../../assets/print/paper.webp') 0 0 / 480px; background-blend-mode: normal, normal, normal, normal, multiply;
+  box-shadow: 0 1px 2px rgb(var(--mf-cast) / calc(0.45 * var(--mf-cast-k))), 0 18px 34px -14px rgb(var(--mf-cast) / calc(0.75 * var(--mf-cast-k))); }
+.wn-slip > * { flex: none; }
+.wn-word { font-family: var(--mf-print-font); font-size: var(--wn, 53px); font-weight: 760; line-height: 1; letter-spacing: -0.055em; overflow-wrap: anywhere; }
+.wn-soft { color: var(--soft); font-weight: 520; }
+.wn-senses { min-height: 0; margin: 6px -10px 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.wn-senses[data-all] { flex: 0 1 auto; max-height: 340px; }
+.wn-sense { display: block; width: 100%; padding: 8px 10px 9px; text-align: left; outline: none; }
+.wn-senses[data-pick] .wn-sense { cursor: pointer; opacity: 0.72; transition: opacity 0.16s var(--mf-ease), background-color 0.16s var(--mf-ease); }
+.wn-senses[data-pick] .wn-sense:is(:hover, :focus-visible) { opacity: 1; background: color-mix(in oklab, var(--in) 7%, transparent); }
+.wn-senses[data-pick] .wn-sense[aria-checked='true'] { opacity: 1; background: color-mix(in oklab, var(--in) 11%, transparent); }
+.wn-sense > p { margin-top: 3px; font-size: 16px; font-weight: 560; color: var(--in); text-wrap: pretty; }
+.wn-near { margin-top: 5px; }
+.wn-foot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.wn-slip .timer-key { --timer-on: var(--st); }
+.wn-slip .timer-key.timer-main:disabled { opacity: 1; }
+.wn-credit { margin-top: 14px; font-size: 11.6px; }
