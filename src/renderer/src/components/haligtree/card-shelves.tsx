@@ -8,6 +8,7 @@ import { EASING, still } from '@/lib/motion'
 import { haligtree } from '@/lib/haligtree'
 import { patternOf, printsOf, useCardArt, type Worn } from '@/lib/card-art'
 import { watchInView } from '@/lib/in-view'
+import { useBeforePaint } from '@/lib/before-paint'
 import { daysFromToday, num } from '../../../../main/dates'
 import { Flip } from './review-view'
 import { HaligtreeEditor } from './haligtree-editor'
@@ -240,13 +241,14 @@ export function FlipThrough({ cards, render, at, onAt }: { cards: BrowsedCard[];
 export function Windowed<T>({ items, render, className }: { items: T[]; render: (item: T) => React.ReactNode; className: string }): React.JSX.Element {
   const runs: T[][] = []
   for (let at = 0; at < items.length; at += 24) runs.push(items.slice(at, at + 24))
-  // The height a drawn run took, for the runs not yet drawn.
+  // The height a whole drawn run took, for the runs not yet drawn. Taken from the last run too, which is seldom whole,
+  // it left the page a third too short after "Show more", and its end moved away as you came to it (24 Dec).
   const usual = useRef(1200)
   // Each run's cards are made only when it is near: a far run costs one empty box.
-  return <>{runs.map((run, at) => <Run key={at} first={at === 0} usual={usual} className={className} draw={() => run.map(render)} />)}</>
+  return <>{runs.map((run, at) => <Run key={at} first={at === 0} full={run.length / 24} usual={usual} className={className} draw={() => run.map(render)} />)}</>
 }
 
-function Run({ first, usual, className, draw }: { first: boolean; usual: React.RefObject<number>; className: string; draw: () => React.ReactNode }): React.JSX.Element {
+function Run({ first, full, usual, className, draw }: { first: boolean; /** How much of a whole run it holds: 1, but for the last. */ full: number; usual: React.RefObject<number>; className: string; draw: () => React.ReactNode }): React.JSX.Element {
   const box = useRef<HTMLDivElement | null>(null)
   const [near, setNear] = useState(first)
   const [height, setHeight] = useState<number | null>(null)
@@ -254,20 +256,18 @@ function Run({ first, usual, className, draw }: { first: boolean; usual: React.R
     const node = box.current
     if (!node) return
     return watchInView(node, (seen) => {
-      if (!seen && node.offsetHeight) setHeight(node.offsetHeight)
+      if (!seen && node.offsetHeight) setHeight(node.offsetHeight / full)
       setNear(seen)
     }, { ahead: '100% 0px' })
-  }, [])
+  }, [full])
   // The first run on screen, marked once drawn: the moment the page shows cards.
   useEffect(() => {
     if (first && near) performance.mark('cards:first-run')
   }, [first, near])
   // Measured once drawn, so the space it leaves when away is its own.
-  useEffect(() => {
-    if (near && box.current?.offsetHeight) usual.current = box.current.offsetHeight
-  })
+  useBeforePaint(() => [near && full === 1 ? box.current : null], () => { usual.current = box.current?.offsetHeight || usual.current }, [near, full])
   return (
-    <div ref={box} data-card-run={near ? 'drawn' : 'away'} className={near ? className : undefined} style={near ? undefined : { height: height ?? usual.current }}>
+    <div ref={box} data-card-run={near ? 'drawn' : 'away'} className={near ? className : undefined} style={near ? undefined : { height: (height ?? usual.current) * full }}>
       {near ? draw() : null}
     </div>
   )

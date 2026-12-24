@@ -2,6 +2,18 @@ import { useLayoutEffect, type DependencyList } from 'react'
 import { flushSync } from 'react-dom'
 
 /**
+ * What each watched box is read by. One watch for the whole window: everything laid out in a frame is read first, then
+ * drawn once. With a watch each, every box read the page the one before it had just changed, and a grid of cards laid
+ * itself out again for each card (a third of the work of flinging through 30,000 of them, 24 Dec).
+ */
+const reads = new Map<Element, Set<() => void>>()
+let watch: ResizeObserver | undefined
+const seeAll = (entries: ResizeObserverEntry[]): void => {
+  const due = new Set(entries.flatMap(({ target }) => [...(reads.get(target) ?? [])]))
+  flushSync(() => { for (const read of due) read() })
+}
+
+/**
  * Measures the page and sets what that decides before the browser paints, so nothing is drawn in one place and then
  * moved to another (the second-biggest cause of fixes in the 12 Dec audit: a row, a pill or a margin seen to jump).
  *
@@ -19,8 +31,19 @@ export function useBeforePaint(boxes: () => ReadonlyArray<Element | null | undef
   useLayoutEffect(() => {
     const watched = boxes().filter((one): one is Element => !!one)
     if (!watched.length) return
-    const watch = new ResizeObserver(() => flushSync(read))
-    for (const one of watched) watch.observe(one)
-    return () => watch.disconnect()
+    watch ??= new ResizeObserver(seeAll)
+    for (const one of watched) {
+      // Asked for again, a box already watched is reported again: the newcomer has its first reading too.
+      if (reads.has(one)) watch.unobserve(one)
+      reads.set(one, (reads.get(one) ?? new Set()).add(read))
+      watch.observe(one)
+    }
+    return () => {
+      for (const one of watched) {
+        const left = reads.get(one)
+        left?.delete(read)
+        if (!left?.size) (reads.delete(one), watch!.unobserve(one))
+      }
+    }
   }, deps) // eslint-disable-line react-hooks/exhaustive-deps
 }

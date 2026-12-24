@@ -353,17 +353,23 @@ await h.evaluate(() => {
     }
   }
 })
-const meter = () => h.evaluate(() => window.__rs.meter())
-const meterStop = () => h.evaluate(() => window.__rs.stop())
+/** The walk's own pictures wait while something is timed: each takes the window's thread for up to a tenth of a second. */
+let timing = 0
+const timed = async (run) => {
+  if (!timing++) await c.holdFrames(true)
+  try { return await run() } finally { if (!--timing) await c.holdFrames(false) }
+}
+const meter = async () => { timing++; await c.holdFrames(true); return h.evaluate(() => window.__rs.meter()) }
+const meterStop = async () => { const got = await h.evaluate(() => window.__rs.stop()); if (!--timing) await c.holdFrames(false); return got }
 /**
  * Time from now until `cond` (a function run in the window) holds, read on every painted frame: `act` is what the
  * person does (run after the clock starts). -1 when it never held within `timeout`.
  */
-const until = async (act, cond, timeout = 15000) => {
+const until = (act, cond, timeout = 15000) => timed(async () => {
   await h.evaluate(() => { window.__rs.t0 = performance.now() })
   await act()
   return h.evaluate(`new Promise((resolve) => { const cond = ${cond.toString()}; const tick = () => { let ok = false; try { ok = cond() } catch {} if (ok) return resolve(Math.round(performance.now() - window.__rs.t0)); if (performance.now() - window.__rs.t0 > ${timeout}) return resolve(-1); requestAnimationFrame(tick) }; tick() })`)
-}
+})
 const inPage = (fn, arg) => h.evaluate(fn, arg)
 const heap = () => h.evaluate(() => Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576))
 const nodes = () => h.evaluate(() => document.getElementsByTagName('*').length)
@@ -376,7 +382,7 @@ const scrollerOf = (selector) => inPage((selector) => {
   return false
 }, selector)
 /** A fast fling to the bottom of what is loaded, read on every frame: 900 px a frame, at most 600 frames. */
-const fling = (down = true) => inPage((down) => new Promise((resolve) => {
+const fling = (down = true) => timed(() => inPage((down) => new Promise((resolve) => {
   const box = document.querySelector('[data-rs-scroller]')
   if (!box) return resolve({ max: -1 })
   let last = performance.now(), max = 0, frames = 0
@@ -389,7 +395,7 @@ const fling = (down = true) => inPage((down) => new Promise((resolve) => {
     requestAnimationFrame(step)
   }
   requestAnimationFrame((t) => ((last = t), requestAnimationFrame(step)))
-}), down)
+}), down))
 
 // Review's own words, read off the screen.
 const cardCounts = () => inPage(() => {
@@ -529,6 +535,9 @@ try {
     TIMES('All cards: fast scroll to the end of what is loaded, longest frame gap', firstFling.max, 200)
     await verify(`scrolling the first ${fmt(await inPage(() => document.querySelectorAll('[data-card-list] [data-pick]').length))} cards fast never stalls over 200 ms (${firstFling.max} ms over ${firstFling.frames} frames)`, firstFling.max >= 0 && firstFling.max < 200, JSON.stringify(firstFling))
     const presses = []
+    // How far under the window's foot "Show more" lay each time the list had been flung to its end: a list whose undrawn
+    // part is guessed too short grows as you come to it, and its end is not where you stopped.
+    const under = []
     for (let i = 0; i < (LANG ? 3 : 6); i++) {
       // The list is drawn near the screen, in runs of 24 (card-shelves.tsx Windowed): the press counts once more cards
       // are drawn from the run the old end was in onward, where the person is looking. (The old end's run fills up
@@ -538,6 +547,7 @@ try {
       const tail = `() => [...document.querySelectorAll('[data-card-list] [data-card-run]')].slice(${Math.max(0, runs - 1)}).reduce((n, run) => n + run.querySelectorAll('[data-pick]').length, 0)`
       const drawnBefore = await inPage(`(${tail})()`)
       if (!(await inPage(() => !!document.querySelector('[data-card-more]')))) break
+      under.push(await inPage(() => Math.max(0, Math.round(document.querySelector('[data-card-more]').getBoundingClientRect().bottom - document.querySelector('[data-rs-scroller]').getBoundingClientRect().bottom))))
       const ms = await until(() => inPage(() => document.querySelector('[data-card-more]')?.click()), `() => (${tail})() > ${drawnBefore}`, 10000)
       presses.push(ms)
       TIMES(`All cards: "Show more" press ${i + 1} (${rows} rows on show)`, ms, 300)
@@ -546,6 +556,7 @@ try {
       if (again.max >= 200) await verify(`scrolling after "Show more" ${i + 1} never stalls over 200 ms`, false, JSON.stringify(again))
     }
     await verify(`every "Show more" press answers within 300 ms (${presses.join(', ')} ms)`, presses.length > 0 && presses.every((one) => one > 0 && one < 300), JSON.stringify(presses))
+    await verify(`…and it is on show each time the list has been flung to its end (${under.join(', ')} px under the foot)`, under.length > 0 && under.every((one) => one === 0), JSON.stringify(under))
     const heapAfter = await heap()
     const nodesAfter = await nodes()
     TIMES('All cards: JS heap before scrolling (MB)', heapBefore)
