@@ -12,7 +12,7 @@ import { moveToBin } from '@/lib/to-bin'
 import { Chips } from './display'
 import { RowMenu, copy, type RowItem } from './row-menu'
 import { forMany } from './late-tasks'
-import { Kbd, Rolling, Tags, Tip, listEnd, pickStep, toast } from './ui'
+import { Kbd, Rolling, Tags, Tip, VirtualList, listEnd, pickStep, toast } from './ui'
 import { LengthChip, pressTask, startOn, taskMenu, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, SpentTip, useTaskTime } from './task-time'
 import { PICKED } from './row-shape'
@@ -33,6 +33,8 @@ import { num, startOfDay } from '../../../../main/dates'
 /** The lengths offered: a key each, 1 to 5, in the sheet. */
 export const FIT_CHOICES = [5, 10, 15, 30, 60] as const
 const DEFAULT_MINUTES = 15
+/** How many tasks a list draws whole. */
+const DRAWN_WHOLE = 80
 
 /** Open the list, for a length or the last one asked for. */
 export const openFits = (minutes?: number): void => void window.dispatchEvent(new CustomEvent('haligtree:fits', { detail: minutes }))
@@ -174,7 +176,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
     const here = index === at
     const length = task.estimate
     return (
-      <motion.li key={task.id} layout={calm ? false : 'position'} transition={{ duration: 0.25, ease: EASE }}>
+      <motion.li key={task.id} className="list-none" layout={calm || list.length > DRAWN_WHOLE ? false : 'position'} transition={{ duration: 0.25, ease: EASE }}>
         <RowMenu items={() => menuOf(task)}>
           <div role="button" tabIndex={-1} data-fit-row={task.id} data-fit-at={here || undefined} data-picked={live.includes(task.id) || undefined} data-run={runAt(list, place, (one) => live.includes(one.id))}
             onMouseMove={(event) => realMove(event) && index !== at && setAt(index)}
@@ -214,6 +216,11 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
     )
   }
 
+  /** One of its two lists: drawn whole, each row gliding to its new place; past DRAWN_WHOLE only the rows in sight, however many there are. */
+  const lines = (list: Task[], from: number): React.JSX.Element => list.length > DRAWN_WHOLE
+    ? <VirtualList items={list} keyOf={(task) => task.id} cursor={at >= from && at < from + list.length ? at - from : undefined} estimate={33} rowClass="">{(task, index) => row(task, from + index, list, index)}</VirtualList>
+    : <ul className="flex flex-col">{list.map((task, index) => row(task, from + index, list, index))}</ul>
+
   const nobody = !unloaded(all) && !open.length
   return (
     <motion.div role="dialog" aria-modal aria-label="What fits in the time you have" data-fits data-fits-minutes={minutes}
@@ -224,9 +231,9 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
         className="flex max-h-[78vh] w-[min(36rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border bg-background shadow-(--mf-panel-shadow)"
         onMouseDown={(event) => event.stopPropagation()}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-5 pt-3.5 pb-3">
-          <h2 className="font-heading text-heading font-semibold text-foreground">I have</h2>
-          <Chips options={choices.map((one) => ({ id: String(one), label: String(one) }))} on={(id) => Number(id) === minutes} pick={(id) => pickLength(Number(id))} className="flex-nowrap" />
-          <h2 className="font-heading text-heading font-semibold text-foreground">minutes</h2>
+          <h2 className="text-heading font-semibold text-foreground">I have</h2>
+          <Chips options={choices.map((one) => ({ id: String(one), label: String(one), draw: one === minutes ? <span className="mf-worn text-[1.3125rem] leading-none tabular-nums">{one}</span> : undefined }))} on={(id) => Number(id) === minutes} pick={(id) => pickLength(Number(id))} className="flex-nowrap" />
+          <h2 className="text-heading font-semibold text-foreground">minutes</h2>
           <span className="flex-1" />
           <Kbd>Esc</Kbd>
         </div>
@@ -258,9 +265,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
                   </p>
                 </div>
               )}
-              <ul data-fits-list className="flex flex-col">
-                {fit.map((task, index) => row(task, index, fit, index))}
-              </ul>
+              <div data-fits-list>{lines(fit, 0)}</div>
               {unsized.length > 0 && (
                 <>
                   <div className="mt-3 flex items-baseline gap-2 px-2 pb-1">
@@ -268,9 +273,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
                     {/* Said once: with nothing fitting, the words above already say it. */}
                     {fit.length > 0 && <span className="text-control text-muted-foreground">Press 1 to 5, or click a length, and it moves up if it fits.</span>}
                   </div>
-                  <ul data-fits-unsized className="flex flex-col">
-                    {unsized.map((task, index) => row(task, fit.length + index, unsized, index))}
-                  </ul>
+                  <div data-fits-unsized>{lines(unsized, fit.length)}</div>
                 </>
               )}
             </>
