@@ -23,6 +23,8 @@ export type Milestone = {
   note: string | null
   /** From a tag's exam date: changed on the tag, not here. */
   exam?: string
+  /** A goal's checkpoint already reached: it stands on the day it was, and is never what comes next. */
+  reached?: true
 }
 
 const COLORS = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red']
@@ -37,9 +39,9 @@ export function milestones(from?: string | null, to?: string | null): Milestone[
     .map((row): Milestone => ({ id: `exam:${row.tag}`, day: dayKey(dayjs(row.exam_at)), title: `#${row.tag} exam`, icon: null, color: row.color, note: `tag:${row.tag}`, exam: row.tag }))
   // A goal's checkpoint with a day is one too: its name and day changed from here change it there. A private goal's stay on
   // its own page, and so do those of one on ice, over or in the Bin.
-  const points = (db.prepare(`select c.id, c.name as title, coalesce(c.reached_at, c.day) as at, n.goal_color as color, 'goal:' || c.goal_id as note
-    from checkpoints c join nuggets n on n.id = c.goal_id where coalesce(c.reached_at, c.day) is not null and n.private = 0 and n.archived_at is null and (n.closed_at is null or n.closed_how = 'made it')`).all() as (Omit<Milestone, 'day' | 'icon'> & { at: string })[])
-    .map(({ at, ...one }): Milestone => ({ ...one, day: at.length > 10 ? dayKey(dayjs(at)) : at, icon: null }))
+  const points = (db.prepare(`select c.id, c.name as title, coalesce(c.reached_at, c.day) as at, c.reached_at is not null as done, n.goal_color as color, 'goal:' || c.goal_id as note
+    from checkpoints c join nuggets n on n.id = c.goal_id where coalesce(c.reached_at, c.day) is not null and n.private = 0 and n.archived_at is null and (n.closed_at is null or n.closed_how = 'made it')`).all() as unknown as (Omit<Milestone, 'day' | 'icon'> & { at: string; done: number })[])
+    .map(({ at, done, ...one }): Milestone => ({ ...one, day: at.length > 10 ? dayKey(dayjs(at)) : at, icon: null, ...(done ? { reached: true } : {}) }))
   return [...own, ...points, ...exams]
     .filter((one) => /^\d{4}-\d{2}-\d{2}$/.test(one.day) && (!from || one.day >= from) && (!to || one.day <= to))
     .sort((a, b) => a.day.localeCompare(b.day))
@@ -49,7 +51,7 @@ export function milestones(from?: string | null, to?: string | null): Milestone[
 export function nextMilestones(count = 3): Milestone[] {
   const row = database().prepare("select value from settings where key = 'milestonesInMenu'").get() as { value: string } | undefined
   if (row?.value === 'false') return []
-  return milestones(dayKey()).slice(0, count)
+  return milestones(dayKey()).filter((one) => !one.reached).slice(0, count)
 }
 
 export function registerMilestones(): void {
