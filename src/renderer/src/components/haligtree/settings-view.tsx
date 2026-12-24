@@ -104,7 +104,7 @@ import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
 import { DailyGemSample } from './daily-gem'
-import { AccentSwatches, barChoices, BlurSample, boxHintChoices, boxPlaceChoices, boxScreenChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, FoldSample, handChoices, LineJumpSample, LineNumbersSample, ListPictureSample, LockSample, meaningChoices, MotionSample, OffersSample, paperChoices, pictureSizeChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, timerMarkChoices, timerShowsChoices, TimeGoneSample, TempusSample, TitleTopSample, TranscribeSample, TypePauseSample, TypewriterSample, widthChoices, Win, Words, WritingViewChoice } from './settings-show'
+import { AccentSwatches, barChoices, BlurSample, boxHintChoices, boxPlaceChoices, boxScreenChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, FoldSample, handChoices, LineJumpSample, LineNumbersSample, ListPictureSample, LockSample, meaningChoices, MotionSample, OffersSample, paperChoices, pictureSizeChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, leatherChoices, timerMarkChoices, timerShowsChoices, TimeGoneSample, TempusSample, TitleTopSample, TranscribeSample, TypePauseSample, TypewriterSample, widthChoices, Win, Words, WritingViewChoice } from './settings-show'
 import { markOf } from './timer-mark'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Quill, Sparkles, Volume2, X } from '@/components/ui/icons'
@@ -749,9 +749,8 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <SettingSlider min={0} max={100} step={5} rest={75} value={settings.frameDepth ?? 75} onSave={(frameDepth) => set({ frameDepth })}
               onLive={(depth) => document.querySelector<HTMLElement>('[data-frame]')?.style.setProperty('--mf-frame-depth', String(depth))} />
           </Setting>
-          <Setting under off={settings.darkFrame === false && <Needs what="Dark frame" turnOn={() => set({ darkFrame: true })} />} title="Grain" note="A fine grain on the dark frame, like a notebook’s cover; the pages stay clean." keywords="frame grain texture noise paper notebook cover film">
-            <Switch aria-label="Grain" checked={settings.frameGrain !== false} onCheckedChange={(frameGrain) => set({ frameGrain })} />
-          </Setting>
+          <Setting under off={settings.darkFrame === false && <Needs what="Dark frame" turnOn={() => set({ darkFrame: true })} />} title="Leather" note="The dark frame wears leather, like a notebook’s cover; the pages stay clean." keywords="frame leather pebbled calf grain texture cover notebook material clean"
+            below={<Choices label="Leather" options={leatherChoices} on={(id) => id === (settings.frameLeather ?? 'pebbled')} pick={(frameLeather) => set({ frameLeather: frameLeather as Settings['frameLeather'] })} />} />
           <Setting title="Smooth scrolling" note="The wheel and trackpad glide a page to a stop." more="Off, pages move as the Mac moves them. Either way a link or a key takes you straight there." keywords="scroll smooth glide wheel trackpad ease">
             <Switch aria-label="Smooth scrolling" checked={settings.smoothScroll !== false} onCheckedChange={(smoothScroll) => set({ smoothScroll })} />
           </Setting>

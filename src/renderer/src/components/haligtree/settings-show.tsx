@@ -458,6 +458,14 @@ export const handChoices = (): { id: string; label: string; show: ReactNode }[] 
   }))
 
 /** The paper a note's page is written on, each choice drawn as a swatch of itself. */
+/** The dark frame's leather, three to try side by side (the owner keeps one, 24 Dec), and none. Each tile is the frame itself. */
+export const leatherChoices = [
+  { id: 'pebbled', label: 'Pebbled' },
+  { id: 'calf', label: 'Smooth calf' },
+  { id: 'grain', label: 'Grain' },
+  { id: 'off', label: 'Clean' }
+].map((one) => ({ ...one, show: <span className="absolute inset-0 flex"><span data-frame="dark" data-frame-leather={one.id === 'off' ? undefined : one.id} className="flex-1" /></span> }))
+
 export const paperChoices = [
   { id: 'plain', label: 'Plain' },
   { id: 'dots', label: 'Dots' },
