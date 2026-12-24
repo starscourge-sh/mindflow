@@ -25,3 +25,19 @@ export const kindTags = (values: string[]): string[] =>
 export const tagWord = (name: string): string =>
   name.toLowerCase().split('::').map((part) => part.trim().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '')).filter(Boolean).join('-')
 
+/** How many names are read out before the rest are only counted. */
+const SAID = 3
+/**
+ * Decks as a person says them: “Great Works of Art::Artists” is “Great Works of Art: Artists”, and a deck of 410 topics
+ * is “AnKing: 410 decks”, never all their names.
+ */
+export function deckNames(full: string[]): string[] {
+  const tops = new Map<string, Set<string>>()
+  for (const name of full) {
+    const [top, ...rest] = name.split('::').map((part) => part.trim())
+    const parts = tops.get(top) ?? tops.set(top, new Set()).get(top)!
+    if (rest.length) parts.add(rest.join(': '))
+  }
+  const said = [...tops].map(([top, parts]) => (parts.size > SAID ? `${top}: ${parts.size.toLocaleString('en')} decks` : parts.size ? `${top}: ${[...parts].join(', ')}` : top))
+  return said.length > SAID ? [...said.slice(0, SAID - 1), `${(said.length - SAID + 1).toLocaleString('en')} more decks`] : said
+}
