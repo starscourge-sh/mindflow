@@ -28,7 +28,7 @@ const MARKS: [string, 'metaKey' | 'shiftKey' | 'altKey' | 'ctrlKey'][] = [['⌘'
  * “cartoonish”). Each lights under your own finger, and pressing them all answers the card (`onDone`) and does what they
  * do. As they are set now: changed in Settings, the new ones.
  */
-function KeyCaps({ keys, onDone }: { keys: string[]; onDone: () => void }): React.JSX.Element | null {
+function KeyCaps({ keys, onDone, taken }: { keys: string[]; onDone: () => void; /** Its own key, which goes on to the app. */ taken: React.RefObject<KeyboardEvent | null> }): React.JSX.Element | null {
   // Any one of these does it; each one step or two pressed one after the other ("G D").
   const ways = keys.flatMap((one) => keyFor(one) || []).map((way) => way.split(' ').map((step) => step.match(/[⌃⌥⇧⌘]|[^⌃⌥⇧⌘]+/g) ?? [step]))
   const caps = ways.flat(2)
@@ -51,12 +51,13 @@ function KeyCaps({ keys, onDone }: { keys: string[]; onDone: () => void }): Reac
         return fits(way[so]) ? so + 1 : fits(way[0]) ? 1 : 0
       })
       // Left to go on to the app, which does what they do.
+      if (along.some(Boolean)) taken.current = event
       if (ways.some((way, at) => along[at] === way.length)) onDone()
     }
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('keyup', onKey, true)
     return () => (window.removeEventListener('keydown', onKey, true), window.removeEventListener('keyup', onKey, true))
-  }, [])
+  }, [taken])
   if (!caps.length) return null
   return <span data-tour-keys="" className="flex shrink-0 gap-[3px]">{caps.map((cap, at) => <Kbd key={at} className="ims-cap" data-down={down.has(cap.toUpperCase()) ? '' : undefined}>{cap}</Kbd>)}</span>
 }
@@ -103,6 +104,7 @@ export function Tour(): React.JSX.Element | null {
     return () => (clearTimeout(again), window.removeEventListener('resize', measure))
   }, [stop?.at])
 
+  const taken = useRef<KeyboardEvent | null>(null)
   const end = (skipped: boolean): void => {
     chime(skipped ? 'away' : 'done')
     setAt(-1)
@@ -119,7 +121,8 @@ export function Tour(): React.JSX.Element | null {
       if (event.key === 'Escape') end(true)
       else if (event.key === 'ArrowRight' || event.key === 'Enter') go(at + 1)
       else if (event.key === 'ArrowLeft') go(at - 1)
-      else return
+      // The page has its keys under it (data-beside), for the ones the card shows: any other letter would act on what is dimmed.
+      else if (event === taken.current || event.metaKey || event.ctrlKey || event.altKey || event.key === 'Shift') return
       event.preventDefault()
       event.stopPropagation()
     }
@@ -145,7 +148,7 @@ export function Tour(): React.JSX.Element | null {
       ? { top: clear(fit(rect.top - 8), rect.right + pad + 14), left: rect.right + pad + 14 }
       : { top: rect.bottom + pad + 10 + cardH + 16 <= window.innerHeight ? rect.bottom + pad + 10 : fit(rect.top - pad - 10 - cardH), left: `clamp(16px, ${rect.left}px, calc(100vw - ${WIDE}px - 16px))` }
   return (
-    <div role="dialog" aria-label="Where things are" className="fixed inset-0 z-[60]">
+    <div role="dialog" data-beside="" aria-label="Where things are" className="fixed inset-0 z-[60]">
       {/* The dim, with a hole where the lit part is, outlined: one shadow, spread wide (a ring class would be overwritten by it). */}
       {rect ? (
         // Moved on a transform (its size set at once), and only when stepped by a click: by a key it is there at once, as the card is.
@@ -164,7 +167,7 @@ export function Tour(): React.JSX.Element | null {
       >
         <div className="flex items-center justify-between gap-3">
           <h2>{stop.title}</h2>
-          {stop.keys && <KeyCaps key={at} keys={stop.keys} onDone={() => go(at + 1)} />}
+          {stop.keys && <KeyCaps key={at} keys={stop.keys} taken={taken} onDone={() => go(at + 1)} />}
         </div>
         <p className="ims-say">{stop.text}</p>
         <div className="ims-foot">
