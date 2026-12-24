@@ -97,7 +97,9 @@ export const summaryOf = (r: Report): string => {
   const mine = r.came.rows.find((one) => one.kind === 'you')?.n ?? 0
   const rest = r.added.n - mine
   const places = [...new Set(r.came.rows.flatMap((one) => (one.kind === 'you' ? [] : [PLACES[one.kind]])))].sort((a, b) => Number(a === 'other places') - Number(b === 'other places'))
-  const notes = !r.added.n ? '' : !rest ? 'Every note was in your own words.'
+  // On a week with no word written, notes with nothing in them yet are never called your own words beside “You didn’t write”.
+  const notes = !r.added.n ? '' : mine && !on ? `You added ${plural(r.added.n, 'note')}${rest ? `, and ${num(rest)} came from ${andList(places)}` : ''}.`
+    : !rest ? (mine === 1 ? 'The one note you added was in your own words.' : `All ${num(mine)} notes you added were in your own words.`)
     : mine ? `${num(mine)} of the notes ${mine === 1 ? 'was' : 'were'} your own words, and ${num(rest)} came from ${andList(places)}.`
       : `${r.added.n === 1 ? 'The one note' : `All ${num(r.added.n)} notes`} came from ${andList(places)}.`
   return [days, notes, r.gems.back.n ? `You went back to your gems ${times(r.gems.back.n)}.` : ''].filter(Boolean).join(' ')

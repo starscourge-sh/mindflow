@@ -117,7 +117,7 @@ try {
   }
   const begun = await openWeek()
   check('↵ opens the week’s digest, told as your first week', /Your first week/.test(begun.text), begun.text.slice(0, 300))
-  check('…with the one note it holds, no nought for the rest, and nothing beside a week before it', begun.figures['Notes you added'] === '1' && !Object.values(begun.figures).includes('0') && !/the week before/.test(begun.text), JSON.stringify(begun.figures))
+  check('…with the one note it holds, never called their own words while it is empty, no nought for the rest, and nothing beside a week before it', /You didn’t write on any day\. You added 1 note\./.test(begun.text) && !/your own words\./.test(begun.text) && !Object.values(begun.figures).includes('0') && !/the week before/.test(begun.text), `${JSON.stringify(begun.figures)} ${begun.text.slice(0, 420)}`)
   await shot('digest-first')
   await h.keyboard.press('Escape'); await h.waitForSelector('[data-digest-page]', { state: 'detached', timeout: 5000 })
   // The page named, as they come back to it, and the digest opened again: the words just written are in it.
