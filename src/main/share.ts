@@ -31,25 +31,21 @@ async function take(folder: string, name: string): Promise<void> {
   const made = captureShared({ url, title, text })
   await rm(path, { force: true })
   if (!made || process.env.HALIGTREE_QA_AWAY) return
-  const words = text.replace(/\s+/g, ' ').trim() || title || url
-  new Notification({ title: 'In your Inbox', body: clip(words, 90), silent: !setting('sounds', true) }).show()
+  new Notification({ title: 'In your Inbox', body: clip(text.replace(/\s+/g, ' ').trim() || title || url, 90), silent: !setting('sounds', true) }).show()
 }
 
 let watcher: FSWatcher | null = null
+/** One look at a time, in turn: two at once found the same file, and one of them said it was done while the other was still keeping it. */
+let last: Promise<void> = Promise.resolve()
+async function keepAll(folder: string): Promise<void> {
+  for (const name of await readdir(folder).catch(() => [] as string[])) if (name.endsWith('.json')) await take(folder, name).catch(() => undefined)
+}
 /** Read what is waiting, then every file that lands. Quits the watch with the app. */
 export async function registerShare(): Promise<void> {
   const folder = process.platform === 'darwin' ? dropFolder() : null
   if (!folder) return
   await mkdir(folder, { recursive: true }).catch(() => undefined)
-  const waiting = new Set<string>()
-  const read = async (): Promise<void> => {
-    for (const name of await readdir(folder).catch(() => [] as string[])) {
-      if (!name.endsWith('.json') || waiting.has(name)) continue
-      waiting.add(name)
-      await take(folder, name).catch(() => undefined)
-      waiting.delete(name)
-    }
-  }
+  const read = (): Promise<void> => (last = last.then(() => keepAll(folder)))
   // The extension renames a whole file into place, so a `.json` is never half written.
   watcher?.close()
   watcher = watch(folder, () => void read())

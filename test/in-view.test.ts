@@ -10,7 +10,9 @@ test('the last of several changes is where things stand, and a list in a box of 
   let hand: (all: { isIntersecting: boolean }[]) => void = () => undefined
   let asked: Record<string, unknown> = {}
   const world = globalThis as Record<string, unknown>
-  t.after(() => delete world.IntersectionObserver)
+  // A page on the screen, not one being printed (windows/digest.tsx).
+  world.document = { documentElement: { hasAttribute: () => false } }
+  t.after(() => (delete world.IntersectionObserver, delete world.document))
   world.IntersectionObserver = class {
     constructor(tell: typeof hand, options: Record<string, unknown>) { hand = tell; asked = options }
     observe(): void {}

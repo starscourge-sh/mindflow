@@ -1,3 +1,4 @@
+import { clip } from '../../../main/clip'
 import { clock, dayjs } from '../../../main/dates'
 import type { DailyGem } from '../../../main/daily-gem'
 import { INKS, chosen, inkOf, moonOf, viewOf, yearDrawn } from '../../../main/gem-look'
@@ -100,7 +101,7 @@ export function rowsOf(words: string, most = 4, long = 19): string[] {
 // --- what every stamp has ---------------------------------------------------------------------------------------------------
 const nth = (n: number): string => `${n.toLocaleString('en-US')}<sup>${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}</sup>`
 const number = (g: DailyGem): string => `<div class="nth"><strong class="worn${g.nth > 999 ? ' many' : ''}">${nth(g.nth)}</strong><span class="caps">${g.asked ? 'question you asked' : 'gem you made'}</span></div>`
-const foot = (g: DailyGem, mark = ''): string => `<div class="foot"><span class="caps">Made at ${clock(g.made)}<br>${dayjs(g.made).format('dddd D MMM YYYY')}</span>${mark}<span class="caps cell">${g.seen ? `Seen<br>${g.seen === 1 ? 'once' : `${g.seen} times`}` : 'First<br>time'}</span></div>`
+const foot = (g: DailyGem, mark = ''): string => `<div class="foot"><span class="caps">Made at ${clock(g.made)}<br>${dayjs(g.made).format('dddd D MMM YYYY')}</span>${mark}<span class="caps beside">${g.seen ? `Seen<br>${g.seen === 1 ? 'once' : `${g.seen} times`}` : 'First<br>time'}</span></div>`
 const REST = '<p class="rest caps" hidden>Read the rest<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></p>'
 const GAP = '<i class="gap"></i>'
 /** The smaller words, their own lines kept, stopped at LINES once they are on the page (`capped`). */
@@ -254,13 +255,9 @@ function capped(el: HTMLElement): boolean {
   const text = said.textContent ?? '', line = parseFloat(getComputedStyle(said).lineHeight)
   const fits = (words: string): boolean => ((said.textContent = words), said.offsetHeight <= line * LINES + 1)
   if (fits(text)) return false
-  // By word where there are words, by letter in a script written without spaces.
-  const ends = [...text.matchAll(/\s+/g)].map((one) => one.index)
-  const stops = ends.length > text.length / 40 ? ends : Array.from(text, (_, i) => i)
-  const short = (n: number): string => `${text.slice(0, stops[n]).replace(/[\s,;:.]+$/, '')}…`
-  let lo = 0, hi = stops.length
-  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fits(short(mid))) lo = mid; else hi = mid }
-  said.textContent = short(lo)
+  let lo = 1, hi = text.length
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fits(clip(text, mid))) lo = mid; else hi = mid }
+  said.textContent = clip(text, lo)
   box.style.height = `${box.offsetHeight}px`
   el.querySelector<HTMLElement>('.rest')!.hidden = false
   el.classList.add('cut')

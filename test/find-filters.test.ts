@@ -21,10 +21,11 @@ const { makeFindTables } = await import('../src/main/find-files.ts')
 
 const db = new DatabaseSync(':memory:')
 const KEPT = 'id text primary key, number integer, title text, named integer, body text, kind text, status text, source text, attribution text, medium text, fields text, aliases text, captured_at text, created_at text, updated_at text, remembered_at text, archived_at text, binned_at text, superseded_by text, private integer not null default 0'
-db.exec(`create table captures (${KEPT}); create table nuggets (${KEPT}, tier text, goal_at text, closed_how text, why text);
+db.exec(`create table captures (${KEPT}); create table nuggets (${KEPT}, tier text, goal_at text, closed_how text, why text, goal_done text);
   create table tasks (id text, number integer, status text, title text, notes text, created_at text);
   create table events (id text, title text, place text, people text, notes text, created_at text, binned_at text, series_id text);
   create table day_pages (day text, body text); create table journal (day text, answer text); create table put_away (id text, folder text);
+  create table checkpoints (goal_id text, name text);
   create table source_pages (name text, field text, what text, authors text, born text, doi text, isbn text, updated_at text)`)
 makeFindTables(db)
 db.exec('create table link_opens (href text primary key, at text not null)')

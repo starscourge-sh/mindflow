@@ -57,7 +57,7 @@ test('a book that started fresh before projects were archived: its old projects 
   add.run('new', 'projects', 'Garden', '2026-12-18T10:00:00Z', null)
   add.run('thesis', 'folders', 'Thesis', '2026-10-25T13:00:00Z', null)
   db.prepare("update settings set value = ? where key = 'startFresh'").run(JSON.stringify({ at: FRESH, project: 'before' }))
-  db.exec("create table tasks (id text primary key, status text, project_id text, step_of text, due_at text, priority integer default 0, recurrence text, deadline_at text, plan_for text, completed_at text)")
+  db.exec("create table tasks (id text primary key, status text, project_id text, step_of text, checkpoint_id text, due_at text, priority integer default 0, recurrence text, deadline_at text, plan_for text, completed_at text)")
   const task = db.prepare("insert into tasks (id, status, project_id, completed_at) values (?, ?, ?, ?)")
   task.run('loose-done', 'done', null, '2026-12-10T09:00:00Z')
   task.run('done-after', 'done', null, '2026-12-18T11:00:00Z')

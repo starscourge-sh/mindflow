@@ -51,7 +51,7 @@
   .foot { display: flex; align-items: flex-end; gap: 10px; margin-top: auto; padding-top: 11px; color: var(--pen); }
   .foot .caps:first-child { flex: 1; font-size: 9px; min-width: 0; white-space: nowrap; }
   .foot .bars { width: 58px; height: 13px; stroke: none; fill: #3257d0; align-self: center; }
-  .foot .cell { padding-left: 9px; border-left: 1px solid currentColor; font-size: 9px; letter-spacing: .12em; }
+  .foot .beside { padding-left: 9px; border-left: 1px solid currentColor; font-size: 9px; letter-spacing: .12em; }
   .said { margin: 0; font: 500 18.6px/1.4 Archivo,Arial,sans-serif; font-stretch: 98%; letter-spacing: -.002em; color: var(--pen); }
   .few .said { font-size: 25px; line-height: 1.28; font-weight: 600; letter-spacing: -.012em; text-wrap: balance; }
   .mark { display: grid; gap: 5px; color: var(--pen); }
@@ -105,7 +105,7 @@
   .quote .words { margin-top: 12px; }
   .band { display: flex; justify-content: space-between; gap: 16px; margin-top: 13px; padding: 8px 13px 9px; background: var(--ink); color: var(--stock); font: 700 18px/1.15 Archivo,Arial,sans-serif; }
   .band p { min-width: 0; }
-  .band p+p { text-align: right; }
+  .band p:not(:first-child) { text-align: right; }
   .band span { display: block; margin-bottom: 5px; padding-bottom: 5px; border-bottom: 1px solid currentColor; font-size: 11.4px; font-weight: 500; min-width: 92px; white-space: nowrap; }
   .band b { font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
 

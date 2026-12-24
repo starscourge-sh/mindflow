@@ -232,7 +232,8 @@ function WeekPage({ lines, today, did, onOpen, monday, narrow, have, step, openD
     const at = cells[from].findIndex((card) => cardId(card) === put.id)
     if (at < 0) return { line, cells }
     const [card] = cells[from].splice(at, 1)
-    cells[to].push(card)
+    // Already the card of its new day, so the one the keys are on stays the same card when the plan says so too.
+    cells[to].push({ ...card, day: put.to })
     return { line, cells }
   }).filter(({ cells }) => cells.some((cell) => cell.length))
   const move = (card: Card, to: string): void => {

@@ -36,7 +36,7 @@ export async function goalsYear({ h, check, s }) {
   const row = h.locator(`[data-goal-row="${made.goal}"]`)
   check('Day names today’s session and the checkpoint that comes next', await row.innerText().then((text) => /Easy run/.test(text) && /5 km without walking/.test(text) && / in \d+ (day|week|month)s/.test(text)))
   await row.getByRole('checkbox', { name: 'Easy run' }).click()
-  check('ticked, the day says what it came to', await said('Done: Easy run, 40 min') && await h.locator('[data-goal-facts]').innerText().then((text) => /40 min of it done/.test(text)))
+  check('ticked, the day says what it came to', await said('Done: Easy run, 40 min') && await h.locator('[data-goal-facts]', { hasText: '40 min of it done' }).waitFor({ timeout: 4000 }).then(() => true, () => false))
   await undo()
   await h.waitForFunction((id) => document.querySelector(`[data-goal-row="${id}"] [role=checkbox]`)?.getAttribute('aria-checked') === 'false', made.goal)
   // A first-timer goes a day on and finds nothing to do: the day says when the work is, and the way back is one key.
@@ -82,6 +82,7 @@ export async function goalsYear({ h, check, s }) {
 
   // The year: a checkpoint pulled past the one after it stops the day before it, by hand and by keys; Esc puts it back.
   await view('Year')
+  check('a goal crossed off says the day it was reached', await h.locator('[data-goal-span=year]').innerText().then((text) => /Reached \d/.test(text) && !/Invalid/.test(text)))
   const mark = (id) => h.locator(`[data-goal-mark="${id}"]`)
   const dayOf = async (id) => (await plan()).checkpoints.find((one) => one.id === id).day
   if (nextYear <= 45) await h.keyboard.press('ArrowRight')

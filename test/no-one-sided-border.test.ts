@@ -48,9 +48,12 @@ const decls = (body: string): [string, string][] =>
   body.split(';').map((one) => one.split(':')).filter((pair) => pair.length >= 2).map(([name, ...rest]) => [name.trim().toLowerCase(), rest.join(':').trim()])
 
 const roundsIt = (body: string): boolean => decls(body).some(([name, value]) => /^border(-[a-z]+)*-radius$/.test(name) && !zero(value))
-/** The classes of the element a selector styles: the last part of each of its selectors. */
+/** The classes of the element a selector styles: the last part of each of its selectors. What a rule draws before or after an element is a box of its own. */
 const subjects = (selector: string): string[] =>
-  selector.split(',').flatMap((one) => (one.trim().split(/[\s>+~]+/).at(-1) ?? '').match(/\.[\w-]+/g) ?? [])
+  selector.split(',').flatMap((one) => {
+    const last = one.trim().split(/[\s>+~]+/).at(-1) ?? ''
+    return (last.match(/\.[\w-]+/g) ?? []).map((name) => `${name}${last.match(/::[\w-]+/)?.[0] ?? ''}`)
+  })
 
 function oneSided(body: string, rounded: boolean): string | null {
   const all = decls(body)
