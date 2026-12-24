@@ -702,6 +702,9 @@ try {
     const gridMs = await until(async () => {}, () => document.querySelectorAll('[data-card-grid] [data-pick]').length > 0, 8000)
     TIMES('View as Cards: the grid drawn', gridMs, 1000)
     await scrollerOf('[data-card-grid]')
+    // QA_PROFILE=1 with QA_SHOTS: the window's own work from the fling to every card turned (review-scale-grid.cpuprofile).
+    const gridWork = process.env.QA_PROFILE && SHOTS ? await h.context().newCDPSession(h) : null
+    if (gridWork) { await gridWork.send('Profiler.enable'); await gridWork.send('Profiler.setSamplingInterval', { interval: 200 }); await gridWork.send('Profiler.start') }
     const gridFling = await fling(true)
     TIMES('Cards grid: fast scroll through every card, longest frame gap', gridFling.max, 200)
     await verify(`the grid of ${fmt(before.all + deck.cards)} cards scrolls top to bottom fast with no stall over 200 ms (${gridFling.max} ms over ${gridFling.frames} frames)`, gridFling.max >= 0 && gridFling.max < 200, JSON.stringify(gridFling))
@@ -711,6 +714,7 @@ try {
     await meter()
     const turnMs = await until(() => inPage(() => document.querySelector('[data-turn-all]')?.click()), () => document.querySelector('[data-turn-all]')?.getAttribute('aria-pressed') === 'true' && !!document.querySelector('[data-card-grid] [data-card-face="back"]'), 8000)
     const turnFrames = await meterStop()
+    if (gridWork) { const { profile } = await gridWork.send('Profiler.stop'); writeFileSync(join(SHOTS, 'review-scale-grid.cpuprofile'), JSON.stringify(profile)); await gridWork.detach() }
     TIMES('"Turn all over"', turnMs, 300)
     TIMES('"Turn all over": longest frame gap', turnFrames.max, 200)
     await verify(`"Turn all over" on ${fmt(before.all + deck.cards)} cards answers within 300 ms (${turnMs} ms), no frame stuck over 200 ms (${turnFrames.max} ms)`, turnMs >= 0 && turnMs < 300 && turnFrames.max < 200, JSON.stringify(turnFrames))

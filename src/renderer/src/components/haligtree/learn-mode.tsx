@@ -1,5 +1,7 @@
 import { answersOf, askCloze, clozeNumbers } from '@/lib/blanks'
 import { keySaid } from '@/lib/keys'
+import { useHere } from '@/lib/split'
+import { useToolKeys } from '@/lib/tool-keys'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { chime } from '@/lib/sound'
@@ -128,22 +130,16 @@ export function LearnMode({ onDone }: { onDone: () => void }): React.JSX.Element
   }
   // Yours to say, beside the answer.
   const own = (ok: boolean): void => (setAsking(null), answer(ok))
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.metaKey || event.ctrlKey) return
-      if (said && (event.key === 'Enter' || (event.key === ' ' && !typing()))) {
-        event.preventDefault()
-        return next()
-      }
-      if (step?.kind === 'choice' && !said && /^[1-4]$/.test(keySaid(event)) && choices[Number(keySaid(event)) - 1]) {
-        event.preventDefault()
-        const picked = choices[Number(keySaid(event)) - 1]
-        answer(picked === answerLine(step.card), picked)
-      }
-      if (event.key === 'Escape' && !typing()) leave()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
+  // A tool's keys (lib/tool-keys.ts), as Review's own are: listened for on the window, a key that also moved something else was lost here.
+  const here = useHere()
+  useToolKeys((event) => {
+    if (!here() || event.metaKey || event.ctrlKey || typing()) return false
+    const picked = step?.kind === 'choice' && !said && /^[1-4]$/.test(keySaid(event)) ? choices[Number(keySaid(event)) - 1] : undefined
+    if (said && (event.key === 'Enter' || event.key === ' ')) next()
+    else if (step && picked) answer(picked === answerLine(step.card), picked)
+    else if (event.key === 'Escape') leave()
+    else return false
+    return true
   })
 
   if (!cards) return <div />
@@ -233,17 +229,12 @@ export function PractiseTag({ tag, onClose }: { tag: string; onClose: () => void
     setAt(to)
     setShown(false)
   }
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.metaKey || event.ctrlKey || typing()) return
-      const run = { ' ': () => (shown ? go(1) : (chime('reveal'), setShown(true))), j: () => go(1), ArrowRight: () => go(1), k: () => go(-1), ArrowLeft: () => go(-1), Escape: onClose }[keySaid(event)]
-      if (!run) return
-      event.preventDefault()
-      event.stopPropagation()
-      run()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
+  const here = useHere()
+  useToolKeys((event) => {
+    if (!here() || event.metaKey || event.ctrlKey || typing()) return false
+    const run = { ' ': () => (shown ? go(1) : (chime('reveal'), setShown(true))), j: () => go(1), ArrowRight: () => go(1), k: () => go(-1), ArrowLeft: () => go(-1), Escape: onClose }[keySaid(event)]
+    run?.()
+    return !!run
   })
   if (!cards) return <div />
   const card = cards[at]

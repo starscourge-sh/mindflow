@@ -560,7 +560,8 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
   const here = useHere()
   // Its keys are a tool's (lib/tool-keys.ts): asked before the app's own, so G then R goes to Review and C, on a card, is never also a capture.
   const reviewKey = (event: KeyboardEvent): void => {
-      if (!here()) return
+      // Learn mode stands over the card: that card, out of sight, is never turned or graded by its keys.
+      if (learning || !here()) return
       // ⌘Z: the last grade or Not today taken back, the card in front again.
       if (isKey(event, '⌘Z') && !typing() && !source) {
         // Newest first: a picture taken off already (by its toast) is passed over.
