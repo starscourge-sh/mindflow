@@ -3085,6 +3085,10 @@ export function Home(): React.JSX.Element {
             corner (the owner, 5 Dec, after Dia). */}
         {/* The sidebar's button sits after the fold-all chevrons, in the search row below (the owner, 5 Dec): the tabs
             take its place at the page's end of this row, well clear of the traffic lights. */}
+        {/* The sidebar's own menu from its top too, as from its empty space below: the strip, Search and the keys beside it
+            (the owner, 24 Dec: "context menu should open on right click of here too"). */}
+        <RowMenu list items={spaceMenu}>
+        <div data-side-top="" data-menu-room className="shrink-0">
         <div data-drag-strip="" className={`${narrow ? 'h-2' : 'h-10'} flex shrink-0 items-center gap-1 px-2`} style={{ WebkitAppRegion: 'drag' } as CSSProperties}>
           {!right && <span className="flex-1 pl-16 [:root[data-fullscreen]_&]:pl-0" />}
           <span className="flex"><AnimatePresence initial={false}>{topTabs}</AnimatePresence></span>
@@ -3121,6 +3125,8 @@ export function Home(): React.JSX.Element {
           })()}
           {!narrow && sideToggle}
         </div>
+        </div>
+        </RowMenu>
         {/* More places and folders under the fold: a ↓ pill says so, as Arc's sidebar does. Placed in the sidebar's own box
             (it is `relative`): placed in the window's row, it kept the left side's spot after the sidebar moved right, since a
             move changes no size to measure (2 Dec, a ↓ at the foot of the note on the left). */}

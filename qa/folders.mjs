@@ -183,6 +183,17 @@ try {
     await h.keyboard.press('Escape')
     await wait(250)
   }
+  // The same menu from the sidebar's top (the owner, 24 Dec: "should open on right click of here too"): on Search, and on the
+  // bare strip above it, which also moves the window.
+  for (const [where, spot] of [['Search', 'aside [data-tour="search"]'], ['the strip above Search', 'aside [data-side-top] > [data-drag-strip]']]) {
+    const top = await h.locator(spot).first().boundingBox()
+    if (top) await h.mouse.click(top.x + top.width / 2, top.y + top.height / 2, { button: 'right' })
+    await wait(300)
+    const given = await h.locator('[data-slot="context-menu-content"]').first().textContent({ timeout: 1000 }).catch(() => '')
+    check(`a right-click on ${where} gives the sidebar's own menu`, /New note/.test(given ?? '') && /Customize sidebar/.test(given ?? ''), given?.slice(0, 80))
+    await h.keyboard.press('Escape')
+    await wait(250)
+  }
   // Back to the sidebar's top, by the wheel, for Writing's rows below.
   if (sideBox) {
     await h.mouse.move(sideBox.x + sideBox.width / 2, sideBox.y + sideBox.height / 2)
