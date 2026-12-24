@@ -867,6 +867,9 @@ try {
       await inPage(() => document.activeElement?.blur())
       const q = await asked()
       seen.add(q)
+      // Every sixth card is read for a second first, as people do: its answer is made by then, and is only to be turned to.
+      const read = i % 6 === 5
+      if (read) await wait(1000)
       const graded = () => !!document.querySelector('[data-grades]')
       await inPage((cond) => window.__rs.expect(cond), graded.toString())
       pressedAt.push(Date.now())
@@ -876,7 +879,7 @@ try {
       // Where the turn's time went: Space reaching the page late is main busy; a long task is the page's own work.
       const where = await inPage(async () => (await window.__rs.painted(), window.__rs.since(' ')))
       if (turn >= 150) console.log(`  (card ${i + 1}: Space to the answer ${turn} ms: the key reached the page after ${where.key} ms; the grades were in the page ${where.inPage} ms after the key and painted by ${where.painted} ms; the page's longest task ${where.task} ms of ${where.tasks}, longest frame ${where.frame} ms (${where.render} ms of it drawing))`)
-      turnWhere.push(where)
+      turnWhere.push({ ...where, read })
       const grade = i % 9 === 4 ? '1' : i % 11 === 7 ? '2' : i % 13 === 3 ? '4' : '3'
       if (grade === '1') missed += 1
       const nextCard = `() => !document.querySelector('[data-grades]') && (document.querySelector('[data-review-sheet] h2')?.textContent.trim() ?? '') !== ${JSON.stringify(q)} && (document.querySelector('[data-review-sheet] h2')?.textContent.trim().length ?? 0) > 3`
@@ -906,11 +909,18 @@ try {
     TIMES('Study: Space to the grades painted, seen inside it, slowest', Math.max(...turnWhere.map((one) => one.painted), -1))
     TIMES(`Study: grade to the next card, median of ${nexts.length} (Playwright's round trip)`, median)
     TIMES(`Study: grade to the next card, slowest of ${nexts.length} (Playwright's round trip)`, slowest)
+    const mid = (all) => [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)] ?? -1
+    TIMES('Study: Space to the grades painted, seen inside it, median', mid(turnWhere.filter((one) => !one.read).map((one) => one.painted)), 150)
+    TIMES('Study: Space to the grades painted after a second of reading, median', mid(turnWhere.filter((one) => one.read).map((one) => one.painted)), 60)
     const nextPainted = nextIn.map((one) => one.painted)
     const nextMedian = [...nextPainted].sort((a, b) => a - b)[Math.floor(nextPainted.length / 2)] ?? -1
     TIMES('Study: grade key to the next card painted, seen inside it, median', nextMedian, 150)
     TIMES('Study: grade key to the next card painted, seen inside it, slowest', Math.max(...nextPainted, -1), 150)
     TIMES('Study: longest frame gap over the session', studyFrames.max, 200)
+    // A card at rest asks for its own next picture and no more: a drawing left running behind every card with a hidden
+    // word (24 Dec) had asked for 1,521 in half a second by the fiftieth card, and each card was slower than the last.
+    const asks = await inPage(async () => { let n = 0; const own = window.requestAnimationFrame; window.requestAnimationFrame = (f) => (n++, own.call(window, f)); await new Promise((r) => setTimeout(r, 500)); window.requestAnimationFrame = own; return n })
+    await verify(`after ${turns.length} cards nothing of them is still being drawn (${asks} pictures asked for in half a second at rest)`, asks < 150)
     // Judged as the person sees it: from the key reaching the window to the answer or the next card painted, timed inside
     // the window. Playwright's own round trip (its key release and its next look) adds 700 ms or more that no person waits.
     const turnPainted = turnWhere.map((one) => one.painted)
