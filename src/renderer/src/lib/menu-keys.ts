@@ -121,8 +121,10 @@ export function revealRow(row: Element | null | undefined): void {
  * Handed to every SubContent's onEscapeKeyDown; the menu under it takes the next Esc.
  */
 export function escOneLayer(event: KeyboardEvent): void {
-  const here = document.activeElement
-  if (!(here instanceof HTMLElement) || !here.closest('[data-slot$="sub-content"]')) return
+  // Told to the submenu itself, never to what has the keys in it: a search field over its rows (row-menu.tsx `FoundLines`)
+  // keeps ← for its own words, so Esc did nothing in a menu with one.
+  const menu = document.activeElement?.closest('[data-slot$="sub-content"]')
+  if (!menu) return
   event.preventDefault()
-  here.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }))
+  menu.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }))
 }

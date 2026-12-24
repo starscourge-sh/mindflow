@@ -215,7 +215,12 @@ try {
     const foundDecks = await deckLines()
     await shot('move-to-deck')
     check('“Move to deck…” holds every deck, and typing in it finds the one meant', everyDeck.length === 14 && foundDecks.length === 1 && /^zz deck 13$/i.test(foundDecks[0]), JSON.stringify({ every: everyDeck.length, foundDecks }))
-    await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await wait(300)
+    // Esc from its search shuts it alone, the next Esc the menu (24 Dec: neither did anything while the search had the keys).
+    const menusOpen = () => h.evaluate(() => document.querySelectorAll('[role="menu"][data-state="open"]').length)
+    await h.keyboard.press('Escape'); await wait(200)
+    const afterOne = await menusOpen()
+    await h.keyboard.press('Escape'); await wait(300)
+    check('Esc in the search of “Move to deck…” shuts that menu, the next one the menu it came from', afterOne === 1 && (await menusOpen()) === 0, JSON.stringify({ afterOne, afterTwo: await menusOpen() }))
     for (const tag of decksMade) await v('tag:set', tag, { deck: false })
     await viewAs('Cards')
     // Each card face on show, read: its words against the room they have, its foot, its picture, and where it stands.
