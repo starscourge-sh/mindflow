@@ -170,15 +170,22 @@ try {
     check('Decks: no line reads the mind ("just before you would forget")', !/just before you|just as you would forget|before you would forget/.test(page), (page.match(/[^.]*(?:just before you|would forget)[^.]*\./) ?? [''])[0])
     // Narrowing the window folds the ways over the decks into “More”, never one alone: a “More” of one row is a menu
     // of one, wider than the button it stood for.
-    const [folds, days] = [[], []]
+    const [folds, days, names] = [[], [], []]
     for (const width of [1100, 960, 860, 760, 660]) {
       await size(width, 860); await wait(500)
       folds.push([width, await h.evaluate(() => [...document.querySelectorAll('[data-review-toolbar] [data-way]')].filter((one) => !one.offsetWidth).length)])
       // The year's map stays on today as the window narrows: its newest months slid out past the right edge (22 Dec).
       days.push([width, await yearShort()])
+      // A deck's name is read whole: no word of it over two lines, none cut (24 Dec: “Gree / k…” beside its stamp).
+      names.push(...await h.evaluate((width) => [...document.querySelectorAll('[data-deck-row] [data-deck-row-study]')].filter((one) => one.checkVisibility()).flatMap((one) => {
+        const text = one.firstChild
+        const over = [...text.textContent.matchAll(/\S+/g)].some((word) => { const range = document.createRange(); range.setStart(text, word.index); range.setEnd(text, word.index + word[0].length); return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1 })
+        return over || one.scrollHeight > one.clientHeight + 1 ? [`${width}: ${text.textContent}`] : []
+      }), width))
     }
     await size(1300, 860); await wait(500)
     check('Decks: the toolbar folds none or at least two ways into “More”, never one', folds.every(([, folded]) => folded !== 1), JSON.stringify(folds))
+    check('Decks: at every width every deck’s name is read whole', names.length === 0, names.slice(0, 6).join(' | '))
     check('Decks: at every width the year’s map shows today', days.every(([, short]) => short !== null && short >= 4 && short < 44), JSON.stringify(days))
     await h.locator('[data-chips="review"] button', { hasText: 'All cards' }).click(); await wait(1200)
     await shot('review-cards')
@@ -215,7 +222,12 @@ try {
     const foundDecks = await deckLines()
     await shot('move-to-deck')
     check('“Move to deck…” holds every deck, and typing in it finds the one meant', everyDeck.length === 14 && foundDecks.length === 1 && /^zz deck 13$/i.test(foundDecks[0]), JSON.stringify({ every: everyDeck.length, foundDecks }))
-    await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await wait(300)
+    // Esc from its search shuts it alone, the next Esc the menu (24 Dec: neither did anything while the search had the keys).
+    const menusOpen = () => h.evaluate(() => document.querySelectorAll('[role="menu"][data-state="open"]').length)
+    await h.keyboard.press('Escape'); await wait(200)
+    const afterOne = await menusOpen()
+    await h.keyboard.press('Escape'); await wait(300)
+    check('Esc in the search of “Move to deck…” shuts that menu, the next one the menu it came from', afterOne === 1 && (await menusOpen()) === 0, JSON.stringify({ afterOne, afterTwo: await menusOpen() }))
     for (const tag of decksMade) await v('tag:set', tag, { deck: false })
     await viewAs('Cards')
     // Each card face on show, read: its words against the room they have, its foot, its picture, and where it stands.
@@ -388,7 +400,8 @@ try {
     await wait(400); await shot('review-whole-answer')
     await h.keyboard.press('Escape')
     check('All cards as cards: “Read it all” opens a long answer to its last word, and Esc goes back to the cards', whole && await waitFor(() => h.evaluate(() => !document.querySelector('[data-whole-card]') && !!document.querySelector('[data-card-grid]'))), String(whole))
-    await search.fill(''); await wait(600)
+    // The keys out of the search first: an “f” there is a letter.
+    await search.fill(''); await search.press('Escape'); await wait(600)
     await viewAs('List')
     await size(1300, 860); await wait(500)
     // Opening the Sort menu is one sound, not two a moment apart (the owner, 16 Dec: "why is there a double sound when
@@ -478,6 +491,8 @@ try {
     check('Stats: the sentence over the cards repeats none of them (due, known, seconds a card)', !!said && !/due today|known|seconds?\b/.test(said) && !honest, said)
 
     // ── Study now ──
+    // On a first visit, the page's tip at the foot: it takes its room from the card (24 Dec, the round ↓ lay over “Show the answer”).
+    await v('onboarding:set', { hintsSeen: [] }); await h.reload(); await wait(1500)
     await go('review'); await wait(1200)
     await h.locator('[data-study-now]').click()
     check('"Study now": a card', await waitFor(async () => !!(await asked())))
@@ -492,6 +507,14 @@ try {
     // The line over the card stays one line at this width: "Learn …" and "Extra rounds" side by side, the card where it was.
     const line = await h.evaluate(() => { const one = document.querySelector('[data-learn-new]')?.getBoundingClientRect(); const two = document.querySelector('[data-review-top] [data-practise]')?.getBoundingClientRect(); return one && two ? { learn: Math.round(one.top), practise: Math.round(two.top) } : null })
     if (learn) check('the line over the card stays one line: "Learn …" and "Extra rounds" side by side', !!line && Math.abs(line.learn - line.practise) <= 2, JSON.stringify(line))
+    // Nothing over its one button, the tip still up; then the tip is put away.
+    const over = await h.evaluate(() => { const one = document.querySelector('[data-show-answer]'), box = one.getBoundingClientRect(); return [0.1, 0.3, 0.5, 0.7, 0.9].map((at) => document.elementFromPoint(box.left + box.width * at, box.top + box.height / 2)).filter((el) => el && !one.contains(el)).map((el) => el.closest('button, [role]')?.getAttribute('aria-label') ?? el.tagName) })
+    const tip = h.locator('[data-hint-line="review"]')
+    check('nothing lies over “Show the answer”, with the page’s tip at the foot', (await tip.count()) === 1 && over.length === 0, over.join(' | ') || `${await tip.count()} tip`)
+    await tip.getByText('Got it').click({ timeout: 3000 }).catch(() => {}); await wait(500)
+    // The deck's name is right under the question it is of, as drawn, never down on the big number (24 Dec); nothing of the question is cut.
+    const named = await h.evaluate(() => { const side = document.querySelector('[data-card-face="front"]'), of = side.querySelector('.mf-side-head > .mf-of'), room = side.querySelector('[data-fit-room]'); return of && { under: Math.round(of.getBoundingClientRect().top - side.querySelector('h2').getBoundingClientRect().bottom), tails: room.scrollHeight - room.clientHeight } })
+    if (named) check('a card’s deck is named right under its question', named.under >= 0 && named.under <= 24 && (named.tails <= 1 || !!(await h.locator('[data-fit-over]').count())), JSON.stringify(named))
     const first = await asked()
     miss = await noHand('[data-review-sheet]')
     check('the card: the hand over everything a click does something to', miss.length === 0, miss.join(' | '))

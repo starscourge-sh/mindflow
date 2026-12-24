@@ -159,7 +159,7 @@ const GROUPING: Record<string, { of: (card: BrowsedCard) => string; rank: (name:
 }
 
 /** All cards' columns after the stage, the same in List and Table (and Table's heads over them). */
-const COLUMNS = { name: 'basis-0', answer: 'flex-1 basis-0', decks: 'w-24 text-right @[36rem]/page:w-32', when: 'w-[5.5rem]' }
+const COLUMNS = { name: 'basis-0', answer: 'flex-1 basis-0', decks: 'w-24 text-right @[42rem]/page:w-32', when: 'w-[5.5rem]' }
 
 /** When it is next asked, in words: "due now", "in 3 days", "new". */
 function dueSaid(card: BrowsedCard): string {
@@ -700,7 +700,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     return printed ? <span {...its} className="text-xs leading-4 font-semibold">{short(card)}</span> : (
       <Tip label={said(card)}>
         <span {...its} className="inline-flex h-4 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-foreground/[0.06] px-1.5 text-xs leading-4 font-medium text-foreground">
-          <TriangleAlert aria-hidden className="size-3 text-muted-foreground" /><span className="hidden @[36rem]/page:inline">{short(card)}</span>
+          <TriangleAlert aria-hidden className="size-3 text-muted-foreground" /><span className="hidden @[42rem]/page:inline">{short(card)}</span>
         </span>
       </Tip>
     )
@@ -771,7 +771,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   // the list, up to what "Show more" has let in: drawn whole, each press drew every row again, 200 more each time
   // (30,000 cards: 175 ms at 200 rows, 353 ms at 1,200, and on).
   const body = (list: BrowsedCard[]): React.JSX.Element => density === 'grid'
-    ? <div data-card-grid className="isolate flex flex-col gap-5 py-2"><Windowed items={list} render={cell} className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] items-start gap-5" /></div>
+    ? <div data-card-grid className="isolate flex flex-col gap-5 py-2"><Windowed items={list} render={cell} className="grid grid-cols-[repeat(auto-fill,minmax(min(16.5rem,100%),1fr))] items-start gap-5" /></div>
     : <><div className="flex flex-col"><Windowed items={list.slice(0, limit)} render={cell} className="flex flex-col" /></div>{more(list)}</>
   // Table names its columns, in the rows' own boxes.
   const head = density === 'compact' && (

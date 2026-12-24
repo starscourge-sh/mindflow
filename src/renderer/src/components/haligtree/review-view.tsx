@@ -46,9 +46,9 @@ import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { InkLine } from './ink-line'
 import { backIn } from '@/lib/back-in'
 import { hoverNote } from './note-preview'
-import { withoutFirstPicture } from '@/lib/answer-picture'
-import { CardNumber, CardPanel, CardSide, DeckMark, layOf, longOf, sizeOf, type Lay } from './card-face'
-import { Acts, AnswerWords, Answers, LAYERS, UNDER, PictureFace, Pile, ROUND, flights, lookOfCard, useGives, useStudyPrints, type Coming, type Leaving } from './study-card'
+import { CardNumber, CardPanel, CardSide, layOf, sizeOf, type Lay } from './card-face'
+import { DeckLine, SaidSide } from './card-sides'
+import { Acts, Answers, LAYERS, UNDER, PictureFace, Pile, ROUND, flights, lookOfCard, useGives, useStudyPrints, type Coming, type Leaving } from './study-card'
 import { LiveGap } from './loose-word'
 import { choosePictureItem } from './choose-picture'
 import { DayDone, FirstCard } from './day-done'
@@ -289,6 +289,13 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
   const occlusion = look?.occlusion ?? null
   const prints = useStudyPrints(look, queue?.[at + 1])
   const side = `${card?.id}-${at}`
+  // Its answer is made while the question is read, and waits unseen on the back: made as it is turned, the turn would wait
+  // for it. A sentence with a gap has no answer to make: its word comes together as it is shown.
+  const [ready, setReady] = useState('')
+  useEffect(() => {
+    const soon = setTimeout(() => requestIdleCallback(() => setReady(side)), 300)
+    return () => clearTimeout(soon)
+  }, [side])
   const [frontGives, giveFront] = useGives(`${side}-front-${rewrites}`)
   // How the card in front goes, and how the next one comes: read by their moves as they start.
   const going = useRef<Leaving>('away')
@@ -788,13 +795,8 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
   const fills = gaps === 1 && !!word && word.length <= 40 && !word.includes('\n') && ['', word, bare(asked.replace('_____', word))].includes(bare(kept)) ? word : null
   const place = round ? at + 1 : earlier + at + 1
   const of = round ? queue.length : earlier + queue.length
-  // A picture that is only its answer's is on that side alone.
-  const backPicture = look!.answers ?? look!.asks
-  // Set by the length of what is shown: a sentence with a gap keeps the whole sentence, not only the word asked for.
-  const long = longOf(kept || answer || '', !!backPicture)
   const frontLay: Lay | undefined = frontGives > 2 ? 'words' : layOf({ own: look!.asks })
-  const backLay: Lay | undefined = long === 'very' ? 'words' : layOf({ own: backPicture })
-  const deckLine = look!.deck && <p className="mf-of mf-clear"><DeckMark /><span className="min-w-0 text-balance [overflow-wrap:anywhere]">{look!.deck}</span></p>
+  const deckLine = <DeckLine of={look!.deck} />
   const number = <CardNumber at={place} of={of} />
   const typedInto = {
     value: said,
@@ -838,7 +840,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
           as it leaves is clipped at the page's own edges. */}
       <div className="[overflow-x:clip]">
       <div className="page-sheet mx-auto w-full">
-      <div className="relative mx-auto w-full max-w-[50rem]">
+      <div className="mf-study relative">
       {/* One quiet line over the card: where you are, and practice, new cards and exams folded into it. */}
       {round ? <><RoundLine round={round} onLeave={leaveRound} /><div className="mt-3 px-5"><Through at={at} total={queue.length} tools={tools} /></div></> : <TopLine tools={tools} at={earlier + at} total={earlier + queue.length} fresh={queue.filter((one) => one.first).length} exams={exams} onPick={startRound} onLearn={() => setLearning(true)} onTrim={(cards) => {
         // The queue is most at risk first: the first ones that fit the time are the ones to do now.
@@ -926,30 +928,20 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave, onFor
                 </div>
               </CardSide>
             }
-            back={shown && (
-              <CardSide stock={look!.stock} paper lay={backLay} data-card-face="back" data-answer-side
+            back={(shown || (ready === side && !fills)) && (
+              <SaidSide look={look!} print={prints.back} foot={number} again={pictured} body={card.body}
+                // What it answers, small at the top: the question is on the other side now.
+                asked={<>{sides && <span data-side-back>{sides[1]}, for </span>}<WithPictures text={questionWords || asked} small /></>}
+                // A sentence with a gap keeps the whole sentence, not only the word asked for.
+                said={kept || answer || ''}
+                whole={fills && <p className="mf-ask" data-size={sizeOf(questionWords)}><LiveGap.Provider value={{ word: fills }}><WithPictures text={questionWords} /></LiveGap.Provider></p>}
                 onDragOver={(event) => pictureIn(event.dataTransfer) !== null || [...event.dataTransfer.items].some((one) => one.type.startsWith('image/')) ? event.preventDefault() : undefined}
                 onDrop={(event) => {
                   const file = pictureIn(event.dataTransfer)
                   if (!file) return
                   event.preventDefault()
                   pictureOnAnswer(file)
-                }}>
-                <CardPanel own={backPicture} print={prints.back} lay={backLay} stock={look!.stock} paper />
-                <div className="mf-side-head">
-                  {fills ? (
-                    // The sentence whole, its missing word come together where it stands.
-                    <p className="mf-ask" data-size={sizeOf(questionWords)}><LiveGap.Provider value={{ word: fills }}><WithPictures text={questionWords} /></LiveGap.Provider></p>
-                  ) : <>
-                    {/* What it answers, small at the top: the question is on the other side now. */}
-                    <p className="mf-asked mf-clear">{sides && <span data-side-back>{sides[1]}, for </span>}<WithPictures text={questionWords || asked} small /></p>
-                    <AnswerWords key={pictured} long={long}>
-                      <HaligtreeEditor defaultContent={((backPicture && backPicture === look!.answers ? withoutFirstPicture(card.body, backPicture) : card.body) as JSONContent | string | null) ?? ''} kind="preview" />
-                    </AnswerWords>
-                  </>}
-                </div>
-                <div className="mf-side-foot">{backLay === 'wide' && deckLine}{number}</div>
-              </CardSide>
+                }} />
             )}
           />}
           </motion.div>

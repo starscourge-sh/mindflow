@@ -50,6 +50,9 @@
 .mf-side[data-lay='wide'] .mf-ask[data-size='3'] { font-size: 3.4cqw; }
 .mf-side[data-lay='wide'] .mf-ask[data-size='4'] { font-size: 2.6cqw; }
 .mf-side[data-lay='cover'] .mf-ask { font-size: 3.5cqw; letter-spacing: -0.035em; line-height: 1.08; }
+/* A question takes the height it is, its deck right under it, and no more than there is; its last line's tails are its own. */
+.mf-side:not([data-small]) > .mf-side-head > [data-fit-room] { flex: 0 1 auto; }
+.mf-side:not([data-small]) > .mf-side-head > [data-fit-room] .mf-ask { padding-bottom: 0.1em; }
 /* The deck it is of. */
 .mf-of { display: flex; align-items: center; gap: 0.5em; min-width: 0; margin-top: 0.75em; font-size: max(0.75rem, 1.8cqw); font-weight: 500; letter-spacing: -0.005em; }
 .mf-of > svg { width: 1.15em; height: 1.15em; flex: none; }
@@ -149,8 +152,11 @@
 
 /* --- the card being studied --- */
 .mf-stage { position: relative; z-index: 1; }
-/* In a short window the card and what is under it draw in together, so its answers stay in sight: its height and 24.5rem, no more. */
-[data-review-sheet] { margin-inline: auto; max-width: max(38rem, (100vh - 24.5rem) * 40 / 24 + 2.5rem); }
+/* Turning, it comes towards you, over the answers under it. */
+.mf-stage:has(> * > [data-turning]) { z-index: 3; }
+/* What is studied and all that goes with it, over it and under it, on one pair of edges. In a short window it draws in
+   as one, so the card's answers stay in sight: the card's height and 26.5rem, no more (a page tip at the foot among it). */
+.mf-study { width: 100%; margin-inline: auto; max-width: min(50rem, max(38rem, (100vh - 26.5rem) * 40 / 24 + 2.5rem)); }
 /* The next cards lie under it, each in its own deck's stock. */
 .mf-card-pile { position: absolute; inset: 0; z-index: -1; }
 .mf-card-pile > i { position: absolute; inset: 0; transition: transform 300ms var(--mf-ease); box-shadow: 0 1px 2px rgb(var(--mf-cast) / calc(0.5 * var(--mf-cast-k))); }
@@ -160,8 +166,7 @@
 /* A narrow window: the card stands up, its words, its picture, its foot; no taller than leaves its answers in sight. */
 @container mf-card (max-width: 34rem) {
   .mf-side:not([data-small]) { width: 100%; aspect-ratio: 20 / 27; max-height: clamp(20rem, 100vh - 26rem, 34rem); padding: 1.2rem; grid-template: fit-content(62%) minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.7rem; }
-  /* The words take the height they are, and the picture what is left; more of them, and it gives way as it does beside them. */
-  .mf-side:not([data-small]) > .mf-side-head > [data-fit-room] { flex-basis: auto; }
+  /* The picture takes what the words leave; more of them, and it gives way as it does beside them. */
   .mf-side:not([data-small])[data-gives]:not([data-lay='wide']) { grid-template: fit-content(74%) minmax(0, 1fr) auto / minmax(0, 1fr); }
   .mf-side:not([data-small]) > .mf-side-head { grid-area: 1 / 1; }
   .mf-side:not([data-small]) > .mf-side-panel { grid-area: 2 / 1; }

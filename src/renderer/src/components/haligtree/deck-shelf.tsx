@@ -438,11 +438,12 @@ function DeckList({ own, shelves, onStudy, place = {}, menu, fresh = null, renam
   /** A deck's one menu, the same as its pocket's: on the row's ⋯ and on a right click. */ menu: (target: Target, at: () => HTMLElement | null) => RowItem[] }): React.JSX.Element {
   const [isOpen, flip] = useOpen()
   const art = useCardArt()
-  // A small stamp of the deck's series, as its cards are printed: a shared deck's topic goes by its tag too.
+  // A small stamp of the deck's series, as its cards are printed: a shared deck's topic goes by its tag too. In a narrow
+  // page the deck's name has its room.
   const stamp = (key: string): React.JSX.Element => {
     const shared = shelves.some((shelf) => key === shelf.name || key.startsWith(`${shelf.name}::`)) ? key : null
     const tag = shared ? deckTag(key) : key
-    return <MiniStamp stock={stockOf(tag)} of={printsOf({ id: '', tags: [tag], shared }, art).front} className="my-2 mr-1.5 ml-0.5" />
+    return <span className="hidden shrink-0 @[30rem]/page:block"><MiniStamp stock={stockOf(tag)} of={printsOf({ id: '', tags: [tag], shared }, art).front} className="my-2 mr-1.5 ml-0.5" /></span>
   }
   const cols = 'grid grid-cols-[minmax(0,1fr)_3.5rem_5.5rem_4rem_2rem] items-center gap-x-2'
   const row = (key: string, depth: number, name: string, due: number, fresh: number, all: number, kids: number, study: (() => void) | null, target: Target | null = null): React.JSX.Element => {

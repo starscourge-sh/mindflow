@@ -1,7 +1,6 @@
 import { answersOf, askCloze, clozeNumbers } from '@/lib/blanks'
 import { keySaid } from '@/lib/keys'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { JSONContent } from '@tiptap/core'
 
 import { chime } from '@/lib/sound'
 import { haligtree, type Due, type Item } from '@/lib/haligtree'
@@ -11,14 +10,16 @@ import { useLive } from '@/lib/haligtree'
 import { Orb } from './orb'
 import { num } from '../../../../main/dates'
 import { textOf } from '../rot-cards'
-import { HaligtreeEditor } from '../haligtree'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ProgressBar } from './progress-bar'
+import { AskedSide, ItsAnswer } from './card-sides'
+import { Flip } from './review-view'
 import { WithPictures } from './with-pictures'
 import { behindOf } from '@/lib/answer-picture'
 import { Kbd, toast, typing } from './ui'
 import { TAG } from '../../../../main/tag-words'
+import { occlusionOf } from '../../../../main/occlusion'
 import { clip } from '../../../../main/clip'
 
 /** A card's answer as one short line, for a choice or a typed check. */
@@ -32,6 +33,9 @@ const answerLine = (card: Pick<Due, 'prompt' | 'body'>): string => {
   const text = textOf(own).replace(new RegExp(`#${TAG}`, 'gu'), '').replace(/\s+/g, ' ').trim()
   return clip(text, 140)
 }
+
+/** A card made from a picture answers on its one side: its covered part comes clear. */
+const covered = (card: Pick<Item, 'fields'>): boolean => !!occlusionOf(card.fields)
 
 type Step = { card: Due; kind: 'choice' | 'written' }
 
@@ -96,6 +100,7 @@ export function LearnMode({ onDone }: { onDone: () => void }): React.JSX.Element
     setSteps(rest)
     setSaid(null)
     setAsking(null)
+    setAgain(false)
     setTyped('')
     started.current = Date.now()
   }
@@ -104,6 +109,9 @@ export function LearnMode({ onDone }: { onDone: () => void }): React.JSX.Element
   // letters they share decides nothing (19 Nov, the user's ruling: not reliable).
   const ai = useStudyAi(useLive(haligtree.settings, null as Awaited<ReturnType<typeof haligtree.settings>> | null))
   const [asking, setAsking] = useState<'judging' | 'yours' | null>(null)
+  // A written answer given, the card shows its own; turned back to its question by hand, it stays so.
+  const turned = step?.kind === 'written' && (!!said || asking === 'yours')
+  const [again, setAgain] = useState(false)
   const check = (): void => {
     if (!step || said || asking || !typed.trim()) return
     const line = answerLine(step.card)
@@ -140,7 +148,7 @@ export function LearnMode({ onDone }: { onDone: () => void }): React.JSX.Element
 
   if (!cards) return <div />
   return (
-    <section aria-label="Learn mode" data-learn-mode className="flex flex-col gap-5 px-5 pt-6 pb-8">
+    <section aria-label="Learn mode" data-learn-mode className="mf-study flex flex-col gap-4 px-5 pt-6 pb-8">
       <div className="flex items-center gap-3 text-sm">
         <p className="flex-1"><strong className="font-semibold">Learn mode.</strong> <span className="text-muted-foreground">Each new card twice, picked then written, until it is learnt.</span></p>
         <Button variant="ghost" size="sm" onClick={leave}>Leave</Button>
@@ -154,10 +162,12 @@ export function LearnMode({ onDone }: { onDone: () => void }): React.JSX.Element
         </div>
       ) : (
         <>
-          <div className="rounded-lg border bg-accent/30 px-5 py-6">
-            <p className="text-xs text-muted-foreground">{step.kind === 'choice' ? 'Pick the answer' : 'Write the answer'}</p>
-            <h2 className="mt-1 font-heading text-title font-semibold tracking-[-0.018em] text-balance"><WithPictures text={step.card.prompt ?? ''} /></h2>
+          {/* The card itself, as it is studied after. Written, it turns over to be read beside your words: never before, by hand. */}
+          <div className={`mf-card-room mf-stage ${turned ? '' : 'pointer-events-none'}`} {...(turned ? { 'data-learn-answer': '' } : {})}>
+            <Flip key={`${step.card.id}-${step.kind}`} over={turned && !again && !covered(step.card)} onTurn={(over) => (chime('tap'), setAgain(!over))}
+              front={<AskedSide card={step.card} shown={!!said} />} back={turned && <ItsAnswer card={step.card} />} />
           </div>
+          <p className="-mb-1 text-control text-(--mf-muted-strong)">{step.kind === 'choice' ? 'Pick the answer' : 'Write the answer'}</p>
           {step.kind === 'choice' ? (
             <div className="grid gap-2" data-choices>
               {choices.map((choice, at) => {
@@ -173,16 +183,8 @@ export function LearnMode({ onDone }: { onDone: () => void }): React.JSX.Element
               })}
             </div>
           ) : (
-            <div className="flex flex-col gap-2">
               <Input autoFocus value={typed} disabled={!!said} onChange={(event) => setTyped(event.target.value)} placeholder="In your own words is fine"
                 onKeyDown={(event) => event.key === 'Enter' && !said && (event.preventDefault(), event.stopPropagation(), check())} className="h-10 text-base" />
-              {(said || asking === 'yours') && (
-                <div data-learn-answer className="rounded-lg border px-4 py-3 text-sm [--mf-padding:0] [&_.tiptap-word-count]:hidden">
-                  <p className="mb-1 text-xs text-muted-foreground">The answer</p>
-                  <HaligtreeEditor defaultContent={(step.card.body as JSONContent | string | null) ?? ''} kind="preview" />
-                </div>
-              )}
-            </div>
           )}
           {/* Behind the answer, once it is answered: the picture, the bigger story, why it is so. */}
           {said && behindOf(step.card) && (
@@ -246,7 +248,7 @@ export function PractiseTag({ tag, onClose }: { tag: string; onClose: () => void
   if (!cards) return <div />
   const card = cards[at]
   return (
-    <section aria-label="Practise" data-practise className="flex flex-col gap-4 px-5 py-6">
+    <section aria-label="Practise" data-practise className="mf-study flex flex-col gap-4 px-5 py-6">
       <div className="flex items-center gap-3 text-sm">
         <p className="flex-1"><strong className="font-semibold">Practise #{tag}.</strong> <span className="text-muted-foreground">Nothing here is counted or scheduled.</span></p>
         <span className="text-muted-foreground tabular-nums">{cards.length ? `${num(at + 1)} of ${num(cards.length)}` : ''}</span>
@@ -254,16 +256,10 @@ export function PractiseTag({ tag, onClose }: { tag: string; onClose: () => void
       </div>
       {!card ? <p className="text-sm text-muted-foreground">No card carries #{tag} yet. Give one of its gems a question, or write a line as question :: answer.</p> : (
         <>
-          <div className="rounded-lg border bg-accent/30 px-5 py-6">
-            <h2 className="font-heading text-title font-semibold tracking-[-0.018em] text-balance">{card.prompt}</h2>
+          <div className="mf-card-room mf-stage" {...(shown ? { 'data-practise-answer': '' } : {})}>
+            <Flip key={card.id} over={shown && !covered(card)} onTurn={(over) => (chime('reveal'), setShown(over))} front={<AskedSide card={card} shown={shown} />} back={shown && <ItsAnswer card={card} />} />
           </div>
-          {shown ? (
-            <div key={card.id} className="rounded-lg border bg-accent/30 [--mf-padding:0.625rem_1rem_0.625rem_1.25rem] [&_.tiptap-word-count]:hidden" data-practise-answer>
-              <HaligtreeEditor defaultContent={(card.body as JSONContent | string | null) ?? ''} kind="preview" />
-            </div>
-          ) : (
-            <Button variant="outline" size="lg" onClick={() => (chime('reveal'), setShown(true))} className="self-start text-sm text-muted-foreground">Show the answer</Button>
-          )}
+          <Button size="lg" onClick={() => (shown ? go(1) : (chime('reveal'), setShown(true)))} className={`self-center ${shown && at === cards.length - 1 ? 'invisible' : ''}`}>{shown ? 'Next card' : 'Show the answer'} <Kbd>Space</Kbd></Button>
         </>
       )}
     </section>

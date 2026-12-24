@@ -93,7 +93,8 @@ function LiveWord({ word, gap, typed }: Gap): React.JSX.Element {
       // After the card has mostly turned, so the word is seen to come together.
       const from = performance.now() + 200
       let turn = 0
-      const draw = (now: number): void => {
+      /** One picture of the grains; true once they have all flown home. */
+      const draw = (now: number): boolean => {
         const T = now / 1000
         const gone = to ? now - from : -1
         // They stir by a hair in a second: every other frame is as smooth. Flying, they are drawn at each.
@@ -117,11 +118,13 @@ function LiveWord({ word, gap, typed }: Gap): React.JSX.Element {
             pen.fillRect(X - wide / 2, Y - wide / 2, wide, wide)
           }
         }
-        if (gone > 980) return home()
-        if (!calm) frame = requestAnimationFrame(draw)
+        return gone > 980
       }
+      // The one place that asks for the next frame: asked for by the first picture as well, a second run of them went on
+      // for good behind every card with a hidden word, and each card was slower than the last.
+      const stir = (now: number): void => (draw(now) ? home() : void (frame = requestAnimationFrame(stir)))
       draw(1000)
-      if (!calm) frame = requestAnimationFrame(draw)
+      if (!calm) frame = requestAnimationFrame(stir)
     }
     begin()
     // Drawn again at the size it stands once its font is in, or its card has another width.

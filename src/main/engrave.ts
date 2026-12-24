@@ -205,7 +205,7 @@ const curve = (p: [number, number][]): [number, number][] => Array.from({ length
   return [by.reduce((s, k, i) => s + k * p[i][0], 0), by.reduce((s, k, i) => s + k * p[i][1], 0)]
 })
 
-/** A crest of a deck's own, drawn from its name: petals in a ring, five to eight of them, on the same lines. */
+/** A crest of a deck's own, drawn from its name: five to twelve petals in a ring, notched, pointed or round, on the same lines. */
 function crest(plate: Plate, rows: number, name: string): void {
   const { ink, width, height, scale } = plate
   const seed = seedOf(name)
@@ -217,16 +217,25 @@ function crest(plate: Plate, rows: number, name: string): void {
     const inside = r + 0.5 - Math.hypot(x + 0.5 - cx, y + 0.5 - cy)
     if (inside > 0) ink[y * width + x] *= 1 - Math.min(1, inside)
   }
-  for (const one of [r, r * 0.82, r * 0.13]) stroke(plate, ring(cx, cy, one), line)
-  const petals = 5 + (seed % 4)
+  // On a deck's small stamp the outline alone: finer lines close up there.
+  const fine = r > 60
+  for (const one of fine ? [r, r * 0.82, r * 0.13] : [r]) stroke(plate, ring(cx, cy, one), line)
+  const petals = 5 + (seed % 8)
   const a = r * 0.8
   const b = (Math.PI / petals) * 0.93
-  const half: [number, number][] = [...curve([[0, -r * 0.17], [Math.tan(b) * a * 0.75, -a * 0.42], [Math.sin(b) * a, -a * 0.98], [a * 0.06, -a * 0.93]]), ...curve([[a * 0.06, -a * 0.93], [a * 0.03, -a * 0.88], [0, -a * 0.875]])]
+  const side = [
+    curve([[0, -r * 0.17], [Math.tan(b) * a * 0.75, -a * 0.42], [Math.sin(b) * a, -a * 0.98], [a * 0.06, -a * 0.93]]),
+    curve([[0, -r * 0.17], [Math.sin(b) * a * 0.9, -a * 0.36], [Math.sin(b) * a * 0.8, -a * 0.72], [0, -a]]),
+    curve([[0, -r * 0.17], [Math.sin(b) * a * 0.72, -a * 0.36], [Math.sin(b) * a * 1.24, -a * 1.02], [0, -a * 0.98]])
+  ]
+  const tip = (seed >> 3) % 3
+  const half: [number, number][] = tip ? side[tip] : [...side[0], ...curve([[a * 0.06, -a * 0.93], [a * 0.03, -a * 0.88], [0, -a * 0.875]])]
   for (let i = 0; i < petals; i++) {
     const turn = (i / petals) * Math.PI * 2
     const put = (points: [number, number][]): [number, number][] => points.map(([x, y]) => [cx + x * Math.cos(turn) - y * Math.sin(turn), cy + x * Math.sin(turn) + y * Math.cos(turn)])
     stroke(plate, put(half), line)
     stroke(plate, put(half.map(([x, y]) => [-x, y])), line)
+    if (!fine) continue
     stroke(plate, put([[0, -r * 0.2], [0, -a * 0.6]]), line)
     stroke(plate, put(ring(0, -a * 0.66, line * 1.9)), line)
   }
