@@ -95,8 +95,8 @@ button:focus-visible > .sht-tick { box-shadow: inset 0 0 0 2.5px var(--ink); }
 /* A line to write on: the words on the sheet itself over a thin dashed line, one line tall and growing. */
 .sht-ruled { margin-top: 8px; padding-bottom: 6px; border-bottom: 1px dashed color-mix(in oklab, var(--ink) 34%, transparent); cursor: text; transition: border-color 0.15s; }
 .sht-ruled:is(:hover, :focus-within) { border-color: color-mix(in oklab, var(--ink) 60%, transparent); }
-.sht-ruled .tiptap, .sht-ruled .tiptap p { font-size: 0.875rem; line-height: 1.5; }
-.sht-ruled .tiptap p::before { font-style: normal !important; }
+/* At a row's size, not the Journal's writing size, which main.css doubles its own name to set. */
+.sht-ruled[data-write-box][data-write-box] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor { max-width: none; font-size: calc(0.875rem * var(--mf-text-scale, 1)); line-height: 1.5; }
 
 /* Names: the new one over the old one. */
 .sht-old { color: var(--soft); font-size: 0.775rem; overflow-wrap: anywhere; }
@@ -124,7 +124,7 @@ button:focus-visible > .sht-tick { box-shadow: inset 0 0 0 2.5px var(--ink); }
 .sht-leaf > b { display: block; margin-top: 9px; font-size: 64px; line-height: 1; font-weight: 760; letter-spacing: -0.055em; }
 .sht-leaf > small { display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 42px; margin-top: 4px; padding: 0 9px; font-size: 11.8px; line-height: 1.3; font-weight: 560; overflow-wrap: anywhere; }
 .sht-leaf > small svg { width: 16px; height: 16px; }
-.sht-line { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: 0 8px; min-height: 40px; font-size: 0.8125rem; }
+.sht-line { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 0 12px; min-height: 40px; font-size: 0.8125rem; }
 .sht-line + .sht-line { border-top: 1px solid var(--hair); }
 .sht-line > span:first-child:not(:only-child) { color: var(--soft); }
 .sht-line:has(.sht-icons) > span:first-child { align-self: start; padding-top: 10px; }

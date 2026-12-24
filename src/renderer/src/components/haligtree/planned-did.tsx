@@ -75,14 +75,15 @@ export function PlannedTotal({ tasks, from, to, span, lead = false }: { tasks: T
 
 /**
  * The week's review: planned against did, the biggest gaps first. With no
- * length on any task, a line on how to get one.
+ * length on any task, a line on how to get one. In the week's close every one is there, in a box that scrolls.
  */
 export function PlannedVsDid({ monday, heading }: { monday: string; /** Its heading's look where it sits inside another (the week's close); else one of the Week page's parts (ui.tsx SectionHead). */ heading?: string }): React.JSX.Element | null {
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const sunday = dayKey(dayjs(monday).add(6, 'day'))
   const focus = useFocusOn(monday, sunday)
   const { planned, did, rows } = plannedVsDid(tasks, focus, monday, sunday)
-  const gaps = rows.filter((row) => row.did !== row.planned).sort((a, b) => Math.abs(b.did - b.planned) - Math.abs(a.did - a.planned)).slice(0, 5)
+  const sorted = rows.toSorted((a, b) => Math.abs(b.did - b.planned) - Math.abs(a.did - a.planned))
+  const gaps = heading ? sorted : sorted.filter((row) => row.did !== row.planned).slice(0, 5)
   return (
     <section data-planned-vs-did>
       {heading ? <h3 className={heading}>Planned vs did</h3> : <SectionHead chip="Time" title="Planned vs did" className="mb-2" />}
@@ -94,12 +95,12 @@ export function PlannedVsDid({ monday, heading }: { monday: string; /** Its head
             <PlanDid planned={planned} did={did} className="font-medium" /> over {num(rows.length)} {rows.length === 1 ? 'task' : 'tasks'} with a length.
           </p>
           {gaps.length > 0 && (
-            <ul className="mt-1.5 flex flex-col gap-1">
+            <ul className={`mt-1.5 flex flex-col gap-1 ${heading ? 'mf-more max-h-[150px] overflow-y-auto pr-1' : ''}`}>
               {gaps.map(({ task, planned: plan, did: done }) => (
                 <li key={task.id} data-gap={task.id} className="flex items-baseline gap-3 text-body">
                   <span dir="auto" className="min-w-0 flex-1 truncate text-foreground">{taskName(task.title).text}</span>
                   <PlanDid planned={plan} did={done} className="shrink-0 text-control text-foreground/85" />
-                  <span className="min-w-20 shrink-0 text-right font-semibold tabular-nums" style={{ color: overBy(plan, done) ? OVER : UNDER }}>{done > plan ? '+' : '−'}{hoursSaid(Math.abs(done - plan))}</span>
+                  <span className="min-w-20 shrink-0 whitespace-nowrap text-right font-semibold tabular-nums" style={{ color: overBy(plan, done) ? OVER : UNDER }}>{done === plan ? 'as planned' : `${done > plan ? '+' : '−'}${hoursSaid(Math.abs(done - plan))}`}</span>
                 </li>
               ))}
             </ul>
