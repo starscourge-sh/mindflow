@@ -10,7 +10,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PDFDocument } from 'pdf-lib'
-import { checks } from './harness.mjs'
+import { checks, until } from './harness.mjs'
 import { paste } from './pasteboard.mjs'
 import { pickKind, sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -105,7 +105,7 @@ try {
   // Its Undo, in the main window: the note back in the Inbox, the task as it was.
   await h.getByRole('button', { name: /^Undo/ }).first().click()
   const sentNow = async () => (await capture('test 3')).filter((one) => !had.some((old) => old.id === one.id))
-  await h.waitForFunction(async (old) => (await window.api.captures.list()).some((one) => (one.label ?? '').trim() === 'test 3' && one.status === 'open' && !old.includes(one.id)), had.map((one) => one.id), { timeout: 5000 }).catch(() => {})
+  await until(() => h.evaluate(async (old) => (await window.api.captures.list()).some((one) => (one.label ?? '').trim() === 'test 3' && one.status === 'open' && !old.includes(one.id)), had.map((one) => one.id)), 5000)
   const undone = await sentNow()
   check('Undo there puts the note back in the Inbox and leaves the task', JSON.stringify(undone.map((one) => one.status)) === '["open"]' && (await openNamed('test 3')) === 1, JSON.stringify(undone))
 

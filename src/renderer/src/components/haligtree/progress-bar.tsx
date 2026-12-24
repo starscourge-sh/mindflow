@@ -330,7 +330,10 @@ export function ProgressBar({
     return (
       // Seated, the ground and the cacti stop where they are, by a rule (main.css), the cacti fading: taken away, they leapt
       // back to the lap's start. Paused from here instead, the window's own pause (unlooked at) no longer reached them.
-      <span {...bar} ref={self} data-seated={done ? '' : undefined} className={`pb-dino relative block h-[22px] overflow-x-clip text-foreground ${className}`}>
+      // As tall as what it draws, so it stands in the middle of whatever holds it: from the ground's foot (2px less one
+      // dot) to the flag's top (2px and 12 dots), the same space above and below. A fixed 22px fitted only Retina's 1.5px
+      // dots; on a 1x screen the drawing sat 3px low in its box (Settings' Dino run tile).
+      <span {...bar} ref={self} data-seated={done ? '' : undefined} className={`pb-dino relative block overflow-x-clip text-foreground ${className}`} style={{ height: 'calc(4px + var(--pu) * 11)' }}>
         {/* The ground: a faint horizon, and on it and under it an uneven scatter of stones and ruts sliding by while it
             runs (an even row of dots sliding by looked still), the run so far drawn over them. */}
         <span aria-hidden className="absolute inset-x-0 overflow-hidden" style={{ bottom: 'calc(2px - var(--pu))', height: pu(2) }}>

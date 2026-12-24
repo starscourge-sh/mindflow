@@ -523,3 +523,9 @@ function helpers({ app, page, logs }) {
 
   return api
 }
+
+/** Asks until the answer is yes, or for `ms`; says which. `waitForFunction` never waits on an async question: its promise counts as a yes at once (25 Dec). */
+export const until = async (test, ms = 6000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((done) => setTimeout(done, 80))) if (await test()) return true
+  return false
+}

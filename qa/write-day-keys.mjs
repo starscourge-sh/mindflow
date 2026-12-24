@@ -2,7 +2,7 @@
 // under the list, three lines each ended with ↵, ⇥ makes a step of the task above, and ⌥↑ moves the line being written up
 // a place among the day's tasks, so the task ↵ then makes lands there, not at the end.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/write-day-keys.mjs
-import { checks } from './harness.mjs'
+import { checks, until } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -100,7 +100,7 @@ try {
   await h.keyboard.press('Control+Tab'); await wait(700)
   const back = await writing()
   await h.keyboard.press('Control+w')
-  await h.waitForFunction(async (id) => !(await window.api.captures.list()).some((one) => one.id === id), blank?.id, { timeout: 6000 }).catch(() => {})
+  await until(() => h.evaluate(async (id) => !(await window.api.captures.list()).some((one) => one.id === id), blank?.id))
   const after = await kept()
   check('A blank note waits in its tab while another tab is looked at, and is not kept once that tab closes empty; the one written in stays', !!blank && waited && back !== null && !after.some((one) => one.id === blank.id) && after.some((one) => one.id === made[0]?.id) && after.length === before.length + 1,
     JSON.stringify({ blank: blank?.id, waited, back, kept: `${before.length} to ${after.length}`, tabs: (await tabs()).length }))
