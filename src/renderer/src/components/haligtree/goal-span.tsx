@@ -4,7 +4,7 @@ import { Calendar, Check } from 'lucide-react'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useBeforePaint } from '@/lib/before-paint'
 import { dragWords } from '@/lib/drag-words'
-import { dayFull, dayLong, dm, doneKey, inDays, isDone, isLate, mins, mondayOf, nextOf, plan as change, plusDays, practisedIn, spanSaid, spent, stepFor, useDids, usePlans, weekDays, weekdayOf, type Session } from '@/lib/goal-plan'
+import { dayFull, dayLong, dm, doneKey, inDays, isDone, isLate, mins, mondayOf, moveSession, moveStep, nextOf, plusDays, practisedIn, spanSaid, spent, stepFor, useDids, usePlans, weekDays, weekdayOf, type Session } from '@/lib/goal-plan'
 import { haligtree, useLive, type Item, type Settings } from '@/lib/haligtree'
 import { isKey } from '@/lib/keys'
 import { RowSensor } from '@/lib/own-press'
@@ -157,12 +157,12 @@ function stops(card: Card, to: string, did: Span['did'], today: string): string 
   return why && { there: `${cardName(card)} is already on ${on}`, ahead: `It is done, so it can’t go to ${on}`, outside: `Its goal does not run on ${on}` }[why]
 }
 const canMove = (card: Card): boolean => !card.line.won && (card.own ? !card.own.done : !card.session.extra)
-/** A card put on another day of its week: that week alone is different, and the rest go on as they were. */
+/** A card put on another day of its week. */
 function putOn(card: Card, to: string): Promise<unknown> {
   chime('move')
   return card.session
-    ? change(card.line.goal.id, 'moveSession', [card.session.practice.id, card.day, to], `${cardName(card)} is on ${weekdayOf(to)}, this week only`)
-    : change(card.line.goal.id, 'whenStep', [card.own.id, { day: to }], `“${cardName(card)}” is on ${weekdayOf(to)} now`)
+    ? moveSession(card.line.goal.id, card.session.practice.id, card.day, to, `${cardName(card)} is on ${weekdayOf(to)}, this week only`)
+    : moveStep(card.line.goal.id, card.own.id, to, `“${cardName(card)}” is on ${weekdayOf(to)} now`)
 }
 
 /** The day under the pointer, in the carried card's own row, however far above or below it the hand is. */
@@ -219,26 +219,15 @@ function WeekCell({ goal, day, lit, children }: { goal: string; day: string; lit
 
 function WeekPage({ lines, today, did, onOpen, monday, narrow, have, step, openDay }: Paged & { monday: string; narrow: boolean; have: number; openDay: (day: string) => void }): React.JSX.Element {
   const days = weekDays(monday)
-  // Let go on another day, a card stands there until the plan says so itself, so it never shows for a moment where it was.
-  // Read again, the plan is what counts, moved or not.
-  const [put, setPut] = useState<{ id: string; plan: Line['plan']; from: string; to: string } | null>(null)
   const rows = lines.map((line) => {
     const cells: Card[][] = days.map((day) => {
       const work = workOn(line, day, did, today)
       return [...work.sessions.map((session) => ({ line, day, session })), ...work.steps.map((own) => ({ line, day, own }))]
     })
-    if (put?.plan !== line.plan || !days.includes(put.from)) return { line, cells }
-    const [from, to] = [days.indexOf(put.from), days.indexOf(put.to)]
-    const at = cells[from].findIndex((card) => cardId(card) === put.id)
-    if (at < 0) return { line, cells }
-    const [card] = cells[from].splice(at, 1)
-    // Already the card of its new day, so the one the keys are on stays the same card when the plan says so too.
-    cells[to].push({ ...card, day: put.to })
     return { line, cells }
   }).filter(({ cells }) => cells.some((cell) => cell.length))
   const move = (card: Card, to: string): void => {
-    setPut({ id: cardId(card), plan: card.line.plan, from: card.day, to })
-    void putOn(card, to).catch(() => setPut(null))
+    void putOn(card, to).catch(() => undefined)
     focus.current = card.session ? doneKey(card.session.practice.id, to) : card.own.id
   }
   // The card moved by its keys is drawn anew in its new day, and keeps the keys there.

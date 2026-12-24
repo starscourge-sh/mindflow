@@ -1,10 +1,11 @@
 import { quietly, sayNow, toast } from '@/components/haligtree/ui'
 import { chime } from './sound'
 import { call, useLive } from './haligtree'
+import { landing, type Landing } from './landing'
 import type { PlanActs, Was } from '../../../main/goal-plan'
 import { dayKey, dayMonth, dayjs, howLong, noon, plural, weekdayName } from '../../../main/dates'
 import { readTask } from '../../../main/task-words'
-import { doneKey, mondayOf, plusDays, ruleOn, type Did, type GoalPlan, type Practice } from '../../../main/plan-days'
+import { daysMoved, doneKey, mondayOf, plusDays, ruleOn, type Did, type GoalPlan, type Practice } from '../../../main/plan-days'
 
 /**
  * A goal's plan in the windows: read once for every page that shows it, changed through `plan`, each change with its
@@ -12,8 +13,10 @@ import { doneKey, mondayOf, plusDays, ruleOn, type Did, type GoalPlan, type Prac
  */
 export * from '../../../main/plan-days'
 
-const NONE: Record<string, GoalPlan> = {}
-const readPlans = (): Promise<Record<string, GoalPlan>> => call('goals:plan')
+type Plans = Record<string, GoalPlan>
+const withIn = (all: Plans, goal: string, how: (one: GoalPlan) => GoalPlan): Plans => (all[goal] ? { ...all, [goal]: how(all[goal]) } : all)
+const NONE: Plans = {}
+const readPlans = (): Promise<Plans> => call('goals:plan')
 /** Every goal's plan, by the goal's id. */
 export const usePlans = (): Record<string, GoalPlan> => useLive(readPlans, NONE)
 
@@ -31,14 +34,24 @@ const putBack = (was: Was | undefined): void => void (was?.length && call('goal:
 /**
  * One change to a goal's plan (goal-plan.ts `planActs`), its Undo offered at once and run only when the change is in.
  * `said`: its notice; none, and it is taken back by ⌘Z alone, for a change that shows where it was made.
+ * `lands`: how it looks where it is let go, until the book says so (landing.ts).
  */
-export function plan<K extends keyof PlanActs>(goal: string, act: K, args: Args<K>, said?: string): Promise<Gives<K> | undefined> {
-  const saving = call<{ made: Gives<K>; was: Was } | null>('goal:plan', goal, act, ...args)
+export function plan<K extends keyof PlanActs>(goal: string, act: K, args: Args<K>, said?: string, lands: Landing[] = []): Promise<Gives<K> | undefined> {
+  const saving = landing(lands, () => call<{ made: Gives<K>; was: Was } | null>('goal:plan', goal, act, ...args))
   const undo = (): void => void saving.then((done) => putBack(done?.was))
   if (said) sayNow(saving, said, undo)
   else quietly(undo)
   return saving.then((done) => done?.made)
 }
+/** One session of a practice put on another day of its week: that week alone is different, and the rest go on as they were. */
+export const moveSession = (goal: string, id: string, from: string, to: string, said: string): Promise<unknown> =>
+  plan(goal, 'moveSession', [id, from, to], said, [
+    [readPlans, (all: Plans) => withIn(all, goal, (one) => ({ ...one, practices: one.practices.map((p) => (p.id === id ? { ...p, odd: { ...p.odd, [mondayOf(from)]: { days: daysMoved(p, from, to), min: ruleOn(p, from).min } } } : p)) }))],
+    ['goals:did', (all: Did[]) => all.map((one) => (one.id === id && one.day === from ? { ...one, day: to } : one))]
+  ])
+/** A step given its day. */
+export const moveStep = (goal: string, id: string, day: string, said: string): Promise<unknown> =>
+  plan(goal, 'whenStep', [id, { day }], said, [[readPlans, (all: Plans) => withIn(all, goal, (one) => ({ ...one, steps: one.steps.map((step) => (step.id === id ? { ...step, day } : step)) }))]])
 /** The rows a change gave back, for a change made another way (off ice) whose Undo brings the plan back too. */
 export const undoPlan = (was: Was): Promise<unknown> => call('goal:plan:undo', was)
 /** A someday goal's practices in the week again, as it is given a day. The rows for that change's own Undo. */

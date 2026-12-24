@@ -97,6 +97,9 @@ export const ruleOn = (practice: Practice, day: string): Rule & { moved: boolean
   return { days: then.days, min: then.min, moved: false }
 }
 
+/** The days a practice is asked for in a week, one session of it put on another day. */
+export const daysMoved = (practice: Practice, from: string, to: string): number[] => [...ruleOn(practice, from).days.filter((day) => day !== weekday(from)), weekday(to)]
+
 /** The last day a goal's work is asked for: its own day or its last checkpoint's, whichever is later. None for a goal with no day. */
 export const lastDay = (goal: PlanGoal, plan: GoalPlan): string | null =>
   goal.goalAt && [goal.goalAt, ...plan.checkpoints.map((one) => one.reached ?? one.day ?? '')].sort().pop()!

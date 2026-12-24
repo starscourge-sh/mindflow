@@ -4,7 +4,7 @@ import { noteBeforeBin } from './before-bin.ts'
 import { sessionMs } from './counts.ts'
 import { dayKey, noon } from './dates.ts'
 import { firstPicture } from './first-pictures.ts'
-import { mondayOf, nextSession, placed, plusDays, ruleOn, type Checkpoint, type Did, type GoalLog, type GoalPlan, type Practice, type Rule } from './plan-days.ts'
+import { daysMoved, mondayOf, nextSession, placed, plusDays, ruleOn, type Checkpoint, type Did, type GoalLog, type GoalPlan, type Practice, type Rule } from './plan-days.ts'
 import { ruleDays } from './practice-rules.ts'
 import { daysRule } from './properties.ts'
 
@@ -382,12 +382,10 @@ export const planActs = (db: DatabaseSync, tools: Tools) => {
     moveSession: (goal: string, id: string, from: string, to: string): void => {
       const one = practiceAt(db, id)
       if (!one || !isDay(to)) return
-      const week = mondayOf(from)
-      const of = (day: string): number => noon(day).day()
       const ticks = db.prepare('select rowid as at, done_at as done from task_done where task_id = ? and done_at between ? and ?').all(id, noon(from).startOf('day').toISOString(), noon(from).endOf('day').toISOString()) as { at: number; done: string }[]
       const by = noon(to).diff(noon(from), 'day')
       for (const tick of ticks) db.prepare('update task_done set done_at = ? where rowid = ?').run(new Date(new Date(tick.done).setDate(new Date(tick.done).getDate() + by)).toISOString(), tick.at)
-      acts.setPractice(goal, id, { days: [...ruleOn(one, from).days.filter((day) => day !== of(from)), of(to)] }, week)
+      acts.setPractice(goal, id, { days: daysMoved(one, from, to) }, mondayOf(from))
     },
     /** What the goal itself says: its icon, what will be true when it is reached, and its days as its line was drawn. */
     setGoal: (goal: string, patch: { icon?: string | null; done?: string; from?: string; to?: string; points?: { id: string; day: string }[] }): void => {
