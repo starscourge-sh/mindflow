@@ -1,0 +1,219 @@
+/* Goals by time (goal-span.tsx): Day, Week, Month and Year. The stones, ticks and colours are goals.css's own (`g-`).
+   Sized by this column's own width, never the window's: beside another page it is as narrow as on a phone. */
+.gs { --gs-names: 10.3529rem; container: gs / inline-size; width: 100%; font-size: 0.8765rem; line-height: 1.25rem; }
+.gs :is(ul, p, h2, h3) { margin: 0; padding: 0; }
+.gs ul { list-style: none; }
+.gs small { font-size: 0.7529rem; color: var(--g-soft); }
+.gs-soft { font-size: 0.8118rem; color: var(--g-soft); }
+.gs-in { animation: gs-in 0.18s var(--g-ease); }
+@keyframes gs-in { from { opacity: 0; } }
+:root[data-motion='off'] .gs-in { animation: none; }
+.gs .gs-none { padding: 0.875rem 0; color: var(--g-soft); }
+.gs .gs-sub { margin: 1.5rem 0 0.4375rem; }
+.gs h3 { font-size: 0.8118rem; font-weight: 500; color: var(--g-soft); }
+
+/* What span it is, one line of facts, and the way to the next. */
+.gs-lead { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem 1.25rem; margin-bottom: 1.1765rem; }
+.gs-lead > div { min-width: 0; }
+.gs-lead h2 { font-size: 1.0647rem; font-weight: 600; line-height: 1.5rem; letter-spacing: -0.01em; }
+.gs-lead p { margin-top: 0.125rem; font-size: 0.8118rem; color: var(--g-soft); text-wrap: pretty; }
+.gs-lead nav { display: flex; flex: none; align-items: center; gap: 0.125rem; }
+.gs-lead .g-go { margin-right: 0.25rem; }
+.gs-turn { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 0.5rem; color: var(--g-soft); cursor: pointer; transition: background-color 0.12s, color 0.12s; }
+.gs-turn svg { width: 1rem; height: 1rem; }
+.gs-turn:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--g-ink) 8%, transparent); color: var(--g-ink); }
+
+/* A goal's name at the left of its row. */
+.gs-name { display: flex; align-items: flex-start; gap: 0.5rem; min-width: 0; min-height: 1.5rem; font-size: 0.8765rem; font-weight: 500; text-align: left; }
+.gs-name > span { min-width: 0; line-height: 1.1765rem; text-wrap: pretty; overflow-wrap: anywhere; }
+.gs-name u { text-decoration: none; }
+.gs-name u.g-done { text-decoration: line-through; }
+.gs-name small { display: block; font-weight: 400; line-height: 1rem; }
+button.gs-name { cursor: pointer; }
+button.gs-name:is(:hover, :focus-visible) u:not(.g-done) { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 34%, transparent); text-underline-offset: 3px; }
+
+/* A session, a step or a task to do, and the step a session leads to hanging from it. */
+.gs-job { display: flex; align-items: flex-start; gap: 0.5625rem; line-height: 1.1765rem; }
+.gs-job > div { flex: 1; min-width: 0; }
+.gs-job > div > span { text-wrap: pretty; }
+.gs-job small { display: block; line-height: 1rem; }
+.gs-under { position: relative; display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.3125rem 0 0 0.125rem !important; font-size: 0.8118rem; }
+.gs-under .g-tick { width: 0.9412rem; height: 0.9412rem; margin-top: 0.125rem; }
+.gs-under::before { content: ''; position: absolute; left: -1.1765rem; top: -0.5625rem; width: 0.875rem; height: 1.1765rem; border: solid var(--g-line); border-width: 0 0 1px 1px; border-bottom-left-radius: 0.375rem; pointer-events: none; }
+
+/* DAY */
+.gs-dayhead, .gs-days > li { display: grid; grid-template-columns: var(--gs-names) minmax(0, 1.1fr) minmax(0, 1fr); gap: 0 1.1765rem; }
+.gs-dayhead { padding-bottom: 0.25rem; border-bottom: 1px solid var(--g-edge); }
+.gs-scale { position: relative; grid-column: 3; height: 1.0625rem; font-size: 0.7529rem; color: var(--g-soft); }
+.gs-scale span { position: absolute; white-space: nowrap; }
+.gs-scale span + span { translate: -50% 0; }
+.gs-days > li { align-items: start; min-height: 2.7059rem; padding: 0.5294rem 0; border-bottom: 1px solid var(--g-hair); }
+.gs-do { display: grid; gap: 0.5rem; min-width: 0; }
+.gs-to { min-width: 0; font-size: 0.8118rem; line-height: 1.1765rem; color: var(--g-soft); }
+.gs-to b { margin-right: 0.25rem; font-weight: 500; color: var(--g-ink); }
+.gs-len { position: relative; display: block; height: 1px; margin: 0.5625rem 0 0.375rem; background: color-mix(in srgb, var(--g-ink) 32%, transparent); }
+.gs-len .g-stone { position: absolute; top: -0.4375rem; right: -0.4375rem; color: var(--g-ink); }
+
+/* WEEK */
+.gs-week { display: grid; grid-template-columns: 8.7059rem repeat(7, minmax(0, 1fr)); }
+.gs-week > span:first-child { border-bottom: 1px solid var(--g-edge); }
+.gs-wide { grid-column: 1 / -1; }
+.gs-wd { position: relative; display: flex; align-items: baseline; gap: 0.375rem; height: 2.3529rem; padding: 0.5625rem 0.125rem 0; border-bottom: 1px solid var(--g-edge); font-size: 0.7529rem; color: var(--g-soft); cursor: pointer; }
+.gs-wd b { font-size: 0.9353rem; font-weight: 600; color: var(--g-ink); }
+.gs-wd:is(:hover, :focus-visible) { color: var(--g-ink); }
+.gs-wd[data-now], .gs-wd[data-now] b { color: var(--primary); }
+.gs-wd[data-now]::after { content: ''; position: absolute; left: 0; right: 0.4118rem; bottom: -1px; height: 1.5px; background: var(--primary); }
+.gs-week > .gs-name { padding: 0.7059rem 0.4118rem 0.7059rem 0; border-bottom: 1px solid var(--g-hair); }
+.gs-cell { display: grid; align-content: start; gap: 0.3125rem; min-width: 0; padding: 0.4706rem 0.4118rem 0.4706rem 0; border-bottom: 1px solid var(--g-hair); position: relative; }
+.gs-cell::before { content: ''; position: absolute; inset: 0.1875rem 0.1176rem 0.1875rem -0.2941rem; border-radius: 0.625rem; background: color-mix(in srgb, var(--primary) 16%, transparent); opacity: 0; transition: opacity 0.12s; pointer-events: none; }
+.gs-cell[data-lit]::before { opacity: 1; }
+.gs-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1875rem; width: 100%; padding: 0.4118rem 0.4706rem 0.3529rem; border: 1px solid var(--g-edge); border-radius: 0.5294rem; background: var(--card); font-size: 0.7529rem; line-height: 1.32; text-align: left; cursor: pointer; touch-action: manipulation; transition: background-color 0.12s; }
+.gs-card:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--g-ink) 12%, var(--card)); }
+.gs-card > :is(span, em) { overflow-wrap: anywhere; text-wrap: pretty; }
+.gs-card > span { font-weight: 500; }
+.gs-card em { font-style: normal; color: var(--g-soft); }
+.gs-card[data-own] { border-style: dashed; border-color: color-mix(in srgb, var(--g-ink) 30%, transparent); }
+.gs-card small { display: flex; align-items: center; justify-content: space-between; font-size: 0.6882rem; white-space: nowrap; }
+/* Out of the line, so a longer word beside it (“178 days late”) never widens the card. */
+.gs-card svg { position: absolute; right: 0.4706rem; bottom: 0.4706rem; width: 0.7647rem; height: 0.7647rem; opacity: 0; scale: 0.6; transition: opacity 0.12s, scale 0.16s var(--g-ease); }
+.gs-card[aria-checked='true'] svg { opacity: 1; scale: 1; }
+.gs-card[aria-checked='true'] { background: color-mix(in srgb, var(--g-ink) 17%, var(--g-bg)); }
+.gs-card[aria-checked='true']:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--g-ink) 23%, var(--g-bg)); }
+.gs-card[data-gone][aria-checked='false']:not(:hover, :focus-visible) { background: none; }
+.gs-card[data-gone][aria-checked='false'] > span { color: var(--g-soft); }
+.gs-together { align-self: end; font-size: 0.8118rem; font-weight: 500; }
+.gs-tot { display: grid; align-content: end; justify-items: start; height: 5.7647rem; padding-left: 0.125rem; }
+.gs-tot > span { position: relative; display: block; width: 0.8235rem; border-radius: 0.1765rem 0.1765rem 0 0; background: color-mix(in srgb, var(--g-ink) 18%, transparent); }
+.gs-tot i { position: absolute; inset: auto 0 0; border-radius: inherit; background: color-mix(in srgb, var(--g-ink) 74%, transparent); transition: height 0.24s var(--g-ease); }
+.gs-tot b { margin-top: 0.3125rem; font-size: 0.7529rem; font-weight: 500; }
+/* Narrow, the week is a list of its days. */
+.gs-list > section { display: grid; gap: 0.5625rem; padding: 0.7059rem 0; border-top: 1px solid var(--g-hair); }
+.gs-list h3 { display: flex; justify-content: space-between; color: var(--g-ink); }
+.gs-list [data-now] h3 { color: var(--primary); }
+
+/* MONTH: a stroke a day, as in the Journal's year. Every day is the same whole number of pixels wide (`--cell`), so no
+   gap between two strokes differs from the next at any width; what is left over stands at the end. */
+.gs-monthhead, .gs-months > li, .gs-sum, .gs-yearhead, .gs-years > li, .gs-now { display: grid; grid-template-columns: var(--gs-names) minmax(0, 1fr); gap: 0 1.0588rem; }
+.gs-monthhead { height: 1.375rem; border-bottom: 1px solid var(--g-edge); font-size: 0.7529rem; color: var(--g-soft); }
+.gs-monthhead > div { position: relative; container-type: inline-size; }
+.gs-monthhead div > span { position: absolute; left: calc((var(--i) + 0.5) * round(down, 100cqw / var(--n), 1px)); translate: -50% 0; white-space: nowrap; }
+.gs-monthhead [data-now] { font-weight: 500; color: var(--primary); }
+.gs-key { display: flex; align-items: center; gap: 0.4118rem; }
+.gs-key i { flex: none; width: 2px; height: 0.7059rem; border-radius: 1px; background: color-mix(in srgb, var(--g-ink) 30%, transparent); }
+.gs-key i[data-is] { background: color-mix(in srgb, var(--g-ink) 84%, transparent); }
+.gs-key i:not([data-is]) { margin-left: 0.4118rem; }
+.gs-months > li, .gs-sum { align-items: end; min-height: 3.6471rem; padding-top: 0.3529rem; border-bottom: 1px solid var(--g-hair); }
+.gs-sum { border-bottom: 0; }
+/* Its words stand on the row's line, as its days do. */
+.gs-months .gs-name { align-self: end; min-height: 0; padding-bottom: 0.3529rem; }
+.gs-strip { position: relative; display: flex; align-items: flex-end; height: 3.4118rem; container-type: inline-size; cursor: pointer; outline: none; }
+.gs-strip > i { display: flex; flex: none; align-items: flex-end; justify-content: center; width: round(down, 100cqw / var(--n), 1px); height: 100%; }
+.gs-strip > i::before { content: ''; width: 2px; height: calc(var(--h) + var(--s)); border-radius: 1px 1px 0 0; background: color-mix(in srgb, var(--g-ink) 30%, transparent); transition: height 0.16s var(--g-ease); }
+.gs-strip > i[data-is='did']::before { background: color-mix(in srgb, var(--g-ink) 84%, transparent); }
+.gs-strip > i[data-is='half']::before { background: linear-gradient(color-mix(in srgb, var(--g-ink) 26%, transparent) 50%, color-mix(in srgb, var(--g-ink) 84%, transparent) 50%); }
+.gs-strip > i[data-is='off']::before { background: color-mix(in srgb, var(--g-ink) 16%, transparent); }
+.gs-strip > i[data-now]::before { background: color-mix(in srgb, var(--primary) 50%, transparent); }
+.gs-strip > i[data-now][data-is='did']::before { background: var(--primary); }
+.gs-flag { position: absolute; bottom: 0; left: calc((var(--i) + 0.5) * round(down, 100cqw / var(--n), 1px) - 0.5px); width: 1px; height: 100%; background: color-mix(in srgb, var(--g-ink) 56%, transparent); pointer-events: none; }
+.gs-flag .g-stone { position: absolute; top: 0; left: 0.5px; margin-left: -0.4375rem; }
+.gs-flag b { position: absolute; top: -0.125rem; left: 0.5625rem; max-width: 11rem; overflow: hidden; padding: 0 0.1875rem; border-radius: 0.1875rem; background: var(--g-bg); font-size: 0.7529rem; font-weight: 500; line-height: 1.125rem; text-overflow: ellipsis; white-space: nowrap; }
+.gs-flag[data-left] b { left: auto; right: 0.5625rem; }
+.gs-flag[data-late] { background: var(--g-late); }
+.gs-flag[data-late] b { color: var(--g-late); }
+.gs-anchor { position: absolute; bottom: 0; left: calc((var(--i) + 0.5) * round(down, 100cqw / var(--n), 1px)); width: 1px; height: 100%; pointer-events: none; }
+.gs-popday { display: grid; gap: 0.5625rem; padding: 0.5rem 0.625rem; font-size: 0.8118rem; }
+.gs-popday small, .gs-poppoint small { display: block; font-size: 0.7529rem; line-height: 1rem; color: var(--g-soft); }
+.gs-poppoint { display: flex; align-items: flex-start; gap: 0.5625rem; line-height: 1.1765rem; }
+.gs-poppoint .g-stone { margin: 0.1765rem 0.125rem 0; }
+.gs-dues { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15.8824rem, 100%), 1fr)); gap: 0.7059rem; }
+.gs-dues article { min-width: 0; padding: 0.7647rem 0.9412rem 0.5294rem; border: 1px solid var(--g-edge); border-radius: 0.8235rem; background-color: var(--card); }
+.gs-dues header { display: flex; justify-content: space-between; gap: 0.7059rem; }
+.gs-dues header b { display: flex; align-items: flex-start; gap: 0.5294rem; min-width: 0; font-weight: 500; line-height: 1.1765rem; text-wrap: pretty; }
+.gs-dues header .g-stone { margin-top: 0.1471rem; }
+.gs-dues header small { line-height: 1.1765rem; white-space: nowrap; }
+.gs-dues .g-quiet { align-items: flex-start; gap: 0.5294rem; margin: 0.125rem 0 0.4118rem; font-size: 0.7529rem; line-height: 1.1765rem; text-align: left; }
+.gs-dues .g-quiet .g-face { width: 0.875rem; height: 0.875rem; margin-top: 0.1471rem; }
+
+/* YEAR */
+.gs-year { position: relative; }
+.gs-yearhead { height: 1.4118rem; border-bottom: 1px solid var(--g-edge); font-size: 0.7529rem; color: var(--g-soft); }
+.gs-yearhead > div, .gs-now > div { position: relative; }
+.gs-yearhead div > span { position: absolute; }
+.gs-years > li { align-items: start; min-height: 3.6471rem; padding: 0.4706rem 0 0.2353rem; border-bottom: 1px solid var(--g-hair); }
+.gs-track { position: relative; height: 2.7059rem; margin-top: -0.4706rem; }
+.gs-line { position: absolute; top: 0.5882rem; height: 1rem; cursor: grab; touch-action: none; }
+.gs-line::before { content: ''; position: absolute; inset: 0.4706rem 0 auto; height: 1px; background: color-mix(in srgb, var(--g-ink) 46%, transparent); }
+/* A pressed button shrinks a little everywhere; these are as long as what they measure, so they keep their length. */
+.gs :is(.gs-line, .gs-have):not(:disabled):active { transform: none; }
+button.gs-line:is(:hover, :focus-visible)::before { height: 2px; background: var(--g-ink); }
+.gs-line[data-still] { cursor: default; }
+.gs-open { position: absolute; top: 1.0588rem; right: 0; height: 0; border-top: 1px dashed color-mix(in srgb, var(--g-ink) 30%, transparent); }
+.gs-mark { position: absolute; top: 0.3529rem; display: grid; place-items: center; width: 1.4118rem; height: 1.4118rem; margin-left: -0.7059rem; cursor: grab; touch-action: none; }
+.gs-mark[data-still] { cursor: pointer; }
+.gs-mark .g-stone { width: 1.0588rem; height: 1.0588rem; }
+.gs-mark[data-late] { color: var(--g-late); }
+.gs-mark:is(:hover, :focus-visible) .g-stone { scale: 1.22; }
+:root[data-dragging] :is(.gs-line, .gs-mark, .gs-have) { cursor: grabbing; }
+.gs-lab { position: absolute; z-index: 1; top: 1.8235rem; max-width: 11rem; overflow: hidden; padding: 0 0.1875rem; border-radius: 0.1875rem; background: var(--g-bg); font-size: 0.7529rem; line-height: 1.0625rem; color: var(--g-soft); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; transition: opacity 0.12s; }
+.gs-lab[data-quiet] { opacity: 0; }
+.gs-first { position: absolute; top: 1.7647rem; left: 0; font-size: 0.7529rem; }
+.gs-years .gs-more { display: flex; align-items: center; gap: 0.75rem; min-height: 2.7059rem; border: 0; font-size: 0.8118rem; }
+.gs-more small { white-space: nowrap; }
+.gs-now { position: absolute; inset: 1.4118rem 0 2.7059rem; pointer-events: none; }
+.gs-now i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--primary); opacity: 0.75; }
+
+/* The hours asked for, a bar a week: whole up to the hours you have, hatched over them. */
+.gs-hours { margin-top: 1.0588rem; padding: 0.8235rem 1.0588rem 0.9412rem; border: 1px solid var(--g-edge); border-radius: 0.8235rem; background-color: var(--card); }
+.gs-hours header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.9412rem; font-size: 0.8118rem; color: var(--g-soft); }
+.gs-hours h3 { color: var(--g-ink); }
+.gs-hatch, .gs-bars u { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--g-ink) 46%, transparent) 0 1.2px, transparent 1.2px 4px); }
+.gs-hatch { display: inline-block; width: 0.7647rem; height: 0.6471rem; margin: 0 0.4118rem 0 0.1875rem; border: 1px solid color-mix(in srgb, var(--g-ink) 40%, transparent); border-radius: 0.1765rem; vertical-align: -1px; }
+.gs-hoursbox { display: grid; grid-template-columns: calc(var(--gs-names) - 1.0588rem) minmax(0, 1fr); gap: 0 1.0588rem; margin-top: 0.8235rem; }
+.gs-hours { --gs-worn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1' result='a'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1' result='b'/%3E%3CfeComposite in='a' in2='b' operator='arithmetic' k1='0' k2='1' k3='.7' k4='0' result='c'/%3E%3CfeColorMatrix in='c' values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -8 0 0 0 8.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"); }
+.gs-mine { display: grid; align-self: end; gap: 0.7059rem; line-height: 1.25; }
+.gs-mine p { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 0.3529rem; }
+.gs-mine p:not(.gs-soft) small { white-space: nowrap; }
+.gs-mine p:not(.gs-soft) small:first-child { grid-column: 1 / -1; }
+.gs-mine .gs-soft { display: block; }
+/* Printed figures: worn ink, as on the study cards. */
+.gs-mine b { font-size: 2rem; font-weight: 750; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; mask: var(--gs-worn) 0 0 / 420px; }
+.gs-mine input { width: auto; min-width: 1ch; field-sizing: content; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; outline: none; cursor: text; text-decoration: underline dotted transparent; text-decoration-thickness: 1.5px; text-underline-offset: 5px; transition: text-decoration-color 0.12s; }
+.gs-mine input:is(:hover, :focus) { text-decoration-color: color-mix(in srgb, currentColor 50%, transparent); }
+.gs-mine input::placeholder { color: var(--g-soft); }
+.gs-bars { position: relative; display: flex; align-items: flex-end; gap: 0.1765rem; height: 7.0588rem; border-bottom: 1px solid color-mix(in srgb, var(--g-ink) 26%, transparent); touch-action: pan-y; }
+.gs-bars > span { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; height: 100%; }
+.gs-bars > span > i { background: color-mix(in srgb, var(--g-ink) 52%, var(--g-bg)); transition: height 0.24s var(--g-ease); }
+.gs-bars u { border: solid color-mix(in srgb, var(--g-ink) 40%, transparent); border-width: 0; border-radius: 2px 2px 0 0; transition: height 0.24s var(--g-ease); }
+.gs-bars u[data-on] { border-width: 1px 1px 0; }
+.gs-bars u:not([data-on]) + i { border-radius: 2px 2px 0 0; }
+.gs-bars > span:hover > i { background: color-mix(in srgb, var(--g-ink) 74%, var(--g-bg)); }
+.gs-have { position: absolute; left: 0; right: 0; height: 1.2941rem; margin-bottom: -0.6471rem; cursor: grab; touch-action: none; transition: bottom 0.24s var(--g-ease); }
+.gs-have::before { content: ''; position: absolute; inset: calc(50% - 0.5px) 0 auto; border-top: 1px solid var(--g-ink); }
+.gs-have > i { position: absolute; top: calc(50% - 0.4118rem); right: -0.4118rem; width: 0.8235rem; height: 0.8235rem; border-radius: 50%; corner-shape: round; background: var(--g-ink); box-shadow: 0 1px 4px color-mix(in srgb, var(--mf-shadow-ink, #000) 38%, transparent); transition: scale 0.12s; }
+.gs-have:is(:hover, :focus-visible) > i { scale: 1.2; }
+.gs-bars[data-unsaid] .gs-have::before { border-top-style: dashed; opacity: 0.55; }
+.gs-bars[data-held] :is(i, u, .gs-have) { transition: none; }
+:root[data-motion='off'] .gs :is(i, u, i::before, .gs-have) { transition: none; }
+
+/* The tip that goes along with the pointer. */
+.gs-tip { position: fixed; z-index: 60; top: 0; left: 0; max-width: 17rem; line-height: 1.42; pointer-events: none; transition: translate 0.14s cubic-bezier(0.42, 0, 0.58, 1); animation: gs-in 0.14s ease; }
+.gs-tip b { font-weight: 600; }
+.gs-tip em { display: block; margin-top: 0.25rem; font-style: normal; color: var(--muted-foreground); }
+.gs-tip small { display: block; margin-top: 0.1875rem; font-size: 0.6882rem; color: var(--muted-foreground); }
+.gs-tip img { display: block; width: 8.8235rem; height: 5.6471rem; margin: 0.375rem 0 0.1875rem; border-radius: 0.375rem; object-fit: cover; }
+:root[data-motion='off'] .gs-tip { transition: none; animation: none; }
+
+/* Narrow: names over what they name, one thing under another. */
+@container gs (max-width: 700px) {
+  .gs-dayhead { display: none; }
+  .gs-days > li { grid-template-columns: minmax(0, 1fr); gap: 0.375rem; padding: 0.7059rem 0; }
+  .gs-days :is(.gs-do, .gs-to) { padding-left: 1.5rem; }
+  .gs-days .gs-to:empty { display: none; }
+  :is(.gs-monthhead, .gs-months > li, .gs-sum, .gs-yearhead, .gs-years > li:not(.gs-more), .gs-now) { grid-template-columns: 6.5882rem minmax(0, 1fr); gap: 0 0.7059rem; }
+  .gs-monthhead div > span:not([data-now]) { display: none; }
+  .gs-key { white-space: nowrap; }
+  :is(.gs-months, .gs-years) .g-face { display: none; }
+  .gs-hoursbox { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+  .gs-mine { display: flex; flex-wrap: wrap; gap: 0.5rem 1.6471rem; }
+  .gs-bars { gap: 1px; }
+}
