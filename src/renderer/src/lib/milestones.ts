@@ -22,8 +22,8 @@ export const marks = {
 
 /** The colours a marked day can wear, the same names the tags use. */
 export const MARK_COLORS = ['orange', 'red', 'pink', 'purple', 'blue', 'green', 'yellow', 'brown', 'gray'] as const
-/** A few emoji to start from; any other can be typed. */
-export const MARK_ICONS = ['🎓', '🚀', '🎂', '📚', '✈️', '🏁', '❤️', '⭐'] as const
+/** The icons offered first, drawn as line icons (mark-glyph.tsx), the plain flag being none; any other emoji is in the picker. */
+export const MARK_ICONS: { icon: string; name: string }[] = [{ icon: '', name: 'Flag' }, { icon: '✈️', name: 'Plane' }, { icon: '🎂', name: 'Cake' }, { icon: '🚀', name: 'Rocket' }, { icon: '🎵', name: 'Music' }, { icon: '📍', name: 'Place' }, { icon: '❤️', name: 'Heart' }, { icon: '⭐', name: 'Star' }]
 
 /** Its colour as ink, the accent when it has none. */
 export const inkOf = (one: Pick<Milestone, 'color'>): string => (one.color ? `var(--tt-color-text-${one.color})` : 'var(--tt-brand-color-400)')

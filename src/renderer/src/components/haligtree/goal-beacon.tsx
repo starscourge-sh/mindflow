@@ -1,4 +1,5 @@
 import { CardControls, DRAG, STILL } from './sticky-note'
+import { MarkGlyph } from './mark-glyph'
 import { useRingWords } from './ring-words'
 import { useEffect, useRef, useState } from 'react'
 import { Flag } from 'lucide-react'
@@ -186,7 +187,7 @@ export function GoalCard({ id, today, preview }: { id: string; today: string; /*
               {next && (
                 <p data-goal-next={next.id} className="flex min-w-0 items-center gap-1.5 text-control leading-snug">
                   <InkDot ink={next.color ? `var(--tt-color-text-${next.color})` : goalInk(goal)} size={2} />
-                  <span title={next.title} className="private-text min-w-0 truncate">{next.icon ? `${next.icon} ` : ''}{next.title}</span>
+                  <span title={next.title} className="private-text min-w-0 truncate">{next.icon && <MarkGlyph icon={next.icon} className="mr-1 inline-block size-3.5 align-[-0.15em]" />}{next.title}</span>
                   <span className="shrink-0 text-muted-foreground tabular-nums">{inDays(next.day, today)}</span>
                 </p>
               )}
@@ -373,7 +374,7 @@ export function GoalsCard(): React.JSX.Element {
                   {coming.map((one) => (
                     <li key={`${one.goal.id}:${one.mark?.id}`} data-goals-item={one.goal.id} data-goals-item-mark={one.mark?.id} className="flex min-w-0 items-baseline gap-1.5 text-meta transition-opacity duration-200" style={{ opacity: focused && focused.id !== one.goal.id ? 0.35 : 1 }}>
                       <span aria-hidden className="size-2 shrink-0 self-center rounded-full border-2" style={{ borderColor: goalInk(one.goal) }} />
-                      <span title={one.title} className="private-text min-w-0 flex-1 truncate font-medium text-foreground">{one.icon ? `${one.icon} ` : ''}{one.title}</span>
+                      <span title={one.title} className="private-text min-w-0 flex-1 truncate font-medium text-foreground">{one.icon && <MarkGlyph icon={one.icon} className="mr-1 inline-block size-3.5 align-[-0.15em]" />}{one.title}</span>
                       <span className="shrink-0 text-muted-foreground tabular-nums">{inDays(one.day, today)}</span>
                     </li>
                   ))}

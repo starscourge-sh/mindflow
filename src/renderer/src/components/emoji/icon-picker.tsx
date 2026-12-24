@@ -99,10 +99,13 @@ export function IconPicker({
   // Searching flattens the groups: a heading over two results is noise, and
   // what was asked for is the answer, not where it files.
   const found = useMemo(() => {
-    const term = query.trim().toLowerCase()
+    // Their names are kept with underscores ("thumbs_up"), and are typed with spaces; or the emoji itself is typed.
+    const term = query.trim().toLowerCase().replace(/\s+/g, "_")
     if (!term) return null
+    const itself = term.replace(/\uFE0F/g, "")
     return USABLE.filter(
       (item) =>
+        item.emoji.replace(/\uFE0F/g, "") === itself ||
         item.name.includes(term) ||
         item.shortcodes.some((code) => code.includes(term)) ||
         item.tags.some((tag) => tag.includes(term))
@@ -190,7 +193,9 @@ export function IconPicker({
       />
 
       <div className="tiptap-icon-picker-scroll mf-more">
-        {found ? (
+        {found && !found.length ? (
+          <p className="px-2 py-3 text-control text-(--mf-muted-strong)">No emoji by that name. Try another word for it.</p>
+        ) : found ? (
           <div className="tiptap-icon-picker-grid">{found.map(cell)}</div>
         ) : (
           SECTIONS.map(([label, items], group) => (

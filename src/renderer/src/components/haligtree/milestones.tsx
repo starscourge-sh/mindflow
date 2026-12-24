@@ -2,9 +2,9 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactElement } fro
 import { LOW, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, placeNames, textWidth, useScreenScale, useStrokeRoom } from './time-strokes'
 import { SWELL, shown, useSwell, useYearZoom } from './year-zoom'
 import { bands as bandsOf, zoomed, type Places } from '@/lib/stroke-places'
-import { useStill } from '@/lib/motion'
+import { useByKeys, useStill } from '@/lib/motion'
 import { useReading } from '@/lib/reads-in'
-import { FlagTriangleRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FlagTriangleRight, Plus } from 'lucide-react'
 
 import { chime } from '@/lib/sound'
 import { NO_TASKS, call, unloaded, useLive, warmLive, haligtree } from '@/lib/haligtree'
@@ -13,12 +13,12 @@ import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
 import { findCaptures, follow } from '@/lib/capture-links'
 import { MARK_COLORS, MARK_ICONS, countdown, inkOf, markDay, marks, nextOf, onDay, openMark, readMilestones, useMilestones, type Milestone } from '@/lib/milestones'
-import { Button } from '@/components/ui/button'
-import { Swatch } from './dot'
 import { RowMenu, type RowItem } from './row-menu'
 import { DatePicker } from './date-picker'
-import { AskKey, Grows, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, Rolling, Tip, refuse, toast } from './ui'
-import { cn } from '@/lib/cn'
+import { MarkGlyph, bareIcon } from './mark-glyph'
+import { Sheet, SheetCancel, SheetKey, SheetKeys } from './sheet'
+import { EmojiButton } from '@/components/emoji/emoji-button'
+import { Grows, Rolling, Tip, refuse, toast } from './ui'
 import { dayKey, dayMonth, dayName, dayjs, noon, num, plural, weekNumber } from '../../../../main/dates'
 import { daysBetween } from '../../../../main/goal-days'
 import { MONTH_COLS, MonthNames, dayNumberLook } from './month-plan'
@@ -34,13 +34,10 @@ import { MONTH_COLS, MonthNames, dayNumberLook } from './month-plan'
 
 type Asked = { answer: (value: (Partial<Milestone> & { day: string; title: string }) | 'drop' | null) => void; day: string; existing: Milestone | null }
 
-/** The mark on a day, asked over the page: its name, the day, an emoji, a colour and a note it points at. */
 /**
- * The last emoji typed in the Icon row's "Other", whole: a heart (two code points), a family (five joined) or a flag. Cut
- * by code points, the heart then a thumbs up left half the heart in front of the thumb.
+ * The mark on a day, asked over the page: the day's own calendar page, filled in as its name, day, icon and colour are
+ * chosen beside it, and a note it can point at.
  */
-const lastEmoji = (text: string): string => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].at(-1)?.segment ?? ''
-
 export function MilestoneAsker(): React.JSX.Element | null {
   const [asked, setAsked] = useState<Asked | null>(null)
   const [title, setTitle] = useState('')
@@ -78,7 +75,9 @@ export function MilestoneAsker(): React.JSX.Element | null {
     void findCaptures(finding).then((rows) => live && setFound(rows.filter((row) => !/^(person|tag|task):/.test(row.id)).slice(0, 5).map((row) => ({ id: row.id, label: row.label }))))
     return () => void (live = false)
   }, [finding])
+  const keyed = useByKeys(asked)
   if (!asked) return null
+  const other = !MARK_ICONS.some((one) => bareIcon(one.icon) === bareIcon(icon))
   const done = (value: Parameters<Asked['answer']>[0]): void => {
     asked.answer(value)
     setAsked(null)
@@ -89,100 +88,93 @@ export function MilestoneAsker(): React.JSX.Element | null {
     done({ day: dayKey(day), title: title.trim(), icon: icon.trim() || null, color, note: note?.link ?? null })
   }
   const left = day ? daysBetween(dayKey(), dayKey(day)) : null
-  // The list's Sort / View popover's anatomy (display.tsx): the name on top, then each group a small heading over an
-  // island of its own rows, the buttons at the foot with their keys said quietly in them.
+  const on = day ? dayjs(day) : null
+  const step = (by: number): void => (chime('tap'), setDay(noon(dayKey((on ?? dayjs()).add(by, 'day'))).toISOString()))
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[16vh]" onMouseDown={() => done(null)}>
-      <div role="dialog" aria-modal="true" aria-label={asked.existing ? 'Change the marked day' : 'Mark a day'} className={`flex w-[min(24rem,90vw)] flex-col gap-3 rounded-float bg-popover p-3 text-control shadow-(--mf-panel-shadow) ${POP_ISLANDS}`}
-        onMouseDown={(event) => event.stopPropagation()}
-        onKeyDown={(event) => {
-          event.stopPropagation()
-          if (event.key === 'Escape') done(null)
-          // Not the Return that picks a word in a Japanese or Chinese input: that one is the input method's, and it marked
-          // the day with half a name.
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing && !(event.target as HTMLElement).closest('[data-slot="popover-content"], [data-note-pick]')) (event.preventDefault(), keep())
-        }}>
-        <h2 className="flex items-center gap-2 px-1 text-body font-semibold text-foreground">
-          <FlagTriangleRight aria-hidden className="size-4 shrink-0" style={{ color: inkOf({ color }) }} />
-          {asked.existing ? 'The marked day' : 'Mark a day: what is it for?'}
-        </h2>
-        {/* Its name, with the icon picked under "Look" shown before it. A blank emoji box with a ✦ in it here read as a
-            mystery button (the user, 23 Nov): any other emoji is typed in the Icon row's "Other". */}
-        <div className="flex min-h-10 items-center rounded-lg border pl-1 focus-within:border-foreground/25">
-          {icon && <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center text-body">{icon}</span>}
-          <input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Exam, Launch, Mum's birthday" aria-label="What the day is for" maxLength={60}
-            className={cn('h-9 min-w-0 flex-1 bg-transparent pr-3 text-body text-foreground outline-none placeholder:text-muted-foreground', icon ? 'pl-0.5' : 'pl-2')} />
-        </div>
-        <Island compact title="When">
-          <PanelRow label="On">
-            <div className="flex min-w-0 items-center gap-2">
-              <DatePicker value={day} onChange={setDay} placeholder="Pick the day" suggest={['tomorrow', 'next friday', 'in 1 month', 'in 3 months']}
-                className={cn(PANEL_FIELD, 'flex-1 justify-start py-1 text-foreground hover:bg-accent/50 data-[state=open]:border-ring')} />
-              {left !== null && <span data-mark-left className="shrink-0 font-medium text-foreground tabular-nums"><Rolling by="word" text={left === 0 ? 'today' : left > 0 ? `in ${plural(left, 'day')}` : `${num(-left)} ${left === -1 ? 'day' : 'days'} ago`} /></span>}
+    <Sheet label={asked.existing ? 'Change the marked day' : 'Mark a day'} width={540} keyed={keyed} onClose={() => done(null)}>
+      <div className="contents" onKeyDown={(event) => {
+        event.stopPropagation()
+        // The calendar and the icons, open over it, have keys of their own: their Esc and ↵ are not the sheet's.
+        if ((event.target as HTMLElement).closest('[data-slot="popover-content"], .tiptap-popover')) return
+        if (event.key === 'Escape') done(null)
+        // Not the Return that picks a word in a Japanese or Chinese input: that one is the input method's, and it marked
+        // the day with half a name. Nor a Return on a button, which presses it.
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing && !(event.target as HTMLElement).closest('button, [data-note-pick]')) (event.preventDefault(), keep())
+      }}>
+        <div className="sht-day">
+          {/* The day's page off a calendar: its colour on the top strip, the day in worn ink, then its icon and its name. */}
+          <div data-mark-leaf={day ? dayKey(day) : ''} data-stock="plain" className="sht-leaf mf-stockpaper" aria-hidden>
+            <header data-stock={color ?? undefined} className={`mf-stockpaper`} style={color ? undefined : ({ '--st': 'var(--tt-brand-color-400)', '--in': 'var(--pill-on-accent, oklch(from var(--tt-brand-color-400) clamp(0.2, (0.62 - l) * 1000, 1) clamp(0, (l - 0.62) * 1000, 0.02) 100))' } as React.CSSProperties)}>{on ? on.format('MMMM YYYY') : 'No day yet'}</header>
+            <b className="mf-printed">{on ? on.date() : '?'}</b>
+            <small className="mf-clear"><MarkGlyph icon={icon} /><span>{title.trim() || (on ? on.format('dddd') : '')}</span></small>
+          </div>
+          <div className="min-w-0">
+            <div className="sht-line" style={{ gridTemplateColumns: '1fr' }}>
+              <input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Launch, Mum’s birthday, Urbino…" aria-label="What the day is for" maxLength={60} className="text-heading font-semibold" />
             </div>
-          </PanelRow>
-        </Island>
-        <Island compact title="Look">
-          <PanelRow label="Icon">
-            <div role="group" aria-label="Its icon" className="flex flex-wrap items-center gap-0.5 gap-y-1">
-              {MARK_ICONS.map((one) => (
-                <button key={one} type="button" aria-pressed={icon === one} onClick={() => (chime('tap'), setIcon(icon === one ? '' : one))}
-                  className={`grid size-7 shrink-0 place-items-center rounded-md text-[0.95rem] transition-colors duration-150 hover:bg-accent motion-reduce:transition-none ${icon === one ? 'bg-accent ring-1 ring-foreground/15' : ''}`}>{one}</button>
-              ))}
-              {/* Any other emoji, typed in: says what it is for. */}
-              <input value={(MARK_ICONS as readonly string[]).includes(icon) ? '' : icon} onChange={(event) => setIcon(lastEmoji(event.target.value))} aria-label="Another emoji" placeholder="Other"
-                className={cn(PANEL_FIELD, 'h-7 w-20 shrink-0 text-center text-control', !(MARK_ICONS as readonly string[]).includes(icon) && icon && 'border-ring')} />
+            <div className="sht-line">
+              <span>When</span>
+              <span className="-ml-1.5 flex items-center gap-1">
+                <button type="button" className="sht-icon" aria-label="Day before" onClick={() => step(-1)}><ChevronLeft /></button>
+                <DatePicker value={day} onChange={setDay} placeholder="Pick the day" suggest={['tomorrow', 'next friday', 'in 1 month', 'in 3 months']} className="min-w-[7.25rem] justify-center px-1.5 py-1 font-semibold text-foreground">
+                  {on ? <span className="tabular-nums">{on.format(on.year() === dayjs().year() ? 'ddd D MMM' : 'ddd D MMM YYYY')}</span> : undefined}
+                </DatePicker>
+                <button type="button" className="sht-icon" aria-label="Day after" onClick={() => step(1)}><ChevronRight /></button>
+              </span>
             </div>
-          </PanelRow>
-          {/* The nine on one line, drawn as every row of colours is (the book menu's): a small square, the one worn ticked. */}
-          <PanelRow label="Colour">
-            <div role="group" aria-label="Its colour" className="flex flex-nowrap items-center gap-0.5">
-              {MARK_COLORS.map((one) => (
-                <Tip key={one} label={one[0].toUpperCase() + one.slice(1)}>
-                  <button type="button" aria-label={one} aria-pressed={color === one} onClick={() => (chime('tap'), setColor(color === one ? null : one))}
-                    className="grid size-6 shrink-0 place-items-center rounded-md transition-colors duration-150 hover:bg-accent motion-reduce:transition-none">
-                    <Swatch color={`var(--tt-color-text-${one})`} on={color === one} />
-                  </button>
-                </Tip>
-              ))}
-            </div>
-          </PanelRow>
-        </Island>
-        <Island compact title="Linked note">
-          {note ? (
-            <PanelRow label="Note">
-              <div className={cn(PANEL_FIELD, 'py-1')}>
-                <span className="private-text min-w-0 flex-1 truncate text-foreground">{note.label}</span>
-                <button type="button" onClick={() => (chime('off'), setNote(null))} className="-mr-1 shrink-0 rounded px-1.5 py-0.5 text-(--mf-muted-strong) hover:bg-accent hover:text-foreground">Unlink</button>
+            <div className="sht-line">
+              <span>Icon</span>
+              <div role="group" aria-label="Its icon" className="sht-icons">
+                {MARK_ICONS.map((one) => (
+                  <button key={one.name} type="button" aria-label={one.name} title={one.name} aria-pressed={bareIcon(icon) === bareIcon(one.icon)} onClick={() => (chime('tap'), setIcon(bareIcon(icon) === bareIcon(one.icon) ? '' : one.icon))} className="sht-icon"><MarkGlyph icon={one.icon} /></button>
+                ))}
+                {/* Any other, from the app's own picker; the one picked there stands here. */}
+                <span className="contents" data-mark-other={other ? icon : ''} title="Another icon"><EmojiButton icon={icon} drawn={other ? <MarkGlyph icon={icon} /> : <Plus />} className={`sht-icon ${other ? 'bg-(--pick)! text-foreground!' : ''}`} onPick={(change) => change.icon && (chime('tap'), setIcon(change.icon))} /></span>
               </div>
-            </PanelRow>
-          ) : (
-            <div data-note-pick>
-              <PanelRow label="Note">
-                <input value={finding} onChange={(event) => setFinding(event.target.value)} placeholder="Find a note, if you want one" aria-label="Link a note"
+            </div>
+            <div className="sht-line">
+              <span>Colour</span>
+              <div role="group" aria-label="Its colour" className="sht-icons">
+                {MARK_COLORS.map((one) => (
+                  <Tip key={one} label={one[0].toUpperCase() + one.slice(1)}>
+                    <button type="button" aria-label={one} aria-pressed={color === one} onClick={() => (chime('tap'), setColor(color === one ? null : one))} className="sht-icon"><span className="sht-dot" style={{ background: `var(--tt-color-text-${one})` }} /></button>
+                  </Tip>
+                ))}
+              </div>
+            </div>
+            <div className="sht-line" data-note-pick={note ? undefined : ''}>
+              <span>Link to a note</span>
+              {note ? (
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="private-text min-w-0 flex-1 truncate">{note.label}</span>
+                  <SheetKey bare onClick={() => (chime('off'), setNote(null))}>Unlink</SheetKey>
+                </span>
+              ) : (
+                <input value={finding} onChange={(event) => setFinding(event.target.value)} placeholder="Link to one, if you want" aria-label="Link to a note"
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && !event.nativeEvent.isComposing && found[0]) (event.preventDefault(), event.stopPropagation(), chime('tap'), setNote({ link: found[0].id, label: found[0].label }), setFinding(''))
-                  }}
-                  className={cn(PANEL_FIELD, 'bg-transparent text-foreground outline-none placeholder:text-muted-foreground hover:bg-accent/50 focus-visible:border-ring')} />
-              </PanelRow>
-              {/* The notes it finds, under the field inside the island; the island's height glides as they come and go. */}
-              <Grows inner="flex flex-col px-1 pb-1 empty:p-0">
-                {found.map((one) => (
-                  <button key={one.id} type="button" onClick={() => (chime('tap'), setNote({ link: one.id, label: one.label }), setFinding(''))}
-                    className="private-text truncate rounded-md py-1 pr-2 pl-[calc(4.75rem+0.75rem)] text-left text-foreground hover:bg-accent">{one.label}</button>
-                ))}
-              </Grows>
+                  }} />
+              )}
             </div>
-          )}
-        </Island>
-        <div className="flex items-center gap-1">
-          {asked.existing && <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => done('drop')}>Unmark</Button>}
-          <span className="flex-1" />
-          <Button variant="ghost" size="sm" className="text-(--mf-muted-strong) hover:text-foreground" onClick={() => done(null)}>Cancel<AskKey label="Escape">Esc</AskKey></Button>
-          <Button size="sm" className="hover:bg-primary hover:brightness-110" onClick={keep} disabled={!title.trim() || !day}>{asked.existing ? 'Keep it' : 'Mark the day'}<AskKey label="Return">↵</AskKey></Button>
+            {/* The notes it finds, under the field; the sheet's height glides as they come and go. */}
+            <Grows inner="flex flex-col pb-1 empty:p-0">
+              {!note && found.map((one) => (
+                <button key={one.id} type="button" data-note-pick onClick={() => (chime('tap'), setNote({ link: one.id, label: one.label }), setFinding(''))}
+                  className="private-text ml-[5.25rem] cursor-pointer truncate rounded-md px-2.5 py-1 text-left text-control hover:bg-accent">{one.label}</button>
+              ))}
+            </Grows>
+          </div>
+        </div>
+        <div className="sht-foot">
+          <span className="sht-left flex items-center gap-1.5">
+            {left !== null && <span data-mark-left className="tabular-nums"><Rolling by="word" text={left === 0 ? 'Today' : left > 0 ? `In ${plural(left, 'day')}` : `${num(-left)} ${left === -1 ? 'day' : 'days'} ago`} /></span>}
+          </span>
+          <SheetKeys>{asked.existing && <SheetKey bare onClick={() => done('drop')}>Unmark</SheetKey>}
+          <SheetCancel onClick={() => done(null)} />
+          <SheetKey main cap="↵" capSaid="Return" onClick={keep} disabled={!title.trim() || !day}>{asked.existing ? 'Keep it' : 'Mark the day'}</SheetKey></SheetKeys>
         </div>
       </div>
-    </div>
+    </Sheet>
   )
 }
 
@@ -216,7 +208,7 @@ function DayFlags({ marks, named = false, className = '' }: { marks: Milestone[]
   return (
     <Tip label={marks.map((one) => `${one.icon ? `${one.icon} ` : ''}${one.title} · ${countdown(one).replace(` to ${one.title}`, ' to go').replace(`${one.title} `, '')}`).join('\n')}>
       <span data-mark-flag className={`inline-flex min-w-0 items-center gap-1 ${className}`} style={{ color: inkOf(first) }}>
-        {first.icon ? <span className="text-[0.8em] leading-none">{first.icon}</span> : <FlagTriangleRight className="size-3 shrink-0" fill="currentColor" strokeWidth={2} />}
+        <MarkGlyph icon={first.icon} solid className="size-3" />
         {named && <span className="truncate text-[0.6875rem] leading-tight font-medium">{first.title}</span>}
         {marks.length > 1 && <span className="text-[0.625rem] text-muted-foreground tabular-nums">+{num(marks.length - 1)}</span>}
       </span>
@@ -253,7 +245,7 @@ export function MarkChip({ one, open, onOpenDay, className = '', ...rest }: { on
           <button type="button" data-mark-flag={one.id} {...rest} onClick={(event) => (event.stopPropagation(), openMark(one, open))}
             className={`mf-hit relative flex h-5 min-w-0 max-w-full items-center gap-1 rounded-sm px-1 text-left text-control leading-snug font-medium transition-colors hover:bg-accent ${className}`}
             style={{ color: inkOf(one) }}>
-            {one.icon ? <span className="shrink-0 text-[0.8em] leading-none">{one.icon}</span> : <FlagTriangleRight className="size-3 shrink-0" fill="currentColor" strokeWidth={2} />}
+            <MarkGlyph icon={one.icon} solid className="size-3" />
             <span className="truncate">{one.title}</span>
           </button>
         </Tip>
@@ -272,7 +264,7 @@ export function DayMarks({ day, className = 'mt-2' }: { day: string; className?:
         <button key={one.id} type="button" data-day-mark onClick={() => (chime('open'), void markDay(day, one))}
           className="flex h-6 items-center gap-1.5 rounded-full px-2.5 text-control font-medium transition-colors"
           style={{ color: inkOf(one), background: `color-mix(in oklab, ${inkOf(one)} 12%, transparent)` }}>
-          {one.icon ? <span className="leading-none">{one.icon}</span> : <FlagTriangleRight className="size-3.5" fill="currentColor" />}
+          <MarkGlyph icon={one.icon} solid className="size-3.5" />
           {one.title}
         </button>
       ))}
@@ -436,7 +428,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                 {calendar ? (
                   <>
                     {exams.length > 0 && <DayFlags marks={exams} named className="max-w-full" />}
-                    {own.length > 0 && <span className="max-w-full truncate text-[0.6875rem] leading-tight font-medium" style={{ color: inkOf(own[0]) }}>{own[0].icon ? `${own[0].icon} ` : ''}{own[0].title}</span>}
+                    {own.length > 0 && <span className="max-w-full truncate text-[0.6875rem] leading-tight font-medium" style={{ color: inkOf(own[0]) }}>{own[0].icon && <MarkGlyph icon={own[0].icon} className="mr-0.5 inline-block size-3 align-[-0.1em]" />}{own[0].title}</span>}
                     {page && <span data-page-dot aria-hidden className="absolute bottom-1.5 left-1.5 size-[0.2941rem] rounded-full" style={{ background: 'color-mix(in oklab, var(--foreground) 55%, transparent)' }} />}
                   </>
                 ) : <DayFlags marks={here} named className="max-w-full" />}
@@ -752,7 +744,7 @@ export function NextMark({ className = '', withinDays = 365 }: { className?: str
     <button type="button" data-next-mark onClick={() => (chime('open'), void markDay(next.day, next))}
       className={`group/mark flex min-w-0 items-center gap-2 rounded-md text-left text-control transition-colors ${className}`}>
       <span className="grid size-[1.125rem] shrink-0 place-items-center" style={{ color: inkOf(next) }}>
-        {next.icon ? <span className="text-[0.9rem] leading-none">{next.icon}</span> : <FlagTriangleRight className="size-4" fill="currentColor" />}
+        <MarkGlyph icon={next.icon} solid />
       </span>
       <span className="min-w-0 truncate">
         <span className="font-semibold text-foreground underline-offset-4 group-hover/mark:underline group-hover/mark:decoration-foreground/30">{countdown(next, today)}</span>
