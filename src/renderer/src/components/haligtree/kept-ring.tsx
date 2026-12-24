@@ -202,7 +202,7 @@ export function KeptRing({ top, parts, start }: { top: { name: string; many: str
             <span key={one.id} className="flex min-w-0 items-center gap-0.5">
               {i > 0 && <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground/60" />}
               <button type="button" data-kept-way={i} aria-current={i === path.length - 1 ? 'page' : undefined} onClick={() => back(i)}
-                className={cn('truncate rounded-md px-1.5 py-0.5', i === path.length - 1 ? 'cursor-default font-medium text-foreground' : 'cursor-pointer text-muted-foreground transition-colors hover:bg-accent hover:text-foreground')}>{one.name}</button>
+                className={cn('line-clamp-2 rounded-md px-1.5 py-0.5 text-left [overflow-wrap:anywhere]', i === path.length - 1 ? 'cursor-default font-medium text-foreground' : 'cursor-pointer text-muted-foreground transition-colors hover:bg-accent hover:text-foreground')}>{one.name}</button>
             </span>
           ))}
         </nav>
@@ -258,7 +258,7 @@ export function KeptRing({ top, parts, start }: { top: { name: string; many: str
                       <Row type={opens(one) ? 'button' : undefined} data-kept-row={one.part.id} data-lit={lit === one || undefined} data-dim={(lit && lit !== one) || undefined}
                         onPointerMove={() => over !== one.part.id && setOver(one.part.id)} onFocus={() => setOver(one.part.id)} onBlur={() => setOver(null)} onClick={() => go(one)} className="mf-kept-row mf-kept-part">
                         {kind && Icon ? <span aria-hidden className="mf-kept-icon"><Icon className="size-4" style={{ color: inked(kind, one.hue) }} /></span> : <i aria-hidden style={{ background: one.hue }} />}
-                        <span className="min-w-0 text-foreground"><span className="block truncate">{one.part.name}</span>{small && <small className="block truncate">{small}</small>}</span>
+                        <span className="min-w-0 text-foreground [overflow-wrap:anywhere]"><span className="line-clamp-2">{one.part.name}</span>{small && <small className="line-clamp-2">{small}</small>}</span>
                         <em><Fades>{num(one.n[s])}</Fades></em>
                         <b><Fades>{percent(one.n[s], whole)}</Fades></b>
                         {opens(one) ? <ChevronRight aria-hidden className="size-3.5" /> : <span />}

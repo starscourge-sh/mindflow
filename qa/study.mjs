@@ -457,8 +457,10 @@ try {
   await wait(1000)
   check('Learn the new opens learn mode', await has('[data-learn-mode]'))
   let shotLearn = false
+  const learnt = { card: false, answer: false }
   for (let i = 0; i < 60 && !(await has('[data-learn-done]')); i++) {
     const asked = (await text('[data-learn-mode] h2')).trim()
+    learnt.card ||= await has('[data-learn-mode] [data-card-face="front"] h2')
     if (await has('[data-choices]')) {
       if (!shotLearn) (await shot('learn-mode'), (shotLearn = true))
       // One miss on purpose, to see it come round again.
@@ -469,11 +471,13 @@ try {
       await h.focus('[data-learn-mode] input')
       await h.keyboard.type(answers[asked] ?? '')
       await h.keyboard.press('Enter')
+      if (await waitFor(() => has('[data-learn-answer] [data-answer-side]'))) { if (!learnt.answer) (await wait(500), await shot('learn-answer')); learnt.answer = true }
     }
     await wait(250)
     await h.keyboard.press('Enter')
     await wait(250)
   }
+  check('learn mode shows the card itself, and turns it to its answer once yours is written', learnt.card && learnt.answer, JSON.stringify(learnt))
   check('learn mode ends with each new card learnt', await has('[data-learn-done]'), await text('[data-learn-mode]'))
   check('the learnt cards join the schedule', (await v('review:buckets')).new === Math.max(0, newBefore - Math.min(8, newBefore)), `${newBefore} → ${(await v('review:buckets')).new}`)
   await h.keyboard.press('Escape')
@@ -489,7 +493,7 @@ try {
   await blur()
   await h.keyboard.press(' ')
   await wait(500)
-  check('Space shows the answer', await has('[data-practise-answer]'))
+  check('Space turns the card to its answer', await has('[data-practise-answer] [data-answer-side]'))
   await shot('practise-tag')
   await h.keyboard.press('j')
   await wait(500)

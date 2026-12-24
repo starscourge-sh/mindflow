@@ -17,10 +17,7 @@ import { Chips } from './display'
 import { Rolling, refuse, toast } from './ui'
 import { APP_NAME, EXAMPLE_TAG, LEARN_TAG } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
-import { printsOf, useCardArt } from '@/lib/card-art'
-import { CardPanel, CardSide, DeckMark, sizeOf } from './card-face'
-import { lookOfCard } from './study-card'
-import { WithPictures } from './with-pictures'
+import { AskedSide } from './card-sides'
 
 /**
  * Studying beyond the day's queue: the practice rounds above Review, the
@@ -180,26 +177,18 @@ export function Slipping({ card, splitting, onRewrite, onSplit, onAside, onKeep,
   onKeep: () => void
   onSplitDone: () => void
 }): React.JSX.Element {
-  const art = useCardArt()
   const ways = [
     { key: '1', name: 'Rewrite it', line: 'Ask it a better way', run: onRewrite },
     { key: '2', name: 'Split it', line: 'Two smaller cards', run: onSplit },
     { key: '3', name: 'Pause it', line: 'Until you bring it back', run: onAside }
   ]
-  const look = lookOfCard({ body: null, ...card })
   return (
     <motion.section aria-label="This one keeps slipping" data-slipping
       initial={{ opacity: 0, transform: shift('translateY(8px)') }} animate={{ opacity: 1, transform: shift('translateY(0px)') }} transition={{ duration: 0.24, ease: EASE }}
-      className="mx-auto flex w-full max-w-[50rem] flex-col gap-4 px-5 pt-6 pb-8">
+      className="mf-study flex flex-col gap-4 px-5 pt-6 pb-8">
       {/* The card itself, still in front of you, and what can be done with it: the same boxes as the answers, in plain ink. */}
       <div className="mf-card-room">
-        <CardSide stock={look.stock}>
-          <CardPanel own={look.asks} occlusion={look.occlusion} card={card.id} print={printsOf(look.worn, art).front} stock={look.stock} />
-          <div className="mf-side-head">
-            <p className="mf-ask" data-size={sizeOf(asked(card))}><WithPictures text={asked(card).replace(/!\[[^\]]*\]\([^)]*\)/g, '').trim()} /></p>
-            {look.deck && <p className="mf-of mf-clear"><DeckMark /><span className="min-w-0 text-balance">{look.deck}</span></p>}
-          </div>
-        </CardSide>
+        <AskedSide card={{ body: null, ...card }} />
       </div>
       {splitting ? <SplitForm card={card} onDone={onSplitDone} onCancel={onKeep} /> : (
         <>
