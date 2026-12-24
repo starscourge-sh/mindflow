@@ -14,7 +14,7 @@ import { assetsDir } from './pictures'
 import { stat } from 'fs/promises'
 import { shell } from 'electron'
 import { namesInUse } from './unused'
-import { siteAt } from './site-hosts'
+import { siteAt, siteIcon } from './site-hosts'
 
 /** An article kept from the web: its words and pictures, read offline in the reader. */
 export type Article = { id: string; href: string; title: string; byline: string; site: string; published: string; html: string; savedAt: string }
@@ -198,7 +198,7 @@ export function registerWebArticles(keep: (src: string, stop: AbortSignal) => Pr
   const icons = new Map<string, Promise<string | null>>()
   ipcMain.handle('haligtree:web:icon', (_event, href: unknown) => {
     const at = typeof href === 'string' ? URL.parse(href) : null
-    if (!at || !/^https?:$/.test(at.protocol)) return null
+    if (!at || !/^https?:$/.test(at.protocol) || !siteIcon(at.href, at.origin)) return null
     if (!icons.has(at.origin))
       icons.set(at.origin, fetchOutside(`${at.origin}/favicon.ico`, { signal: AbortSignal.timeout(8000) }).then(async (response) => {
         const type = response.headers.get('content-type') ?? ''

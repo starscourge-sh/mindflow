@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { bookCharts } from '../src/main/book-charts.ts'
-import { countSpan } from '../src/main/counts.ts'
+import { countSpan, whenDone } from '../src/main/counts.ts'
 import { GEM_NOTE } from '../src/main/kept-things.ts'
 import { addWords, makeWordDays } from '../src/main/word-count.ts'
 
@@ -27,6 +27,13 @@ test('notes you added are the ones made here: no import, no task, nothing in the
   const day = countSpan(db, '2026-12-22T00:00:00.000Z', '2026-12-22T23:59:59.999Z')
   assert.equal(day.captures, 5)
   assert.equal(day.pages, 1)
+  // “About you” tells its patterns from the same notes and the same ticks: a task done every day counts each time, one dropped since never.
+  db.exec(`insert into tasks (id, status) values ('every day', 'open'), ('dropped', 'dropped');
+    insert into task_done (task_id, done_at) values ('every day', '2026-12-21T10:00:00.000Z'), ('every day', '2026-12-22T10:00:00.000Z'), ('the task', '2026-12-22T11:00:00.000Z'), ('dropped', '2026-12-22T11:00:00.000Z')`)
+  const week = whenDone(db, '2026-12-21', '2026-12-28')
+  const counted = countSpan(db, '2026-12-20T22:00:00.000Z', '2026-12-27T21:59:59.999Z')
+  assert.deepEqual([week.notes.length, week.tasks.length], [counted.captures, counted.tasksDone])
+  assert.deepEqual([week.notes.length, week.tasks.length], [5, 3])
 })
 
 // The year looked back on: its charts read the same book as its figures, so an hour of the week or a part of the ring

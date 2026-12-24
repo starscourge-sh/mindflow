@@ -30,7 +30,7 @@ const iconOf = (site: string): Promise<string | null> => {
   return icons.get(site)!
 }
 
-/** A site's own small picture, or its first letter on a tile of the theme's when it has none (or before it comes). */
+/** A site's own small picture, or the first letter of the name it is shown by on a tile of the theme's when it has none (or before it comes). */
 export function SiteIcon({ site, size = 16 }: { site: string; size?: number }): React.JSX.Element {
   const [src, setSrc] = useState<string | null>(null)
   const [broken, setBroken] = useState(false)
@@ -44,7 +44,7 @@ export function SiteIcon({ site, size = 16 }: { site: string; size?: number }): 
   return (
     <span aria-hidden data-site-icon="letter" style={{ ...box, fontSize: Math.round(size * 0.62) }}
       className="grid shrink-0 place-items-center rounded-[4px] bg-[color-mix(in_oklab,var(--tt-brand-color-400)_18%,var(--popover))] leading-none font-semibold text-(--mf-accent-words) uppercase">
-      {site.replace(/^www\./, '')[0] ?? '?'}
+      {siteSaid(site)[0] ?? '?'}
     </span>
   )
 }

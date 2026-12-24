@@ -7,7 +7,7 @@ import { dayjs } from './dates'
 import { linkOf, resolveWaiting } from './renames'
 import { fileLink } from './pdf-highlights'
 import { clueCount } from './links-in'
-import { ADDED_NOTE } from './counts'
+import { ADDED_NOTE, whenDone } from './counts'
 import { QUESTION_NOTE } from './kept-things'
 
 /**
@@ -172,6 +172,8 @@ export function registerPeriods(): void {
     const counts = Object.fromEntries((db.prepare(`select date(captured_at, 'localtime') as day, count(*) as n from captures where date(captured_at, 'localtime') between ? and ? and ${ADDED_NOTE} group by day`).all(a, b) as { day: string; n: number }[]).map((row) => [row.day, row.n]))
     return { first, counts }
   })
+  // --- when each note was added and each task done, for the patterns “About you” tells of a week or a month (counts.ts)
+  handle('days:when', (from: string, to: string) => whenDone(db, String(from).slice(0, 10), String(to).slice(0, 10)))
 
   // A score out of five after each review sitting, from before it was cut: the rows stay, nothing asks for one now.
   db.exec('create table if not exists recall_scores (at text not null, score integer not null, cards integer not null, tags text)')

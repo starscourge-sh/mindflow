@@ -7,7 +7,7 @@ import type { Decoration, NodeView } from "@tiptap/pm/view"
 import type { BookmarkAttributes } from "@/extensions/bookmark"
 import { Orb } from "@/components/haligtree/orb"
 import { idThumbs, isYouTube, videoId, wideThumb } from "../../../../main/video-thumbs"
-import { siteSaid } from '../../../../main/site-hosts'
+import { siteIcon, siteSaid } from '../../../../main/site-hosts'
 import { EASING, still } from "@/lib/motion"
 import { lookOf, paintWhileLoading, withoutBands } from "@/lib/pictures"
 import { forget, keptOf, remember } from "@/lib/card-pictures"
@@ -129,7 +129,7 @@ export function drawnCard(first: CardFacts, { keeps, selected = () => false }: {
     undo = null
     const { href, image: saved, loading } = attrs
     // The icon as the note has it, and the copy kept with the book when there is one.
-    const iconFrom = attrs.icon ?? ""
+    const iconFrom = siteIcon(href ?? "", attrs.icon ?? "")
     const icon = keptOf(iconFrom)
     // Cards kept before entities were decoded on fetching ("What&#x27;s new") read right too.
     const [title, description, named] = [attrs.title, attrs.description, attrs.site].map((text) => decodeHTML(text ?? ""))

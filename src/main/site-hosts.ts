@@ -72,6 +72,9 @@ export const siteSaid = (site: string): string => {
 /** The site an address is on, as a person says it (x.com is twitter.com); '' when it is no web address. */
 export const siteAt = (href: string): string => siteSaid(URL.parse(href)?.hostname ?? '')
 
+/** A site's own small picture, for the page at `href`; none for Twitter, whose own is an X: its name stands alone, or its letter, a T. */
+export const siteIcon = (href: string, icon: string): string => (siteAt(href) === 'twitter.com' ? '' : icon)
+
 /** A collection's entry ("@social"), or null for a site. */
 export const collectionOf = (entry: string): string | null => (entry.startsWith('@') && COLLECTIONS[entry.slice(1)] ? entry.slice(1) : null)
 

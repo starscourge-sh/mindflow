@@ -403,8 +403,10 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                   ? 'group/day @container relative flex min-h-16 min-w-0 cursor-pointer flex-col items-start gap-0.5 bg-background p-1.5 text-left transition-colors hover:bg-accent/40'
                   : `@container relative flex min-h-12 min-w-0 flex-col items-start gap-0.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-accent/60 ${now ? 'bg-accent' : 'bg-foreground/[0.04]'}`}
                 style={style}>
-                {/* A day's quiet words sit on its fill (a marked day's colour, today's wash): the strong quiet ink reads at 4.5:1 on each, where Faded Ink fell to 3.8:1. */}
-                <span className={`flex w-full items-baseline gap-1 ${calendar ? '' : 'flex-wrap'}`}>
+                {/* What has no room beside the date goes under it, never past the day's edge: today's "22 cards" was cut to "22 ca"
+                    in a narrow window.
+                    A day's quiet words sit on its fill (a marked day's colour, today's wash): the strong quiet ink reads at 4.5:1 on each, where Faded Ink fell to 3.8:1. */}
+                <span className="flex w-full flex-wrap items-baseline gap-x-1">
                   {calendar
                     ? <span data-day-number aria-current={now ? 'date' : undefined} className={dayNumberLook(now, false, false)}>{fact.date}</span>
                     : <span className={`text-xs tabular-nums ${now ? 'font-semibold text-(--mf-accent-words)' : gone ? 'text-(--mf-muted-strong)' : 'text-foreground'}`}>{fact.date}</span>}

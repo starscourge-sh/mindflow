@@ -267,10 +267,11 @@ export function termLines(text: string): { term: string; meaning: string }[] {
  * one rather than ending the run. Today, not yet reviewed, does not count
  * against it. `days` are the local days reviewed ("2026-10-08"); `today` the
  * same. Nothing here is ever a loss: a run that ends simply starts again.
+ * `rested`: the days off the run now going went on over, said beside it where the days themselves are counted too.
  */
-export function daysInARow(days: string[], today: string, away: Set<string> = new Set()): { run: number; banked: number; best: number; since: string } {
+export function daysInARow(days: string[], today: string, away: Set<string> = new Set()): { run: number; banked: number; best: number; since: string; rested: number } {
   const seen = new Set(days)
-  if (!seen.size) return { run: 0, banked: 0, best: 0, since: today }
+  if (!seen.size) return { run: 0, banked: 0, best: 0, since: today, rested: 0 }
   const step = (day: string, n: number): string => {
     const at = new Date(`${day}T12:00:00Z`)
     at.setUTCDate(at.getUTCDate() + n)
@@ -280,20 +281,22 @@ export function daysInARow(days: string[], today: string, away: Set<string> = ne
   let run = 0
   let banked = 0
   let streak = 0
+  let rested = 0
   // The longest run there has been, rest days spent the same way: your own record, never a target.
   let best = 0
   // The day the run now going began, so a run can be told from the one before it.
   let since = day
   while (day <= today) {
     if (seen.has(day)) {
-      if (!run) since = day
+      if (!run) (since = day, rested = 0)
       run++
       streak++
       best = Math.max(best, run)
       if (streak % 7 === 0) banked = Math.min(3, banked + 1)
-    } else if (day !== today && !away.has(day)) {
+    } else if (day !== today) {
       // A day the Mac was away for (away.ts) neither counts nor costs a banked day.
-      if (banked > 0) banked--
+      if (away.has(day)) rested++
+      else if (banked > 0) (banked--, rested++)
       else {
         run = 0
         streak = 0
@@ -301,7 +304,7 @@ export function daysInARow(days: string[], today: string, away: Set<string> = ne
     }
     day = step(day, 1)
   }
-  return { run, banked, best, since }
+  return { run, banked, best, since, rested: run ? rested : 0 }
 }
 
 /**

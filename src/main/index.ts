@@ -187,7 +187,7 @@ import { pasteboard } from './pasteboard'
 import { clip, cut, quoted } from './clip'
 import { APP_NAME } from './name'
 import { registerSpelling, wakeSpelling } from './spell-check'
-import { siteSaid } from './site-hosts'
+import { siteIcon, siteSaid } from './site-hosts'
 import { byPlace, heldInWelcome, isKey, readLayout, stepOf } from './key-press'
 
 // Every module above has run: main's code is read (start-times.ts).
@@ -7687,7 +7687,7 @@ app.whenReady().then(() => {
       ...empty,
       href: target.href,
       title: target.href,
-      icon: new URL('/favicon.ico', target.origin).href,
+      icon: siteIcon(target.href, new URL('/favicon.ico', target.origin).href),
       site: siteSaid(target.hostname)
     }
 
@@ -7784,14 +7784,15 @@ app.whenReady().then(() => {
         title: titles.some((one) => one.trim()) ? articleNames({ titles, siteName: meta('og:site_name'), publisher: '', hostname: base.hostname }).title : target.href,
         description: meta('og:description'),
         image: resolve(meta('og:image')),
-        icon:
+        icon: siteIcon(
+          target.href,
           resolve(
             attr(
               html.match(new RegExp(`<link${TAG_BODY}rel=["'][^"']*icon[^"']*["']${TAG_BODY}>`, 'i'))?.[0],
               'href'
             )
-          ) ||
-          new URL('/favicon.ico', base).href,
+          ) || new URL('/favicon.ico', base).href
+        ),
         site: siteSaid(meta('og:site_name') || base.hostname)
       }
 

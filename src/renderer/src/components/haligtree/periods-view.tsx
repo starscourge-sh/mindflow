@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
 import { dayOf } from '@/lib/notes'
 import { chime } from '@/lib/sound'
-import { call, unloaded, useLive, warmLive, haligtree, type Item, type PeriodPage, type Settings } from '@/lib/haligtree'
+import { unloaded, useLive, warmLive, haligtree, type Item, type PeriodPage, type Settings } from '@/lib/haligtree'
 import { KeepOrDrop } from './keep-drop'
 import { openOnes } from './goals-view'
 import { exampleMonth } from '@/lib/examples'
@@ -41,9 +41,9 @@ import { ArrowLeft, ArrowRight, BookOpen as BookOpenText } from '@/components/ui
 import { Flag, History } from 'lucide-react'
 import { weekGoalLines } from '../../../../main/goal-days'
 import { PlannedVsDid } from './planned-did'
+import { useSideways } from './display'
 import { WeekTasks } from './week-tasks'
 import { WeekCaught } from './home-view'
-import { useCaptures } from '../capture-list'
 import { ReadsIn } from '@/lib/reads-in'
 import { selfLines } from '@/lib/self-insights'
 import type { Task } from '@/lib/haligtree'
@@ -544,7 +544,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
               <Field page={key} label="Next time" long value={fields.nextTime ?? ''} placeholder="What you would do differently" onSave={(text) => saveField(key, 'nextTime', text)} />
             </div>
             <div className="mt-8"><PlannedVsDid monday={monday} /></div>
-            <AboutYou scale="week" from={monday} to={addDays(monday, 7)} />
+            <AboutYou key={monday} scale="week" from={monday} to={addDays(monday, 7)} />
             <KeepOrDrop scale="week" period={key} page={page} />
           </div>
         )}
@@ -561,13 +561,12 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
  * each with the numbers it rests on under it, smaller and quieter. Nothing to say on too little: then nothing shows.
  */
 function AboutYou({ from, to, scale }: { from: string; to: string; scale: 'week' | 'month' }): React.JSX.Element | null {
-  const notes = useCaptures(true)
   const tasks = useLive(haligtree.tasks, [] as Task[])
   // From “Start fresh…” on (main/counts.ts `sinceFresh`): the Inbox kept from the old book, and the tasks it finished,
   // are no pattern of yours now (the owner, 18 Dec: "ive just started afresh...?" over "22 of your 48 notes").
-  const fresh = useLive(() => call<string>('fresh:since'), null as string | null)
-  if (unloaded(notes) || unloaded(tasks) || fresh === null) return null
-  const lines = selfLines(notes.filter((one) => one.capturedAt >= fresh), tasks.filter((one) => one.status !== 'done' || (one.completedAt ?? '') >= fresh), from, to)
+  const when = useLive(() => haligtree.whenDone(from, to), null as { notes: string[]; tasks: string[] } | null, [from, to])
+  if (unloaded(tasks) || !when) return null
+  const lines = selfLines(when, tasks, from, to)
   if (!lines.length) return null
   return (
     <div data-about-you className="list-out mt-10">
@@ -678,7 +677,7 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
               placeholder="What you mean to do next month" onSave={(text) => saveField(key, 'intentions', text)} />
           </div>
         )}
-        {page && <AboutYou scale="month" from={`${month}-01`} to={`${addMonths(month, 1)}-01`} />}
+        {page && <AboutYou key={month} scale="month" from={`${month}-01`} to={`${addMonths(month, 1)}-01`} />}
         {page && <KeepOrDrop scale="month" period={key} page={page} />}
         <EarlierPages scale="month" current={month} onPick={(start) => setMonth(start.slice(0, 7))} />
       </div>
@@ -756,6 +755,7 @@ function YearQuestions({ year }: { year: string }): React.JSX.Element | null {
   const key = `year:${year}`
   const page = usePeriod(key)
   const [part, setPart] = useState<(typeof YEAR_QUESTIONS)[number]['part']>('back')
+  const parts = useSideways()
   if (!page) return null
   const fields = page.fields ?? {}
   const answered = YEAR_QUESTIONS.flatMap((one, at) => one.asks.map((_, index) => `q${at * 10 + index + 1}`)).filter((one) => fields[one]?.trim()).length
@@ -765,7 +765,8 @@ function YearQuestions({ year }: { year: string }): React.JSX.Element | null {
       {/* The Year's one part with a head: the chip's word alone, no number (ui.tsx SectionHead). */}
       <SectionHead chip="Look back" numbered={false} title="The year in forty questions" className="mb-3"
         extra={<span data-year-answered className="shrink-0 text-meta text-muted-foreground tabular-nums">{answered ? `${num(answered)} of 40 answered` : 'none answered yet'}</span>} />
-      <div className="mb-3 flex">
+      {/* In a narrow window its last part ran past the page's edge ("What comes nex"): the row slides along instead. */}
+      <div ref={parts.ref} style={parts.style} className={`mb-3 flex ${parts.className}`}>
         <TabChips name="Part of the year's questions" tabs={YEAR_QUESTIONS.map((one) => ({ value: one.part, label: one.label }))} value={part} onChange={setPart} />
       </div>
       {/* One box for the part's ten, a line each, not ten boxes: forty boxes read as a form, every empty one looking

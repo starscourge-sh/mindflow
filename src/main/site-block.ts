@@ -10,7 +10,7 @@ import type { Nudge } from './nudge'
 import { blockPrefs, pickedOn } from './haligtree'
 import { dueAt } from './running'
 import { clock } from './dates'
-import { BROWSERS, blockedSite, hostOf, hoursEnd, letThrough, siteSaid, throughOf, type Hours } from './site-hosts'
+import { BROWSERS, blockedSite, hostOf, hoursEnd, letThrough, siteIcon, siteSaid, throughOf, type Hours } from './site-hosts'
 import { onHandOff, realRoot } from './sandbox'
 import { seenTitle, type SeenWindow } from './front-window'
 import { saidOnPage } from './page-said'
@@ -629,6 +629,7 @@ const fetching = new Map<string, Promise<string | null>>()
 async function iconOf(site: string): Promise<string | null> {
   const host = hostOf(String(site ?? ''))
   if (!host || TEST) return null
+  if (!siteIcon(`https://${host}`, host)) return null
   const dir = join(app.getPath('userData'), 'site-icons')
   const kept = join(dir, `${host}.icon`)
   const none = join(dir, `${host}.none`)

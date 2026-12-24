@@ -496,7 +496,7 @@ type KeptUp = { goals: { made: number; missed: number; letGo: number; open: numb
  */
 export function KeptUpSection(): React.JSX.Element | null {
   const kept = useKeptUp()
-  const days = useLive(haligtree.daysInARow, null as { run: number; banked: number } | null, [], ['item'])
+  const days = useLive(haligtree.daysInARow, null as { run: number; banked: number; rested: number } | null, [], ['item'])
   const reviewRun = days?.run ?? 0
   useReading(!kept || !days)
   if (!kept || (!kept.routines && !kept.readAll && reviewRun < 2)) return null
@@ -509,7 +509,8 @@ export function KeptUpSection(): React.JSX.Element | null {
             {kept.best ? <>; {quoted(taskName(kept.best.title).text, 80)} is on a run of <N>{plural(kept.best.run, 'day', 'days')}</N>.</> : '.'}{' '}
           </>
         ) : ''}
-        {reviewRun >= 2 ? <>You have answered cards <N>{plural(reviewRun, 'day', 'days')}</N> in a row. </> : ''}
+        {/* The day off a run went on over is said: "39 days in a row" stood by "6 of the last 7 days". */}
+        {reviewRun >= 2 ? <>You have answered cards <N>{plural(reviewRun, 'day', 'days')}</N> in a row{days?.rested ? <>, with <N>{plural(days.rested, 'rest day')}</N> between them</> : ''}. </> : ''}
         {kept.readAll ? <>From your reading queue you read <N>{plural(kept.read30, 'thing')}</N> in the last 30 days, <N>{num(kept.readAll)}</N> in all.</> : ''}
       </p>
     </Section>

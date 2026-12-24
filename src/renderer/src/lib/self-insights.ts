@@ -8,8 +8,7 @@ import { dayjs, num, plural } from '../../../main/dates'
  */
 export type SelfLine = { id: string; line: string; numbers: string }
 
-type Note = { capturedAt: string; status?: string }
-type Done = { status: string; dueAt: string | null; completedAt: string | null }
+type Dated = { status: string; dueAt: string | null }
 
 /** The parts of a day, by the hour they start. */
 const PARTS = [
@@ -34,25 +33,27 @@ const most = <T>(list: T[], key: (one: T) => string): { key: string; count: numb
 const pct = (part: number, whole: number): string => `${Math.round((part / whole) * 100)}%`
 const many = plural
 
-/** `from` and `to` as ISO days (to not included); `now` for what is already past. */
-export function selfLines(notes: Note[], tasks: Done[], from: string, to: string, now = new Date()): SelfLine[] {
-  const inside = (iso: string | null): boolean => !!iso && iso.slice(0, 10) >= from && iso.slice(0, 10) < to
-  const written = notes.filter((one) => one.status !== 'discarded' && inside(dayjs(one.capturedAt).format('YYYY-MM-DD')))
-  const finished = tasks.filter((one) => one.status === 'done' && one.completedAt && inside(dayjs(one.completedAt).format('YYYY-MM-DD')))
+/**
+ * `written` and `finished`: when each note was added and each task done in the stretch, as main counts them for every
+ * page (counts.ts whenDone); `tasks` for what is still open. `from` and `to` as ISO days (to not included); `now` for
+ * what is already past.
+ */
+export function selfLines({ notes: written, tasks: finished }: { notes: string[]; tasks: string[] }, tasks: Dated[], from: string, to: string, now = new Date()): SelfLine[] {
+  const inside = (day: string): boolean => day >= from && day < to
   const today = dayjs(now).format('YYYY-MM-DD')
   // Dated in the stretch, its day gone by, and still open: carried, not done.
   const carried = tasks.filter((one) => one.status === 'open' && one.dueAt && inside(dayjs(one.dueAt).format('YYYY-MM-DD')) && dayjs(one.dueAt).format('YYYY-MM-DD') < today)
   const lines: SelfLine[] = []
 
   if (written.length >= 5) {
-    const part = most(written, (one) => partOf(one.capturedAt).name)!
+    const part = most(written, (one) => partOf(one).name)!
     const said = PARTS.find((one) => one.name === part.key)!
     // Said only when one part of the day stands out: at least two in five.
     if (part.count / written.length >= 0.4) lines.push({ id: 'when', line: `You write most in ${part.key}.`, numbers: `${num(part.count)} of your ${num(written.length)} notes (${pct(part.count, written.length)}) were caught between ${said.said}.` })
   }
   if (written.length >= 3) {
-    const day = most(written, (one) => dayjs(one.capturedAt).format('dddd'))!
-    const days = new Set(written.map((one) => dayjs(one.capturedAt).format('YYYY-MM-DD'))).size
+    const day = most(written, (one) => dayjs(one).format('dddd'))!
+    const days = new Set(written.map((one) => dayjs(one).format('YYYY-MM-DD'))).size
     if (day.count >= 2) lines.push({ id: 'day', line: `${day.key} is your day for writing.`, numbers: `${many(day.count, 'note')} on ${day.key}s, of ${num(written.length)} over ${many(days, 'day')} you wrote on.` })
   }
   const dealt = finished.length + carried.length
@@ -65,7 +66,7 @@ export function selfLines(notes: Note[], tasks: Done[], from: string, to: string
     })
   }
   if (finished.length >= 5) {
-    const part = most(finished, (one) => partOf(one.completedAt!).name)!
+    const part = most(finished, (one) => partOf(one).name)!
     if (part.count / finished.length >= 0.4) lines.push({ id: 'done', line: `You get things done in ${part.key}.`, numbers: `${num(part.count)} of the ${many(finished.length, 'task')} you finished (${pct(part.count, finished.length)}) were ticked off between ${PARTS.find((one) => one.name === part.key)!.said}.` })
   }
   return lines

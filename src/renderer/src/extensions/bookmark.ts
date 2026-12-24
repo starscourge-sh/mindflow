@@ -1,6 +1,7 @@
 import { Node, mergeAttributes } from "@tiptap/core"
 import { bookmarkNodeView } from "@/components/bookmark/bookmark-node-view"
 import { CARD_FIELDS } from "@/extensions/card-link"
+import { siteIcon } from "../../../main/site-hosts"
 
 /**
  * A link rendered as a preview card: thumbnail, title, description, site.
@@ -71,7 +72,8 @@ export const Bookmark = Node.create({
   },
 
   renderHTML({ HTMLAttributes, node }) {
-    const { href, title, description, image, icon, site, loading } = node.attrs
+    const { href, title, description, image, site, loading } = node.attrs
+    const icon = siteIcon(href ?? "", node.attrs.icon ?? "")
 
     return [
       "a",

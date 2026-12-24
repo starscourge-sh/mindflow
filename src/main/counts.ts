@@ -49,6 +49,9 @@ const BROUGHT_IN = "(captures.imported_at is not null and captures.source != 'Me
 export const ADDED_NOTE = `(captures.status != 'discarded' and captures.archived_at is null and not ${BROUGHT_IN} and captures.kind != 'todo'
   and not (captures.status = 'resolved' and exists (select 1 from tasks where tasks.origin_capture_id = captures.id)))`
 
+/** A task done, as SQL on `task_done`: each time one was ticked, a repeating task's every time, unless it was dropped since. */
+const TICKED = "task_id not in (select id from tasks where status = 'dropped')"
+
 export type SpanName = 'today' | 'week' | 'month' | 'year'
 export type Counts = { captures: number; gems: number; pages: number; reviews: number; reviewDays: number; tasksDone: number }
 
@@ -104,6 +107,21 @@ export function countSpan(db: DatabaseSync, asked: string, to: string): Counts {
     // By when each was marked, not when its note was made.
     gems: count("select count(*) n from captures where remembered_at >= ? and remembered_at <= ? and status != 'discarded' and archived_at is null"),
     reviews: review.n, reviewDays: review.days,
-    tasksDone: count("select count(*) n from task_done where done_at >= ? and done_at <= ? and task_id not in (select id from tasks where status = 'dropped')")
+    tasksDone: count(`select count(*) n from task_done where done_at >= ? and done_at <= ? and ${TICKED}`)
+  }
+}
+
+/**
+ * When each note you added and each task you did was, in a stretch of days (`from` and `to` as days, `to` not in it):
+ * what “About you” on the Week and the Month tells its patterns from, so its “of your 44 notes” is the number the days'
+ * squares and Stats say. It counted for itself, and said a note more than they did: one made into a task was in it, and
+ * a task you do every day was not.
+ */
+export function whenDone(db: DatabaseSync, from: string, to: string): { notes: string[]; tasks: string[] } {
+  const span = [sinceFresh(db, dayjs(from).startOf('day').toISOString()), dayjs(to).startOf('day').toISOString()]
+  const at = (sql: string): string[] => (db.prepare(sql).all(...span) as { at: string }[]).map((one) => one.at)
+  return {
+    notes: at(`select captured_at as at from captures where captured_at >= ? and captured_at < ? and ${ADDED_NOTE} order by at`),
+    tasks: at(`select done_at as at from task_done where done_at >= ? and done_at < ? and ${TICKED} order by at`)
   }
 }

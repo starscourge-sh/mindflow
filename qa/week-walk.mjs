@@ -762,6 +762,11 @@ try {
       return days.map((one) => ({ day: one.dataset.gridDay, says: Number(/([\d,]+) notes? added/.exec(one.getAttribute('aria-label'))?.[1]?.replace(/,/g, '') ?? 0), has: counts[one.dataset.gridDay] ?? 0 }))
     })
     check("Week's page: each day's square says the notes you added that day, the number its month and digest add up", squares.length === 7 && squares.some((one) => one.has) && squares.every((one) => one.says === one.has), JSON.stringify(squares))
+    // “About you” under them tells its patterns from the same notes: it said "of 45" where the squares came to 44, one made
+    // into a task among them.
+    const about = await h.evaluate(() => [...document.querySelectorAll('[data-page="weekpage"] [data-about-line="when"], [data-page="weekpage"] [data-about-line="day"]')].map((one) => one.innerText.replace(/\s+/g, ' ')))
+    const added = squares.reduce((sum, one) => sum + one.has, 0)
+    check("Week's page: “About you” counts the notes its days' squares add up to", about.length > 0 && about.every((one) => Number(/of (?:your )?([\d,]+)(?: notes| over)/.exec(one)?.[1]?.replace(/,/g, '')) === added), JSON.stringify({ added, about }))
     await s.size(1300, 900); await s.look(had === 'paper' ? 'light' : had ?? 'dark'); await wait(1000)
     await field('People').scrollIntoViewIfNeeded(); await field('People').click(); await wait(400)
     check("Week's page: the summary changed, Hal AI's kept draft still not offered again", (await panel()) === 'none', await panel())
@@ -1022,6 +1027,27 @@ try {
     })
     check('Journal › Month: two lines in a field stand a small step apart, not a blank line', lines.count === 2 && lines.step > 0 && lines.step <= lines.line * 1.45, JSON.stringify(lines))
     await h.mouse.click(4, 300); await wait(600)
+    // The same two pages in a small window (24 Dec, read by eye): today's "22 cards" was cut to "22 ca" at the calendar's
+    // edge, and the last part of the year's questions to "What comes nex" at the page's.
+    try {
+      await s.size(620, 900); await wait(1200)
+      const cut = await h.evaluate(() => [...document.querySelectorAll('[data-page="monthpage"] [data-day-in]')].filter((one) => one.checkVisibility()).flatMap((day) => {
+        const edge = day.getBoundingClientRect()
+        return [...day.querySelectorAll('[data-day-number], [data-due-count], [data-day-weather], [data-mood-dot]')].map((one) => ({ day: day.dataset.gridDay, says: one.textContent, past: Math.round(one.getBoundingClientRect().right - edge.right) }))
+      }))
+      check('Journal › Month, narrow: what a day says, its cards due among it, stays inside its own day', cut.some((one) => /card/.test(one.says)) && cut.every((one) => one.past <= 0), JSON.stringify(cut.filter((one) => one.past > 0 || /card/.test(one.says)).slice(0, 8)))
+      if (shots) await h.screenshot({ path: `${shots}/month-narrow.png` })
+      await cmdk("year's page", "year's page"); await wait(1200)
+      const last = h.locator('[data-page="yearpage"] [data-year-questions] [role="tab"]').last()
+      await last.scrollIntoViewIfNeeded(); await last.click(); await wait(900)
+      const parts = await h.evaluate(() => {
+        const tab = document.querySelector('[data-page="yearpage"] [data-year-questions] [role="tab"][aria-selected="true"]')
+        const [one, page] = [tab?.getBoundingClientRect(), document.querySelector('[data-year-questions] [data-year-box]')?.getBoundingClientRect()]
+        return one && page ? { says: tab.textContent, right: Math.round(one.right), edge: Math.round(page.right) } : null
+      })
+      check('Journal › Year, narrow: the last part of its questions, pressed, is whole inside the page', parts?.says === 'What comes next' && parts.right <= parts.edge + 1, JSON.stringify(parts))
+      if (shots) await h.screenshot({ path: `${shots}/year-questions-narrow.png` })
+    } finally { await s.size(1300, 900); await wait(900) }
   })
 
   // ---- The year's strokes, as drawn: its own chapter, so a fault here never hides the Month's and Year's own steps.
@@ -1677,6 +1703,9 @@ try {
     const m = read.week.match(/Tasks you finished (\d+)|(\d+) tasks? you finished since Monday/)
     const finished = Number(m?.[1] ?? m?.[2] ?? NaN)
     check('Stats: “This week” counts the tasks you finished as Close the week and the week\'s digest did', finished === weekFigures.task, JSON.stringify({ finished, weekFigures, week: read.week }))
+    // A site with no picture of its own shows the first letter of the name beside it: twitter.com had an X.
+    const letters = await h.evaluate(() => [...document.querySelectorAll('[data-page="stats"] [data-site-row]')].map((one) => ({ letter: one.querySelector('[data-site-icon="letter"]')?.textContent.trim().toLowerCase() ?? null, name: one.children[1]?.textContent.trim() ?? '' })))
+    check('Stats: each site sent away wears the first letter of the name it is given, twitter.com a T', letters.some((one) => one.name === 'twitter.com') && letters.every((one) => one.letter === null || one.name.startsWith(one.letter)), JSON.stringify(letters))
     const all = [...read.names, ...read.cards]
     check('Stats: every part once, each in the words the digest has for it', all.length > 8 && new Set(all).size === all.length && !read.old, JSON.stringify(read))
   })

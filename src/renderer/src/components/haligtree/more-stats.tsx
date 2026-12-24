@@ -41,8 +41,9 @@ export function TaskTimingSection({ focusTools }: { /** The focus timer is on, s
   if (!stats || (!stats.done && !stats.moved.length)) return null
   const { n, given, took } = stats.estimates
   return (
+    // What is left out is said on the number itself: "7 finished in the last 30 days" stood under "14 since Monday".
     // The tasks done lead; how many were on time is said in the sentence, never a large "1 of 1" over seven done.
-    <Section title="Tasks, on time or late" big={stats.done ? { value: num(stats.done), label: `${stats.done === 1 ? 'task' : 'tasks'} finished in the last 30 days` } : undefined}>
+    <Section title="Tasks, on time or late" big={stats.done ? { value: num(stats.done), label: `${stats.done === 1 ? 'task' : 'tasks'} finished in the last 30 days, repeating ones left out` } : undefined}>
       {/* Figures first, as the other cards: on time and late each a row of its own, then one quiet line on how fast. */}
       {stats.dated > 0 && <Fact label={stats.dated === 1 ? 'Done on its day or before' : 'Done on their day or before'} value={`${num(stats.onTime)} of ${num(stats.dated)}`} note={`Of the ${plural(stats.dated, 'task')} that had a day`} />}
       {stats.late > 0 && <Fact label="Done after their day" value={num(stats.late)} />}
@@ -50,7 +51,7 @@ export function TaskTimingSection({ focusTools }: { /** The focus timer is on, s
       {focusTools && n > 0 && <Fact label="Time they took" value={timeSaid(took)} />}
       {/* One plain claim, never "under a day or less" (work list 303). "Half" only of four or more: of three it named one
           task's wait as if it were a pattern. */}
-      {stats.waitedDays !== null && stats.done >= 4 && <p data-tasks-timing>{stats.waitedDays < 1 ? <>Half were done the same day they were written down.</> : <>Half were done within <N>{daysSaid(stats.waitedDays)}</N> of being written down.</>} Tasks that repeat are left out.</p>}
+      {stats.waitedDays !== null && stats.done >= 4 && <p data-tasks-timing>{stats.waitedDays < 1 ? <>Half were done the same day they were written down.</> : <>Half were done within <N>{daysSaid(stats.waitedDays)}</N> of being written down.</>}</p>}
       {stats.moved.length > 0 && (
         <div data-tasks-moved>
           <p className="mb-1 font-semibold text-foreground">Moved most</p>
