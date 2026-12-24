@@ -644,7 +644,7 @@ After 09:06:
 55. The goal page's tasks beside its log (24 Dec, 18:08, over a picture of the two one under the other: "do you think we can afford to put tasks to the right of logs?"). An opinion asked for: my view is yes, they fit (log 477, tasks 264 in a page of 909; log 390 in a window of 900), and then each practice is named once with its next day, not once a day. Waits for their word.
 55. **24 Dec, 19:20: five drawings approved** ("i approve of: ... take the wheel and implement"): the daily gem (41), Files' folders, the plain report with every digest kept (53), the Review cards (34), the goals page (38). Each is built to the end; this line wins over every "waits for the owner's yes" above.
 56. Recordings (24 Dec, 19:20): "does apple intelligence transcribe audio and auto generate the name of the audio? as well as let you update it manually? if not ... add that". A call or a lecture was already transcribed and named; a voice note was not named and could not be renamed. **Being built** (voice-24dec).
-57. The report's tickets (24 Dec, 19:23): "can we try a version of the tickets that use the textured text instead" (6854, 6855: the Review cards' worn lettering). **Drawn**, with “Worn” and “Fine” to switch between; the app's tickets follow the one the owner picks.
+57. The report's tickets (24 Dec, 19:23): "can we try a version of the tickets that use the textured text instead" (6854, 6855: the Review cards' worn lettering). **“Worn” picked** (24 Dec, 19:33: "yes, lets keep the textured version/worn"): the app's tickets wear it on digest-24dec, large and small; the lettering is in the design language and, ready to copy, in the playbook (`tools/print/`).
 
 ## 22 Dec, afternoon: two things worth taking from Woday's roadmap
 
