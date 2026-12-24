@@ -82,6 +82,11 @@ export async function goalsYear({ h, check, s }) {
 
   // The year: a checkpoint pulled past the one after it stops the day before it, by hand and by keys; Esc puts it back.
   await view('Year')
+  // Someone who came by a click: ← and → are the page's, never the row of views'.
+  await h.keyboard.press('ArrowRight')
+  check('→ after a click on “Year” goes to the next one', await h.locator('[data-goal-span-title]', { hasText: String(today.getFullYear() + 1) }).waitFor({ timeout: 4000 }).then(() => true, () => false))
+  await h.keyboard.press('t')
+  await h.locator('[data-goal-span-title]', { hasText: String(today.getFullYear()) }).waitFor()
   check('a goal crossed off says the day it was reached', await h.locator('[data-goal-span=year]').innerText().then((text) => /Reached \d/.test(text) && !/Invalid/.test(text)))
   const mark = (id) => h.locator(`[data-goal-mark="${id}"]`)
   const dayOf = async (id) => (await plan()).checkpoints.find((one) => one.id === id).day
