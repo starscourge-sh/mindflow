@@ -48,8 +48,10 @@ function make(): Film | null {
     on = null
   }
   film.addEventListener('webglcontextlost', () => ((lost = true), leave()))
+  // Its picture's size, read as the light is laid on it: read at each frame, it had the whole card laid out again before it was drawn.
+  let [w, h] = [0, 0]
   const paint = (): void => {
-    const [w, h, z] = [film.clientWidth, film.clientHeight, Math.min(2, devicePixelRatio)]
+    const z = Math.min(2, devicePixelRatio)
     if (!w) return
     const [W, H] = [Math.round(w * z), Math.round(h * z)]
     if (film.width !== W || film.height !== H) [film.width, film.height] = [W, H]
@@ -91,6 +93,7 @@ function make(): Film | null {
     if (on === panel || lost) return
     on = panel
     panel.append(film)
+    ;[w, h] = [film.clientWidth, film.clientHeight]
     lit = 0
   }
   return {

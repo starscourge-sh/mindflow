@@ -83,31 +83,40 @@ function LiveWord({ word, gap, typed }: Gap): React.JSX.Element {
       const cloud = grainsOf(written(STAND_IN, look, w, h, pad, 2, px * 0.095), 2, n, 3).sort((a, b) => a[0] - b[0])
       const to = word ? grainsOf(written(word, look, w, h, pad, 3), 3, n, 9).sort((a, b) => a[0] - b[0]) : null
       const size = Math.max(0.62, Math.min(1.25, px / 40))
+      // What each grain is, worked out once: asked again for all 2,600 of them at every frame, it took a sixth of a study
+      // session, and the next card waited behind it.
+      const grains = cloud.map(([x, y], i) => {
+        const [a, b, wild] = [roll(i + 0.1), roll(i + 0.6), i % 9 === 0 ? 2.6 : 1]
+        const at = to?.length ? to[i % to.length] : null
+        return { x: x + bell(i) * 0.045 * wild * px, y: y + bell(i + 77) * 0.055 * wild * px, a, b, z: (0.75 + a * 0.95) * size, at, wait: at ? (at[0] / W) * 260 + a * 130 : 0 }
+      })
       // After the card has mostly turned, so the word is seen to come together.
       const from = performance.now() + 200
+      let turn = 0
       const draw = (now: number): void => {
         const T = now / 1000
         const gone = to ? now - from : -1
-        pen.setTransform(R, 0, 0, R, 0, 0)
-        pen.clearRect(0, 0, W, H)
-        pen.fillStyle = look.color
-        cloud.forEach(([x, y], i) => {
-          const [a, b, wild] = [roll(i + 0.1), roll(i + 0.6), i % 9 === 0 ? 2.6 : 1]
-          let X = x + (bell(i) * 0.045 * wild + Math.sin(T * (0.5 + a) + b * 6.3) * 0.032) * px
-          let Y = y + (bell(i + 77) * 0.055 * wild + Math.cos(T * (0.4 + b) + a * 6.3) * 0.032) * px
-          let z = (0.75 + a * 0.95) * size
-          let ink = 0.5 + 0.5 * b * (0.72 + 0.28 * Math.sin(T * (1.1 + a * 1.6) + b * 9))
-          if (to?.length && gone >= 0) {
-            const at = to[i % to.length]
-            const near = glide((gone - (at[0] / W) * 260 - a * 130) / 560)
-            X += (at[0] - X) * near
-            Y += (at[1] - Y) * near - Math.sin(Math.PI * near) * (b - 0.5) * px * 0.55
-            ink += (1 - ink) * near
-            z += (1.35 * Math.max(1, size) - z) * near
+        // They stir by a hair in a second: every other frame is as smooth. Flying, they are drawn at each.
+        if (gone >= 0 || calm || turn++ % 2 === 0) {
+          pen.setTransform(R, 0, 0, R, 0, 0)
+          pen.clearRect(0, 0, W, H)
+          pen.fillStyle = look.color
+          for (const { x, y, a, b, z, at, wait } of grains) {
+            let X = x + Math.sin(T * (0.5 + a) + b * 6.3) * 0.032 * px
+            let Y = y + Math.cos(T * (0.4 + b) + a * 6.3) * 0.032 * px
+            let wide = z
+            let ink = 0.5 + 0.5 * b * (0.72 + 0.28 * Math.sin(T * (1.1 + a * 1.6) + b * 9))
+            if (at && gone >= 0) {
+              const near = glide((gone - wait) / 560)
+              X += (at[0] - X) * near
+              Y += (at[1] - Y) * near - Math.sin(Math.PI * near) * (b - 0.5) * px * 0.55
+              ink += (1 - ink) * near
+              wide += (1.35 * Math.max(1, size) - z) * near
+            }
+            pen.globalAlpha = ink
+            pen.fillRect(X - wide / 2, Y - wide / 2, wide, wide)
           }
-          pen.globalAlpha = ink
-          pen.fillRect(X - z / 2, Y - z / 2, z, z)
-        })
+        }
         if (gone > 980) return home()
         if (!calm) frame = requestAnimationFrame(draw)
       }
