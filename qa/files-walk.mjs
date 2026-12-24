@@ -125,18 +125,20 @@ try {
   // reached by the keys, they come up a little in place; the folder and its row stay still, and nothing leaves the row.
   const folders = () => h.$$eval('[data-pile]', (all) => all.map((row) => {
     const at = (el) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { left, right, top, bottom } }
-    return { kind: row.dataset.pile, row: at(row), folder: at(row.querySelector('[data-stack]')), front: at(row.querySelector('[data-pile-pocket]')), lit: row.hasAttribute('data-cursor'), things: [...row.querySelectorAll('[data-pile-thing]')].map(at) }
+    // The line over it: the row's own, and for the first, whose room is the page's, the foot of the page's bar.
+    const over = row.previousElementSibling?.matches('[data-pile]') ? at(row).top : at(row.closest('section:has(> header)').querySelector(':scope > header')).bottom
+    return { kind: row.dataset.pile, over, row: at(row), folder: at(row.querySelector('[data-stack]')), front: at(row.querySelector('[data-pile-pocket]')), lit: row.hasAttribute('data-cursor'), things: [...row.querySelectorAll('[data-pile-thing]')].map(at) }
   }))
   await h.mouse.move(5, 5); await wait(600)
   const rest = await folders()
   check('All draws a folder a kind, one row under the other, each holding something that shows above its front', rest.length > 0 && rest.every((one, i) => Math.abs(one.row.left - rest[0].row.left) < 1 && (!i || Math.abs(one.row.top - rest[i - 1].row.bottom) < 2) && one.things.length > 0 && one.things.every((thing) => thing.top < one.front.top && thing.left >= one.folder.left - 2 && thing.right <= one.folder.right + 12)), JSON.stringify(rest))
   const rose = (was, now) => was.things.map((thing, i) => +(thing.top - now.things[i].top).toFixed(1))
-  const still = (was, now) => Math.abs(was.folder.top - now.folder.top) < 0.5 && Math.abs(was.row.top - now.row.top) < 0.5 && now.things.every((thing) => thing.top >= now.row.top - 1)
+  const still = (was, now) => Math.abs(was.folder.top - now.folder.top) < 0.5 && Math.abs(was.row.top - now.row.top) < 0.5 && now.things.every((thing) => thing.top >= now.over - 1)
   for (const [i, { kind }] of rest.entries()) {
     await h.locator(`[data-pile="${kind}"]`).hover(); await wait(600)
     const now = (await folders())[i], up = rose(rest[i], now)
     if (!i) await shot('files-folder-pointed-at')
-    check(`the ${kind} folder pointed at: what is in it comes up 8 to 15 px, the folder and the row stay`, up.every((by) => by >= 8 && by <= 15) && still(rest[i], now), JSON.stringify(up))
+    check(`the ${kind} folder pointed at: what is in it comes up 8 to 15 px, the folder and the row stay, and nothing reaches the line over it`, up.every((by) => by >= 8 && by <= 15) && still(rest[i], now), JSON.stringify({ up, line: now.over, top: Math.min(...now.things.map((thing) => thing.top)), row: [rest[i].row.top, now.row.top], folder: [rest[i].folder.top, now.folder.top] }))
   }
   await h.mouse.move(5, 5); await wait(600)
   await h.keyboard.press('ArrowDown'); await wait(500)
@@ -442,7 +444,11 @@ try {
   // window's keys and pointer waiting (23 Dec). Counted, so a busy Mac reads the same. ──
   {
     const files = await v('media:list')
-    const held = new Set(files.flatMap((one) => one.uses.map((use) => use.id)))
+    // The notes that point at a kept file, by their words: a sticker laid on a note is one, though Files does not list it.
+    const held = new Set(await c.electron.evaluate(({ app }) => {
+      const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(process.getBuiltinModule('node:path').join(app.getPath('userData'), 'haligtree.db'), { readOnly: true })
+      try { return db.prepare("select id from captures where body like '%://assets/%'").all().map((one) => one.id) } finally { db.close() }
+    }))
     const alone = new Map(files.filter((one) => one.uses.length === 1 && !one.added && one.kind === 'picture').map((one) => [one.uses[0].id, one.src]))
     const listed = async (src) => (await v('media:list')).some((one) => one.src === src)
     await go('inbox'); await wait(1000)
