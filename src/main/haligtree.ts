@@ -68,7 +68,7 @@ import { hintedTimes } from './study-ai'
 import { LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
 import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, readKept, textOf, wordsOf, type SavedWords } from './kept-words'
-import { GEM_NOTE, LIFTED_NOTE, OWN_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
+import { GEM_NOTE, LIFTED_NOTE, OWN_NOTE, QUESTION_NOTE, stopGem, termCard, termOf, unstopGem, type Stopped } from './kept-things'
 import { askIt, unaskIt } from './questions-apart'
 import { PLACES, saveWords } from './saved-words'
 import { busy } from './busy'
@@ -2305,11 +2305,12 @@ export function registerHaligtree(): void {
       if (!meaningOf(id) && !line?.trim()) return 'needs-meaning'
       if (!meaningOf(id)) meaningInto(id, line!.trim())
     }
-    db.prepare("update captures set remembered_at = ?, mode = coalesce(mode, 'encounter') where id = ?").run(now(), id)
+    const at = now()
+    db.prepare("update captures set remembered_at = ?, mode = coalesce(mode, 'encounter') where id = ?").run(at, id)
     // A term is asked: its card, asking the term and answering with its meaning, kept in step with its words.
     if (capture.kind === 'word') termCard(db, id)
-    // Anything else's line is its first thought.
-    else if (line?.trim()) db.prepare('insert into glosses (id, item_id, body, created_at) values (?, ?, ?, ?)').run(randomUUID(), id, line.trim(), now())
+    // Anything else's line is its first thought, of the mark's own moment: by that the mark's Undo knows it.
+    else if (line?.trim()) db.prepare('insert into glosses (id, item_id, body, created_at) values (?, ?, ?, ?)').run(randomUUID(), id, line.trim(), at)
     return write(id, { kind: 'capture', id })
   }
   handle('promote', promote)
@@ -2337,13 +2338,12 @@ export function registerHaligtree(): void {
     termCard(db, id)
     return write(true, { kind: 'capture', id })
   })
-  // Remembering taken back: the mark comes off (with the thought it was given and a term's card), as if never marked.
+  // The Undo of a mark just made: it comes off with the thought it was given, as if never marked. Thoughts added since stay.
   // A source asked for only to remember it (`forgetWho`) goes too: it had none before.
   handle('promote:undo', (captureId: string, gemId: string, forgetWho = false) => {
     if (gemId === captureId) {
-      db.prepare('delete from glosses where item_id = ? and created_at >= (select remembered_at from captures where id = ?)').run(captureId, captureId)
-      db.prepare("delete from nuggets where tier = 'card' and capture_id = ? and line_of is null and state is null").run(captureId)
-      db.prepare('update captures set remembered_at = null, mode = null where id = ?').run(captureId)
+      db.prepare('delete from glosses where item_id = ? and created_at = (select remembered_at from captures where id = ?)').run(captureId, captureId)
+      stopGem(db, captureId)
     } else {
       // A goal made from it: the goal goes, and the note is in the Inbox again.
       db.prepare('delete from glosses where item_id = ?').run(gemId)
@@ -2353,6 +2353,8 @@ export function registerHaligtree(): void {
     if (forgetWho) db.prepare('update captures set attribution = null where id = ?').run(captureId)
     return write(true)
   })
+  // “Stop remembering”, and with `was` its Undo: the mark is put back as it stood.
+  handle('forget', (id: string, was?: Stopped) => write(was ? (unstopGem(db, id, was), was) : stopGem(db, id), { kind: 'capture', id }))
   // A note's synced lines: for each of its lines shown live in other notes ("Copy as synced", a `noteEmbed` with a
   // `block`), the notes it is shown in, so the line can say where else it lives. Asked once as the note opens.
   handle('synced:in', (id: string) => {

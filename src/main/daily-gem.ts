@@ -151,22 +151,24 @@ export function gemSaid(db: DatabaseSync, id: string, today = dayKey()): DailyGe
 export function dailyGem(db: DatabaseSync, today = dayKey(), idsOf: (key: string) => string[] = () => []): DailyGem | null {
   const given = db.prepare('select id from daily_gems where day = ?').get(today) as { id: string } | undefined
   if (given) return gemSaid(db, given.id, today)
-  const week = db.prepare('select id, look from daily_gems where day > ? and day < ?').all(dayKey(dayjs(today).subtract(REST, 'day')), today) as { id: string; look: string }[]
+  const week = db.prepare('select id, look, day from daily_gems where day > ? and day < ? order by day').all(dayKey(dayjs(today).subtract(REST, 'day')), today) as { id: string; look: string; day: string }[]
   const rested = new Set(week.map((one) => one.id))
-  const worn = new Set(week.map((one) => one.look))
+  // How lately each look came, 1 for a week ago to 6 for yesterday.
+  const worn = new Map(week.map((one) => [one.look, REST - dayjs(today).diff(dayjs(one.day), 'day')]))
   // Made before today: with one gem, it comes the morning after.
   const all = (db.prepare(SELECT).all() as Row[]).filter((row) => dayKey(row.made) < today && !rested.has(row.id))
   const seen = lastShown(db, today, idsOf)
   for (const { id, day } of db.prepare('select id, max(day) as day from note_open_days where day < ? group by id').all(today) as { id: string; day: string }[]) if (day > (seen.get(id) ?? '')) seen.set(id, day)
   all.sort((a, b) => (seen.get(a.id) ?? '').localeCompare(seen.get(b.id) ?? '') || a.made.localeCompare(b.made) || a.id.localeCompare(b.id))
   const last = db.prepare('select question from daily_gems where day < ? order by day desc limit 1').get(today) as { question: number } | undefined
-  // The first that fits, and the first of each lesser fit on the way: another kind than its turn, a look seen this week.
+  // The first that fits, and the first of each lesser fit on the way. Whose turn it is comes before how it looks: a
+  // question is printed in one of three inks, so by the fourth in a row one has to come again, and the one seen longest ago does.
   let best: { row: Row; said: Said; look: string; miss: number } | null = null
   for (const row of all) {
     const said = unfinished(row.body) ? null : saidOf(row)
     if (!said) continue
     const look = lookOf(said.kind, row.id, said.shots[0]?.src)
-    const miss = (last && (said.kind === 'question') === !!last.question ? 1 : 0) + (worn.has(look) ? 2 : 0)
+    const miss = (last && (said.kind === 'question') === !!last.question ? REST : 0) + (worn.get(look) ?? 0)
     if (!best || miss < best.miss) best = { row, said, look, miss }
     if (!best.miss) break
   }
@@ -181,24 +183,3 @@ export const dailyState = (db: DatabaseSync, today = dayKey()): { id: string; wa
   return row ? { id: row.id, waits: !!row.waits } : null
 }
 export const dailyWaits = (db: DatabaseSync, waits: boolean, today = dayKey()): void => void db.prepare('update daily_gems set waits = ? where day = ?').run(waits ? 1 : 0, today)
-
-/** A gem's mark as it was, to put back: its moment, its mode, and its card where it had one never reviewed. */
-export type Stopped = { at: string; mode: string | null; card: Record<string, string | number | null> | null }
-/**
- * “Stop remembering” from the stamp: the mark comes off, and a card never reviewed goes with it. Nothing you wrote is
- * touched. What it was is given back, and put back exactly: made again by “Remember”, it would be a new gem of today.
- */
-export function stopGem(db: DatabaseSync, id: string): Stopped | null {
-  const was = db.prepare(`select remembered_at as at, mode from captures where id = ? and ${GEM_NOTE}`).get(id) as { at: string; mode: string | null } | undefined
-  if (!was) return null
-  const card = db.prepare("select * from nuggets where tier = 'card' and capture_id = ? and line_of is null and state is null limit 1").get(id) as Stopped['card'] | undefined
-  if (card) db.prepare('delete from nuggets where id = ?').run(card.id)
-  db.prepare('update captures set remembered_at = null, mode = null where id = ?').run(id)
-  return { ...was, card: card ?? null }
-}
-export function unstopGem(db: DatabaseSync, id: string, was: Stopped): void {
-  db.prepare('update captures set remembered_at = ?, mode = ? where id = ? and remembered_at is null').run(was.at, was.mode, id)
-  if (!was.card) return
-  const names = Object.keys(was.card)
-  db.prepare(`insert or ignore into nuggets (${names.join(', ')}) values (${names.map(() => '?').join(', ')})`).run(...Object.values(was.card))
-}

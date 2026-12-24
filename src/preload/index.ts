@@ -1,4 +1,5 @@
-import type { GemAsk, Stopped } from '../main/daily-gem'
+import type { GemAsk } from '../main/daily-gem'
+import type { Stopped } from '../main/kept-things'
 import type { NotchState, RingWords } from '../main/goal-glance'
 import type { TimerPlace } from '../main/timer-place'
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'

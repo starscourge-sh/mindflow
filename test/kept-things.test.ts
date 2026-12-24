@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { keptThings, keptThingsStart, keptTriggers, KEPT_THINGS_VERSION, KEPT_COLUMNS, plainOf } from '../src/main/kept-things.ts'
+import { keptThings, keptThingsStart, keptTriggers, KEPT_THINGS_VERSION, KEPT_COLUMNS, plainOf, stopGem, unstopGem } from '../src/main/kept-things.ts'
 import { versionTriggers } from '../src/main/version-rule.ts'
 import { mentionsIn } from '../src/main/links-in.ts'
 
@@ -393,3 +393,22 @@ test('the sandbox book moves whole', { skip: !(SEED && existsSync(SEED)) && 'set
   }
 })
 const columns = (db: DatabaseSync): Set<string> => new Set((db.prepare("select name from pragma_table_info('captures')").all() as { name: string }[]).map((one) => one.name))
+
+test('someone stops remembering a note, and takes it back: every thought stays, and the mark is the one it was', () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec(`create table captures (id text primary key, kind text, remembered_at text, mode text);
+    create table nuggets (id text primary key, tier text, capture_id text, line_of text, state text, prompt text);
+    create table glosses (id text primary key, item_id text, body text, created_at text);
+    insert into captures values ('note', 'note', '2026-11-01T09:00:00Z', 'pushed'), ('term', 'word', '2026-11-02T09:00:00Z', 'encounter');
+    insert into nuggets values ('asked', 'card', 'note', null, null, 'A question they wrote'), ('made', 'card', 'term', null, null, 'The card the app made');
+    insert into glosses values ('thought', 'note', 'Written weeks after it was marked', '2026-12-20T09:00:00Z')`)
+  const book = (): unknown => ['captures', 'nuggets', 'glosses'].map((table) => db.prepare(`select * from ${table} order by id`).all())
+  const before = book()
+  const [note, term] = [stopGem(db, 'note')!, stopGem(db, 'term')!]
+  assert.deepEqual(db.prepare('select id from glosses').all().map((row) => row.id), ['thought'])
+  assert.deepEqual(db.prepare('select id from nuggets').all().map((row) => row.id), ['asked'])
+  assert.equal(stopGem(db, 'note'), null)
+  unstopGem(db, 'note', note)
+  unstopGem(db, 'term', term)
+  assert.deepEqual(book(), before)
+})
