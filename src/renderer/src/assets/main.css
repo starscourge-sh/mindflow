@@ -1644,8 +1644,9 @@ html[data-width='full'] .note-pane {
 [data-note-foot]:has(> :not(:empty)) {
   margin-top: 3.5rem;
   padding: 0.25rem 0 calc(1.5rem + var(--mf-band-room, 0px));
-  /* Down through the room kept for the word count or Vim's word: it ended above that room, a bare strip under it (24 Dec,
-     on the owner's book). */
+  /* Down through whatever room the page keeps under its last line (the word count's or Vim's, a focus session's, the
+     thought bar's with "New" over it): each rule that keeps one names it --mf-band-room. The band ended above it, a bare
+     strip under it (24 Dec). */
   margin-bottom: calc(-1 * var(--mf-band-room, 0px));
   border-top: 1px solid var(--tt-border-color);
   background-color: color-mix(in oklab, var(--foreground) 2.5%, transparent);
@@ -5049,7 +5050,7 @@ textarea[data-talking]::selection {
    own words only: a note shown inside another kept the same room, 98px of nothing under its last line (22 Dec). */
 [data-docked] > :is([data-thought-dock], [data-read-dock]) { margin-top: calc(-1 * var(--mf-dock-h, 0px)); }
 [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain, .haligtree-editor-wrapper *) > .haligtree-editor-content,
-[data-docked] > [data-dock-scroll] { padding-bottom: calc(var(--mf-dock-h, 0px) + max(3.25rem, var(--mf-corner-room, 0px))); }
+[data-docked] > [data-dock-scroll] { --mf-band-room: calc(var(--mf-dock-h, 0px) + max(3.25rem, var(--mf-corner-room, 0px))); padding-bottom: var(--mf-band-room); }
 [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain, .haligtree-editor-wrapper *) > :is(.tiptap-word-count, .mf-session-foot),
 [data-docked] [data-back-to-top] { margin-bottom: var(--mf-dock-h, 0px); }
 
@@ -5095,7 +5096,7 @@ textarea[data-talking]::selection {
    scroller it ended the note on a line above the pill. A note over its thought bar already keeps it ([data-docked]). */
 :root[data-collect-on]:not([data-new-float]) { --mf-new-room: calc(var(--spacing) * 14); }
 :root[data-collect-on]:not([data-new-float]) [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: calc(var(--mf-new-room) + 0.5rem); pointer-events: none; }
-:root[data-collect-on]:not([data-new-float]) .haligtree-editor-wrapper:not(.is-line, .is-plain, [data-docked] *, .haligtree-editor-wrapper *) > .haligtree-editor-content { padding-bottom: calc(var(--mf-new-room) + 0.5rem); }
+:root[data-collect-on]:not([data-new-float]) .haligtree-editor-wrapper:not(.is-line, .is-plain, [data-docked] *, .haligtree-editor-wrapper *) > .haligtree-editor-content { --mf-band-room: calc(var(--mf-new-room) + 0.5rem); padding-bottom: var(--mf-band-room); }
 
 /* A small dot is a whole number of pixels across, or the screen draws it lopsided. Sizes scale with the text
    (6.38px at the default size), so each round dot is snapped to the nearest whole pixel, both ways alike. */
@@ -5144,7 +5145,7 @@ html[data-small][data-small-auto] .app-container {
    screen's worth more to scroll into), the window as tall as that (lib/fit-box.ts measurePage). */
 html[data-small] [data-reading-pane] [data-voice-edge] { padding-top: 0.25rem; min-height: 0; }
 html[data-small] [data-reading-pane] [data-voice-edge] > [data-note-head] { margin-top: 0; }
-html[data-small] [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain, .haligtree-editor-wrapper *) > .haligtree-editor-content { padding-bottom: var(--mf-dock-h, 0px); }
+html[data-small] [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain, .haligtree-editor-wrapper *) > .haligtree-editor-content { --mf-band-room: var(--mf-dock-h, 0px); padding-bottom: var(--mf-band-room); }
 /* A page all in view has nothing scrolling under its bar: the band that blurs what passes under it would only blur the
    last line, which now sits right above the bar. */
 html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-dock] > .mf-blur-edge { display: none; }

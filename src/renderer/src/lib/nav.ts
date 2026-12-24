@@ -142,7 +142,12 @@ export function useKept<T extends string>(key: 'tab' | 'focus', value: T, set: (
     if (nav && held !== value) set(held)
   }
   useEffect(() => {
-    if (nav && held !== value) set(held)
+    if (!nav || held === value) return
+    // Opened on another by what it was asked for (a someday goal from ⌘K, in Someday), with nothing said by its step: the
+    // place it opened on is written into that step, as in `useStepped`. Set back to the first, the goal stood beside the
+    // Goals tab's list, a first-timer's example there (24 Dec).
+    if (mine && nav.here[key] === undefined) nav.keep({ [key]: value })
+    else set(held)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const said = useRef(value)
   useEffect(() => {

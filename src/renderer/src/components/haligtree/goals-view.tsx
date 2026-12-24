@@ -918,9 +918,9 @@ function useRedate(): [(item: Item) => void, React.ReactNode] {
 export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; onOpen?: (type: string, id: string) => void; inTasks?: boolean }): React.JSX.Element {
   const all = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
   const today = useToday()
-  const [show, setShow] = useState<Tab>('open')
-  // Opened from elsewhere with its words already read: on them from the first frame.
+  // Opened from elsewhere with its words already read: on them from the first frame, beside the list it stands in.
   const [open, setOpen] = useState<ItemFull | null>(() => (focus ? readNow<ItemFull>('goal', focus) ?? null : null))
+  const [show, setShow] = useState<Tab>(() => (open ? tabOf(open) : 'open'))
   // The one asked for while it is read: its pane and name at once (note-coming.tsx).
   const [coming, setComing] = useState<string | null>(() => (focus && !open ? focus : null))
   // Goals: the dated ones nearest first. Someday: the life list, newest first, the crossed-off ones at its foot.

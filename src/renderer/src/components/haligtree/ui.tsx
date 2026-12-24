@@ -1425,9 +1425,11 @@ type Stamped = { type: string; id: string }
  * An Undo that puts back a whole old copy of these things (their words, a task's every field). Once it is held out
  * of sight for ⌘Z, the step is dropped if any of them changes since: ⌘Z then says "Changed since; nothing undone"
  * rather than writing the old copy over newer words. Undone while its notice is up, it runs as it is.
+ * `saving`: the change itself, offered for ⌘Z before it has answered (as `undoably` is): the things are noted once it has,
+ * so its own save is never taken for a change since.
  */
-export const guarded = (things: Stamped[], undo: () => void): (() => void) => Object.assign(() => undo(), { things })
-const thingsOf = (undo: () => void): Stamped[] | undefined => (undo as (() => void) & { things?: Stamped[] }).things
+export const guarded = (things: Stamped[], undo: () => void, saving?: Promise<unknown>): (() => void) => Object.assign(() => undo(), { things, saving })
+const guardOf = (undo: () => void): { things?: Stamped[]; saving?: Promise<unknown> } => undo as (() => void) & { things?: Stamped[]; saving?: Promise<unknown> }
 /** How each thing stands now, as one string to compare (main/haligtree.ts `undo:stamps`). */
 const stampsOf = (things: Stamped[]): Promise<string> => call<(string | null)[]>('undo:stamps', things).then((all) => all.join('|'), () => '')
 
@@ -2158,8 +2160,8 @@ export function Toaster({ page }: {
   const [held, setHeld] = useState<{ undo: () => void; key: number; nudge?: boolean; stamps?: Promise<string> }[]>([])
   const keep = (was: typeof held, one: (typeof held)[number]): typeof held => [...was, one].sort((a, b) => a.key - b.key).slice(-50)
   const stamped = (one: (typeof held)[number]): (typeof held)[number] => {
-    const things = thingsOf(one.undo)
-    return things?.length ? { ...one, stamps: stampsOf(things) } : one
+    const { things, saving } = guardOf(one.undo)
+    return things?.length ? { ...one, stamps: saving ? saving.then(() => stampsOf(things), () => '') : stampsOf(things) } : one
   }
   /** The notice's time is up: it goes, and its Undo joins the steps ⌘Z holds, in turn. */
   const expire = (): void => {
@@ -2383,12 +2385,13 @@ export function Toaster({ page }: {
     const undo = (): void => {
       if (!back) return
       // A held step that would put back an old copy: dropped, and said quietly, if its things changed since.
-      const things = back === top && top.stamps ? thingsOf(top.undo) : undefined
+      const things = back === top && top.stamps ? guardOf(top.undo).things : undefined
       if (things && top?.stamps) {
         const step = top
         setHeld((was) => was.filter((one) => one !== step))
-        void Promise.all([step.stamps, stampsOf(things)]).then(([was, now]) => {
-          if (was !== now) return void toast('Changed since; nothing undone', undefined, 'info')
+        // Read again only once the first reading is in: pressed while the change is still being saved, that one waits for it.
+        void top.stamps.then(async (was) => {
+          if (was !== await stampsOf(things)) return void toast('Changed since; nothing undone', undefined, 'info')
           chime('undo')
           quietFor(UNDO_HUSH)
           step.undo()
