@@ -71,6 +71,7 @@ import { keptAs } from "@/lib/capture-links"
 import { followGhost } from "@/extensions/note-link"
 import { chime } from "@/lib/sound"
 import { enqueue } from "@/lib/reading-queue"
+import { wordsBetween } from "@/lib/words-between"
 import { clip, quoted } from '../../../../main/clip'
 import { helpLines, helpWith } from "@/components/haligtree/writing-help"
 import { capsNow, meets } from "@/lib/needs"
@@ -168,7 +169,7 @@ export function clickedAt(editor: Editor, event: MouseEvent): Clicked | null {
   if (selection instanceof TextSelection && !selection.empty) {
     const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
     if (at != null && at >= selection.from && at <= selection.to) {
-      const words = editor.state.doc.textBetween(selection.from, selection.to, " ").trim()
+      const words = wordsBetween(editor.state.doc, selection.from, selection.to, " ").trim()
       if (words) return { kind: "words", from: selection.from, to: selection.to, words }
     }
   }

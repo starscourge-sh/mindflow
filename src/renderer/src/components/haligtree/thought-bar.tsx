@@ -17,6 +17,8 @@ import { num } from '../../../../main/dates'
 // add-field rather than offering the same thing twice.
 const shown = new Map<string, number>()
 const heard = new Set<() => void>()
+/** Words begun here and not kept yet, by what they are about, while Haligtree is open. */
+const begun = new Map<string, string>()
 const tell = (): void => heard.forEach((one) => one())
 /** Whether a composer for this item is on screen. */
 export const useComposed = (id: string): boolean =>
@@ -56,7 +58,8 @@ export function ThoughtBar({ id, clue = false, className }: {
       tell()
     }
   }, [id])
-  useEffect(() => (setWords(''), setEditing(null), setOpen(false)), [id])
+  // What you had begun on this one is there again: going to the next note and back lost it.
+  useEffect(() => (setWords(begun.get(id) ?? ''), setEditing(null), setOpen(false)), [id])
   // ; or ⌘;: the caret here, unless something held over the page (Read) has the keys.
   useEffect(() => {
     const onOpen = (event: Event): void => {
@@ -86,12 +89,13 @@ export function ThoughtBar({ id, clue = false, className }: {
   }
 
   const ready = words.trim().length > 0
-  const stopEditing = (): void => (setEditing(null), setWords(''))
+  const stopEditing = (): void => (setEditing(null), setWords(begun.get(id) ?? ''))
   const keep = (): void => {
     const text = words.trim()
     if (!text) return
     tellTyped('captures', id, field.current?.typed() ?? '')
-    setWords('')
+    if (!editing) begun.delete(id)
+    setWords(begun.get(id) ?? '')
     if (editing) {
       const was = editing
       setEditing(null)
@@ -189,7 +193,7 @@ export function ThoughtBar({ id, clue = false, className }: {
             vimStart="insert"
             placeholder={editing ? `Reword your ${name}` : clue ? 'Add a clue…' : 'A thought for later…'}
             label={clue ? 'Add a clue' : 'Add a thought'}
-            onChange={setWords}
+            onChange={(text) => (editing || (text ? begun.set(id, text) : begun.delete(id)), setWords(text))}
             onKey={(event) => {
               event.stopPropagation()
               if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -206,6 +210,7 @@ export function ThoughtBar({ id, clue = false, className }: {
                 chime('fold')
                 if (editing) return stopEditing()
                 if (open) return setOpen(false)
+                begun.delete(id)
                 setWords('')
                 field.current?.blur()
               }

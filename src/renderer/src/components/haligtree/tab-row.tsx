@@ -245,8 +245,9 @@ function OneTab({ tab, group, actions, lifted, shift, width }: { tab: TabShown; 
               on ? (strong ? 'font-medium text-foreground' : 'text-muted-foreground') : 'text-muted-foreground hover:text-foreground'}`}>
             <Icon className="size-3.5 shrink-0" style={{ color: tab.tint }} />
             {/* Its end fades out before the ✕, with clear air; nothing moves when the ✕ shows (split.css). */}
+            {/* A private one's is blurred till pointed at, as in a list; the open one's words are on the page. */}
             {!pinned && (
-              <span data-tab-name dir={rtl ? 'rtl' : 'ltr'} data-private={tab.private ? '' : undefined} className="private-text min-w-0 flex-1 overflow-hidden text-left whitespace-nowrap">
+              <span data-tab-name dir={rtl ? 'rtl' : 'ltr'} data-private={tab.private && !on ? '' : undefined} className="private-text min-w-0 flex-1 overflow-hidden text-left whitespace-nowrap">
                 <span ref={words} className="inline-block">{tab.label}</span>
               </span>
             )}

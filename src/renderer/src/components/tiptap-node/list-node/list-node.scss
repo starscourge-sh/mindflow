@@ -3,7 +3,8 @@
 [data-checklist-box] {
   --tt-checklist-bg-color: var(--tt-gray-light-a-100);
   --tt-checklist-bg-active-color: var(--tt-gray-light-a-900);
-  --tt-checklist-border-color: var(--tt-gray-light-a-200);
+  // As a task's ring in Tasks is drawn: a tenth of the ink was all but gone on a cream page (24 Dec).
+  --tt-checklist-border-color: color-mix(in srgb, var(--muted-foreground) 70%, transparent);
   --tt-checklist-border-active-color: var(--tt-gray-light-a-900);
   --tt-checklist-check-icon-color: var(--white);
   --tt-checklist-text-active: var(--tt-gray-light-a-500);
@@ -11,7 +12,6 @@
   .dark & {
     --tt-checklist-bg-color: var(--tt-gray-dark-a-100);
     --tt-checklist-bg-active-color: var(--tt-gray-dark-a-900);
-    --tt-checklist-border-color: var(--tt-gray-dark-a-200);
     --tt-checklist-border-active-color: var(--tt-gray-dark-a-900);
     --tt-checklist-check-icon-color: var(--black);
     --tt-checklist-text-active: var(--tt-gray-dark-a-500);

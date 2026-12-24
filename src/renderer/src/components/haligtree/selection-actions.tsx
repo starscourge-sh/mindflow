@@ -20,6 +20,7 @@ import { BarMore } from './bar-choice'
 import { BarMenu } from './sub-menu'
 import { useHas } from '@/lib/needs'
 import { chime } from '@/lib/sound'
+import { wordsBetween } from '@/lib/words-between'
 import { Island, POP_ISLANDS, toast, whyFailed } from './ui'
 import { Switch } from '@/components/ui/switch'
 import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
@@ -42,7 +43,7 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
     host(editor, origin)
     const words = (): string => {
       const { from, to } = editor.state.selection
-      return editor.state.doc.textBetween(from, to, '\n').trim()
+      return wordsBetween(editor.state.doc, from, to).trim()
     }
     const button = BUTTON
     return (
@@ -215,7 +216,7 @@ function LinesButton({ editor, origin, button }: { editor: Editor; origin: Origi
   // bars again on every keystroke, so two one-line picks in a row must still tell "Look up" apart.
   const count = (): { lines: number; from: number; to: number; words: string } => {
     const { from, to } = editor.state.selection
-    return { lines: linesIn(editor, from, to).length, from, to, words: editor.state.doc.textBetween(from, to, ' ').trim() }
+    return { lines: linesIn(editor, from, to).length, from, to, words: wordsBetween(editor.state.doc, from, to, ' ').trim() }
   }
   const [picked, setPicked] = useState(count)
   useEffect(() => {
@@ -306,7 +307,7 @@ async function moveOut(editor: Editor): Promise<string | null> {
   const { state } = editor
   const { from, to, empty, $from, $to } = state.selection
   if (empty) return null
-  const text = state.doc.textBetween(from, to, '\n').trim()
+  const text = wordsBetween(state.doc, from, to).trim()
   if (!text) return null
   const inLine = $from.sameParent($to) && $from.parent.isTextblock
   const parts = (state.doc.slice(from, to).content.toJSON() as JSONContent[] | null) ?? []
@@ -323,7 +324,7 @@ async function moveOut(editor: Editor): Promise<string | null> {
   }
   // Written in while the note was made: the words picked may have moved, so they stay and the note is only made.
   const doc = editor.isDestroyed ? null : editor.state.doc
-  if (!doc || to > doc.content.size || doc.textBetween(from, to, '\n').trim() !== text) {
+  if (!doc || to > doc.content.size || wordsBetween(doc, from, to).trim() !== text) {
     chime('settled')
     toast('Made into a note; the words stay here, since this one changed meanwhile', undefined, 'success', undefined, { type: 'capture', id, title })
     return id

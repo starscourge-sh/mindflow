@@ -2667,7 +2667,11 @@ export default function App(): React.JSX.Element {
               outline={outline}
               autofocus={!quietOpen.current}
               // Named as its tab and lists name it: a vault note by its own title, not a first line that says something else.
-              onTitleOut={(line) => setTopTitle(line && (captures.find((one) => one.id === editing?.id)?.label || line))}
+              // A private one says none, as in the main window: a title shows in a screen share.
+              onTitleOut={(line) => {
+                const one = captures.find((each) => each.id === editing?.id)
+                setTopTitle(line && !one?.private ? one?.label || line : null)
+              }}
               onGone={(gone) => void (editorRef.current === gone && (editorRef.current = null))}
               onReady={(editor) => {
                 quietOpen.current = false

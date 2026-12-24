@@ -421,10 +421,12 @@ try {
         if (now !== null && was !== null && Math.abs(now - was) < 0.5) break
         was = now; await wait(150)
       }
-      const at = await line.boundingBox()
-      await h.mouse.move(at.x + 2, at.y + at.height / 2)
+      // From its first letter to its last, where they stand: broken over two lines beside the list, a drag along the
+      // middle of the whole box picked half the first line (24 Dec).
+      const at = await line.evaluate((one) => { const range = document.createRange(); range.selectNodeContents(one); const all = [...range.getClientRects()]; const spot = (r, x) => ({ x, y: r.top + r.height / 2 }); return { from: spot(all[0], all[0].left + 2), to: spot(all.at(-1), all.at(-1).right - 1) } })
+      await h.mouse.move(at.from.x, at.from.y)
       await h.mouse.down()
-      await h.mouse.move(at.x + at.width - 2, at.y + at.height / 2, { steps: 8 })
+      await h.mouse.move(at.to.x, at.to.y, { steps: 8 })
       await h.mouse.up()
       await wait(400)
       const sparkle = h.locator('[data-selection-bar] button[aria-label="Writing help"]').first()

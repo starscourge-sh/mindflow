@@ -50,7 +50,7 @@ export function notePowers({ table, id, kind, fields, text, body, origin, onOpen
   /** The first line's own caption, right under it and before its properties: a gem's quote signed, and the page it is on. */
   caption?: React.ReactNode
 }): Partial<HaligtreeEditorProps> {
-  const source = cites && (cites.who?.trim() || cites.where?.trim()) ? <MarginCard who={cites.who} where={cites.where} /> : null
+  const source = cites && (cites.who?.trim() || cites.where?.trim()) ? <MarginCard who={cites.who} where={cites.where} signed={kind === 'quote' && !!cites.who?.trim()} /> : null
   // A quote's caption and its source's card are one caption, under one hairline: never two lines of where it is from.
   const card = caption ? <div data-gem-caption className="mf-gem-caption">{caption}{source}</div> : source
   // A link note's card, from its properties, where its address is kept: over its words, which are the person's own.

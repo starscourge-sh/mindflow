@@ -1587,6 +1587,9 @@ const ASIDE = '[role="menu"], [data-ask], [data-sure]'
 if (typeof window !== 'undefined') {
   const press = (event: PointerEvent | MouseEvent): void => {
     const el = event.target instanceof Element ? event.target : null
+    // A line of ⌘K's clicked is asked by ⌘K, as by its ↵: with the search gone, “New question” hung from the empty spot
+    // its line had stood on, over the sidebar's edge (24 Dec).
+    if (el?.closest('[data-search-over]')) return void ((pressed = null), (hung = undefined))
     if (el && !el.closest(ASIDE)) (pressed = { el, x: event.clientX, y: event.clientY }), (hung = undefined)
   }
   window.addEventListener('pointerdown', press, true)
@@ -1905,20 +1908,25 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
   const held = useRef(0)
   // Whether it stands over the foot bar (the thought bar, or a floating switch). Once there it stays while it is up and
   // nothing but the foot bar is in its way: decided again each check, it stood over the bar, then moved up off it a beat later once the lines above changed
-  // (13 Dec, the long run). While it stands there the bar fades away under it (main.css, data-notice-on-bar), so the bar's
+  // (13 Dec, the long run). While it stands there the bar fades away under it (main.css, data-under-notice), so the bar's
   // words are never cut to "A though" at the notice's edge, and fades back as the notice goes.
   // Kept for the switch too: asked again at every change of the page, it was half of what a row let go in the Bin held the
   // window for (22 Dec).
   const onFoot = useRef(false)
   useEffect(() => {
-    const bar = (here: boolean): void => void document.documentElement.toggleAttribute('data-notice-on-bar', here)
+    // Marked on the bar itself, never on the window: of two notes side by side, both lost their thought bar (24 Dec).
+    let under: Element[] = []
+    const fade = (now: Element[]): void => {
+      for (const one of under) if (!now.includes(one)) one.removeAttribute('data-under-notice')
+      for (const one of now) one.setAttribute('data-under-notice', '')
+      under = now
+    }
     // Gone: it leaves from where it stood (put back at once, a leaving one glided down over the hint line as it faded),
     // and the next is placed afresh.
     // A floating switch it stands over (Review's Decks / All cards / Stats) fades away under it as the thought bar does:
     // half covered, the switch peeked out over the notice's top as if pressed onto it (15 Dec, study walk, the Done page
     // with its 1 to 5 score just above the switch, so the notice had nowhere else to go).
-    const onSwitch = (here: boolean): void => void document.documentElement.toggleAttribute('data-notice-on-switch', here)
-    if (!on) return void (setPlaced(0), (onFoot.current = false), bar(false), onSwitch(false))
+    if (!on) return void (setPlaced(0), (onFoot.current = false))
     // Held still while the page scrolls under it, and placed once the page comes to rest (`scrollend`): read every 150ms
     // as the rows slid past, each read found a different box in its way and the notice hopped up and down on the spot (the owner,
     // 13 Dec: "the pill remained but started gittering in its position").
@@ -1938,8 +1946,8 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       // a second later, so a notice may stand over them, never over the person's words or rows instead (the lead, 13 Dec:
       // stepped over the thought bar, "Archived: only in Archive now" lay on a note's "Write the essay" line).
       const foot: DOMRect[] = []
-      // The thought bar among them, which fades away while a notice stands over it.
-      const footBar: DOMRect[] = []
+      // Whose they are: each fades away while a notice stands over it.
+      const footOf = new Map<DOMRect, Element>()
       // Wrapped's book covers the whole window: what lies under it (a composer, a hint line) is out of sight, not stepped round.
       const book = document.querySelector('[data-wrap-story]')
       for (const one of document.querySelectorAll<HTMLElement>(PANELS)) {
@@ -1971,8 +1979,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
           for (const part of one.querySelectorAll<HTMLElement>('footer, [aria-label="Keys"]')) boxes.push(part.getBoundingClientRect())
         } else {
           boxes.push(at)
-          if (one.matches('[data-float-switch]') || (one.matches('[data-composer]') && !one.contains(document.activeElement))) foot.push(at)
-          if (one.matches('[data-composer]') && !one.contains(document.activeElement)) footBar.push(at)
+          if (one.matches('[data-float-switch]') || (one.matches('[data-composer]') && !one.contains(document.activeElement))) foot.push(at), footOf.set(at, one)
         }
       }
       // A side or a height of the lane as the window sets it.
@@ -2053,8 +2060,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const footOnly = foot.length > 0 && usual >= 8 && hit.every((at) => foot.includes(at) || apart(usual, at, AIR))
       const overFoot = onFoot.current = footOnly && stepped !== null && stepped !== usual && (onFoot.current || (wordsAt(stepped) && !wordsAt(usual)))
       const best = overFoot ? usual : stepped
-      bar(overFoot && footBar.some((at) => !apart(usual, at, 0)))
-      onSwitch(overFoot && foot.some((at) => !footBar.includes(at) && !apart(usual, at, 0)))
+      fade(overFoot ? foot.filter((at) => at.right > middle - wide && at.left < middle + wide && !apart(usual, at, 0)).map((at) => footOf.get(at)!) : [])
       // With no free place at all it stays in its one place at the foot: never at the window's top, where it lay over the
       // tab bar's names and ✕ while the Feed and a focus session's overrun said theirs at the foot (13 Dec gate).
       const clear: React.CSSProperties | undefined = best === null || best === usual ? undefined : { bottom: best }
@@ -2113,7 +2119,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       for (const one of events) document.removeEventListener(one, again, { capture: true })
       document.removeEventListener('scrollend', rested, { capture: true })
       window.removeEventListener('resize', again)
-      bar(false)
+      fade([])
       document.removeEventListener('wheel', onScroll, { capture: true })
     }
   }, [on])

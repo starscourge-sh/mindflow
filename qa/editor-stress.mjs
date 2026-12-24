@@ -833,13 +833,14 @@ try {
       try {
         await via(['Version history']); await wait(600)
         const slider = h.locator('[role="slider"][aria-label="Version"]').first()
-        // One version kept: the slider stands still (disabled) and says it is the latest, so nothing moves back.
-        const one = await slider.evaluate((el) => el.hasAttribute('data-disabled') || el.getAttribute('aria-disabled') === 'true' || !!el.closest('[data-disabled]')).catch(() => false)
-        if (one) { console.log('NOTE  Version history: one version kept, the slider stands still'); await h.getByRole('button', { name: 'Back to now' }).first().click().catch(() => {}); await wait(600) }
-        else if (await slider.isVisible().catch(() => false)) {
+        if (await slider.isVisible().catch(() => false)) {
           await slider.focus(); await h.keyboard.press('ArrowLeft'); await wait(600)
           const said = await h.locator('[data-version-said]').first().innerText().catch(() => '')
           if (!/older version/i.test(said)) problems.push(`moved back, the slider says: “${said.slice(0, 60)}”`)
+          // Its right end is the note as it reads now, its last words in it.
+          await h.keyboard.press('End'); await wait(900)
+          const now = await h.locator('[data-version-said]').first().innerText().catch(() => '')
+          if (!/as it reads now/i.test(now)) problems.push(`at its right end the slider says: “${now.slice(0, 60)}”`)
           await h.getByRole('button', { name: 'Back to now' }).first().click(); await wait(600)
         } else {
           const notice = await h.locator('[data-toast]').first().innerText().catch(() => '')

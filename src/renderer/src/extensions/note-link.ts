@@ -22,6 +22,7 @@ import { num } from "../../../main/dates"
 import { keepClick } from "@/lib/split"
 import { ghosts, haunt, letGo } from "@/lib/ghosts"
 import { clip } from "../../../main/clip"
+import { pieceWords } from "../../../main/blocks"
 
 /** One note the `@` menu can offer. The app decides what is findable. */
 export interface NoteSuggestion {
@@ -642,6 +643,9 @@ export const NoteLink = Node.create<NoteLinkOptions>({
     const at = block ? `#^${block}` : heading ? `#${heading}` : ""
     return `[[${label || (heading || block ? "" : id) || ""}${at}${text ? `|${text}` : ""}]]`
   },
+
+  // As plain words (`getText`), its name.
+  renderText: ({ node }) => pieceWords({ type: node.type.name, attrs: node.attrs }) ?? "",
 
   /**
    * Read back the form that carries an id, `[[@id|name]]` or `[[@id#Heading|name]]`, which an imported

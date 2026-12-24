@@ -408,10 +408,9 @@ async function versions(label) {
   const value = async () => Number(await slider.getAttribute('aria-valuenow').catch(() => 'NaN'))
   const said = () => h.locator('[data-version-said]').first().innerText().catch(() => '')
   const top = Number(await slider.getAttribute('aria-valuemax').catch(() => '0'))
-  const disabled = await slider.evaluate((el) => el.hasAttribute('data-disabled') || el.getAttribute('aria-disabled') === 'true' || !!el.closest('[data-disabled]')).catch(() => false)
-  if (disabled) console.log(`NOTE  ${label}: one version kept, the slider stands still`)
-  else {
-    await slider.focus()
+  {
+    // Its right end is the note as it reads now; it opens one step before that.
+    await slider.focus(); await h.keyboard.press('End'); await wait(600)
     const count = Math.min(30, top)
     if (top > 30) console.log(`NOTE  ${label}: ${top + 1} versions, the newest 31 stepped through`)
     for (let i = 1; i <= count; i++) {
@@ -428,7 +427,7 @@ async function versions(label) {
     }
     for (let i = 0; i < count && (await value()) < top; i++) { await h.keyboard.press('ArrowRight'); await wait(120) }
     await wait(300)
-    if (!/latest version/i.test(await said())) problems.push(`back at the newest, the slider says “${(await said()).slice(0, 50)}”`)
+    if (!/as it reads now/i.test(await said())) problems.push(`back at its right end, the slider says “${(await said()).slice(0, 50)}”`)
   }
   await h.getByRole('button', { name: 'Back to now' }).first().click().catch((error) => problems.push(`no “Back to now”: ${error.message.split('\n')[0]}`))
   await wait(700)

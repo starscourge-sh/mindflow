@@ -2,6 +2,10 @@
    soft contact shadow, as a commonplace book's cut-out skulls, bats and eyes of Horus sit over the writing. Paper, not
    a UI card: no box, no ring; picked, it glows on its own outline. */
 
+/* A small picture of a note (⌘K's, a hover's, a note shown in another, the Bin's) is narrower than its page: a sticker
+   stuck near the edge stands whole inside it, not with two fifths cut off by the box (24 Dec). */
+:is([data-editor-kind='preview'], .note-embed-body) { --hg-in: 1; }
+
 .hg-has-stickers { position: relative; }
 /* As wide as its line and no height: a sticker stuck near the right edge of a wide page is held at the edge when the page
    is narrower (a split, a small window), as far over it as one may be dropped (stickers.tsx), never out of sight. */

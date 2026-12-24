@@ -127,6 +127,9 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
     await home()
     const over = await look.geometry().then((at) => at.missing ? [] : at.over).catch((e) => [`(not read: ${e.message})`])
     if (over.length) problems.push(`drawn over the words: ${over.slice(0, 3).join('; ')}`)
+    // Made private by one of these, its first line scrolled out of sight stood plain in the middle of the top bar (24 Dec).
+    const bared = await h.evaluate(async (id) => { const said = document.querySelector('[data-top-title]')?.textContent; return said && (await window.api.captures.get(id))?.private ? said : null }, noteId).catch(() => null)
+    if (bared) problems.push(`the top bar names a private note: “${bared.slice(0, 40)}”`)
     if (SHOTS && (over.length || open.length)) await shot(`${String(n).padStart(2, '0')}-after`)
     // ⌘Z until the note is as it was, at most as many times as the action took steps (a Vim user's o and the command).
     // An action that left the words as they were (a look, a margin note, kept beside the words) has nothing for ⌘Z here:

@@ -51,7 +51,7 @@ type Searchable = Found & { text: string; name?: string; key?: string; raw?: str
 /** `near`: for a row found by close spellings only, the words in it that stood in for those typed (near.ts). */
 /** `used`: how much ⌘K has seen it picked lately; `picked`: how much it was picked after these same words (picks.ts). */
 /** `left`: on the last row of an answer cut short, how many more were found after it. */
-export type FoundRow = Found & { line?: string; picture?: string; match?: 'name' | 'words' | 'picture' | 'near'; near?: string[]; used?: number; picked?: number; left?: number }
+export type FoundRow = Found & { line?: string; picture?: string; match?: 'name' | 'words' | 'picture' | 'near'; /** A name holding the words apart from each other: after every name they stand together in. */ loose?: true; near?: string[]; used?: number; picked?: number; left?: number }
 /**
  * What an ask is narrowed to beside its words, all of it before any cut: a chip tested on the first 60 finds hid every
  * older one. `titles`: by name alone; `chips` and `kinds`: ⌘K's own (kinds.ts `chipOf`); `most`: how many rows come
@@ -128,6 +128,13 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     everything = { at: stamp, rows }
     return rows
   }
+
+  /** The notes in the Archive whose names hold every word, the newest few. */
+  const put = (words: string[]): FoundRow[] =>
+    (db.prepare(
+      `select 'capture' as type, id, number, kind, status, source, attribution, ${LABEL} as label, captured_at as capturedAt from captures
+       where archived_at is not null and status not in ('discarded', 'promoted') and ${words.map(() => `instr(lower(${LABEL}), ?) > 0`).join(' and ')} order by captured_at desc limit 5`
+    ).all(...words) as unknown as Found[]).map((one) => ({ ...one, line: 'In the Archive', match: 'name' as const }))
 
   // Search: every word you type must appear, in any order, in the name or the
   // words; `kind:quote` narrows to one kind. Captures, gems and tasks alike,
@@ -243,10 +250,14 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     const called = terms.join(' ')
     const byName = lift(titled)
     const isCalled = (one: Searchable): boolean => !!called && one.name!.trim() === called
+    // Then those with the words as typed, together: a quote is named by all it says, and “the great g” put one of
+    // Shelley's, holding “the”, “great” and a word with a g, over The Great Gatsby (24 Dec).
+    const isLoose = (one: Searchable): boolean => terms.length > 1 && !one.name!.includes(called)
     if (titles) others.length = 0
     const rest = titled.length >= most ? [] : lift(others).slice(0, most * 2).map((one) => shown(one))
     const found = cut(marked(([
-      ...[...byName.filter(isCalled), ...byName.filter((one) => !isCalled(one))].slice(0, most).map((one) => ({ ...shown(one), match: 'name' as const })),
+      ...[...byName.filter(isCalled), ...byName.filter((one) => !isCalled(one) && !isLoose(one)), ...byName.filter(isLoose)].slice(0, most)
+        .map((one) => ({ ...shown(one), match: 'name' as const, ...(isLoose(one) && { loose: true as const }) })),
       ...rest.filter((one) => !one.picture).map((one) => ({ ...one, match: 'words' as const })),
       ...rest.filter((one) => one.picture).map((one) => ({ ...one, match: 'picture' as const }))
     ]).slice(0, most)), titled.length + others.length)
@@ -255,7 +266,11 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     // under "faust" (17 Nov 2026). The fewest slips first, then the newest, never the longest notes; each row names
     // the words that stood in. Read over the newest 3000 only, so a slip in a big book never stalls the typing.
     const plain = words.filter((word) => !word.startsWith('kind:'))
-    if (found.length || titles || filters.length || !plain.some((word) => word.length >= 4)) return found
+    if (found.length || titles || filters.length) return found
+    // One of that name put away: said to be in the Archive, before any guess at a slip. ⌘K said “Nothing called that yet”
+    // of it, and offered to make it again (24 Dec).
+    const away = plain.length && !forOthers && !kind && (!types || types.has('capture')) ? put(plain).filter((one) => (!chips?.length || chips.includes(chipOf(one))) && (!kinds?.length || kinds.includes(one.kind))) : []
+    if (away.length || !plain.some((word) => word.length >= 4)) return away
     const close = rows.slice(0, NEAR_ROWS).flatMap((one, at) => {
       const by = forgiven(plain, one.text, (one.there ??= wordsOf(one.text)))
       return by ? [{ one, at, ...by }] : []

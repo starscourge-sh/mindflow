@@ -110,7 +110,9 @@ try {
 
   const end = h.locator('[data-feed-end]')
   await end.scrollIntoViewIfNeeded()
-  check('the end says "That\'s all for today"', (await end.innerText()).includes("That's all for today"))
+  // Never both: “for today”, and then a promise of more later today (24 Dec).
+  const more = await end.locator('[data-feed-insights-more]').count()
+  check('the end says it is all for today, or for now while more is still to come', (await end.innerText()).includes(more ? "That's all for now" : "That's all for today"), await end.innerText())
   check('the end says when the next set comes', /A new set in \d+ (hour|minute)/.test(await end.innerText()), await end.innerText())
 
   await h.reload()

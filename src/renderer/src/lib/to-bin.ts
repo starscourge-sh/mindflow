@@ -54,6 +54,7 @@ export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: stri
     refuse(refs.length === 1 ? 'It is in the Bin already' : 'They are in the Bin already')
     return 0
   }
+  for (const holds of lists) holds(going.map((one) => one.id))
   // Each row still on screen (the first four) crumples and flies to the Bin once it is there, wherever it was binned from
   // (a list, a menu, the box's tabs): its picture is taken now, while it is still there. By a key it simply goes.
   // Carried there by hand, it was seen going in: nothing crumples where it came from, and every row's room closes in a glide.
@@ -167,19 +168,30 @@ export const binItem = (refs: BinRef[], after?: () => void): { id: string; label
   run: () => void moveToBin(refs).then((n) => n && after?.())
 })
 
+/** Each list on a page, told what is leaving for the Bin while it still holds it (`useCameBack`). */
+const lists = new Set<(going: string[]) => void>()
+
 /**
  * Rows Undo took back out of the Bin, met as they come back into a list, as
  * Mail selects a message it undeleted: `land` is called once, with the first
- * of them that `ids` (the list, whole) holds again, within a few seconds.
+ * of them `ids` (the list, whole) held as they went, as soon as it is there again, within a few seconds. Notes and
+ * tasks are read apart, and whichever came first was landed on: 166 taken back in the Inbox opened the 62nd of them,
+ * a task, with the list scrolled down to it (24 Dec).
  */
 export function useCameBack(ids: string[], land: (id: string) => void): void {
   const waiting = useRef<{ ids: string[]; until: number } | null>(null)
-  const latest = useRef(land)
-  latest.current = land
+  const latest = useRef({ ids, land })
+  latest.current = { ids, land }
   useEffect(() => {
-    const heard = (event: Event): void => void (waiting.current = { ids: (event as CustomEvent<string[]>).detail, until: Date.now() + 4000 })
+    let first: string | undefined
+    const holds = (going: string[]): void => void (first = going.find((id) => latest.current.ids.includes(id)))
+    const heard = (event: Event): void => {
+      const back = (event as CustomEvent<string[]>).detail
+      waiting.current = { ids: first && back.includes(first) ? [first] : back, until: Date.now() + 4000 }
+    }
+    lists.add(holds)
     window.addEventListener('haligtree:came-back', heard)
-    return () => window.removeEventListener('haligtree:came-back', heard)
+    return () => (lists.delete(holds), window.removeEventListener('haligtree:came-back', heard))
   }, [])
   useEffect(() => {
     const now = waiting.current
@@ -188,6 +200,6 @@ export function useCameBack(ids: string[], land: (id: string) => void): void {
     const back = now.ids.find((id) => ids.includes(id))
     // Met, not chosen: what it opens leaves the keys where they are (lib/reads-in.tsx). Once the rows have opened
     // (lib/room.ts `backOpened`), never inside their glide.
-    if (back) (waiting.current = null, void backOpened().then(() => (shownByFollowing(), latest.current(back))))
+    if (back) (waiting.current = null, void backOpened().then(() => (shownByFollowing(), latest.current.land(back))))
   })
 }

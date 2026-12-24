@@ -467,7 +467,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         {/* Its height glides as a line comes or goes (Goals due turned off in the ⋯): what is under it never jumps. */}
         <Grows className="list-out"><div data-week-carried className="pt-5 empty:hidden">
           <CarriedOver lines={[
-            [`In ${monthName(inMonth, false)} you meant to`, monthPage?.fields.intentions ?? '', { period: `month:${addMonths(inMonth, -1)}`, field: 'intentions' }],
+            [`For ${monthName(inMonth, false)} you meant to`, monthPage?.fields.intentions ?? '', { period: `month:${addMonths(inMonth, -1)}`, field: 'intentions' }],
             [`Goals due in ${monthName(inMonth, false)}`, show.goals ? goals.map((goal) => `${goal.title}, by ${dayjs(goal.goalAt!).format('D MMMM')}`).join('\n') : '']
           ]} />
         </div></Grows>
@@ -665,7 +665,7 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
             </Island>
           </Example>
         )}
-        <div data-month-carried className="list-out mt-5 empty:hidden"><CarriedOver lines={[[`Last month you meant to`, before?.fields.intentions ?? '']]} /></div>
+        <div data-month-carried className="list-out mt-5 empty:hidden"><CarriedOver lines={[[`For ${monthName(month, false)} you meant to`, before?.fields.intentions ?? '']]} /></div>
         {/* The month's days, each wearing its mark: right-click one to mark it. */}
         <div className="list-out mt-5"><DayGrid key={month} calendar label={`${monthName(month)}, day by day`} days={Array.from({ length: dayjs(`${month}-01`).daysInMonth() }, (_, at) => `${month}-${String(at + 1).padStart(2, '0')}`)} onOpenDay={onDay} /></div>
         {page && (

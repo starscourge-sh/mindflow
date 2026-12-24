@@ -12,6 +12,7 @@ import { chime } from './sound'
 import { slotTicker } from './proximity'
 import { SETTLE, still } from './motion'
 import { clip, cut } from '../../../main/clip'
+import { blockWords } from './words-between'
 import '@/lib/carry-cursor'
 
 /**
@@ -287,7 +288,7 @@ const KINDS: Record<string, [string, React.ComponentType<{ className?: string }>
 }
 /** What the card says it carries: the block's first words, or what it is called (a link's title, a picture's words). */
 function nameOf(node: Block): string {
-  const words = node.textBetween(0, node.content.size, '\n', ' ').split('\n').map((line) => line.trim()).find(Boolean)
+  const words = blockWords(node).split('\n').map((line) => line.trim()).find(Boolean)
   const attrs = node.attrs as Record<string, unknown>
   const named = [attrs.title, attrs.alt, attrs.caption, attrs.label, attrs.name, attrs.href].find((one): one is string => typeof one === 'string' && !!one.trim())
   return cut(words ?? named ?? KINDS[node.type.name]?.[0] ?? '', 80) || (node.isTextblock ? 'Empty line' : 'Block')

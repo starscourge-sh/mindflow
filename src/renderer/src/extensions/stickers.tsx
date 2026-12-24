@@ -1109,7 +1109,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
         onPointerEnter={(event) => editable && (note(true), hovering.current?.(), (hovering.current = copyLook(event.currentTarget, event.altKey)))}
         onPointerLeave={() => (note(false), hovering.current?.(), (hovering.current = null))}
         onContextMenu={() => editable && setPicked({ view, id })}
-        style={{ left: `min(${sticker.x}px, calc(100% + var(--hg-side, 4.75rem) - ${sticker.w * 0.6}px))`, top: sticker.y, width: sticker.w, zIndex: 3 + sticker.z, ["--hg-spring" as string]: SETTLE.easing, ["--hg-settle" as string]: `${SETTLE.duration}ms` }}>
+        style={{ left: `min(${sticker.x}px, calc(100% + var(--hg-side, 4.75rem) - ${sticker.w}px * var(--hg-in, 0.6)))`, top: sticker.y, width: sticker.w, zIndex: 3 + sticker.z, ["--hg-spring" as string]: SETTLE.easing, ["--hg-settle" as string]: `${SETTLE.duration}ms` }}>
         <div ref={body} className="hg-sticker-body" style={{ ["--r" as string]: `${sticker.r}deg`, ["--src" as string]: `url("${sticker.src.replace(/"/g, "%22")}")` }}>
           {/* The picture and its paper, mirrored as one; its handles beside them, never the other way round. */}
           <div ref={face} className="hg-sticker-face">

@@ -452,7 +452,7 @@ function Card({ task, tick, kids, at, open, picked, time, onClick }: { task: Tas
   const times = carriedTimes(task)
   return (
     <div data-card data-cursor={at || undefined}
-      className={`relative flex w-full touch-none items-start gap-2.5 rounded-md border bg-background px-2 py-1.5 text-left text-control transition-colors data-[fluid-hover-active]:bg-accent/60 ${at ? 'border-ring bg-accent/50' : ''} ${open ? 'bg-accent' : ''} ${picked ? PICKED : ''}`}>
+      className={`relative flex w-full touch-none items-start gap-2.5 rounded-md border bg-background px-2 py-1.5 text-left text-control transition-colors data-[fluid-hover-active]:bg-accent/60 ${at ? 'border-foreground/25 bg-accent/70' : ''} ${open ? 'bg-accent' : ''} ${picked ? PICKED : ''}`}>
       <TaskLine task={task} time={time} compact picked={picked} going={tick.ticking(task.id)} onTick={() => tick.press(task)} onRow={onClick}
         more={times > 0 || kids.all > 0}
         extra={<>

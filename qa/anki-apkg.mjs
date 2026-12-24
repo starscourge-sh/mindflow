@@ -126,13 +126,18 @@ try {
   const inGems = () => h.evaluate(async () => (await window.api.haligtree('gems')).filter((one) => /^(What powers|Hear it)/.test(one.prompt ?? '')).length)
   check('the deck\'s cards stay out of Gems', (await inGems()) === 0)
   await c.go('media')
+  // The folders of Files hold the person's own pictures; a deck's are a line in the page's ⋯ (the owner, 23 Dec: no
+  // filters over the folders), and stand under the lit “Deck pictures” until it is pressed.
+  await waitFor(() => h.evaluate(() => !!document.querySelector('[data-files-display]')))
+  const own = await h.evaluate(async () => (await window.api.haligtree('media:list')).filter((one) => one.deck).map((one) => one.src))
+  const drawnOf = () => h.evaluate((srcs) => [...document.querySelectorAll('[data-media-grid] [data-media][data-src]')].filter((one) => srcs.includes(one.dataset.src)).length, own)
+  const atFirst = await drawnOf()
+  await h.locator('[data-page="media"] [data-fit-more]:visible').first().click()
+  await h.locator('[data-fit-menu] [role="menuitem"]', { hasText: 'Deck pictures' }).click()
   await waitFor(() => h.evaluate(() => !!document.querySelector('[data-media-decks]')))
-  const mediaGrid = await h.evaluate(() => document.querySelectorAll('[data-media-grid] img').length)
-  await h.evaluate(() => document.querySelector('[data-media-decks] button, [data-media-decks] [role]')?.click())
-  // The grid is filled afresh for the chip: read once its pictures are in, not after a set time (0 on a busy Mac, 22 Dec).
-  await waitFor(() => h.evaluate((was) => { const now = document.querySelectorAll('[data-media-grid] img').length; return now >= 1 && now !== was }, mediaGrid))
-  const deckPictures = await h.evaluate(() => document.querySelectorAll('[data-media-grid] img').length)
-  check('Media keeps the deck\'s pictures under a "Deck pictures" chip, out of its grid', deckPictures >= 1 && deckPictures !== mediaGrid, `grid ${mediaGrid}, deck pictures ${deckPictures}`)
+  await waitFor(async () => (await drawnOf()) > 0)
+  const deckPictures = await drawnOf()
+  check('Files keeps the deck\'s pictures out of its folders, and “Deck pictures” in the page\'s ⋯ shows them', own.length >= 1 && atFirst === 0 && deckPictures >= 1, JSON.stringify({ own: own.length, atFirst, deckPictures }))
   await c.go('review')
   await h.evaluate(() => document.querySelector('[data-review-tab="decks"]')?.click())
   await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck-shelf]')))
@@ -186,7 +191,8 @@ try {
   let drawn = false
   for (let i = 0; i < 30 && !drawn; i += 1) {
     await h.waitForTimeout(400)
-    drawn = await h.evaluate(() => !!document.querySelector('h2 img[src^="haligtree://assets/"]'))
+    // On the card itself, in its own colours, whichever card is up asks with one.
+    drawn = await h.evaluate(() => [...document.querySelectorAll('[data-card-face="front"] .mf-side-panel img')].some((one) => one.checkVisibility() && one.complete && one.naturalWidth > 0 && !one.closest('[data-engraved]') && /mito|assets/.test(decodeURIComponent(one.currentSrc || one.src))))
     if (!drawn) await h.evaluate(() => [...document.querySelectorAll('button')].find((one) => /^Not today/.test(one.textContent.trim()))?.click())
   }
   check('in Review, a question with a picture shows the picture', drawn && !(await h.evaluate(() => document.querySelector('h2')?.textContent?.includes('haligtree://'))))

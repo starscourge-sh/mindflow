@@ -168,9 +168,6 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
   )
 }
 
-/** When a task is for: the day it is due, else its deadline's. */
-const dueDay = (task: Task): string | null => (task.dueAt ? dayKey(task.dueAt) : task.deadline ? dayKey(task.deadline) : null)
-
 /**
  * Home's greeting, in "Start here"'s card: the day said to you, and how its time stands. "Happy Sunday. Your morning is free,
  * the first thing due at 12:00." It stood on the Journal's page with what waits to be tidied, and the owner (6 Dec) moved all of that here:
@@ -187,14 +184,16 @@ function HomeGreeting({ className }: { className?: string }): React.JSX.Element 
   // On Today by the one rule the sidebar and Tasks › Today count by: late ones in, "Waiting on" out.
   const open = tasks.filter(onTodayIn(tasks))
   const late = open.filter((task) => isLate(task, today))
-  const due = open.filter((task) => dueDay(task) === today)
-  const timed = due.filter((task) => task.dueAt && !task.allDay && Date.parse(task.dueAt) > now.getTime())
+  // All the rest of what Today holds, one on its second of six days too: counted by the day it is due alone, this said
+  // 6 beside the sidebar's 7 (24 Dec).
+  const due = open.filter((task) => !isLate(task, today))
+  const timed = due.filter((task) => task.dueAt && !task.allDay && dayKey(task.dueAt) === today && Date.parse(task.dueAt) > now.getTime())
     .sort((a, b) => Date.parse(a.dueAt!) - Date.parse(b.dueAt!))
   const parts: string[] = []
   // From 4 (main/day-parts.ts): before it, it is still the night before.
   if (due.length && timed.length && isMorning(now.getHours()) && dayjs(timed[0].dueAt!).hour() >= 12) parts.push(`your morning is free, the first thing due at ${clock(timed[0].dueAt!)}`)
-  else if (due.length && timed.length) parts.push(`${say(due.length)} ${due.length === 1 ? 'thing is' : 'things are'} due, the next at ${clock(timed[0].dueAt!)}`)
-  else if (due.length) parts.push(`${say(due.length)} ${due.length === 1 ? 'thing is' : 'things are'} due today`)
+  else if (due.length && timed.length) parts.push(`${say(due.length)} ${due.length === 1 ? 'thing is' : 'things are'} for today, the next at ${clock(timed[0].dueAt!)}`)
+  else if (due.length) parts.push(`${say(due.length)} ${due.length === 1 ? 'thing is' : 'things are'} for today`)
   if (late.length) parts.push(`${late.length === 1 ? 'one from before is' : 'a few from before are'} still to do`)
   const said = parts.length ? ` ${cap(parts.join(parts[0].includes(',') ? ', and ' : ' and '))}.` : ''
   return (

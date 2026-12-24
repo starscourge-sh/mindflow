@@ -51,7 +51,7 @@ export type Media = {
   near: string
   /** When the note was made, for the order: newest first. */
   at: string
-  /** It belongs to a shared deck: shown under Media's "Deck pictures" chip, not in the grid. */
+  /** It belongs to a shared deck: a line in the ⋯ of Files, “Deck pictures”, never in its folders. */
   deck?: boolean
   /** Every note that holds it, newest first; none when it was added to Media and is used nowhere yet. */
   uses: MediaUse[]

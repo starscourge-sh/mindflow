@@ -431,7 +431,7 @@ try {
     const box = await h.locator('.hg-sticker').first().boundingBox()
     if (box) await h.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' })
     await wait(900)
-    const menus = await h.evaluate(() => [...document.querySelectorAll('[role="menu"], .tiptap-slash-menu, [data-block-menu]')].filter((one) => one.getBoundingClientRect().height > 40 && !one.parentElement?.closest('[role="menu"], .tiptap-slash-menu, [data-block-menu]')).map((one) => one.textContent?.trim().slice(0, 60)))
+    const menus = await h.evaluate(() => [...document.querySelectorAll('[role="menu"], .tiptap-slash-menu, [data-block-menu]')].filter((one) => one.getBoundingClientRect().height > 40 && !one.parentElement?.closest('[role="menu"], .tiptap-slash-menu, [data-block-menu]')).map((one) => one.textContent?.trim().slice(0, 300)))
     const blocks = await h.getByText('Out of this note; Undo puts it back').count()
     if (shots) await h.screenshot({ path: `${shots}/sticker-menu.png` })
     // On top of the rest or under them, in the Mac's words, and only where there are others (the owner, 17 Dec: "what

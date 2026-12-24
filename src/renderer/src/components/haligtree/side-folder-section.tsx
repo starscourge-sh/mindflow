@@ -343,15 +343,18 @@ export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, o
       // Into another folder, found in the one folder picker (folder-picker.tsx), as things are kept in one.
       alone && { label: 'Move to…', run: () => askFolderFor(folder) },
       alone && folder.parent ? { label: `Move to the top of ${pageOf(folder.side)}`, run: () => void folders.nest(folder.id, null).then(() => (chime('gather'), toast(`Moved “${folder.name}” to the top of ${pageOf(folder.side)}`, () => void folders.nest(folder.id, folder.parent).then(() => chime('undo'))))) } : null,
+      // With all it holds, out of sight everywhere but the Archive page, where it is brought back (lib/archive.ts).
+      alone ? { label: 'Archive folder', hint: 'With all it holds, only in Archive', run: () => void archiveFolders([folder.id], folder.name) }
+        : { label: `Archive ${n} folders`, hint: 'With all they hold, only in Archive', run: () => (after?.(), void archiveFolders(these.map((one) => one.id), '')) }
+    ] },
+    // Making things in it is no arranging of it: a group of its own (24 Dec).
+    alone && { island: 'New in it', rows: [
       // The folder's own “+” (addPageIn), from its menu too: a blank page made in it and opened there. The “+” shows
       // only under the pointer (the owner, 14 Dec: "so i cant create a new page from here?").
       alone && onAdd && { label: 'New note inside', run: () => onAdd() },
       // Beside it, a note already a board (lib/boards.ts), made and opened in the folder the same way.
       alone && onAdd && { label: 'New board inside', run: () => onAdd(true) },
-      alone && level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id) },
-      // With all it holds, out of sight everywhere but the Archive page, where it is brought back (lib/archive.ts).
-      alone ? { label: 'Archive folder', hint: 'With all it holds, only in Archive', run: () => void archiveFolders([folder.id], folder.name) }
-        : { label: `Archive ${n} folders`, hint: 'With all they hold, only in Archive', run: () => (after?.(), void archiveFolders(these.map((one) => one.id), '')) }
+      alone && level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id) }
     ] },
     alone && { island: 'Work from it', rows: [
       // A page in Writing with the folder's gems and highlights beside it; the folder stays a folder.

@@ -272,17 +272,18 @@ function PageNumber({ table, id, fields, inline = false, from }: { table: NoteTa
  * beside the title when the window has room for it, else one quiet line
  * under the title (main.css, .mf-margin-card).
  */
-export function MarginCard({ who, where }: { who?: string | null; where?: string | null }): React.JSX.Element | null {
+export function MarginCard({ who, where, signed = false }: { who?: string | null; where?: string | null; /** A quote signed on this page (signature.tsx): who said it and its year stand there, never here too (24 Dec). */ signed?: boolean }): React.JSX.Element | null {
   const card = useLive(() => (who?.trim() || where?.trim() ? sources.card(who, where) : Promise.resolve(null)), null as SourceCard | null, [who, where])
   if (!card) return null
   const via = card.viaPage
-  const line = [card.what, card.born && (card.died && card.field === 'attribution' ? `${card.born} to ${card.died}` : card.born)].filter(Boolean)
+  const said = signed && card.field === 'medium'
+  const line = [card.what, said ? null : card.born && (card.died && card.field === 'attribution' ? `${card.born} to ${card.died}` : card.born)].filter(Boolean)
   return (
     <aside data-margin-card data-chrome contentEditable={false} className="mf-facts mf-margin-card">
       <button type="button" data-margin-title onClick={() => (chime('page'), openSource(card.field, card.name))}
         className="mf-margin-title rounded text-foreground/85 hover:underline hover:underline-offset-2">{card.name}</button>
       {line.map((fact) => <span key={fact} data-margin-line>{fact}</span>)}
-      {card.author && <span data-margin-author>{card.author}</span>}
+      {card.author && !(said && card.author === who?.trim()) && <span data-margin-author>{card.author}</span>}
       {card.via && (
         <span data-margin-via>via {via
           ? <button type="button" onClick={() => (chime('page'), openSource(via.field, via.name))} className="rounded hover:text-foreground hover:underline hover:underline-offset-2">{card.via}</button>

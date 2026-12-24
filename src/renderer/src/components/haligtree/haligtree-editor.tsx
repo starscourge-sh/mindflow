@@ -157,6 +157,8 @@ const LINE_MARKS: MarkName[] = ["bold", "italic", "strike", "code"]
 
 /** How long typing has to stop before the document is handed to the caller. */
 const SAVE_DEBOUNCE_MS = 500
+/** The longest words typed without a pause go unkept. */
+const SAVE_LONGEST_MS = 3000
 
 /**
  * A table, drawn from the first moment by the view its column-resizing plugin gives it. TipTap leaves a resizable
@@ -439,6 +441,7 @@ import { LANDED, gripOn, installBlockCarry } from '@/lib/block-carry'
 import { markdownOf } from '@/lib/export'
 import { partsOf, type EditorKind } from '@/lib/editor-kinds'
 import { pictureLeft } from "@/lib/media-files"
+import { wordsBetween } from "@/lib/words-between"
 
 // A block carried by its grip, in the one look every carry has (lib/block-carry.tsx, components/haligtree/carry.tsx).
 installBlockCarry()
@@ -1151,6 +1154,8 @@ function Surface({
   const keyed = useLatest(onKeyDown)
   const [extra] = useState(more)
   const pending = useRef<ReturnType<typeof setTimeout>>(undefined)
+  /** Since when words have waited to be kept, and what writing the note out last cost, in ms. */
+  const unsaved = useRef({ since: 0, cost: 0 })
   // Whether a "/" search was open after the last transaction, to hand the page on when one closes with its words left.
   const slashWas = useRef(false)
   // Which block the drag handle is pointing at, so its menu needs no selection.
@@ -1250,9 +1255,12 @@ function Surface({
     // owner: every move glides or fades). The plugin writes its new place at once and it is seen going there by a
     // transform, each glide added to the one still under way: gliding by `top` and `left`, it had the browser lay the
     // whole note out in every frame of a pointer moving down it (the owner, 23 Dec: “stutter when you interact”).
-    let place = { x: 0, y: 0 }
+    // Where it stands now, not the corner: this runs again as the note is drawn, and the grip flew in over the words from
+    // the page's top left.
+    const standing = (): { x: number; y: number } => ({ x: parseFloat(handle.style.left) || 0, y: parseFloat(handle.style.top) || 0 })
+    let place = standing()
     const follow = (): void => {
-      const now = { x: parseFloat(handle.style.left) || 0, y: parseFloat(handle.style.top) || 0 }
+      const now = standing()
       const by = { x: place.x - now.x, y: place.y - now.y }
       place = now
       if ((!by.x && !by.y) || still() || !handle.classList.contains("is-shown") || handle.hasAttribute("data-arriving") || handle.dataset.dragging === "true") return
@@ -2174,12 +2182,16 @@ function Surface({
       // or list (trailingNode). Saved, that wrote the note in the editor's shape though nobody had changed it.
       if (!transaction.docChanged) return
       // Serialising a long document on every keystroke is real work; the caller
-      // only needs it when the typing stops.
+      // only needs it when the typing stops, or once words have waited long enough: written without a pause, a
+      // note was kept nowhere until the first one. A long note, slower to write out, waits longer.
       clearTimeout(pending.current)
+      if (pending.current === undefined) unsaved.current.since = performance.now()
       pending.current = setTimeout(() => {
         pending.current = undefined
+        const at = performance.now()
         latest.current?.(keptDoc(instance.state).toJSON() as JSONContent, instance)
-      }, SAVE_DEBOUNCE_MS)
+        unsaved.current.cost = performance.now() - at
+      }, Math.min(SAVE_DEBOUNCE_MS, Math.max(0, unsaved.current.since + Math.max(SAVE_LONGEST_MS, unsaved.current.cost * 100) - performance.now())))
     },
     // A "/" search closed with its words left on the page and nothing else changed (the caret moved off it, or
     // no block answered to it any more): they are the note's words from then on, so the page is handed on as it
@@ -2578,7 +2590,7 @@ function Surface({
       const { clientX: x, clientY: y } = event
       // The words picked as the button went down (the Mac picks the word under a right-click a moment after).
       const { from, to, empty } = editor.state.selection
-      const words = empty ? "" : editor.state.doc.textBetween(from, to, " ").trim()
+      const words = empty ? "" : wordsBetween(editor.state.doc, from, to, " ").trim()
       // One way everywhere (rightClickOnWords): on a word, the right-click is taken and the word asked about; a
       // misspelt one gets its fixes. Otherwise picked words (a card's answer in Review, any page without the
       // block menu) get one row, "Look up", the same Look Up card as everywhere; and with neither, the

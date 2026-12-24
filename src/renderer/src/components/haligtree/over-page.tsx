@@ -370,7 +370,7 @@ export function OverPage({ nameOf, openMain }: {
           )}
           <span data-over-title className="ml-2 flex min-w-0 flex-1 items-center gap-1.5 text-control">
             {!web && <Icon className="size-3.5 shrink-0" style={{ color: name.tint }} />}
-            <span data-private={name.private ? '' : undefined} className={`private-text min-w-0 truncate ${web ? 'text-foreground' : 'font-medium text-foreground'}`}>{web ? site : name.title}</span>
+            <span className={`min-w-0 truncate ${web ? 'text-foreground' : 'font-medium text-foreground'}`}>{web ? site : name.title}</span>
             {(web ? name.title : name.kind) && <span className="min-w-0 shrink-[2] truncate text-muted-foreground">/ {web ? name.title : name.kind}</span>}
           </span>
           <Tip label="Open to the side">

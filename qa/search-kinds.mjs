@@ -488,6 +488,21 @@ try {
     check('clicking it opens the PDF with the highlight on its page', opened.closed && opened.reader && opened.mark, JSON.stringify(opened))
     if (shots) await h.screenshot({ path: `${shots}/opened-highlight.png` })
   }
+  // A note put away in Archive is found by its name, and opens there: ⌘K said “Nothing called that yet.” and offered to
+  // make it again (24 Dec).
+  {
+    const id = await h.evaluate(async (body) => { const id = await window.api.captures.create({ kind: 'note', body }); await window.api.captures.save(id, { status: 'filed', title: 'Kaleidoscope ledger' }); return id }, doc('What the lamps cost each winter'))
+    await v('notes:archive', 'captures', [id], true)
+    await go('home')
+    await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
+    await h.keyboard.type('Kaleidoscope ledger'); await h.waitForTimeout(900)
+    const row = h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Kaleidoscope ledger' }).first()
+    const found = await h.evaluate(() => document.querySelector('div[aria-label="Search"]')?.innerText ?? '')
+    const there = (await row.count()) > 0
+    if (there) { await row.click(); await h.waitForTimeout(1500) }
+    const at = await h.evaluate((id) => ({ page: [...document.querySelectorAll('[data-page]')].find((one) => one.checkVisibility())?.dataset.page, open: [...document.querySelectorAll(`[data-open="${id}"]`)].some((one) => one.checkVisibility()) }), id)
+    check('⌘K finds a note in the Archive by its name, says it is there, and opens it there', there && /In the Archive/.test(found) && !/Nothing called that yet/.test(found) && at.open && at.page === 'archived', JSON.stringify({ found: found.slice(0, 200).replace(/\s+/g, ' '), at }))
+  }
   check('no page errors', !c.errors.filter((e) => /PAGEERROR/.test(e)).length, c.errors.join(' | ').slice(0, 300))
 } catch (error) {
   // A throw is said as a failure with its words, never a silent "0/0 passed".

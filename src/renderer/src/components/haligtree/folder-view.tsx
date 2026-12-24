@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Editor, JSONContent } from '@tiptap/react'
+import { isNodeEmpty, type Editor, type JSONContent } from '@tiptap/react'
 import { HaligtreeEditor } from './haligtree-editor'
 import { saveImage } from '@/extensions/image-drop'
 import { pickFiles } from '@/lib/pick-files'
@@ -279,7 +279,7 @@ function editedGroups(list: Kept[], home: (one: Kept) => Folder | undefined, men
     const part = recentPart(touched(one))
     const kept = home(one)
     // Each by its own list's row (inside-folders.tsx `keptEntry`): a note as the Inbox draws it, a gem as Gems does.
-    const row = keptEntry(one, menu?.(one) ?? (() => []))
+    const row = keptEntry(one, menu?.(one) ?? (() => []), false, touched(one))
     // Where it is kept, first on its meta line, before the line Pages and Gems give it.
     const entry: Entry = kept ? { ...row, sub: <><FolderCue home={kept} />{row.sub ? <> · {row.sub}</> : null}</> } : row
     if (out.at(-1)?.[0] !== part) out.push([part, []])
@@ -438,8 +438,9 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
     // The words' own part only: the cover's part never holds them (it would put back what it read at first).
     if (part !== 'words') return
     const next = editor.current ? editor.current.state.doc.toJSON() : latest.current
-    // Nothing written: no words kept, and the field goes, back to the head's "Add words".
-    const empty = !editor.current || !editor.current.state.doc.textContent.trim()
+    // Nothing written: no words kept, and the field goes, back to the head's "Add words". A picture or a link alone is
+    // something: read as nothing for having no letters, it was thrown away on leaving (24 Dec).
+    const empty = !editor.current || isNodeEmpty(editor.current.state.doc, { ignoreWhitespace: true })
     const words = next && !empty ? JSON.stringify(next) : null
     // Only a person leaving it (Esc, a click away) closes it: an unmount's save (StrictMode's first editor in the
     // dev build) closed it the moment "Add words" opened it (the user, 22 Nov: "not doing anything").

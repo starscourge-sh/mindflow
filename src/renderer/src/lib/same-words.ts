@@ -185,7 +185,8 @@ export function useWhole(id: string | undefined, reread: ((id: string) => void) 
  */
 export function useSameWords(table: WordsTable, id: string | undefined, loaded: unknown, /** `words` and `base` as they are kept (`encoder` above); `markdown` is a capture's copy, when it goes with its words. */ send: (id: string, words: Uint8Array, base: Uint8Array, markdown?: string) => Promise<Answer>, reread?: (id: string) => void): {
   ready: (editor: Editor) => void
-  save: (body: JSONContent, editor?: Editor) => void
+  /** `editor` is the one the words came from, never left out: the words are its note's, whichever is open now. */
+  save: (body: JSONContent, editor: Editor) => void
 } {
   // The note each editor was built on, one at a time: a change that arrives
   // late from one already closed still goes to that note, from its own base.
@@ -417,7 +418,7 @@ export function useSameWords(table: WordsTable, id: string | undefined, loaded: 
       writeOwedCopies()
     },
     save: (body, editor) => {
-      const note = editor ? seen.current.find((one) => one.editor === editor) : open.current
+      const note = seen.current.find((one) => one.editor === editor)
       if (!note) return
       // The words it already holds, with nothing else on the way: nothing to
       // save. An editor reports a note it has only opened (its own spelling of

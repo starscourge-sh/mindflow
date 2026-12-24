@@ -257,14 +257,16 @@ export function PlainField({ value, placeholder, label, line = false, journal = 
           const one = editor.current
           // Escape is Vim's while it means something to it: out of insert or visual mode, or a half-typed command away.
           const vim = one ? vimPluginKey.getState(one.state) : null
-          if (event.key === "Escape" && vim?.enabled && (vim.mode !== "normal" || vim.operator || vim.count || vim.pendingFind || vim.pendingG || vim.pendingZ || vim.pendingReplace || vim.pendingTextObject)) return false
-          if (line && event.key === "Enter" && !event.shiftKey && !keyed.current) return (one?.commands.blur(), true)
+          const half = !!vim?.enabled && !!(vim.operator || vim.count || vim.pendingFind || vim.pendingG || vim.pendingZ || vim.pendingReplace || vim.pendingTextObject)
+          if (event.key === "Escape" && (half || (vim?.enabled && vim.mode !== "normal"))) return false
           // A one-line field has no second line to break onto: ⇧↵ and ⌘↵ made one on screen that was kept as a space.
           if (line && event.key === "Enter" && (event.shiftKey || event.metaKey || event.ctrlKey)) {
             keyed.current?.(event)
             return true
           }
           keyed.current?.(event)
+          // ↵ ends a line, unless the caller took it: one that asked only for Esc (a note's title) left ↵ doing nothing.
+          if (line && event.key === "Enter" && !event.defaultPrevented && !half) return (one?.commands.blur(), true)
           return event.defaultPrevented
         }}
         onGone={(gone) => void (editor.current === gone && (editor.current = null))}

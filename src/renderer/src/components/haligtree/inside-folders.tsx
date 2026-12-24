@@ -5,7 +5,7 @@ import { NO_TASKS, haligtree, useLive, type KeptNote } from '@/lib/haligtree'
 import { useCaptureFolderOf, useFolders, type Folder } from '@/lib/folders'
 import { GEM_LIST, groups } from '@/lib/groups'
 import { duplicateLine, linksLine, type Copies, type Line, type Selecting } from '@/lib/one-or-many'
-import { num } from '../../../../main/dates'
+import { age, num } from '../../../../main/dates'
 import { captureEntry, captureMenu, useCaptures, type CaptureMeta } from '../capture-list'
 import { gemMenu, itemEntry, useFolding } from './items-view'
 import { useOwnOrder } from '@/lib/notes'
@@ -98,7 +98,8 @@ export function noteMenu(these: Kept[], { onOpen, keep = [], pick, after = () =>
 /** A note of any kind as its own list draws it. */
 export function keptEntry(one: Kept, menu: () => RowItem[], shown = false, at?: string): Entry {
   if (!one.capture && one.kind !== 'question') return itemEntry(one, menu, at)
-  return { ...(one.capture ? captureEntry(one.capture) : questionEntry(one, shown)), menu }
+  // Its age by the date asked for (`at`: when it was edited, under “Edited”), as a gem's row says it.
+  return { ...(one.capture ? captureEntry(one.capture) : questionEntry(one, shown)), ...(at && { age: age(at) }), menu }
 }
 
 /** The list the folders' rows stand in: what hangs in an unfolded folder is in its order, its search, its picks and its menus. */

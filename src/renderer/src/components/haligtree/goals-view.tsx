@@ -583,7 +583,7 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
 const GOAL_COLUMNS = {
   name: 'min-w-0 flex-1',
   day: 'hidden w-28 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground @[56rem]/goals:block',
-  left: 'w-20 shrink-0 text-right',
+  left: 'w-14 shrink-0 text-right @[38rem]/goals:w-20',
   gone: 'hidden w-28 shrink-0 items-center gap-2.5 @[46rem]/goals:flex',
   last: 'hidden w-52 shrink-0 @[38rem]/goals:flex'
 }

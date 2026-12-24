@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { folders, type Folder } from '@/lib/folders'
+import { folders, usePassages, type Folder } from '@/lib/folders'
 import { isKey } from '@/lib/keys'
 import { ArchiveRestore, BookOpen, ChevronsDownUp, ChevronsUpDown, FileText, HelpCircle, Highlighter, ListChecks, Trash2, User, Users, X } from 'lucide-react'
 import { chime } from '@/lib/sound'
@@ -133,6 +133,8 @@ const allKeys = (groups: Group[]): string[] => groups.flatMap((group) => [group.
 export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: string) => void; /** The thing open beside the list (the step's focus, as Writing keeps it). */ focus?: string }): React.JSX.Element {
   const list = useLive(archived, { folders: [], things: [], people: [], marks: [] } as ArchiveList)
   const [typed, setTyped] = useState('')
+  // The app's own Passages folder is in Writing only where its switch shows it.
+  const passages = usePassages()
   const words = typed.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const groups = useMemo(() => groupsOf(list, words), [list, typed]) // eslint-disable-line react-hooks/exhaustive-deps
   // Every folder starts shut, and you open the ones you want (the owner, 29 Nov: "everything must start collapsed"). While
@@ -394,7 +396,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     // An archived folder with nothing in it says so, never "0 things archived".
     const held = group.kind === 'people' ? `${group.count === 1 ? '1 person or work' : `${num(group.count)} people and works`}, every note of theirs archived`
       : group.kind === 'marks' ? `${plural((group.marks ?? []).reduce((n, one) => n + one.n, 0), 'highlight')} in ${plural(group.count, 'book or article', 'books and articles')}`
-      : `${group.count ? `${plural(group.count, 'thing')} archived` : 'An empty folder'}${group.kind === 'folder' && !group.folder?.archived ? ' · the folder is still in Writing' : ''}`
+      : `${group.count ? `${plural(group.count, 'thing')} archived` : 'An empty folder'}${group.kind === 'folder' && !group.folder?.archived && (group.folder?.id !== passages.id || passages.shown) ? ' · the folder is still in Writing' : ''}`
     const tile = group.kind === 'folder' || group.kind === 'rest'
       ? <GroupTile group={{ icon: group.folder?.icon ?? null, color: group.folder?.color ?? null }} empty={!group.count} />
       : <span data-row-mark="" className={cn(ROW_TILE, 'bg-accent/60 text-muted-foreground')}>{group.kind === 'deck' ? <Layers className="size-[1.125rem]" /> : group.kind === 'people' ? <Users className="size-[1.125rem]" /> : group.kind === 'marks' ? <Highlighter className="size-[1.125rem]" /> : <FileText className="size-[1.125rem]" />}</span>
