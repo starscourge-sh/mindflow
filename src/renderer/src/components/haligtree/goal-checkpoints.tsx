@@ -3,7 +3,7 @@ import { Calendar, ChevronRight, Circle, Plus, Repeat } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { haligtree } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
-import { dayKey, num } from '../../../../main/dates'
+import { dayKey, noon, num } from '../../../../main/dates'
 import { dayFull, daysSaid, dm, inDays, isLate, named, nextOf, plan as change, plusDays, practisedIn, reach, weekdayOf, type Checkpoint, type GoalPlan, type PlanStep } from '@/lib/goal-plan'
 import { DatePicker } from './date-picker'
 import { HINTS, Pick, POP, PopIsland, Tick, Word, useAdding, useHint } from './goal-marks'
@@ -110,13 +110,13 @@ function StepWhen({ goal, plan, step, today }: Of & { step: PlanStep }): React.J
   )
 }
 
-const tickStep = (step: PlanStep): void => {
+export const tickStep = (step: PlanStep): void => {
   chime(step.done ? 'back' : 'done')
   if (step.done) void undoably(haligtree.saveTask(step.id, { status: 'open' }), () => void haligtree.doneTask(step.id))
   else void undoably(haligtree.doneTask(step.id), (was) => void haligtree.undoneTask(step.id, was))
 }
 /** A step taken away: into the Bin, as every task goes, its Undo with it. */
-const dropStep = (step: PlanStep): void => {
+export const dropStep = (step: PlanStep): void => {
   chime('away')
   void haligtree.saveTask(step.id, { status: 'dropped' }).then(() => toast(`“${step.title}” is in the Bin`, () => void haligtree.restore('task', step.id)))
 }
@@ -151,9 +151,10 @@ export function Steps({ goal, plan, today, hidden, still, point }: Of & { point:
     </div>
   )
 }
-function addStep(goal: string, point: string, words: string): void {
+export function addStep(goal: string, point: string | null, words: string, /** Picked beside the words: read as if it had been typed after them. */ day?: string | null): void {
   chime('tap')
-  void change(goal, 'addStep', [point, words, named(words).plain])
+  const text = day && !named(words).day ? `${words.trim()} ${noon(day).format('D MMMM YYYY')}` : words
+  void change(goal, 'addStep', [point, text, named(text).plain])
 }
 
 /** These ids with one carried beside another. */
@@ -200,7 +201,7 @@ function pointMenu(of: Of, point: Checkpoint, more: { add: () => void; redate: (
   ]
 }
 /** The calendar beside a checkpoint whose menu asked for it. */
-function useRedatePoint(goal: string): [(point: Checkpoint, at: DOMRect) => void, ReactNode] {
+export function useRedatePoint(goal: string): [(point: Checkpoint, at: DOMRect) => void, ReactNode] {
   const [asked, setAsked] = useState<{ point: Checkpoint; at: DOMRect } | null>(null)
   return [(point, at) => (chime('open'), setAsked({ point, at })), asked && (
     <DatePicker key={asked.point.id} place={asked.at} onClose={() => setAsked(null)} value={asked.point.day && noonOf(asked.point.day)} suggest={SAY_DAY}
@@ -210,7 +211,10 @@ function useRedatePoint(goal: string): [(point: Checkpoint, at: DOMRect) => void
 
 /** “2 of 5”, pressed to fold open what it counts. */
 export const Fold = ({ n, of, open, what, onTurn }: { n: number; of: number; open: boolean; what: string; onTurn: () => void }): React.JSX.Element => (
-  <button type="button" className="g-fold" aria-expanded={open} aria-label={`${what}: ${n} of ${of}`} onClick={(event) => (event.stopPropagation(), chime(open ? 'fold' : 'slide'), onTurn())}>{num(n)} of {num(of)}<ChevronRight strokeWidth={1.75} /></button>
+  // No <button>: in Countdown it stands inside a row that is one.
+  <span role="button" tabIndex={0} className="g-fold" aria-expanded={open} aria-label={`${what}: ${n} of ${of}`}
+    onPointerDown={(event) => event.stopPropagation()} onClick={(event) => (event.stopPropagation(), chime(open ? 'fold' : 'slide'), onTurn())}
+    onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), event.stopPropagation(), chime(open ? 'fold' : 'slide'), onTurn())}>{num(n)} of {num(of)}<ChevronRight strokeWidth={1.75} /></span>
 )
 /** The “+” in a row's margin. */
 export const RowPlus = ({ label, keys, onPress }: { label: string; keys?: string; onPress: () => void }): React.JSX.Element => (

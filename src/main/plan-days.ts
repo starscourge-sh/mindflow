@@ -71,6 +71,14 @@ export const NO_PLAN: GoalPlan = { checkpoints: [], steps: [], practices: [] }
 
 /** The first checkpoint not reached, in the goal's own order, with a day or without. */
 export const nextOf = (plan: GoalPlan): Checkpoint | undefined => plan.checkpoints.find((one) => !one.reached)
+/** What a goal counts down to: its next checkpoint, where that has a day, else its own day; and the day that stretch began. */
+export function aimOf(goal: PlanGoal, plan: GoalPlan): { day: string | null; from: string; point: Checkpoint | null } {
+  const next = nextOf(plan)
+  const point = next?.day ? next : null
+  const began = goal.goalFrom ?? keyOf(dayjs(goal.createdAt))
+  const last = point && plan.checkpoints.flatMap((one) => one.reached ?? []).sort().at(-1)
+  return { day: point ? point.day : goal.goalAt, from: last && last > began && last < point!.day! ? last : began, point }
+}
 export const isLate = (one: Checkpoint, today: string): boolean => !one.reached && !!one.day && one.day < today
 /**
  * A goal for some day: no day of its own, and nothing planned for it either. One with a practice or a dated checkpoint is

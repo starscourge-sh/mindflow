@@ -41,6 +41,8 @@ export function plan<K extends keyof PlanActs>(goal: string, act: K, args: Args<
 }
 /** The rows a change gave back, for a change made another way (off ice) whose Undo brings the plan back too. */
 export const undoPlan = (was: Was): Promise<unknown> => call('goal:plan:undo', was)
+/** A someday goal's practices in the week again, as it is given a day. The rows for that change's own Undo. */
+export const takeUp = (goal: string): Promise<Was | undefined> => call<{ was: Was } | null>('goal:plan', goal, 'takeUp').then((done) => done?.was)
 
 /** A checkpoint reached, or not after all. Its notice stays as long as its celebration waits (celebrate.ts). */
 export function reach(goal: string, point: { id: string; name: string }, on: boolean, last = false): void {
