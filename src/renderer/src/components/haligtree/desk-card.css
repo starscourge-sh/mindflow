@@ -121,7 +121,7 @@
 .desk-vu[data-tiny] { width: 30px; border-radius: 3px; box-shadow: 0 0 0 1px #17140f; }
 
 /* Home's practice line. */
-[data-practice-now] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 14px; align-items: center; padding: 14px 0; border-top: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent); }
+[data-practice-now] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 14px; align-items: center; padding: 14px 0 14px 8px; border-top: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent); }
 [data-practice-now] .desk-dial, [data-practice-now] [data-closing] { width: 46px; height: 46px; }
 [data-practice-now] [data-closing] > [data-timer-mark] { width: 34px; height: 34px; }
 [data-practice-now] [data-desk-keys] { margin-top: 0; }
