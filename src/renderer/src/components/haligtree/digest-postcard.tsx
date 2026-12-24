@@ -77,7 +77,11 @@ const thrown = (a: Point, b: Point, em: number): Point[] => {
   const [c1, c2]: Point[] = wide > em * 12 ? [[a[0] + wide * 0.34, a[1] - wide * 0.4], [b[0] - wide * 0.4, b[1] - wide * 0.05]] : [[a[0] + em * 5, a[1] - em * 14], [b[0] + em * 2, b[1] - em * 17]]
   return [0.14, 0.28, 0.42, 0.56, 0.7, 0.82, 0.92].map((t) => [0, 1].map((i) => (1 - t) ** 3 * a[i] + 3 * (1 - t) ** 2 * t * c1[i] + 3 * (1 - t) * t * t * c2[i] + t ** 3 * b[i]) as Point)
 }
-/** The last of the flight, in seconds: the plane goes into the day as it slows, and the pin touches down as it is gone. One move, no stop between. */
+/**
+ * The last of the flight, in seconds: the plane goes into the day as it slows, and the pin touches down as it is gone. One
+ * move, no stop between. Its shrinking is written as a whole transform so it keeps time with its fading whatever else is
+ * going on: as a plain scale it fell behind on a busy page, and the plane faded out short of the pin.
+ */
 const INTO = 1.15
 /** The calendar comes up where the card lay once the plane has left it, and its pages go over after that. */
 const RISES = RUN_SECONDS.out * 0.44
@@ -244,8 +248,8 @@ function Post({ report, lands }: { report: Report; lands: string }): React.JSX.E
           <span ref={rest} className="nn-point" style={{ left: atDay(ahead) }}>
             <AnimatePresence>
               {flight?.run && !flight.landed && (
-                <motion.span key={flight.id} data-plane-flying className="absolute size-0" style={{ transformOrigin: '0 0' }} initial={{ scale: 1, opacity: 1 }} animate={{ scale: 0.04, opacity: [1, 1, 0] }} exit={{ opacity: 0, transition: { duration: 0 } }}
-                  transition={{ scale: { delay: RUN_SECONDS.out - INTO, duration: INTO, ease: EASE }, opacity: { delay: RUN_SECONDS.out - INTO, duration: INTO, times: [0, 0.8, 1], ease: 'linear' } }}>
+                <motion.span key={flight.id} data-plane-flying className="absolute size-0" style={{ transformOrigin: '0 0' }} initial={{ transform: 'scale(1)', opacity: 1 }} animate={{ transform: 'scale(0.04)', opacity: [1, 1, 0] }} exit={{ opacity: 0, transition: { duration: 0 } }}
+                  transition={{ transform: { delay: RUN_SECONDS.out - INTO, duration: INTO, ease: EASE }, opacity: { delay: RUN_SECONDS.out - INTO, duration: INTO, times: [0, 0.8, 1], ease: 'linear' } }}>
                   <PlaneRun run={flight.run} issue={issue} face={paper(<div className="break-words whitespace-pre-wrap">{flight.body}</div>)} onDone={() => (chime('stay'), setFlight((now) => now && { ...now, landed: true }))} />
                 </motion.span>
               )}
