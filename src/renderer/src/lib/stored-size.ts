@@ -1,5 +1,5 @@
 import type { JSONContent } from "@tiptap/core"
-import { keptLineAtEnd, wordsIn } from "./note-size"
+import { keptLineAtEnd, wordsIn } from "./note-size.ts"
 
 /**
  * A note's size read from the note as it is stored, with no editor made: what a long note's first screen, its margin
@@ -15,9 +15,10 @@ export function linesOf(node: JSONContent): number {
   return 1
 }
 
-/** The words in a stored block: blocks and breaks and pictures divide words, as the count's own separators do. */
+/** The words in a stored block: blocks and breaks and pictures divide words, and a link to a note counts as the words it shows (lib/note-size.ts `shown`). Without those “Start here” said 1,263 words, then 1,384 as its editor came. */
 export function storedWords(node: JSONContent): number {
-  const text = (one: JSONContent): string => (one.type === "text" ? one.text ?? "" : ` ${(one.content ?? []).map(text).join("")} `)
+  const text = (one: JSONContent): string =>
+    one.type === "text" ? one.text ?? "" : one.type === "noteLink" ? ` ${one.attrs?.text || one.attrs?.label || ""} ` : ` ${(one.content ?? []).map(text).join("")} `
   return wordsIn(text(node))
 }
 
