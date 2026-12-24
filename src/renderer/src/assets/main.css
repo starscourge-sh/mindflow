@@ -2966,6 +2966,13 @@ input[type='number']::-webkit-outer-spin-button {
 .mf-sections { counter-reset: mf-section; }
 .mf-section-n::before { counter-increment: mf-section; content: counter(mf-section); }
 .mf-section-n[data-n]::before { content: attr(data-n); }
+/* The year's stamp, and nothing else (digest-prints.tsx): the heavy face of the 1995 stamp it is drawn after. OFL. */
+@font-face {
+  font-family: 'Abril Fatface';
+  font-weight: 400;
+  font-display: block;
+  src: url('./fonts/abril-fatface-latin-400-normal.woff2') format('woff2');
+}
 :root { --mf-hand: 'Caveat', 'Haligtree Signature', var(--mf-app-font, 'Fraunces Variable', Georgia, serif); }
 :root[data-hand='dancing'] { --mf-hand: 'Dancing Script', 'Caveat', var(--mf-app-font, 'Fraunces Variable', Georgia, serif); }
 :root[data-hand='kalam'] { --mf-hand: 'Kalam', 'Caveat', var(--mf-app-font, 'Fraunces Variable', Georgia, serif); }

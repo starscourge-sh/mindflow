@@ -39,7 +39,7 @@ export function useAlive(): boolean {
 }
 
 /** The theme worn now: every theme carries `dark`, so it is read from the others. */
-const worn = (): 'dark' | 'light' => {
+export const surfaceNow = (): 'dark' | 'light' => {
   const { classList } = document.documentElement
   const theme = allThemes().find((one) => one !== 'dark' && classList.contains(one)) ?? 'dark'
   return isLight(theme) ? 'light' : 'dark'
@@ -51,9 +51,9 @@ const worn = (): 'dark' | 'light' => {
  * light ink on a light page.
  */
 export function useSurface(): 'dark' | 'light' {
-  const [surface, setSurface] = useState(worn)
+  const [surface, setSurface] = useState(surfaceNow)
   useEffect(() => {
-    const watch = new MutationObserver(() => setSurface(worn()))
+    const watch = new MutationObserver(() => setSurface(surfaceNow()))
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
     return () => watch.disconnect()
   }, [])

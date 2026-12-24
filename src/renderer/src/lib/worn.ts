@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
-import { useSurface } from './use-alive'
+import { surfaceNow } from './use-alive'
 
 /**
  * The colours of the theme worn now, as numbers, for what is drawn on a canvas (the week by the hour, the rings): a canvas knows
@@ -42,7 +42,8 @@ export function swatch(): { of: (value: string) => Rgb; done: () => void } {
   }
 }
 
-function read(light: boolean): Worn {
+function read(): Worn {
+  const light = surfaceNow() === 'light'
   const { of, done } = swatch()
   const hues: Rgb[] = []
   for (const one of HUES.map(of)) if (!hues.some((had) => apart(had, one) < NEAR)) hues.push(one)
@@ -53,21 +54,32 @@ function read(light: boolean): Worn {
   return worn
 }
 
-export function useWorn(): Worn {
-  const surface = useSurface()
-  const [worn, setWorn] = useState(() => read(surface === 'light'))
-  useEffect(() => {
-    const again = (): void => setWorn((was) => {
-      const now = read(surface === 'light')
-      return JSON.stringify(now) === JSON.stringify(was) ? was : now
-    })
-    again()
-    const watch = new MutationObserver(again)
-    watch.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-light', 'data-style', 'data-paper', 'style'] })
-    return () => watch.disconnect()
-  }, [surface])
-  return worn
+/** Read once for the whole window, and again when the theme changes, for as long as anything drawn wears it: a folding postcard is sixteen pieces of paper, each with its stamp. */
+let now: Worn | null = null
+const told = new Set<() => void>()
+const again = (): void => {
+  const next = read()
+  if (JSON.stringify(next) === JSON.stringify(now)) return
+  now = next
+  for (const one of told) one()
 }
+let watch: MutationObserver | null = null
+const wear = (tell: () => void): (() => void) => {
+  if (!watch) {
+    watch = new MutationObserver(again)
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-light', 'data-style', 'data-paper', 'style'] })
+    again()
+  }
+  told.add(tell)
+  return () => {
+    told.delete(tell)
+    if (told.size) return
+    watch?.disconnect()
+    watch = now = null
+  }
+}
+const wornNow = (): Worn => (now ??= read())
+export const useWorn = (): Worn => useSyncExternalStore(wear, wornNow)
 
 /** So many colours for so many things in one chart: the accent, the next one, then each the one least like those taken. */
 export const inks = ({ hues }: Worn, many: number): Rgb[] => {
@@ -75,4 +87,46 @@ export const inks = ({ hues }: Worn, many: number): Rgb[] => {
   const far = (c: Rgb): number => Math.min(...out.map((had) => apart(c, had)))
   while (out.length < many) out.push(out.length < hues.length ? hues.reduce((best, one) => (far(one) > far(best) ? one : best)) : out[out.length % hues.length])
   return out.slice(0, many)
+}
+
+/**
+ * What the app's own printed things wear (the postcard to yourself, its stamp): the theme's paper, its ink and its two
+ * colours, the warmest and the coolest it has, so a card belongs to the theme it is written in. A ticket does not: it is cream
+ * in every theme. In a dark theme the paper stands a shade off the page and is printed light on dark.
+ */
+export type Printed = {
+  dark: boolean; ink: string
+  /** The card: its printed side, the margin round it, and the ink you write in. */
+  face: string; rim: string; hand: string
+  /** The stamp: its paper, its cut edge, its ink, its two colours, and the five its picture is printed in, dark to light. */
+  stamp: { paper: string; under: string; ink: string; one: string; two: string; plate: Rgb[] }
+}
+const [BLACK, WHITE]: Rgb[] = [[0, 0, 0], [255, 255, 255]]
+/** How near to a sunset's orange a colour is, from -1 to 1, by how much colour is in it at all. */
+const warmth = ([r, g, b]: Rgb): number => {
+  const [x, y] = [r - (g + b) / 2, (Math.sqrt(3) / 2) * (g - b)]
+  const far = Math.hypot(x, y)
+  return far < 12 ? 0 : Math.cos(Math.atan2(y, x) - 0.6) * Math.min(1, far / 90)
+}
+const printed = new WeakMap<Worn, Printed>()
+const print = (worn: Worn): Printed => {
+  const { light, page, ink } = worn
+  const accent = worn.hues[0]
+  const by = worn.hues.toSorted((a, b) => warmth(b) - warmth(a))
+  const [warm, cool] = [by[0], by.at(-1)!]
+  const [rim, face, paper, under] = light
+    ? [mix(page, WHITE, 0.4), mix(mix(page, ink, 0.09), accent, 0.03), mix(page, WHITE, 0.62), mix(page, ink, 0.28)]
+    : [mix(mix(page, ink, 0.25), accent, 0.07), mix(mix(page, ink, 0.13), accent, 0.05), mix(page, BLACK, 0.3), mix(page, BLACK, 0.65)]
+  const plate = light
+    ? [mix(cool, BLACK, 0.68), mix(cool, BLACK, 0.28), mix(cool, WHITE, 0.38), mix(warm, WHITE, 0.28), mix(warm, WHITE, 0.72)]
+    : [mix(cool, BLACK, 0.78), mix(cool, BLACK, 0.45), mix(cool, WHITE, 0.08), mix(warm, WHITE, 0.08), mix(warm, WHITE, 0.6)]
+  return {
+    dark: !light, ink: css(light ? mix(ink, BLACK, 0.2) : mix(ink, page, 0.06)), face: css(face), rim: css(rim), hand: css(mix(accent, ink, 0.3)),
+    stamp: { paper: css(paper), under: css(under), ink: css(light ? mix(ink, BLACK, 0.35) : ink), one: css(warm), two: css(cool), plate }
+  }
+}
+export function usePrinted(): Printed {
+  const worn = useWorn()
+  if (!printed.has(worn)) printed.set(worn, print(worn))
+  return printed.get(worn)!
 }
