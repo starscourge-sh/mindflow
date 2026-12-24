@@ -99,16 +99,18 @@ export function IconPicker({
   // Searching flattens the groups: a heading over two results is noise, and
   // what was asked for is the answer, not where it files.
   const found = useMemo(() => {
-    // Their names are kept with underscores ("thumbs_up"), and are typed with spaces; or the emoji itself is typed.
-    const term = query.trim().toLowerCase().replace(/\s+/g, "_")
+    // Their names are kept run together or with underscores ("thumbsup", "red_heart") and are typed with spaces, so
+    // neither counts; or the emoji itself is typed.
+    const bare = (name: string): string => name.replace(/[\s_]+/g, "")
+    const term = bare(query.toLowerCase())
     if (!term) return null
     const itself = term.replace(/\uFE0F/g, "")
     return USABLE.filter(
       (item) =>
         item.emoji.replace(/\uFE0F/g, "") === itself ||
-        item.name.includes(term) ||
-        item.shortcodes.some((code) => code.includes(term)) ||
-        item.tags.some((tag) => tag.includes(term))
+        bare(item.name).includes(term) ||
+        item.shortcodes.some((code) => bare(code).includes(term)) ||
+        item.tags.some((tag) => bare(tag).includes(term))
     )
   }, [query])
 

@@ -143,7 +143,7 @@ export function MilestoneAsker(): React.JSX.Element | null {
               </div>
             </div>
             <div className="sht-line" data-note-pick={note ? undefined : ''}>
-              <span>Link to a note</span>
+              <span>Note</span>
               {note ? (
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="private-text min-w-0 flex-1 truncate">{note.label}</span>
@@ -160,7 +160,7 @@ export function MilestoneAsker(): React.JSX.Element | null {
             <Grows inner="flex flex-col pb-1 empty:p-0">
               {!note && found.map((one) => (
                 <button key={one.id} type="button" data-note-pick onClick={() => (chime('tap'), setNote({ link: one.id, label: one.label }), setFinding(''))}
-                  className="private-text ml-[5.25rem] cursor-pointer truncate rounded-md px-2.5 py-1 text-left text-control hover:bg-accent">{one.label}</button>
+                  className="private-text ml-[4.75rem] cursor-pointer truncate rounded-md px-2.5 py-1 text-left text-control hover:bg-accent">{one.label}</button>
               ))}
             </Grows>
           </div>
