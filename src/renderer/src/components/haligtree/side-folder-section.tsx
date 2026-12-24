@@ -33,6 +33,7 @@ import { chime } from '@/lib/sound'
 import { APP_NAME } from '../../../../main/name'
 import { FOLDER_DEPTH, askFolderFor, folders, gatherItem, writeFrom, pathOf, useFolders, usePassages, type Folder, type FolderItem, type FolderKind, type Side } from '@/lib/folders'
 import { moveToBin } from '@/lib/to-bin'
+import { deepSum } from '@/lib/deep-sum'
 import { calendarInk, calendarsNow, events, type Calendar } from '@/lib/events'
 import { InkDot } from './dot'
 
@@ -54,8 +55,7 @@ export const newFolderHere = (parent: string | null = null): void => void folder
 })
 
 /** What one folder holds, its folders' too: notes (tasks stay in Tasks), in sight. */
-export const deepCount = (all: Folder[], id: string): number =>
-  all.reduce((sum, one) => sum + (one.id === id ? one.notes : one.parent === id ? deepCount(all, one.id) : 0), 0)
+export const deepCount = deepSum<Folder>((one) => one.notes)
 
 /**
  * What one folder holds right inside it, as Finder counts a folder: its notes, then its folders, on the
