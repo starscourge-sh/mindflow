@@ -195,35 +195,38 @@ function BrokenScreen({ error }: { error: Error }): React.JSX.Element {
     setPicked(true)
   }
   const log = (): void => void window.api.revealLogs().then((why) => setLogSaid(why || null), () => setLogSaid('The log could not be shown'))
-  const button = 'cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors [-webkit-app-region:no-drag] focus-visible:outline-none'
+  // The app's keys, in plain classes: the one it hopes for filled with the ink, the rest a shade of it.
+  const button = 'cursor-pointer h-[30px] rounded-[7px] px-[11px] text-[13px] leading-none font-semibold transition-[background-color,scale] duration-150 active:scale-[0.97] motion-reduce:transition-none [-webkit-app-region:no-drag] focus-visible:outline-none'
+  const soft = 'bg-[color-mix(in_oklab,var(--foreground)_9%,transparent)] hover:bg-[color-mix(in_oklab,var(--foreground)_17%,transparent)] focus-visible:bg-[color-mix(in_oklab,var(--foreground)_17%,transparent)]'
   return (
     <div role="alert" data-broken="" className="fixed inset-0 grid place-items-center overflow-auto bg-background p-8 text-foreground">
       {/* The window can still be moved by its top, as every window's can. */}
       <div aria-hidden className="absolute inset-x-0 top-0 h-10 [-webkit-app-region:drag]" />
-      <div className="flex w-full max-w-sm flex-col items-center gap-3 text-center">
-        {/* A twig with its leaf come loose: the app's tree, drawn in the muted ink, the size of an empty page's mark. */}
-        <svg aria-hidden viewBox="0 0 48 48" className="mb-1 size-12 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M10 40 C 18 34, 24 26, 26 14" />
-          <path d="M20 31 C 24 30, 28 27, 30 23" />
-          <path d="M33 30 c 5 -1 8 2 8 6 c -4 1 -8 -1 -8 -6 z" className="text-foreground/50" stroke="currentColor" />
-          <path d="M36 33 l 3 3" className="text-foreground/50" stroke="currentColor" />
+      <div className="flex w-full max-w-[340px] flex-col items-center text-center text-[14.9px]">
+        {/* A twig, its last leaf still holding on: it sways, unless Motion is off or the Mac reduces motion. */}
+        <style>{'@keyframes broken-sway { to { transform: translate(2px, 5px) rotate(16deg) } } [data-broken-leaf] { animation: broken-sway 3.4s ease-in-out infinite alternate; transform-origin: 33px 30px } [data-motion=off] [data-broken-leaf] { animation: none } @media (prefers-reduced-motion: reduce) { [data-broken-leaf] { animation: none } }'}</style>
+        <svg aria-hidden viewBox="0 0 48 48" className="size-[92px]" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M8 42C17 36 25 27 28 10" />
+          <path d="M21 30c5-1 9-4 12-9" />
+          <path d="M15 37c-1-6-4-9-8-11" />
+          <g data-broken-leaf=""><path d="M33 21c6-2 10 1 11 7-6 2-10-1-11-7z" /><path d="M35 23l6 3.6" /></g>
         </svg>
-        <h1 className="text-heading font-semibold">This window stopped</h1>
-        <p className="text-sm leading-relaxed text-muted-foreground">Your notes are saved. Reload the window to carry on; if it happens again, restart {APP_NAME}.</p>
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-          <button type="button" autoFocus onClick={() => location.reload()} className={`${button} bg-primary text-primary-foreground hover:bg-primary/85 focus-visible:bg-primary/85`}>Reload window</button>
-          <button type="button" onClick={log} className={`${button} border border-border bg-secondary text-secondary-foreground hover:bg-accent focus-visible:bg-accent`}>Show the log</button>
+        <h1 className="mt-4 text-[18px] leading-tight font-semibold">Your notes are safe</h1>
+        <p className="mt-1.5 leading-[1.45] text-pretty text-[color-mix(in_oklab,var(--foreground)_74%,var(--background))]">This window stopped. Reload it to carry on. If it stops again, restart {APP_NAME}.</p>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-1.5">
+          <button type="button" autoFocus onClick={() => location.reload()} className={`${button} bg-foreground text-background hover:bg-foreground/85 focus-visible:bg-foreground/85`}>Reload window</button>
+          <button type="button" onClick={log} className={`${button} ${soft}`}>Show the log</button>
         </div>
-        {logSaid && <p className="text-xs text-muted-foreground">{logSaid}</p>}
+        {logSaid && <p className="mt-2 text-[13px] text-muted-foreground">{logSaid}</p>}
         <button type="button" data-broken-fold aria-expanded={shown} onClick={() => (setShown(!shown), setPicked(false))}
-          className="mt-3 flex cursor-pointer items-center gap-1 rounded px-1 text-xs text-muted-foreground transition-colors hover:text-foreground [-webkit-app-region:no-drag]">
-          Show what went wrong
+          className={`${button} mt-2.5 flex items-center gap-1 font-medium! text-foreground/80 hover:bg-foreground/10 hover:text-foreground focus-visible:bg-foreground/10`}>
+          What went wrong
           <svg aria-hidden viewBox="0 0 16 16" className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${shown ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M6 4l4 4-4 4" /></svg>
         </button>
         {/* Opened, it grows from nothing and fades in; folded, the reverse: never a jump. */}
         <div className={`grid w-full transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none ${shown ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} inert={!shown}>
           <div className="min-h-0 overflow-hidden">
-            <div className="flex flex-col items-stretch gap-2 rounded-lg bg-muted/60 p-3 text-left">
+            <div className="mt-2 flex flex-col items-stretch gap-2 rounded-lg bg-muted/60 p-3 text-left">
               <pre ref={words} tabIndex={-1} data-broken-words className="max-h-40 overflow-auto font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground select-text wrap-anywhere focus:outline-none">{said}</pre>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">{picked ? <>Selected: press <kbd className="rounded border border-border/80 px-1 font-sans">⌘</kbd> <kbd className="rounded border border-border/80 px-1 font-sans">C</kbd> to copy</> : 'To send it on, select it and copy'}</span>
