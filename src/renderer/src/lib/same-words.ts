@@ -72,6 +72,9 @@ const madeFor = new WeakMap<Editor, string>()
  */
 export const editorOf = (editor: Editor | null, id: string | undefined): Editor | null => (editor && madeFor.get(editor) === id ? editor : null)
 
+/** The note, day or week an editor writes, by its id; none for one whose words are nowhere yet (quick capture's box). */
+export const noteOf = (editor: Editor): string | undefined => madeFor.get(editor)
+
 /** Where `b` parts from `a`: the shared start, how much of `a` it cut, and what it put in. */
 const edit = (a: string, b: string): { at: number; cut: number; put: string } => {
   let at = 0

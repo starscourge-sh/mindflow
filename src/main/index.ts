@@ -68,6 +68,7 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
+import { registerSounds } from './sounds'
 import { pillSits, putPill, timerRuns, nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, tasksOutOfInbox, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { cardComesDown } from './goal-tuck'
@@ -6100,6 +6101,7 @@ app.whenReady().then(() => {
   registerUnused()
   registerSmallerPictures()
   registerMedia()
+  registerSounds()
   registerPickFiles()
   registerCollect(() => (home && !home.isDestroyed() ? home : null))
   registerTranscribe()
@@ -7453,7 +7455,8 @@ app.whenReady().then(() => {
     if (!/^[a-f0-9]{64}\.[a-z0-9]+$/.test(stored)) return false
 
     const { canceled, filePath } = await dialog.showSaveDialog({
-      defaultPath: typeof name === 'string' && name ? name : stored
+      // A name someone typed may hold a slash, which would be a folder here.
+      defaultPath: typeof name === 'string' && name ? name.replace(/[/\\:\0]/g, ' ') : stored
     })
     if (canceled || !filePath) return false
 

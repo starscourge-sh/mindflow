@@ -557,8 +557,9 @@ const DEFAULTS = {
   // The five-second rule: a session counts 5, 4, 3, 2, 1 with a tick before its clock starts.
   // On to start; anyone who turned it off keeps their own saved choice.
   countIn: true,
-  // A voice note turned into words on this Mac as soon as it is kept (main/transcribe.ts). Off to start.
-  transcribeAsYouRecord: false,
+  // A voice note turned into words on this Mac as soon as it is kept, then named by them (main/transcribe.ts, long-names.ts).
+  // On to start (the owner, 24 Dec); anyone who turned it off keeps their own saved choice.
+  transcribeAsYouRecord: true,
   // The Journal's "Speak" keeps its recording after the words, as one quiet line (spoken-entry.tsx). Off to start: the words are what is kept.
   keepSpokenRecording: false,
   // Talk to type: hold a key in any text field and what you say is typed at the caret (main/dictation.ts).
