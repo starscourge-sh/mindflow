@@ -2930,7 +2930,7 @@ My notes for it: ${link(creatureReads, "The creature's three books")}.
     [-7, "Walked the long way to the library in the sunshine. Finished Book 11 on a bench and cried a little at Anticleia. Good tired, the best kind.\n\n**Glad of:** a bench in the sun."],
     [-9, "Nothing happened. Emails, laundry, a card review done half asleep. A day like a beige wall. Ten minutes at the wall, my one win."],
     [-11, "Argued with myself about the essay for an hour and wrote two sentences. Frustrated, and cold, and nothing I wrote sounded like me."],
-    [-13, "Sunday market. Bought too many plums and a small print of a Dürer rabbit, and called Mum from the bench. Everything felt easy today.\n\n**Glad of:** plums, honestly."],
+    [-13, "The market before noon. Bought too many plums and a small print of a Dürer rabbit, and called Mum from the bench. Everything felt easy today.\n\n**Glad of:** plums, honestly."],
     [-14, "Back-to-back lectures. Took notes by hand again. A quiet evening, a bit flat, nothing wrong with it."],
     [-15, "Woke up anxious about the exam and could not shake it. Made a list, which helped a little. Ate toast standing up and forgot to eat lunch."],
     [-17, "Finished the Vasari chapter on Brunelleschi and drew the dome from memory. Proud of how close it came. I could have shouted about it."],
