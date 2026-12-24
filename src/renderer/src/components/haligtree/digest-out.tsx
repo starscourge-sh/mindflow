@@ -77,6 +77,11 @@ let lastWrapSettings: { on: boolean; seen: string[] } | null = null
 // Started fresh: what was read of the old book's digests is let go. Kept for the session, the sidebar went on saying
 // "You wrote on 107 days" of a book whose every number had begun again (start-fresh's frames, 22 Dec).
 window.addEventListener('haligtree:fresh', () => (toldFor.clear(), toldNow.clear()))
+/**
+ * Read again, so the stamp says what its page will: as Home comes up, as the stamp is pointed at, and each quarter hour.
+ * Read once a session, a year's stamp, out for twelve days, went on saying the count of the day the app was opened.
+ */
+const tellAgain = (): void => void (toldNow.size && (toldFor.clear(), window.dispatchEvent(new Event('haligtree:wraps-again'))))
 const titleOf = (id: string): string => (id.startsWith('week') ? 'Your week’s digest' : `Your ${spanWords(id)} digest`)
 const tellOut = (due: string[]): Promise<Ready[]> => {
   const key = due.join(' ')
@@ -104,10 +109,11 @@ export function useWrapsOut(): Ready[] {
   const [out, setOut] = useState<Ready[]>(() => toldNow.get(due.join(' ')) ?? [])
   useEffect(() => {
     let live = true
-    const tell = (): void => void tellOut(due).then((told) => live && setOut(told))
+    // The same again is the same list, so nothing is drawn for it.
+    const tell = (): void => void tellOut(due).then((told) => live && setOut((was) => (JSON.stringify(was) === JSON.stringify(told) ? was : told)))
     tell()
-    window.addEventListener('haligtree:fresh', tell)
-    return () => ((live = false), window.removeEventListener('haligtree:fresh', tell))
+    for (const said of ['haligtree:fresh', 'haligtree:wraps-again']) window.addEventListener(said, tell)
+    return () => ((live = false), ['haligtree:fresh', 'haligtree:wraps-again'].forEach((said) => window.removeEventListener(said, tell)))
   }, [due.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
   return out.filter((one) => due.includes(one.id)).map((one) => ({ ...one, seen: seen.includes(one.id) }))
 }
@@ -142,6 +148,7 @@ export type DigestCall = { id: string; ticket: ReactNode; title: string; text: R
  */
 export function useDigestCall(): DigestCall | null {
   const ready = useWrapReady()
+  useEffect(tellAgain, [])
   if (!ready) return null
   return {
     id: ready.id,
@@ -170,7 +177,7 @@ export function WrapCorner({ hidden = false }: { hidden?: boolean }): React.JSX.
   // the app"). Asked again each quarter hour: quiet hours may have ended, and a day turning brings the next one out.
   const [quarter, setQuarter] = useState(0)
   useEffect(() => {
-    const each = setInterval(() => setQuarter((n) => n + 1), 15 * 60_000)
+    const each = setInterval(() => (setQuarter((n) => n + 1), tellAgain()), 15 * 60_000)
     return () => clearInterval(each)
   }, [])
   useEffect(() => {
@@ -203,7 +210,7 @@ export function WrapCorner({ hidden = false }: { hidden?: boolean }): React.JSX.
         <motion.div key={ready.id} data-corner-card="digest" className="overflow-visible"
           initial={{ height: 0, marginTop: -9, opacity: 0 }} animate={{ height: 'auto', marginTop: 4, opacity: 1, transition: { ...room, opacity: { duration: 0.18 * quick, ease: [0.42, 0, 0.58, 1] as const } } }}
           exit={{ height: 0, marginTop: -9, opacity: 0, transition: { ...room, opacity: { duration: 0.14 * quick, ease: [0.42, 0, 0.58, 1] as const } } }}>
-        <motion.div data-wrap-corner={ready.id} className="group/corner relative mx-auto mb-3"
+        <motion.div data-wrap-corner={ready.id} onPointerEnter={tellAgain} className="group/corner relative mx-auto mb-3"
           style={{ width }}
           initial={quick ? (first ? { y: 44, rotate: -7, scale: 0.94 } : { y: 6, scale: 0.98 }) : false} animate={{ y: 0, rotate: 0, scale: 1 }}
           exit={{ y: 8, scale: 0.97, transition: { duration: 0.2 * quick, ease: EASE } }}

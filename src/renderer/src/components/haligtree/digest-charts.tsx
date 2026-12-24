@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { animate } from 'motion/react'
 
 import { useBeforePaint } from '@/lib/before-paint'
@@ -255,12 +255,17 @@ export type Leaning = { name: string; was: number; now: number }
 export function Slope({ items, heads, lead, change }: { items: Leaning[]; heads: [string, string]; lead: number; change: (one: Leaning) => string }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   const met = useMet(box)
-  const [wide, setWide] = useState(0)
+  // Its own width, and its longest name's, so that no name is cut while there is room for it.
+  const [[wide, name], setSize] = useState([0, 0])
   const [on, setOn] = useState(-1)
   // What its card last said, so that it fades out saying it.
   const last = useRef(0)
   if (on >= 0) last.current = on
-  useBeforePaint(() => [box.current], () => setWide(box.current!.clientWidth), [])
+  useBeforePaint(() => [box.current], () => {
+    const pen = document.createElement('canvas').getContext('2d')!
+    pen.font = getComputedStyle(box.current!).font
+    setSize([box.current!.clientWidth, Math.ceil(Math.max(...items.map((one) => pen.measureText(one.name).width)))])
+  }, [items.map((one) => one.name).join('\n')])
   const H = Math.max(200, items.length * 44)
   const every = items.flatMap((one) => [one.was, one.now])
   const flat = Math.max(...every) - Math.min(...every) < 1 ? 1 : 0
@@ -269,7 +274,7 @@ export function Slope({ items, heads, lead, change }: { items: Leaning[]; heads:
   const [A, B] = [items.map((one) => y(one.was)), items.map((one) => y(one.now))]
   const [a, b] = [apart(A, 20, 8, H - 8), apart(B, 20, 8, H - 8)]
   const tight = wide < 440
-  const [x0, x1] = [tight ? 138 : 168, wide - (tight ? 46 : 64)]
+  const [x0, x1] = [Math.min(wide * 0.46, Math.max(tight ? 138 : 168, name + 64)), wide - (tight ? 46 : 64)]
   const order = [...items.keys()].sort((i, j) => items[j].now - items[i].now)
   const near = (event: React.PointerEvent): number => {
     const area = event.currentTarget.querySelector('svg')!.getBoundingClientRect()
@@ -339,7 +344,7 @@ export function HourBars({ hours, top, mark, label }: { hours: number[]; top: nu
   )
 }
 
-/** A few counts side by side, the biggest in full ink, each bar's name under it. */
+/** A few counts side by side, the biggest in full ink, each bar's name under it, a long site's going on after one of its dots. */
 export function Bars({ rows }: { rows: { name: string; n: number }[] }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   const met = useMet(box)
@@ -347,7 +352,7 @@ export function Bars({ rows }: { rows: { name: string; n: number }[] }): React.J
   return (
     <div ref={box} data-chart="bars" className="mf-dg-bars" data-in={met || undefined} role="img" aria-label={rows.map((one) => `${one.name}, ${num(one.n)}`).join('. ')}>
       {rows.map((one) => (
-        <div key={one.name}><div><b>{num(one.n)}</b><i className="k" data-lead={one.n === most || undefined} data-rest={one.n === most ? undefined : ''} style={{ height: `calc((100% - 1.55rem) * ${two(one.n / most)})` }} /></div><span>{one.name}</span></div>
+        <div key={one.name}><div><b>{num(one.n)}</b><i className="k" data-lead={one.n === most || undefined} data-rest={one.n === most ? undefined : ''} style={{ height: `calc((100% - 1.55rem) * ${two(one.n / most)})` }} /></div><span>{one.name.split('.').map((bit, i) => <Fragment key={i}>{i > 0 && <>.<wbr /></>}{bit}</Fragment>)}</span></div>
       ))}
     </div>
   )

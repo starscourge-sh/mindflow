@@ -44,7 +44,13 @@ const openWeek = async () => {
 /** What is kept today, counted for what it is: a photo and a screenshot, then a line lifted out of a book. */
 const keptToday = async () => {
   const week = await h.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `week:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
-  const before = await v('report', week)
+  // The Mac looks at a new picture in its own time: asked again until it has seen them all, the example book's too.
+  const seen = async () => {
+    let r = await v('report', week)
+    for (let n = 0; n < 30 && r.pictures.left; n++) (await wait(1000), r = await v('report', week))
+    return r
+  }
+  const before = await seen()
   // macOS writes “Screenshot” inside each one it takes, and by that mark it is no picture of yours, however few words are
   // in it (the owner, 22 Dec: "how do you decide that its a screenshot").
   const plain = async (hue) => Buffer.from(await h.evaluate(async (hue) => {
@@ -66,23 +72,23 @@ const keptToday = async () => {
   }, bytes.toString('base64'))))
   const line = 'The sea is everything, and it covers seven tenths of the globe, and its breath is pure and healthy, an immense desert where a man is never lonely at all.'
   await v('gem:from', line, { medium: 'Twenty Thousand Leagues Under the Seas', passage: 'p. 65' })
-  // The Mac looks at a new picture in its own time: asked again until it has.
-  let after = await v('report', week)
-  for (let n = 0; n < 20 && after.pictures.left; n++) (await wait(1000), after = await v('report', week))
+  const after = await seen()
   const newest = after.pictures.newest.map((one) => one.src)
   check('a photo kept today is one of your pictures, and a screenshot is not, told by the mark macOS puts in it', after.pictures.n === before.pictures.n + 1 && newest.includes(kept[0]) && !newest.includes(kept[1]), JSON.stringify({ before: before.pictures.n, after: after.pictures.n, left: after.pictures.left }))
   check('a line kept out of a book is a gem you made, and not a word you wrote', after.gems.made.n === before.gems.made.n + 1 && after.words.n === before.words.n, JSON.stringify({ gems: [before.gems.made.n, after.gems.made.n], words: [before.words.n, after.words.n] }))
 }
 /** The stamp in the sidebar's corner, while they write: what it says, that it rests, and its “Not now”. */
 const cornerStamp = async () => {
-  await h.locator('aside [data-side-row]', { hasText: /^Writing/ }).first().click()
+  await s.go('articles')
   const corner = h.locator('[data-wrap-corner]').first()
   // A narrow window folds the sidebar to its icons, which carry no corner card.
   const wide = ((await h.locator('aside').first().boundingBox())?.width ?? 0) > 160
   const came = await corner.waitFor({ timeout: 10000 }).then(() => true, () => false)
   if (!wide) return check('a narrow window’s sidebar is its icons, with no stamp among them', !came)
   if (!came) return check('away from Home, the stamp that says a digest is out is in the sidebar’s corner', false, await h.locator('aside').first().innerText())
-  // Its big figure is one the page has, in the page's own count (24 Dec: it said “CAUGHT” of a number nothing else had).
+  // Its big figure is one the page has, in the page's own count (24 Dec: it said “CAUGHT” of a number nothing else had),
+  // and with what was kept since it came out: pointed at, as a hand on its way to press it does.
+  await corner.hover(); await wait(2500)
   const [id, said] = [await corner.getAttribute('data-wrap-corner'), (await corner.locator('[data-wrap-ticket] [aria-label]').getAttribute('aria-label')).split(': ').at(-1)]
   const r = await v('report', id)
   const own = [r.words.n, r.added.n, r.gems.made.n, r.pages.n, r.tasks.n, r.cards.n].filter(Boolean)
@@ -143,6 +149,9 @@ const everydayWeek = async () => {
   const read = []
   for (const [name, n] of counts) read.push([name, await said(name), n.toLocaleString('en')])
   check('three figures on the page are the report’s own', read.length === 3 && read.every(([, seen, is]) => seen === is), JSON.stringify(read))
+  // A deck's name was cut short beside a chart with room for all of it (24 Dec).
+  const cut = await h.evaluate(() => [...document.querySelectorAll('[data-digest-page] [data-chart="slope"] i')].filter((one) => one.scrollWidth > one.clientWidth + 1).map((one) => one.textContent))
+  check('every deck’s name in “How many you got right, deck by deck” is whole', !cut.length, cut.join(', '))
   check('the page never scrolls sideways', (await spills()) <= 1, String(await spills()))
   await shot('page-week')
   const gem = h.locator('[data-digest-page] [data-part="Your gems"] button[data-digest-opens^="capture:"]').first()
@@ -163,7 +172,8 @@ const everydayWeek = async () => {
   await line.fill(thing); await line.press('Enter')
   await h.waitForSelector('[data-digest-target="set"]', { timeout: 5000 })
   await shot('page-target')
-  // A year of a full book, from the same page: no frame of it is held up.
+  // A year of a full book, from the same page: no frame of it is held up (nor by the walk's own camera).
+  await s.holdFrames(true); await wait(600)
   await h.evaluate(() => {
     const seen = (window.__gaps = { most: 0, on: true })
     let last = performance.now()
@@ -174,6 +184,7 @@ const everydayWeek = async () => {
   await h.waitForSelector('[data-digest-page][data-wrap-story^="year:"][data-whole]', { timeout: 20000 })
   const most = await h.evaluate(() => ((window.__gaps.on = false), Math.round(window.__gaps.most)))
   check('the year opens with no frame over 34 ms', most <= 34, `${most} ms`)
+  await s.holdFrames(false)
   await shot('page-year')
   await h.locator('[data-digest-page] [data-page-scroll]').focus()
   await h.keyboard.press('Escape')

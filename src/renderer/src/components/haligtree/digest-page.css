@@ -178,7 +178,7 @@ button.mf-dg-row:is(:hover, :focus-visible) { background: color-mix(in srgb, var
 .mf-dg-read b .mf-fades { justify-items: end; }
 
 /* Before and after (Slope). */
-.mf-dg-slope { position: relative; width: 100%; max-width: 640px; margin: auto; outline: none; touch-action: pan-y; user-select: none; }
+.mf-dg-slope { position: relative; width: 100%; font-size: var(--text-control); max-width: 640px; margin: auto; outline: none; touch-action: pan-y; user-select: none; }
 .mf-dg-ends { position: relative; height: 1.65rem; font-size: var(--text-meta); color: var(--dg-soft); }
 .mf-dg-ends span { position: absolute; translate: -50% 0; white-space: nowrap; }
 .mf-dg-plot { position: relative; }
@@ -283,7 +283,9 @@ button.mf-dg-row:is(:hover, :focus-visible) { background: color-mix(in srgb, var
   .mf-dg-fact { text-align: left; }
   .mf-dg-hours > span:not([data-top]) b { display: none; }
   .mf-dg-names span { font-size: 0.735rem; }
-  .mf-dg-table:is(.mf-dg-wide) :is(td, th) { font-size: 0.7647rem; }
+  .mf-dg-table.mf-dg-wide :is(td, th) { padding-left: 0.7rem; font-size: 0.7647rem; }
+  .mf-dg-table.mf-dg-wide :is(td, th):first-child { padding-left: 1rem; }
+  .mf-dg-table.mf-dg-wide td:not(:first-child) { white-space: nowrap; }
   .mf-dg-goal { flex-wrap: wrap; }
   .mf-dg-goal > .mf-dg-name { flex-basis: 70%; }
   .mf-dg-goal > :last-child { margin-left: 1.55rem; }
