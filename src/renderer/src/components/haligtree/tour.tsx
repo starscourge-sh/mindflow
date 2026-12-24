@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { chime } from '@/lib/sound'
 import { useByKeys } from '@/lib/motion'
 import { keyFor } from '@/lib/keys'
-import { SheetKey } from './import-sheet'
+import { Key } from './key'
+import './sheet.css'
 import { Rolling } from './ui'
 import { Kbd } from '../ui/kbd'
 import { enterSandbox } from '@/lib/sandbox'
@@ -59,7 +60,7 @@ function KeyCaps({ keys, onDone, taken }: { keys: string[]; onDone: () => void; 
     return () => (window.removeEventListener('keydown', onKey, true), window.removeEventListener('keyup', onKey, true))
   }, [taken])
   if (!caps.length) return null
-  return <span data-tour-keys="" className="flex shrink-0 gap-[3px]">{caps.map((cap, at) => <Kbd key={at} className="ims-cap" data-down={down.has(cap.toUpperCase()) ? '' : undefined}>{cap}</Kbd>)}</span>
+  return <span data-tour-keys="" className="flex shrink-0 gap-[3px]">{caps.map((cap, at) => <Kbd key={at} className="sht-cap" data-down={down.has(cap.toUpperCase()) ? '' : undefined}>{cap}</Kbd>)}</span>
 }
 
 export function Tour(): React.JSX.Element | null {
@@ -162,21 +163,21 @@ export function Tour(): React.JSX.Element | null {
       <div
         key={at}
         ref={card}
-        className={`ims ims-tour absolute! ${keyed ? '' : 'animate-in fade-in-0 slide-in-from-bottom-2 duration-200'}`}
+        className={`sht sht-tour absolute! ${keyed ? '' : 'animate-in fade-in-0 slide-in-from-bottom-2 duration-200'}`}
         style={{ ...style, maxWidth: `min(${WIDE}px, calc(100vw - 2rem))` }}
       >
         <div className="flex items-center justify-between gap-3">
           <h2>{stop.title}</h2>
           {stop.keys && <KeyCaps key={at} keys={stop.keys} taken={taken} onDone={() => go(at + 1)} />}
         </div>
-        <p className="ims-say">{stop.text}</p>
-        <div className="ims-foot">
+        <p className="sht-say">{stop.text}</p>
+        <div className="sht-foot">
           {/* How far along, only where there is more than one place to be shown. */}
-          {stops.length > 1 && <Rolling text={`${at + 1} of ${stops.length}`} className="ims-soft ims-left" />}
-          {stops.length > 1 && <SheetKey look="bare" onClick={() => end(true)}>Skip</SheetKey>}
-          {stop.sandbox && <SheetKey look="bare" onClick={() => (setAt(-1), void enterSandbox())}>Try in the sandbox</SheetKey>}
-          {at > 0 && <SheetKey look="bare" onClick={() => go(at - 1)}>Back</SheetKey>}
-          <SheetKey look="main" onClick={() => go(at + 1)}>{stops.length === 1 ? 'Got it' : at === stops.length - 1 ? 'Done' : 'Next'}</SheetKey>
+          {stops.length > 1 && <Rolling text={`${at + 1} of ${stops.length}`} className="sht-soft sht-left" />}
+          {stops.length > 1 && <Key bare onClick={() => end(true)}>Skip</Key>}
+          {stop.sandbox && <Key bare onClick={() => (setAt(-1), void enterSandbox())}>Try in the sandbox</Key>}
+          {at > 0 && <Key bare onClick={() => go(at - 1)}>Back</Key>}
+          <Key main onClick={() => go(at + 1)}>{stops.length === 1 ? 'Got it' : at === stops.length - 1 ? 'Done' : 'Next'}</Key>
         </div>
       </div>
     </div>

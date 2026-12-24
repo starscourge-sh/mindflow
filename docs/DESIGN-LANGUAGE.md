@@ -198,14 +198,19 @@ screen in the app, use its parts, and add the new part here in the same change.
 - Never a browser `confirm` or `prompt`. `askSure(question, detail, yes, { danger, at })` for a delete or a replace (a
   red button when it deletes); `ask` and `renameHere` for a typed answer, anchored at the thing (`at`) when there is one.
 
-### A large question (`ImportSheet`, `import-sheet.tsx` and `.css`)
+### A large question (`AskSheet`, `sheet.tsx` and `sheet.css`)
 
 For what is worth stopping for: which vault, which folders, how a deck comes in, what is deleted for good, going back to
-a backup. In the middle of the window, 340 to 520 wide, padding 20, corners 14, a 16px semibold heading that counts, one
-quiet line under it, the way out and the one key at its foot (`SheetKey`: the timer's keys, 30 high). Rows stand 10 out
-from the words, so a lit row's edge clears them. A long list scrolls inside it (`.ims-long`, 296 high, `VirtualList`), its
-heading and keys staying put; past a dozen rows `ListSearch` stands over them. What it asks about is shown: a deck as a
-pile of its cards, two days as calendar leaves, each note by its name.
+a backup. In the middle of the window, 340 to 520 wide; its heading, rows, ticks and keys are the working sheet's (below).
+Esc leaves, Tab goes round inside it, and what had the focus has it again after. A long list scrolls inside it, its heading
+and keys staying put; past a dozen rows `ListSearch` stands over them. What it asks about is shown: a deck as a pile of its
+cards, two days as calendar leaves, each note by its name.
+
+### The one key (`Key`, `key.tsx`; its look in `timer.css`)
+
+30 high, 7px corners, 13px semibold. `main` is filled with the ink, one to a sheet or a card; `bare` is the way out, nothing round
+it; a plain one is a shade of the ink. A keycap (`cap`) follows its word. The timer, the cards over the desktop, the sheets,
+an import's ticket and a word's slip all use this one.
 
 ### An import's ticket (`import-done.tsx`, `import-ticket.css`)
 
@@ -363,7 +368,7 @@ the week (24 Dec). Start any new one here.
   so far ("94 shorter names for your Inbox") and counts as you choose. The heading and the keys stay; the rows scroll between.
 - **`<SheetRows>`**: a `VirtualList` in a box of its own, 296px at most past a dozen, faded at an edge with
   more past it. One list from first row to last, so a press never moves you. A row is lit 10px out from its words.
-- **`<SheetKey main>`** is filled with the ink, **`bare`** is the way out, a plain one a shade of the ink. A keycap follows its word.
+- Its keys are the one key (`Key`, above).
 - **`<SheetTick>`, `<SheetCheck>`, `<TickAll>`**: 17px, filled with the ink. "Tick all" only past a dozen (`MANY`).
 - **`.sht-seg`**: a few choices side by side, the one taken a filled patch in bold. **`.sht-ruled`**: a line to
   write on, the words on the sheet over a thin dashed line, one line tall and growing.

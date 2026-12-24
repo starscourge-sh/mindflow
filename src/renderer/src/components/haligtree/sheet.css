@@ -1,6 +1,8 @@
-/* The working sheets (sheet.tsx): Sort this out, the brain dump, shorter names, unused files, marking a day, what fits, closing
-   the week. One frame, one set of keys, rows, ticks and choices, all in the theme's own ink: nothing here has a colour of its own. */
+/* The sheets (sheet.tsx). Working ones: Sort this out, the brain dump, shorter names, unused files, marking a day, closing the
+   week. Ones that ask before something large: which vault, which folders, how a deck comes in, what is deleted for good, going back to
+   a backup. One look, one set of keys, rows, ticks and choices, all in the theme's own ink: nothing here has a colour of its own. */
 .sht, .sht-in {
+  --timer-on: var(--popover);
   --ink: var(--foreground);
   --soft: var(--mf-muted-strong);
   --pick: color-mix(in oklab, var(--foreground) 12%, transparent);
@@ -15,30 +17,12 @@
 .sht h2 { margin: 0; font-family: var(--mf-app-font, inherit); font-size: 0.9375rem; line-height: 1.35; font-weight: 600; text-wrap: pretty; }
 .sht-say { margin-top: 3px; font-size: 0.8125rem; line-height: 1.45; color: var(--soft); text-wrap: pretty; }
 .sht-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 18px; }
-.sht-foot > :first-child:not(:last-child).sht-left { margin-right: auto; }
+.sht-foot > .sht-left:first-child:not(:last-child) { margin-right: auto; }
 .sht-left { font-size: 0.75rem; color: var(--soft); }
-.sht-left > .sht-key:first-child, .sht-key.sht-left { margin-left: -11px; }
+.sht-left > .timer-key:first-child, .timer-key.sht-left { margin-left: -11px; }
 
 /* Kept together, a line of their own under what stands on the left when the two do not fit side by side. */
 .sht-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
-
-/* Keys: the one it hopes for filled in the ink, the rest a shade of it, the way out bare. */
-.sht-key {
-  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-height: 30px; max-width: 100%; padding: 0 11px;
-  border-radius: calc(var(--radius) * 0.52); font-size: 0.775rem; font-weight: 600; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums;
-  color: var(--ink); background: color-mix(in oklab, var(--ink) 9%, transparent); cursor: pointer; outline: none;
-  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.07), 0 0 0 0.5px color-mix(in oklab, var(--ink) 22%, transparent);
-  transition: background-color 0.16s, scale 0.12s, opacity 0.16s;
-}
-.sht-key:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--ink) 17%, transparent); }
-.sht-key:active { scale: 0.97; }
-.sht-key[data-main] { background: var(--ink); color: var(--popover); box-shadow: none; }
-.sht-key[data-main]:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--ink) 87%, transparent); }
-.sht-key[data-bare] { background: none; box-shadow: none; font-weight: 500; color: color-mix(in oklab, var(--ink) 80%, transparent); }
-.sht-key[data-bare]:is(:hover, :focus-visible, [data-listening]) { color: var(--ink); background: color-mix(in oklab, var(--ink) 10%, transparent); }
-.sht-key:disabled { opacity: 0.45; cursor: default; scale: none; }
-.sht-key kbd { font: inherit; font-weight: 500; opacity: 0.68; }
-.sht-key svg { width: 14px; height: 14px; }
 
 /* A sheet of several parts: they scroll between its heading and its keys. */
 .sht-body { flex: 0 1 auto !important; min-height: 0; margin: 0 -20px; padding: 0 20px 4px; overflow-y: auto; }
@@ -60,7 +44,7 @@
 /* The tick: filled with the ink when on. Over a picture it is white, so it reads on any. */
 .sht-tick { display: grid; flex: none; place-items: center; width: 17px; height: 17px; margin-top: 1.5px; border-radius: calc(var(--radius) * 0.37); color: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 50%, transparent); transition: background-color 0.14s, color 0.14s; }
 .sht-tick svg { width: 12px; height: 12px; stroke-width: 3; }
-[aria-checked='true'] > .sht-tick { background: var(--ink); color: var(--popover); box-shadow: none; }
+:is([aria-checked='true'], [aria-selected='true']) > .sht-tick { background: var(--ink); color: var(--popover); box-shadow: none; }
 button:focus-visible > .sht-tick { box-shadow: inset 0 0 0 2.5px var(--ink); }
 [aria-checked='true']:focus-visible > .sht-tick { background: color-mix(in oklab, var(--ink) 78%, transparent); }
 .sht-check { display: flex; align-items: flex-start; gap: 9px; font-size: 0.79rem; line-height: 20px; text-align: left; color: var(--ink); cursor: pointer; outline: none; }
@@ -97,6 +81,27 @@ button:focus-visible > .sht-tick { box-shadow: inset 0 0 0 2.5px var(--ink); }
 .sht-ruled:is(:hover, :focus-within) { border-color: color-mix(in oklab, var(--ink) 60%, transparent); }
 /* At a row's size, not the Journal's writing size, which main.css doubles its own name to set. */
 .sht-ruled[data-write-box][data-write-box] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor { max-width: none; font-size: calc(0.875rem * var(--mf-text-scale, 1)); line-height: 1.5; }
+
+/* A sheet that asks before something large stands in the middle of the window. */
+.sht-dim { position: fixed; inset: 0; z-index: var(--layer-sheet); display: grid; place-items: center; padding: 24px 16px; background: rgb(0 0 0 / 0.42); }
+.sht-dim > .sht { position: relative; max-height: calc(100vh - 48px); font-variant-numeric: tabular-nums; outline: none; }
+.sht-rows + .sht-rows { margin-top: 0; }
+.sht-long { outline: none; }
+/* A row that is a choice itself: one of several, a tick, a folder in a list the keys walk (one lit row, the keys' or the pointer's). */
+.sht-row:is(button, [role='option']) { line-height: 20px; text-align: left; cursor: pointer; outline: none; }
+.sht-row:is(:focus-visible, [data-on]) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+.sht-row[role='radio'][aria-checked='true'] { background: var(--pick); }
+.sht-long[data-walk] .sht-row:not([data-on]):hover { background: none; }
+.sht-row:disabled { cursor: default; }
+.sht-row > .sht-chosen { flex: none; width: 16px; }
+.sht-row > .sht-chosen > svg { width: 16px; height: 16px; margin-top: 2px; }
+.sht-row > .sht-name + .sht-soft { flex: none; }
+.sht-name b { font-weight: 600; }
+[data-pickable][aria-selected='false'] > :is(.sht-name, .sht-soft) { opacity: 0.6; }
+/* Finding one: the lists' own search field (note-list.tsx ListSearch), a sheet's height. */
+.sht [data-list-search] { flex: none; height: 36px; width: 100%; margin-top: 14px; padding: 0 12px; border-radius: 9px; font-size: 13.8px; background: color-mix(in oklab, var(--ink) 7%, transparent); }
+.sht [data-list-search] + .sht-rows { margin-top: 6px; }
+.sht-none { padding: 9px 10px; color: var(--soft); font-size: 13.8px; }
 
 /* Names: the new one over the old one. */
 .sht-old { color: var(--soft); font-size: 0.775rem; overflow-wrap: anywhere; }
@@ -138,7 +143,47 @@ button:focus-visible > .sht-tick { box-shadow: inset 0 0 0 2.5px var(--ink); }
 .sht-week { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: 12px; margin: 14px 0 6px; }
 .sht-week small { display: block; margin-top: 5px; font-size: 0.75rem; line-height: 1.3; color: var(--soft); }
 
+/* One of two ways, side by side. */
+.sht-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+.sht-opt { display: grid; gap: 2px; align-content: start; padding: 10px 12px; border-radius: 9px; text-align: left; cursor: pointer; outline: none; font-size: 13px; line-height: 1.38; color: var(--soft); background: color-mix(in oklab, var(--foreground) 4%, transparent); box-shadow: inset 0 0 0 1px var(--hair); transition: background-color 0.16s, box-shadow 0.16s; }
+.sht-opt b { font-size: 13.8px; font-weight: 600; color: var(--foreground); }
+.sht-opt:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--foreground) 8%, transparent); }
+.sht-opt[aria-checked='true'] { background: color-mix(in oklab, var(--foreground) 13%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--foreground) 62%, transparent); }
+@media (max-width: 460px) { .sht-two { grid-template-columns: 1fr; } }
+
+/* A deck as a pile of its printed cards, each one's edge lit and shaded. */
+.sht-pile { position: relative; width: 104px; height: 140px; margin: 2px 8px 10px 2px; }
+.sht-pile > .mf-cut { --at: 4px; --rl: 2px; position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 10px 11px 11px;
+  box-shadow: 1px 1px 0 #cfc3aa, 2px 2px 0 #8b8069, 3px 3px 0 #d8ccb4, 4px 4px 0 #8b8069, 5px 5px 0 #d8ccb4, 6px 6px 0 #8b8069, 7px 7px 0 #d3c7ae, 8px 8px 0 #7d735e, 9px 18px 22px -8px rgb(var(--mf-cast) / calc(0.62 * var(--mf-cast-k))); }
+.sht-pile b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-height: 1; overflow-wrap: anywhere; }
+.sht-pile small { font-size: 11.5px; font-weight: 600; letter-spacing: 0; }
+
+/* A row that says, and does nothing itself: its own key keeps it. */
+.sht-keep { flex: none; min-width: 58px; font-size: 13.4px; font-weight: 600; text-align: right; cursor: pointer; outline: none; }
+.sht-keep:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
+.sht-row > :not(.sht-keep) { transition: opacity 0.16s var(--mf-ease); }
+.sht-row[data-kept] > :not(.sht-keep) { opacity: 0.45; }
+.timer-key.sht-hold { overflow: hidden; color: var(--destructive); background: color-mix(in oklab, var(--destructive) 15%, transparent); box-shadow: none; user-select: none; touch-action: none; }
+.timer-key.sht-hold:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--destructive) 22%, transparent); }
+
+/* Going back to a backup: the two days as leaves off a calendar. */
+.sht-leaves { display: flex; align-items: center; gap: 16px; margin: 4px 0 16px; }
+.sht-leaves > svg { width: 26px; height: 26px; flex: none; color: var(--soft); }
+.sht-leaf { flex: none; width: 96px; padding-bottom: 10px; text-align: center; color: var(--in); background: var(--st) url('../../assets/print/paper.webp') 0 0 / 480px; background-blend-mode: multiply; box-shadow: 0 1px 2px rgb(var(--mf-cast) / calc(0.4 * var(--mf-cast-k))), 0 10px 22px -12px rgb(var(--mf-cast) / calc(0.7 * var(--mf-cast-k))); }
+.sht-leaf header { position: relative; z-index: 2; display: grid; place-items: center; height: 23px; font-size: 11.6px; font-weight: 700; letter-spacing: 0.01em; color: #fff6ea;
+  background: #b9341f url('../../assets/print/paper.webp') 0 0 / 230px; background-blend-mode: multiply; box-shadow: inset 0 0 0 40px rgb(185 52 31 / 0.42); }
+.sht-leaf header span { mask: url('../../assets/print/worn.webp?inline') 0 0 / 210px; }
+.sht-leaf b { display: block; margin-top: 9px; font-size: 52px; line-height: 1; }
+.sht-leaf small { display: block; margin-top: 4px; font-size: 11.8px; font-weight: 560; color: color-mix(in oklab, var(--in) 74%, var(--st)); }
+.sht-leaf[data-now] { opacity: 0.5; }
+
+/* The card beside a place pointed at (tour.tsx): as wide as its words, its keys the app's own keycaps. */
+.sht.sht-tour { width: max-content; padding: 14px 14px 12px 16px; }
+.sht-tour .sht-foot { margin-top: 10px; }
+.sht-cap { font-size: 11.6px; background: color-mix(in oklab, var(--foreground) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 13%, transparent); transition: background-color 0.12s, color 0.12s; }
+.sht-cap[data-down] { background: var(--foreground); color: var(--popover); }
+
 @media (max-width: 480px) { .sht { padding: 16px; } .sht-day { grid-template-columns: minmax(0, 1fr); } .sht-leaf { margin: 0 0 12px; } }
-@media (pointer: coarse) { .sht-key, .sht-seg button { min-height: 40px; } }
+@media (pointer: coarse) { .sht .timer-key, .sht-seg button { min-height: 40px; } }
 :root[data-motion='off'] :is(.sht, .sht *) { transition: none !important; animation: none !important; }
 @media (prefers-reduced-motion: reduce) { :is(.sht, .sht *) { transition: none !important; animation: none !important; } }

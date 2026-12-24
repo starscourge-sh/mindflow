@@ -13,7 +13,8 @@ import { shiftTo } from './tasks-view'
 import { ClosingRows, useClosing } from './closing-rows'
 import { WeekFit } from './week-fit'
 import { PlannedVsDid } from './planned-did'
-import { MANY, Sheet, SheetKey, SheetKeys } from './sheet'
+import { Key } from './key'
+import { MANY, Sheet, SheetKeys } from './sheet'
 import { dated, dayjs, dayKey, num } from '../../../../main/dates'
 import { SeasonPart } from './season'
 import { dueWraps, openWrap, worthWrapping } from './digest-out'
@@ -243,8 +244,8 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
       <div className="sht-foot">
         {open.length > 0 && <span className="sht-left"><Kbd>N</Kbd> <Kbd>S</Kbd> <Kbd>B</Kbd> choose for the lit one</span>}
         <SheetKeys>
-          <SheetKey bare data-close-beside="" cap="Esc" capSaid="Escape" onClick={close}>Not yet</SheetKey>
-          <SheetKey main cap="⌘↵" capSaid="Command Return" onClick={finish} disabled={closing}>Close the week</SheetKey>
+          <Key bare data-close-beside="" cap="Esc" capSaid="Escape" onClick={close}>Not yet</Key>
+          <Key main cap="⌘↵" capSaid="Command Return" onClick={finish} disabled={closing}>Close the week</Key>
         </SheetKeys>
       </div>
     </Sheet>

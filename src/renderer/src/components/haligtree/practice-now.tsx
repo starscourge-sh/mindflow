@@ -10,7 +10,8 @@ import { useSurface } from '@/lib/use-alive'
 import { TAKE_BACK } from '../../../../main/waits'
 import { num } from '../../../../main/dates'
 import { Tip, refuse, toast, whyFailed } from './ui'
-import { Closing, Dial, Key, Keys } from './desk-card'
+import { Closing, Dial, Keys } from './desk-card'
+import { Key } from './key'
 
 /**
  * The words of the window's notice asking about an offer now, if one is up: Home's card asking takes it away, so the

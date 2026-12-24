@@ -5,6 +5,7 @@ import { useSurface } from '@/lib/use-alive'
 import { still } from '@/lib/motion'
 import { wornStyle } from '@/lib/theme'
 import type { BlockColor } from '@/extensions/block-color'
+import { Key } from './key'
 import { barStyle } from './progress-bar'
 import { BentMark, Ticks } from './timer-mark'
 import { useTall } from './timer-shell'
@@ -40,10 +41,6 @@ export function DeskCard({ sheet, kind, closes = false, onTall, className = '', 
   )
 }
 
-/** One of its keys: the one it hopes for filled in the ink, a quiet one with nothing round it. */
-export function Key({ main = false, bare = false, className = '', ...rest }: { main?: boolean; bare?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement> & { [mark: `data-${string}`]: unknown }): React.JSX.Element {
-  return <button type="button" {...rest} className={`timer-key ${main ? 'timer-main' : ''} ${bare ? 'timer-bare' : ''} ${className}`} />
-}
 export const Keys = ({ children }: { children: ReactNode }): React.JSX.Element => <div data-desk-keys>{children}</div>
 
 /** The timer, small: twenty ticks, `lit` of them gone, and words in its middle. `set`: waiting to be started, every tick in the ink. `done`: a tick for its words. */

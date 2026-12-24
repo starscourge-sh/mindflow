@@ -10,7 +10,8 @@ import { call } from '@/lib/haligtree'
 import { num, plural } from '../../../../main/dates'
 import { Orb, StopButton } from './orb'
 import { Fades, Grows, Rolling, Tip, toast, VirtualList, whyFailed } from './ui'
-import { SheetKey, tabInside } from './import-sheet'
+import { Key } from './key'
+import { tabInside } from './sheet'
 import { hoverNote } from './note-preview'
 import { escapeIsWriting } from '@/lib/menu-keys'
 import { whenDrawn } from '@/lib/when-drawn'
@@ -365,25 +366,25 @@ export function ImportDoneCard(): React.JSX.Element {
               {!done ? (
                 <>
                   {/* Never where ↵ is as it comes out: the ↵ that began the import would stop it. */}
-                  <SheetKey data-import-stop="" disabled={!run?.stop} onClick={() => (chime('off'), void window.api.haligtree('notes-import:stop'))}>Stop</SheetKey>
-                  <SheetKey look="bare" data-import-tuck="" onClick={() => (chime('fold'), close())}>Carry on working</SheetKey>
+                  <Key data-import-stop="" disabled={!run?.stop} onClick={() => (chime('off'), void window.api.haligtree('notes-import:stop'))}>Stop</Key>
+                  <Key bare data-import-tuck="" onClick={() => (chime('fold'), close())}>Carry on working</Key>
                 </>
               ) : undone ? (
                 <>
-                  <SheetKey look="main" data-autofocus="" data-redo-import="" onClick={redoIt}>Put them back</SheetKey>
-                  <SheetKey onClick={() => (chime('tap'), close())}>Done</SheetKey>
+                  <Key main data-autofocus="" data-redo-import="" onClick={redoIt}>Put them back</Key>
+                  <Key onClick={() => (chime('tap'), close())}>Done</Key>
                 </>
               ) : done.goOn ? (
                 <>
-                  <SheetKey look="main" data-autofocus="" data-import-go-on="" onClick={() => (chime('send'), had.current = done.made, setRun(last.current), ticket.set(!!last.current), setDone(null), void window.api.haligtree('notes-import:go-on'))}>Go on</SheetKey>
-                  <SheetKey data-import-keep="" onClick={() => (chime('tap'), setDone({ ...done, goOn: false }))}>Keep what came in</SheetKey>
+                  <Key main data-autofocus="" data-import-go-on="" onClick={() => (chime('send'), had.current = done.made, setRun(last.current), ticket.set(!!last.current), setDone(null), void window.api.haligtree('notes-import:go-on'))}>Go on</Key>
+                  <Key data-import-keep="" onClick={() => (chime('tap'), setDone({ ...done, goOn: false }))}>Keep what came in</Key>
                 </>
               ) : (
                 <>
-                  {go ? <SheetKey look="main" data-autofocus="" aria-label={`Open ${go.to}`} {...go.mark} onClick={() => (chime('tap'), close(), go.go())}>Open</SheetKey> : <SheetKey look="main" data-autofocus="" onClick={() => (chime('tap'), close())}>Done</SheetKey>}
-                  {!!done.decks && !done.folder && !done.writing && !done.inbox && <SheetKey data-show-new="" onClick={() => (chime('tap'), close(), window.api.openInHome('view', 'review', `:newest:${done.decks}`))}>Show the new cards</SheetKey>}
-                  {done.undo && <SheetKey look="bare" data-undo-import="" onClick={undoIt}>Undo import</SheetKey>}
-                  <Tip label="Close"><SheetKey look="bare" aria-label="Close" data-import-close="" className="px-2!" onClick={() => (chime('tap'), close())}><X aria-hidden className="size-3.5" /></SheetKey></Tip>
+                  {go ? <Key main data-autofocus="" aria-label={`Open ${go.to}`} {...go.mark} onClick={() => (chime('tap'), close(), go.go())}>Open</Key> : <Key main data-autofocus="" onClick={() => (chime('tap'), close())}>Done</Key>}
+                  {!!done.decks && !done.folder && !done.writing && !done.inbox && <Key data-show-new="" onClick={() => (chime('tap'), close(), window.api.openInHome('view', 'review', `:newest:${done.decks}`))}>Show the new cards</Key>}
+                  {done.undo && <Key bare data-undo-import="" onClick={undoIt}>Undo import</Key>}
+                  <Tip label="Close"><Key bare aria-label="Close" data-import-close="" className="px-2!" onClick={() => (chime('tap'), close())}><X aria-hidden className="size-3.5" /></Key></Tip>
                 </>
               )}
             </div>

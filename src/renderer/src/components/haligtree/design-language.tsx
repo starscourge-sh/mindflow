@@ -21,7 +21,8 @@ import { DayDone } from './day-done'
 import { LooseWord } from './loose-word'
 import { MiniStamp } from './print'
 import { ReportPieces } from './design-report'
-import { SheetCancel, SheetCheck, SheetKey, SheetKeys, SheetRows, TickAll } from './sheet'
+import { Key } from './key'
+import { SheetCancel, SheetCheck, SheetKeys, SheetRows, TickAll } from './sheet'
 
 /**
  * The design language, drawn from the live parts (work list 98): every shared part the app is built from, imported and
@@ -369,7 +370,7 @@ export function DesignLanguage(): React.JSX.Element {
               </SheetRows>
               <div className="sht-foot">
                 <span className="sht-left"><TickAll all={on} onAll={setOn} /></span>
-                <SheetKeys><SheetCancel onClick={told('Cancel')} /><SheetKey main cap="⌘↵" capSaid="Command Return" onClick={told('Use these')}>Use these</SheetKey></SheetKeys>
+                <SheetKeys><SheetCancel onClick={told('Cancel')} /><Key main cap="⌘↵" capSaid="Command Return" onClick={told('Use these')}>Use these</Key></SheetKeys>
               </div>
             </div>
           </div>

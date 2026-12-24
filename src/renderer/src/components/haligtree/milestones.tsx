@@ -16,7 +16,8 @@ import { MARK_COLORS, MARK_ICONS, countdown, inkOf, markDay, marks, nextOf, onDa
 import { RowMenu, type RowItem } from './row-menu'
 import { DatePicker } from './date-picker'
 import { MarkGlyph, bareIcon } from './mark-glyph'
-import { Sheet, SheetCancel, SheetKey, SheetKeys } from './sheet'
+import { Key } from './key'
+import { Sheet, SheetCancel, SheetKeys } from './sheet'
 import { EmojiButton } from '@/components/emoji/emoji-button'
 import { Grows, Rolling, Tip, refuse, toast } from './ui'
 import { dayKey, dayMonth, dayName, dayjs, noon, num, plural, weekNumber } from '../../../../main/dates'
@@ -147,7 +148,7 @@ export function MilestoneAsker(): React.JSX.Element | null {
               {note ? (
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="private-text min-w-0 flex-1 truncate">{note.label}</span>
-                  <SheetKey bare onClick={() => (chime('off'), setNote(null))}>Unlink</SheetKey>
+                  <Key bare onClick={() => (chime('off'), setNote(null))}>Unlink</Key>
                 </span>
               ) : (
                 <input value={finding} onChange={(event) => setFinding(event.target.value)} placeholder="Link to one, if you want" aria-label="Link to a note"
@@ -169,9 +170,9 @@ export function MilestoneAsker(): React.JSX.Element | null {
           <span className="sht-left flex items-center gap-1.5">
             {left !== null && <span data-mark-left className="tabular-nums"><Rolling by="word" text={left === 0 ? 'Today' : left > 0 ? `In ${plural(left, 'day')}` : `${num(-left)} ${left === -1 ? 'day' : 'days'} ago`} /></span>}
           </span>
-          <SheetKeys>{asked.existing && <SheetKey bare onClick={() => done('drop')}>Unmark</SheetKey>}
+          <SheetKeys>{asked.existing && <Key bare onClick={() => done('drop')}>Unmark</Key>}
           <SheetCancel onClick={() => done(null)} />
-          <SheetKey main cap="↵" capSaid="Return" onClick={keep} disabled={!title.trim() || !day}>{asked.existing ? 'Keep it' : 'Mark the day'}</SheetKey></SheetKeys>
+          <Key main cap="↵" capSaid="Return" onClick={keep} disabled={!title.trim() || !day}>{asked.existing ? 'Keep it' : 'Mark the day'}</Key></SheetKeys>
         </div>
       </div>
     </Sheet>

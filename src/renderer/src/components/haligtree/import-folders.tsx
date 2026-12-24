@@ -8,7 +8,8 @@ import { whenDrawn } from '@/lib/when-drawn'
 import { num, plural } from '../../../../main/dates'
 import type { Asked, NotesFolder } from '../../../../main/apple-notes'
 import { Rolling, stopJob, toast, VirtualList } from './ui'
-import { ImportSheet, SheetKey, TickBox } from './import-sheet'
+import { Key } from './key'
+import { AskSheet, SheetTick } from './sheet'
 import { ListSearch } from './note-list'
 import { Orb } from './orb'
 import { APP_NAME } from '../../../../main/name'
@@ -121,7 +122,7 @@ export function ImportFolders(): React.JSX.Element {
   return (
     <AnimatePresence>
       {ask && (
-        <ImportSheet key="import-folders" label={title} data-import-folders={step.at} onLeave={close} onKey={(event) => {
+        <AskSheet key="import-folders" label={title} data-import-folders={step.at} onLeave={close} onKey={(event) => {
           if (step.at !== 'choose') return false
           const typing = (event.target as HTMLElement).tagName === 'INPUT'
           // A key of the sheet in hand (Cancel, “Untick all”) is pressed by Space and ↵; a folder's row is not one.
@@ -136,11 +137,11 @@ export function ImportFolders(): React.JSX.Element {
 
           {step.at === 'ask' && (
             <div data-notes-ask="">
-              <p className="ims-say">{APP_NAME} reads your notes through the Notes app, folder by folder: their words, lists, links, pictures and dates.</p>
-              <p className="ims-say mt-2.5!"><strong className="font-semibold text-foreground">macOS will ask once</strong> whether {APP_NAME} may control Notes. Choose “OK”. {APP_NAME} only reads; nothing in Notes is changed.</p>
-              <div className="ims-foot">
-                <SheetKey look="bare" onClick={close}>Cancel</SheetKey>
-                <SheetKey look="main" data-notes-continue="" autoFocus onClick={() => (chime('tap'), readNotes())}>Continue</SheetKey>
+              <p className="sht-say">{APP_NAME} reads your notes through the Notes app, folder by folder: their words, lists, links, pictures and dates.</p>
+              <p className="sht-say mt-2.5!"><strong className="font-semibold text-foreground">macOS will ask once</strong> whether {APP_NAME} may control Notes. Choose “OK”. {APP_NAME} only reads; nothing in Notes is changed.</p>
+              <div className="sht-foot">
+                <Key bare onClick={close}>Cancel</Key>
+                <Key main data-notes-continue="" autoFocus onClick={() => (chime('tap'), readNotes())}>Continue</Key>
               </div>
             </div>
           )}
@@ -148,19 +149,19 @@ export function ImportFolders(): React.JSX.Element {
           {step.at === 'asking' && (
             <div className="mt-3 flex flex-col items-start gap-2">
               <Orb state="working" label="Asking Notes for its folders…" stop={() => stopJob('notes-folders')} />
-              <p className="ims-say">If macOS asks whether {APP_NAME} may control Notes, choose “OK”.</p>
+              <p className="sht-say">If macOS asks whether {APP_NAME} may control Notes, choose “OK”.</p>
             </div>
           )}
 
           {step.at === 'refused' && (
             <div data-notes-refused={step.why}>
               <p className="mt-2.5 text-[14.9px] font-semibold">{REFUSED[step.why].head}</p>
-              <p className="ims-say">{REFUSED[step.why].line}</p>
-              {step.detail && <p className="ims-say truncate" title={step.detail}>{step.detail}</p>}
-              <div className="ims-foot">
-                <SheetKey look="bare" onClick={close}>Close</SheetKey>
-                {step.why === 'denied' && <SheetKey onClick={() => (chime('open'), void window.api.haligtree('notes-import:privacy'))}>Open Privacy settings</SheetKey>}
-                {step.why !== 'none' && <SheetKey look="main" autoFocus onClick={() => (chime('tap'), readNotes())}>Try again</SheetKey>}
+              <p className="sht-say">{REFUSED[step.why].line}</p>
+              {step.detail && <p className="sht-say truncate" title={step.detail}>{step.detail}</p>}
+              <div className="sht-foot">
+                <Key bare onClick={close}>Close</Key>
+                {step.why === 'denied' && <Key onClick={() => (chime('open'), void window.api.haligtree('notes-import:privacy'))}>Open Privacy settings</Key>}
+                {step.why !== 'none' && <Key main autoFocus onClick={() => (chime('tap'), readNotes())}>Try again</Key>}
               </div>
             </div>
           )}
@@ -169,36 +170,36 @@ export function ImportFolders(): React.JSX.Element {
             <>
               {/* What you are about to do, counting as you tick. */}
               <h2 data-folders-total={total}>{chosen.length ? <><Rolling text={num(total)} /> {total === 1 ? 'note' : 'notes'} from <Rolling text={num(chosen.length)} /> {chosen.length === 1 ? 'folder' : 'folders'}</> : 'No folder chosen'}</h2>
-              <p className="ims-say">Each folder keeps its name, in Writing{obsidian ? ', with the folders in it' : ''}. Nothing in {obsidian ? (ask.name ?? 'the vault') : 'Notes'} is changed.</p>
+              <p className="sht-say">Each folder keeps its name, in Writing{obsidian ? ', with the folders in it' : ''}. Nothing in {obsidian ? (ask.name ?? 'the vault') : 'Notes'} is changed.</p>
               {folders.length > FIND_OVER && (
                 <ListSearch value={find} onChange={(words) => (setFind(words), setCursor(0))} onStep={walk} onDone={() => list.current?.focus()} placeholder="Find a folder" className="w-full" />
               )}
-              <div ref={list} tabIndex={0} role="listbox" aria-multiselectable="true" aria-label="Folders" data-walk="" className="ims-rows ims-long mf-more">
+              <div ref={list} tabIndex={0} role="listbox" aria-multiselectable="true" aria-label="Folders" data-walk="" className="sht-rows sht-long mf-more">
                 {shown.length ? (
                   <VirtualList items={shown} keyOf={(one) => one.id || '(top)'} cursor={cursor} estimate={38} rowClass="">
                     {(one, at) => {
                       const on = picked.has(one.id)
                       return (
                         <button type="button" role="option" aria-selected={on} tabIndex={-1} data-pickable="" data-on={at === cursor ? '' : undefined} data-import-folder={one.name} disabled={!one.count}
-                          onMouseMove={() => at !== cursor && setCursor(at)} onClick={() => toggle(one.id)} className="ims-row">
-                          <TickBox />
+                          onMouseMove={() => at !== cursor && setCursor(at)} onClick={() => toggle(one.id)} className="sht-row">
+                          <SheetTick />
                           <FolderClosed aria-hidden />
-                          <span className="ims-main">{one.name}{obsidian && !one.id && <span className="ims-soft"> (notes at the top)</span>}</span>
-                          <span data-folder-unread={one.unread ? '' : undefined} className={one.unread ? 'max-w-[55%] text-[13.4px]' : 'ims-soft'}>{one.unread ? `Could not be read: ${one.unread}` : plural(one.count, 'note')}</span>
+                          <span className="sht-name">{one.name}{obsidian && !one.id && <span className="sht-soft"> (notes at the top)</span>}</span>
+                          <span data-folder-unread={one.unread ? '' : undefined} className={one.unread ? 'max-w-[55%] text-[13.4px]' : 'sht-soft'}>{one.unread ? `Could not be read: ${one.unread}` : plural(one.count, 'note')}</span>
                         </button>
                       )
                     }}
                   </VirtualList>
-                ) : <p className="ims-none">No folder has “{find.trim()}” in its name.</p>}
+                ) : <p className="sht-none">No folder has “{find.trim()}” in its name.</p>}
               </div>
-              <div className="ims-foot">
-                <SheetKey look="bare" left data-folders-all="" onClick={() => all(!every)}>{every ? 'Untick all' : 'Tick all'}<kbd className="font-sans font-medium opacity-60">⌘A</kbd></SheetKey>
-                <SheetKey look="bare" onClick={close}>Cancel</SheetKey>
-                <SheetKey look="main" data-folders-bring={total} disabled={!total} onClick={bring}>{total ? 'Bring them in' : 'Choose a folder'}</SheetKey>
+              <div className="sht-foot">
+                <Key bare className="sht-left" data-folders-all="" onClick={() => all(!every)}>{every ? 'Untick all' : 'Tick all'}<kbd className="font-sans font-medium opacity-60">⌘A</kbd></Key>
+                <Key bare onClick={close}>Cancel</Key>
+                <Key main data-folders-bring={total} disabled={!total} onClick={bring}>{total ? 'Bring them in' : 'Choose a folder'}</Key>
               </div>
             </>
           )}
-        </ImportSheet>
+        </AskSheet>
       )}
     </AnimatePresence>
   )

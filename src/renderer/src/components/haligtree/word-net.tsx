@@ -4,7 +4,7 @@ import { writeMeaning } from '@/lib/notes'
 import { chime } from '@/lib/sound'
 import { Check } from 'lucide-react'
 import { num } from '../../../../main/dates'
-import { SheetKey } from './import-sheet'
+import { Key } from './key'
 import { Orb } from './orb'
 import { refuse, whyFailed } from './ui'
 import './print.css'
@@ -103,8 +103,8 @@ export function WordNetSheet(): React.JSX.Element | null {
       )}
       {chosen && (
         <div className="wn-foot mf-clear">
-          <SheetKey look="main" data-save-word="" disabled={isKept} onClick={save}>{isKept && <Check aria-hidden className="size-3.5" strokeWidth={2.6} />}{isKept ? 'In Lookups' : 'Keep in Lookups'}</SheetKey>
-          {more && <SheetKey look="bare" data-more-senses="" onClick={() => (chime(every ? 'fold' : 'open'), every && picked >= FEW && setPicked(0), setEvery(!every))}>{every ? `Show the first ${num(FEW)}` : `Show the other ${num(senses.length - FEW)}`}</SheetKey>}
+          <Key main data-save-word="" disabled={isKept} onClick={save}>{isKept && <Check aria-hidden className="size-3.5" strokeWidth={2.6} />}{isKept ? 'In Lookups' : 'Keep in Lookups'}</Key>
+          {more && <Key bare data-more-senses="" onClick={() => (chime(every ? 'fold' : 'open'), every && picked >= FEW && setPicked(0), setEvery(!every))}>{every ? `Show the first ${num(FEW)}` : `Show the other ${num(senses.length - FEW)}`}</Key>}
         </div>
       )}
       <p className="wn-credit wn-soft mf-clear">WordNet. Copyright 2006 Princeton University.</p>

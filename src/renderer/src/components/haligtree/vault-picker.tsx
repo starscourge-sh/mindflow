@@ -7,7 +7,8 @@ import { switchBook } from '@/lib/books'
 import { refuse, whyFailed } from './ui'
 import { num } from '../../../../main/dates'
 import type { VaultChoice } from '../../../../main/obsidian'
-import { ImportSheet, SheetKey, TickBox } from './import-sheet'
+import { Key } from './key'
+import { AskSheet, SheetTick } from './sheet'
 
 /** `here`: the book open now, by name; `apart`: a new book of its own can be made for it (not from the sandbox). */
 type Asked = { into: string | null; here: string; apart: boolean; vaults: VaultChoice[] }
@@ -66,46 +67,46 @@ export function VaultPicker(): React.JSX.Element {
   return (
     <AnimatePresence>
       {asked && one && (
-        <ImportSheet key="vault" label="Which vault?" data-vault-picker="" first="[data-vault]" onLeave={close} onKey={(event) => {
+        <AskSheet key="vault" label="Which vault?" data-vault-picker="" first="[data-vault]" onLeave={close} onKey={(event) => {
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') return (step(picked + (event.key === 'ArrowDown' ? 1 : -1)), true)
           // On a vault ↵ brings it in; on any other key of the sheet it presses that one.
           if (event.key === 'Enter' && !(event.target as HTMLElement).closest('button:not([data-vault])')) return (void bring(one, true), true)
           return false
         }}>
           <h2>Which vault?</h2>
-          <p data-vault-where className="ims-say">Its notes, tags, links and pictures are copied into {apart ? 'a new book' : asked.apart ? `${asked.here}, the book you have open` : asked.here}. The vault itself is never changed.</p>
-          <div className="ims-rows ims-long mf-more" role="radiogroup" aria-label="Vaults">
+          <p data-vault-where className="sht-say">Its notes, tags, links and pictures are copied into {apart ? 'a new book' : asked.apart ? `${asked.here}, the book you have open` : asked.here}. The vault itself is never changed.</p>
+          <div className="sht-rows sht-long mf-more" role="radiogroup" aria-label="Vaults">
             {asked.vaults.map((vault, at) => (
-              <button key={vault.path} type="button" role="radio" aria-checked={at === picked} tabIndex={at === picked ? 0 : -1} data-vault={vault.name} data-own-focus="" className="ims-row"
+              <button key={vault.path} type="button" role="radio" aria-checked={at === picked} tabIndex={at === picked ? 0 : -1} data-vault={vault.name} data-own-focus="" className="sht-row"
                 onClick={() => at !== picked && (chime('tap'), setPicked(at))} onDoubleClick={() => void bring(vault, true)}>
                 <FolderClosed aria-hidden />
-                <span className="ims-main"><b>{vault.name}</b><span className="ims-soft block truncate" title={vault.path}>{shortPath(vault.path)}</span></span>
-                <span className="ims-soft">{notesIn(vault)}</span>
-                <span aria-hidden className="ims-tick">{at === picked && <Check />}</span>
+                <span className="sht-name"><b>{vault.name}</b><span className="sht-soft block truncate" title={vault.path}>{shortPath(vault.path)}</span></span>
+                <span className="sht-soft">{notesIn(vault)}</span>
+                <span aria-hidden className="sht-chosen">{at === picked && <Check />}</span>
               </button>
             ))}
           </div>
-          <div className="ims-rows">
-            <button type="button" data-vault-other="" data-own-focus="" className="ims-row" onClick={() => void bring(null)}>
+          <div className="sht-rows">
+            <button type="button" data-vault-other="" data-own-focus="" className="sht-row" onClick={() => void bring(null)}>
               <FolderOpen aria-hidden />
-              <span className="ims-main">Choose another folder…</span>
-              <span className="ims-soft">or a Notion export</span>
+              <span className="sht-name">Choose another folder…</span>
+              <span className="sht-soft">or a Notion export</span>
             </button>
           </div>
           {asked.apart && (
-            <div className="ims-rows mt-3.5!">
-              <button type="button" role="checkbox" aria-checked={alone} data-vault-apart="" data-own-focus="" className="ims-row" onClick={() => (chime(alone ? 'off' : 'on'), setAlone(!alone))}>
-                <TickBox />
-                <span className="ims-main">Put them in a new book of their own<br /><span className="ims-soft">Named “{one.name}”, and kept apart from your notes</span></span>
+            <div className="sht-rows mt-3.5!">
+              <button type="button" role="checkbox" aria-checked={alone} data-vault-apart="" data-own-focus="" className="sht-row" onClick={() => (chime(alone ? 'off' : 'on'), setAlone(!alone))}>
+                <SheetTick />
+                <span className="sht-name">Put them in a new book of their own<br /><span className="sht-soft">Named “{one.name}”, and kept apart from your notes</span></span>
               </button>
             </div>
           )}
-          <div className="ims-foot">
-            <SheetKey look="bare" left data-vault-folders="" onClick={() => void bring(one)}>Choose folders…</SheetKey>
-            <SheetKey look="bare" onClick={close}>Cancel</SheetKey>
-            <SheetKey look="main" data-vault-bring="" onClick={() => void bring(one, true)}>{one.notes ? `Bring in ${notesIn(one)}` : 'Bring it in'}</SheetKey>
+          <div className="sht-foot">
+            <Key bare className="sht-left" data-vault-folders="" onClick={() => void bring(one)}>Choose folders…</Key>
+            <Key bare onClick={close}>Cancel</Key>
+            <Key main data-vault-bring="" onClick={() => void bring(one, true)}>{one.notes ? `Bring in ${notesIn(one)}` : 'Bring it in'}</Key>
           </div>
-        </ImportSheet>
+        </AskSheet>
       )}
     </AnimatePresence>
   )

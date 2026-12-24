@@ -7,7 +7,8 @@ import { working } from './beam'
 import { Orb } from './orb'
 import type { RowItem } from './row-menu'
 import { namedByApp, news, refuse, toast, whyFailed } from './ui'
-import { MANY, Sheet, SheetKey, SheetKeys, SheetRows, SheetTick, TickAll, many } from './sheet'
+import { Key } from './key'
+import { MANY, Sheet, SheetKeys, SheetRows, SheetTick, TickAll, many } from './sheet'
 import { num, plural } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
 import { isLong } from '../../../../main/long-rule'
@@ -146,7 +147,7 @@ export function RenamePreview({ run: key, again, offer, list, ask, done, kind, a
   const edit = (at: number, to: Partial<Row>): void => change(key, (run) => (run.rows?.[at] ? { ...run, rows: run.rows.with(at, { ...run.rows[at], ...to }) } : run))
   return (
     <div data-rename-preview data-rename-run={asking ? 'naming' : rows ? 'ready' : 'idle'} className={sheet ? 'contents' : 'sht-in mt-2'}>
-      {rows === null && !asking && <SheetKey data-rename-look="" onClick={() => void look(key, list, ask, again)}>{offer}</SheetKey>}
+      {rows === null && !asking && <Key data-rename-look="" onClick={() => void look(key, list, ask, again)}>{offer}</Key>}
       {!!rows?.length && (
         // Thousands of rows, only those in sight drawn.
         <SheetRows items={rows} keyOf={(one) => `${one.kind}:${one.id}`} estimate={58} mark={{ 'data-rename-list': '' }}>
@@ -171,11 +172,11 @@ export function RenamePreview({ run: key, again, offer, list, ask, done, kind, a
         <div className="sht-foot">
           {asking ? <span className="sht-left"><Orb label={`Naming ${num(Math.min(asking.done + 1, asking.of))} of ${num(asking.of)}…`} stop={() => stop(key)} /></span>
             : all > MANY && <TickAll className="sht-left" all={rows!.every((one) => one.on)} onAll={(on) => change(key, (run) => ({ ...run, rows: run.rows?.map((one) => ({ ...one, on })) ?? null }))} />}
-          <SheetKeys><SheetKey bare onClick={() => (chime('fold'), leave(key))}>{all ? 'Leave them' : asking ? 'Stop and close' : 'Close'}</SheetKey>
+          <SheetKeys><Key bare onClick={() => (chime('fold'), leave(key))}>{all ? 'Leave them' : asking ? 'Stop and close' : 'Close'}</Key>
           {(all > 0 || asking) && (
-            <SheetKey main data-rename-apply="" disabled={!picked.length} onClick={() => void apply()} {...(sheet ? { cap: '⌘↵', capSaid: 'Command Return' } : {})}>
+            <Key main data-rename-apply="" disabled={!picked.length} onClick={() => void apply()} {...(sheet ? { cap: '⌘↵', capSaid: 'Command Return' } : {})}>
               {!picked.length ? (all ? 'Choose a name' : 'No names yet') : picked.length === 1 ? 'Use it' : `Use these ${num(picked.length)}`}
-            </SheetKey>
+            </Key>
           )}</SheetKeys>
         </div>
       )}

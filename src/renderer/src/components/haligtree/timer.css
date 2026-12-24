@@ -88,7 +88,7 @@
 
 /* Its keys: the one it hopes for filled in the ink, the rest a shade of it. */
 .timer-key {
-  display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border-radius: 7px;
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 5px; height: 30px; max-width: 100%; padding: 0 11px; border-radius: 7px;
   font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; outline: none;
   color: var(--foreground); background: color-mix(in oklab, var(--foreground) 9%, transparent);
   box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.08), 0 0 0 0.5px color-mix(in oklab, var(--foreground) 22%, transparent);
@@ -98,6 +98,12 @@
 .timer-key:active { transform: scale(0.97); }
 .timer-key.timer-main { background: var(--foreground); color: var(--timer-on); box-shadow: none; }
 .timer-key.timer-main:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--foreground) 88%, transparent); }
+/* The way out, with nothing round it. */
+.timer-key.timer-bare { background: none; box-shadow: none; font-weight: 500; color: color-mix(in oklab, var(--foreground) 80%, transparent); }
+.timer-key.timer-bare:is(:hover, :focus-visible, [data-listening]) { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 10%, transparent); }
+.timer-key:disabled { opacity: 0.45; pointer-events: none; }
+.timer-key svg { width: 14px; height: 14px; }
+.timer-key kbd { font: inherit; font-weight: 500; opacity: 0.68; }
 /* The same on the small pill, in the last minute: “+10 min”. */
 .timer-key.timer-small { height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12.5px; }
 .timer-icon {

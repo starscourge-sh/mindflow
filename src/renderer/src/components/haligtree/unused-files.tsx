@@ -10,7 +10,8 @@ import { AUDIO_END, VIDEO_END } from '../../../../main/media-words'
 import { Decoded, FIRST_PICTURES, Rolling, Typed, refuse, toast, whyFailed } from './ui'
 import { small } from '@/lib/small-picture'
 import { Orb } from './orb'
-import { MANY, Sheet, SheetCancel, SheetKey, SheetKeys, SheetRows, SheetTick, TickAll } from './sheet'
+import { Key } from './key'
+import { MANY, Sheet, SheetCancel, SheetKeys, SheetRows, SheetTick, TickAll } from './sheet'
 import { FileText } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
 
@@ -164,9 +165,9 @@ export function UnusedFiles(): React.JSX.Element | null {
         {list.length > MANY && <TickAll className="sht-left" all={!kept.size} onAll={(on) => setKept(on ? new Set() : new Set(list.map((one) => one.name)))} />}
         <SheetKeys><SheetCancel onClick={close}>{list.length || !found ? 'Cancel' : 'Close'}</SheetCancel>
         {list.length > 0 && (
-          <SheetKey main cap="⌘↵" capSaid="Command Return" disabled={!chosen.length || moving} onClick={move}>
+          <Key main cap="⌘↵" capSaid="Command Return" disabled={!chosen.length || moving} onClick={move}>
             {!chosen.length ? `Choose a ${pictures(list.slice(0, 1))}` : <>Move <Rolling text={chosen.length} /> to the Mac’s Bin</>}
-          </SheetKey>
+          </Key>
         )}</SheetKeys>
       </div>
     </Sheet>

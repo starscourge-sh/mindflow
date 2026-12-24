@@ -5,7 +5,8 @@ import { call, haligtree, useLive } from '@/lib/haligtree'
 import { useStock } from '@/lib/stock'
 import { chime } from '@/lib/sound'
 import { num, plural } from '../../../../main/dates'
-import { ImportSheet, SheetKey, TickBox } from './import-sheet'
+import { Key } from './key'
+import { AskSheet, SheetTick } from './sheet'
 import { stockOf } from './print'
 
 /** What main asks before a deck comes in (index.ts askApkg). */
@@ -61,14 +62,14 @@ export function ApkgAskSheet(): React.JSX.Element {
   const name = ask.names.join('; ') || 'This deck'
   const pile = onPile(ask.names[0] ?? 'Cards')
   const way = (id: 'hold' | 'all', words: string, line: string): React.JSX.Element => (
-    <button type="button" role="radio" aria-checked={start === id} data-own-focus="" data-apkg-option={id} className="ims-opt" onClick={() => start !== id && (chime('tap'), setStart(id))}><b>{words}</b>{line}</button>
+    <button type="button" role="radio" aria-checked={start === id} data-own-focus="" data-apkg-option={id} className="sht-opt" onClick={() => start !== id && (chime('tap'), setStart(id))}><b>{words}</b>{line}</button>
   )
   return (
     <AnimatePresence>
-      <ImportSheet key="apkg" label={`Before ${name} comes in`} width={520} data-apkg-ask="" first="[data-apkg-go]" onLeave={() => answer(null)}
-        onKey={(event) => event.key === 'Enter' && !(event.target as HTMLElement).closest('.ims-bare') && (go(), true)}>
+      <AskSheet key="apkg" label={`Before ${name} comes in`} width={520} data-apkg-ask="" first="[data-apkg-go]" onLeave={() => answer(null)}
+        onKey={(event) => event.key === 'Enter' && !(event.target as HTMLElement).closest('.timer-bare') && (go(), true)}>
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-6">
-          <div aria-hidden className="ims-pile">
+          <div aria-hidden className="sht-pile">
             <div className="mf-cut mf-printed" data-stock={stock} data-close="">
               <b style={{ fontSize: pile.size }}>{pile.words}</b>
               <small className="mf-clear">{num(ask.cards)}</small>
@@ -76,31 +77,31 @@ export function ApkgAskSheet(): React.JSX.Element {
           </div>
           <div>
             <h2 className="line-clamp-4" title={name}>{name}</h2>
-            <p className="ims-say">{plural(ask.cards, 'card')}{ask.topics > 1 ? ` in ${num(ask.topics)} topics` : ''}. {ask.cards === 1 ? 'It goes' : 'They go'} on Review’s Decks shelf.</p>
+            <p className="sht-say">{plural(ask.cards, 'card')}{ask.topics > 1 ? ` in ${num(ask.topics)} topics` : ''}. {ask.cards === 1 ? 'It goes' : 'They go'} on Review’s Decks shelf.</p>
           </div>
         </div>
         {ask.reviewed > 0 && (
-          <div className="ims-rows">
-            <button type="button" role="checkbox" aria-checked={studied} data-own-focus="" data-apkg-option="keep" className="ims-row" onClick={() => (chime(studied ? 'off' : 'on'), setStudied(!studied))}>
-              <TickBox />
-              <span className="ims-main">I’ve already studied this deck in Anki<br /><span className="ims-soft">{studied ? 'Cards you knew well come back later, not all at once' : 'Leave this off if you downloaded it'}</span></span>
+          <div className="sht-rows">
+            <button type="button" role="checkbox" aria-checked={studied} data-own-focus="" data-apkg-option="keep" className="sht-row" onClick={() => (chime(studied ? 'off' : 'on'), setStudied(!studied))}>
+              <SheetTick />
+              <span className="sht-name">I’ve already studied this deck in Anki<br /><span className="sht-soft">{studied ? 'Cards you knew well come back later, not all at once' : 'Leave this off if you downloaded it'}</span></span>
             </button>
           </div>
         )}
         {big && (
           <>
             <p className="mt-4 text-[13.8px] font-semibold">When should new cards begin?</p>
-            <div className="ims-two" role="radiogroup" aria-label="When should new cards begin?">
+            <div className="sht-two" role="radiogroup" aria-label="When should new cards begin?">
               {way('hold', 'Topic by topic', 'They wait until you start a topic')}
               {way('all', 'All at once', (settings && farOff(fresh, Math.max(1, settings.newPerDay))) ?? 'They join Review from today')}
             </div>
           </>
         )}
-        <div className="ims-foot">
-          <SheetKey look="bare" onClick={() => answer(null)}>Cancel</SheetKey>
-          <SheetKey look="main" data-apkg-go="" onClick={go}>Bring in {plural(ask.cards, 'card')}</SheetKey>
+        <div className="sht-foot">
+          <Key bare onClick={() => answer(null)}>Cancel</Key>
+          <Key main data-apkg-go="" onClick={go}>Bring in {plural(ask.cards, 'card')}</Key>
         </div>
-      </ImportSheet>
+      </AskSheet>
     </AnimatePresence>
   )
 }

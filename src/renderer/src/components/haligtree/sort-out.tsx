@@ -14,7 +14,8 @@ import { LitWords } from './task-input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tip, toast } from './ui'
 import { Orb } from './orb'
-import { MANY, Sheet, SheetCancel, SheetCheck, SheetKey, SheetKeys, SheetRows, many } from './sheet'
+import { Key } from './key'
+import { MANY, Sheet, SheetCancel, SheetCheck, SheetKeys, SheetRows, many } from './sheet'
 import { menuOpen } from '@/lib/menu-keys'
 import { CREDIT_LETTER } from '../../../../main/import'
 
@@ -231,17 +232,17 @@ function Dump({ text: first, onClose }: { text: string; origin: string | null; o
           {busy ? <Orb label={`Adding ${num(busy)} of ${num(kept.length)}…`} /> : <>
             {/* While the box listens it says so here, lit, and pressed it stops, keeping the words (talk.tsx). */}
             <Tip label={listening ? 'Stop listening and keep the words  ↵' : 'Speak it: or hold the talk key in the box'}>
-              <SheetKey bare data-brain-dump-speak="" data-talk-toggle="" data-listening={listening || undefined} aria-pressed={listening} onMouseDown={(event) => event.preventDefault()}
+              <Key bare data-brain-dump-speak="" data-talk-toggle="" data-listening={listening || undefined} aria-pressed={listening} onMouseDown={(event) => event.preventDefault()}
                 onClick={() => speakOrStop(() => (field.current?.focus(), void talkInto('tap')))}>
                 <Mic className={listening ? 'motion-safe:animate-pulse' : undefined} />{listening ? 'Listening…' : 'Speak'}
-              </SheetKey>
+              </Key>
             </Tip>
             <SheetCheck on={reminders} onChange={setReminders} data-dump-reminders="">In Reminders too</SheetCheck>
           </>}
         </span>
         <SheetKeys>
           <SheetCancel onClick={close} />
-          <SheetKey main cap="⌘↵" capSaid="Command Return" disabled={!!busy || !kept.length} onClick={add}>Add to Tasks</SheetKey>
+          <Key main cap="⌘↵" capSaid="Command Return" disabled={!!busy || !kept.length} onClick={add}>Add to Tasks</Key>
         </SheetKeys>
       </div>
     </Sheet>
@@ -359,7 +360,7 @@ function Sorting({ text, origin, onClose }: { text: string; origin: string | nul
           : !origin && <SheetCheck on={keepPage} onChange={setKeepPage} className="sht-left" data-keep-page="">Keep the page as a note too</SheetCheck>}
         <SheetKeys>
           <SheetCancel onClick={close} />
-          <SheetKey main cap="⌘↵" capSaid="Command Return" disabled={!!busy || !kept.length} onClick={sort}>Sort them</SheetKey>
+          <Key main cap="⌘↵" capSaid="Command Return" disabled={!!busy || !kept.length} onClick={sort}>Sort them</Key>
         </SheetKeys>
       </div>
     </Sheet>

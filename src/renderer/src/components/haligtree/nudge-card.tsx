@@ -24,7 +24,8 @@ import { answerOffer, offerLead, offerSaid, practices, startPractice, suggestSai
 import { APP_NAME } from '../../../../main/name'
 import { ANSWER, ANSWER_AWAY, READ, SAID, TAKE_BACK } from '../../../../main/waits'
 import { siteName } from '../../../../main/site-hosts'
-import { AskedPage, Big, Close, DeskCard, Dial, Done, Face, Key, Keys, Paper, Sign } from './desk-card'
+import { AskedPage, Big, Close, DeskCard, Dial, Done, Face, Keys, Paper, Sign } from './desk-card'
+import { Key } from './key'
 import { TINT_HUE } from './sticky-note'
 import '@/lib/stock'
 

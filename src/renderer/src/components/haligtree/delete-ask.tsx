@@ -5,7 +5,8 @@ import { haligtree } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { num, plural } from '../../../../main/dates'
 import { HoldButton } from './hold-button'
-import { ImportSheet, SheetKey } from './import-sheet'
+import { Key } from './key'
+import { AskSheet } from './sheet'
 import { ListSearch } from './note-list'
 import { Rolling, VirtualList } from './ui'
 
@@ -55,11 +56,11 @@ export function DeleteAsk<T extends { type: string; id: string; title: string; p
     })
   }
   return (
-    <ImportSheet label={`Delete ${plural(going.length, noun)} for good?`} role="alertdialog" width={long ? 460 : 380} data-bin-ask={going.length} first="[data-hold]" onLeave={onKeep}>
+    <AskSheet label={`Delete ${plural(going.length, noun)} for good?`} role="alertdialog" width={long ? 460 : 380} data-bin-ask={going.length} first="[data-hold]" onLeave={onKeep}>
       <h2>{one ? `Delete this ${noun} for good?` : going.length ? <>Delete {going.length === 1 ? 'this' : 'these'} <Rolling text={num(going.length)} /> {going.length === 1 ? noun : `${noun}s`} for good?</> : 'You are keeping them all'}</h2>
-      <p className="ims-say">There is no way back after this.{long && lengths ? ' The longest are on top, as they are the ones you would miss.' : ''}</p>
+      <p className="sht-say">There is no way back after this.{long && lengths ? ' The longest are on top, as they are the ones you would miss.' : ''}</p>
       {long && <ListSearch value={find} onChange={setFind} onDone={() => undefined} placeholder="Find one to keep" className="w-full" />}
-      <div className={`ims-rows ims-long mf-more ${one ? 'min-h-0!' : ''}`} role="list" aria-label="What is deleted">
+      <div className={`sht-rows sht-long mf-more ${one ? 'min-h-0!' : ''}`} role="list" aria-label="What is deleted">
         {shown.length ? (
           <VirtualList items={shown} keyOf={key} estimate={38} rowClass="">
             {(each) => {
@@ -67,21 +68,21 @@ export function DeleteAsk<T extends { type: string; id: string; title: string; p
               const staying = kept.has(id)
               const Icon = iconOf(each) ?? Trash2
               return (
-                <div role="listitem" data-delete-row={id} data-private={each.private ? '' : undefined} data-kept={staying ? '' : undefined} className="ims-row ims-still">
+                <div role="listitem" data-delete-row={id} data-private={each.private ? '' : undefined} data-kept={staying ? '' : undefined} className="sht-row">
                   <Icon className="size-4 shrink-0" />
-                  <span className="ims-main private-text">{nameOf(each).text}</span>
-                  {words[id] !== undefined && <span className="ims-soft">{plural(words[id], 'word')}</span>}
-                  {!one && <button type="button" data-delete-keep="" data-own-focus="" aria-pressed={staying} className="ims-keep" onClick={() => flip(id)}>{staying ? 'Delete it' : 'Keep'}</button>}
+                  <span className="sht-name private-text">{nameOf(each).text}</span>
+                  {words[id] !== undefined && <span className="sht-soft">{plural(words[id], 'word')}</span>}
+                  {!one && <button type="button" data-delete-keep="" data-own-focus="" aria-pressed={staying} className="sht-keep" onClick={() => flip(id)}>{staying ? 'Delete it' : 'Keep'}</button>}
                 </div>
               )
             }}
           </VirtualList>
-        ) : <p className="ims-none">None has “{find.trim()}” in its name.</p>}
+        ) : <p className="sht-none">None has “{find.trim()}” in its name.</p>}
       </div>
-      <div className="ims-foot">
-        <SheetKey look="bare" data-delete-no="" onClick={onKeep}>{one ? 'Keep it' : 'Keep them all'}</SheetKey>
-        <HoldButton variant={null} disabled={!going.length} className="timer-key ims-hold" done="Deleting…" onHold={() => onForget(going)}>Hold to delete</HoldButton>
+      <div className="sht-foot">
+        <Key bare data-delete-no="" onClick={onKeep}>{one ? 'Keep it' : 'Keep them all'}</Key>
+        <HoldButton variant={null} disabled={!going.length} className="timer-key sht-hold" done="Deleting…" onHold={() => onForget(going)}>Hold to delete</HoldButton>
       </div>
-    </ImportSheet>
+    </AskSheet>
   )
 }

@@ -15,9 +15,6 @@
 [data-desk-row] { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; align-items: center; }
 [data-desk-row='top'] { align-items: start; }
 [data-desk-keys] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 13px; }
-.timer-key.timer-bare { background: none; box-shadow: none; font-weight: 500; color: color-mix(in oklab, var(--foreground) 80%, transparent); }
-.timer-key.timer-bare:is(:hover, :focus-visible) { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 10%, transparent); }
-.timer-key svg { width: 14px; height: 14px; }
 [data-desk-in] :is([data-desk-fade], [data-desk-told]) { animation: desk-fade 0.3s cubic-bezier(0.42, 0, 0.58, 1); }
 @keyframes desk-fade { from { opacity: 0; } }
 /* The green sheet of a break that is over: the lime one, turned. */
