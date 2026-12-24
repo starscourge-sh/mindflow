@@ -858,9 +858,9 @@ try {
       const line = all.find((one) => one.checkVisibility({ visibilityProperty: true }))
       const first = line?.querySelector('[data-unfaded]')
       const shown = first && [...first.children].find((one) => one.checkVisibility())
-      return { first: shown ? shown.scrollWidth <= shown.clientWidth + 1 && first.scrollWidth <= first.clientWidth + 1 : false, line: !!line?.querySelector('[data-week-said]'), said: shown?.textContent ?? '', copies: all.length, window: innerWidth, days: line?.closest('[data-page]')?.querySelector('[data-cal-level]')?.parentElement?.clientWidth ?? null }
+      return { shows: line?.closest('[data-cal-days]')?.getAttribute('data-cal-days'), first: shown ? shown.scrollWidth <= shown.clientWidth + 1 && first.scrollWidth <= first.clientWidth + 1 : false, line: !!line?.querySelector('[data-week-said]'), said: shown?.textContent ?? '', copies: all.length, window: innerWidth, days: line?.closest('[data-page]')?.querySelector('[data-cal-level]')?.parentElement?.clientWidth ?? null }
     })
-    check('Calendar › Week, narrow: three days, no one week’s line over them, the days said whole', narrow.first && !narrow.line && /3 days/.test(narrow.said), JSON.stringify(narrow))
+    check('Calendar › Week, narrow: three days, no one week’s line over them, which three said whole', narrow.first && !narrow.line && narrow.shows === '3' && /\d.* – .*\d/.test(narrow.said), JSON.stringify(narrow))
     if (shots) for (const look of ['light', 'dark']) (await s.look(look), await h.screenshot({ path: `${shots}/calendar-week-narrow-${look}.png` }))
     await s.look('light')
     // Back to the walk's width before going on: at 820 the bar is narrow and its tabs are said by their letters (M, W, D,
@@ -1471,8 +1471,9 @@ try {
     for (let i = 0; i < 3 && (await h.evaluate(() => document.documentElement.hasAttribute('data-writer-shown'))); i++) { await h.keyboard.press('Escape'); await wait(500) }
     await s.holdFrames(false)
     const settled = (move) => move.sizes.every((one) => one === pageSize || one === roomSize)
-    const smooth = (move) => move.frames >= 6 && move.longest < 34 && move.over20 <= 3 && move.seen !== null && move.seen <= 250
-    check('Journal › Day: into the quiet room and out, at 1890 by 1050, each move seen within 250 ms of the press, every frame of it drawn in time (none held 34 ms, at most 3 over 20 ms), and the words only ever at the page\'s size or the room\'s',
+    // One frame missed is 33.3 ms, read as 33 or as 34 by the clock's luck: both are one frame missed.
+    const smooth = (move) => move.frames >= 6 && move.longest <= 34 && move.over20 <= 3 && move.seen !== null && move.seen <= 250
+    check('Journal › Day: into the quiet room and out, at 1890 by 1050, each move seen within 250 ms of the press, every frame of it drawn in time (none over 34 ms, at most 3 over 20 ms), and the words only ever at the page\'s size or the room\'s',
       goneIn.room && !goneOut.room && smooth(goneIn) && smooth(goneOut) && settled(goneIn) && settled(goneOut), JSON.stringify({ pageSize, roomSize, goneIn, goneOut }))
     check('Journal › Day: into writing mode a few words in and out by Esc, at 1890 by 1050, each step seen within 250 ms, every frame of it drawn in time, and the words only ever at the page\'s size or the larger one',
       wentWriting.writing && !leftWriting.writing && smooth(wentWriting) && smooth(leftWriting) && settled(wentWriting) && settled(leftWriting) && wentWriting.sizes.includes(roomSize), JSON.stringify({ pageSize, roomSize, wentWriting, leftWriting }))
