@@ -42,7 +42,8 @@ button.mf-dg-row:is(:hover, :focus-visible) { background: color-mix(in srgb, var
 .mf-dg-icon:is([data-avatar], span) { color: inherit; }
 .mf-dg-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mf-dg-name > small { display: block; margin-top: 1px; font-size: var(--text-meta); line-height: 1.55; color: var(--dg-soft); text-wrap: pretty; }
-.mf-dg-value { flex: none; margin-left: 0.4rem; text-align: right; white-space: nowrap; }
+/* A row's number stands at the middle of its words; a count's, being large, at their top. */
+.mf-dg-value { flex: none; align-self: center; margin-left: 0.4rem; text-align: right; white-space: nowrap; }
 .mf-dg-value > small { display: block; font-size: var(--text-meta); color: var(--dg-soft); }
 .mf-dg-two { display: block; }
 .mf-dg-note { padding: 0.53rem 1rem 0.6rem; font-size: var(--text-meta); line-height: 1.55; color: var(--dg-soft); text-wrap: pretty; }
@@ -57,6 +58,7 @@ button.mf-dg-row:is(:hover, :focus-visible) { background: color-mix(in srgb, var
 
 /* --- one thing counted: its total, and its days under a line that stops short of the edges */
 .mf-dg-count .mf-dg-row { padding-bottom: 0.78rem; }
+.mf-dg-count .mf-dg-value { align-self: flex-start; }
 .mf-dg-count .mf-dg-value > b, .mf-dg-won .mf-dg-name > b { font-size: 1.25rem; font-weight: 600; line-height: 1.2; }
 .mf-dg-days { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0.7rem 0.25rem; margin: 0 1rem; padding: 0.78rem 0 0.9rem; border-top: 1px solid var(--dg-edge); }
 .mf-dg-days small { display: block; margin-bottom: 2px; font-size: 0.6875rem; white-space: nowrap; color: var(--dg-soft); }
@@ -80,6 +82,7 @@ button.mf-dg-row:is(:hover, :focus-visible) { background: color-mix(in srgb, var
 .mf-dg-kinds th:nth-last-child(1), .mf-dg-kinds th:nth-last-child(2):not([data-day]) { width: 4.9rem; }
 /* A year has a column a month: smaller, and closer. */
 .mf-dg-tight :is(td, th) { padding-left: 0.18rem; font-size: 0.7647rem; }
+.mf-dg-tight td:first-child { padding-left: 1rem; font-size: 0.8235rem; }
 .mf-dg-tight th { font-size: 0.6875rem; }
 .mf-dg-table.mf-dg-tight th:first-child { width: 11.3rem; }
 .mf-dg-table.mf-dg-tight th:not(:first-child, [data-day]) { width: 3.2rem; }
@@ -105,7 +108,7 @@ button.mf-dg-row:is(:hover, :focus-visible) { background: color-mix(in srgb, var
 .mf-dg .k { --c: var(--hue, var(--h1)); }
 .mf-dg .k[data-rest] { --c: color-mix(in oklab, var(--h1) 45%, var(--dg-box)); }
 .mf-dg:is([data-paint='one'], [data-paint='none']) .k { --c: color-mix(in oklab, var(--foreground) var(--shade, 42%), var(--dg-box)); }
-.mf-dg:is([data-paint='one'], [data-paint='none']) .k[data-lead] { --shade: 92%; }
+.mf-dg:is([data-paint='one'], [data-paint='none']) .k[data-lead] { --shade: 100%; }
 .mf-dg[data-paint='one'] .k[data-lead] { --c: var(--h1); }
 .mf-dg :is(.k, .k path, .k circle) { transition: fill 350ms var(--mf-ease), stroke 350ms var(--mf-ease), background-color 350ms var(--mf-ease), opacity 200ms var(--mf-ease); }
 
@@ -234,7 +237,7 @@ button.mf-dg-row:is(:hover, :focus-visible) { background: color-mix(in srgb, var
 
 /* --- the words as a landscape (digest-land.tsx) */
 .mf-dg-land-say { padding: 0.76rem 1rem 0; font-size: var(--text-control); line-height: 1.5; text-wrap: pretty; }
-.mf-dg-land-stage > canvas {
+.mf-week-stage.mf-dg-land-stage > canvas {
   cursor: grab;
   mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent), linear-gradient(transparent, #000 12%, #000 92%, transparent); mask-composite: intersect;
 }
@@ -292,3 +295,4 @@ button.mf-dg-row:is(:hover, :focus-visible) { background: color-mix(in srgb, var
   .mf-dg-names-table td:nth-child(5) { display: none; }
 }
 @media (min-width: 425px) and (max-width: 700px) { .mf-dg-column { padding-right: 52px; } }
+@media (max-width: 640px) { .mf-week-stage.mf-dg-land-stage { height: 350px; } }
