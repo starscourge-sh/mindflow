@@ -17,6 +17,9 @@ import { saidOnPage } from './page-said'
 import { fetchOutside } from './outside'
 import cat from '../../resources/blocked-cat.gif?asset'
 import meow from '../../resources/blocked-cat-meow.mp3?asset'
+import signScript from '../renderer/src/lib/sign.js?raw'
+import paper from '../renderer/src/assets/print/paper.webp?asset'
+import flecks from '../renderer/src/assets/print/flecks.webp?asset'
 
 /**
  * Websites blocked while a focus round runs. About once a second, while a
@@ -317,79 +320,93 @@ export async function boxFrom(asking: boolean): Promise<BoxFrom | null> {
 
 /** The block page's address, this run's or an earlier run's (another port). */
 const isBlockPage = (url: string | null | undefined): boolean => /^http:\/\/127\.0\.0\.1:\d+\/haligtree-blocked/.test(url ?? '')
-/** The cat peeking up from the bottom edge of the block page, read once, carried in the page itself. */
-let catData: string | null = null
-let meowData: string | null = null
 /** How loud the meow is, of the browser's own full volume (the user's ask, 13 Nov: 60%). */
 const MEOW_LEVEL = 0.6
-/** Its meow, for whoever clicks it: an easter egg. */
-const catMeow = (): string => {
-  if (meowData === null) {
+/** What the block page carries in itself, each file read once: the cat peeking up from its foot, its meow for whoever clicks it (an easter egg), the sign's paper and its worn ink. '' when one cannot be read. */
+const carried = new Map<string, string>()
+const inPage = (file: string, type: string): string => {
+  if (!carried.has(file)) {
     try {
-      meowData = `data:audio/mpeg;base64,${readFileSync(meow).toString('base64')}`
+      carried.set(file, `data:${type};base64,${readFileSync(file).toString('base64')}`)
     } catch {
-      meowData = ''
+      carried.set(file, '')
     }
   }
-  return meowData
-}
-const catImage = (): string => {
-  if (catData === null) {
-    try {
-      catData = `data:image/gif;base64,${readFileSync(cat).toString('base64')}`
-    } catch {
-      catData = ''
-    }
-  }
-  return catData
+  return carried.get(file)!
 }
 /** The theme you wear, read off the main window as the page is asked for, so the block page is in your colours. */
-type Colours = { bg: string; fg: string; muted: string; primary: string; purple: string }
-const lookNow = async (): Promise<Colours | null> => {
+export type Colours = { bg: string; fg: string; muted: string; float: string; primary: string; purple: string }
+export const lookNow = async (): Promise<Colours | null> => {
   const home = BrowserWindow.getAllWindows().find((one) => !one.isDestroyed() && one.webContents.getURL().includes('view=home'))
   if (!home) return null
-  const read = home.webContents.executeJavaScript(`(() => { const s = getComputedStyle(document.documentElement); const v = (n) => s.getPropertyValue(n).trim(); return { bg: v('--background'), fg: v('--foreground'), muted: v('--muted-foreground'), primary: v('--primary'), purple: v('--tt-color-text-purple') } })()`) as Promise<Colours>
+  const read = home.webContents.executeJavaScript(`(() => { const s = getComputedStyle(document.documentElement); const v = (n) => s.getPropertyValue(n).trim(); return { bg: v('--background'), fg: v('--foreground'), muted: v('--muted-foreground'), float: v('--mf-float'), primary: v('--primary'), purple: v('--tt-color-text-purple') } })()`) as Promise<Colours>
   const look = await Promise.race([read, new Promise<null>((done) => setTimeout(() => done(null), 400))]).catch(() => null)
   // Only colours: nothing that could close the style it is put in.
   const clean = (one: string): string => (/^[\w\s#%().,\/-]{1,80}$/.test(one) ? one : '')
-  return look && clean(look.bg) && clean(look.fg) ? { bg: clean(look.bg), fg: clean(look.fg), muted: clean(look.muted) || clean(look.fg), primary: clean(look.primary) || clean(look.fg), purple: clean(look.purple) || clean(look.primary) } : null
+  return look && clean(look.bg) && clean(look.fg) ? { bg: clean(look.bg), fg: clean(look.fg), muted: clean(look.muted) || clean(look.fg), float: clean(look.float) || clean(look.bg), primary: clean(look.primary) || clean(look.fg), purple: clean(look.purple) || clean(look.primary) } : null
 }
 const escape = (text: string): string => text.replace(/[&<>"']/g, (one) => `&#${one.charCodeAt(0)};`)
 /**
- * The block page: what is blocked and until when, and a quiet line saying the
- * tab goes on by itself. It never reloads itself: it asks with a quiet fetch
- * every two seconds (at once when the tab comes back into view); told the site
- * may open, or not answered at all (Haligtree quit, so nothing blocks it), it
- * goes on to the page asked for, once. Leaving, it says so, so Haligtree knows
- * the tab is no longer on it. Light or dark as the Mac is.
+ * The block page: a shop's sign on its rope, the notice's own (lib/sign.js) and large, what is blocked and until when, and
+ * a quiet line saying the tab goes on by itself. It never reloads itself: it asks with a quiet fetch every two seconds (at
+ * once when the tab comes back into view). Told the site may open, the sign turns over and the page goes on, once, to the
+ * one asked for; not answered at all (Haligtree quit, so nothing blocks it), it goes on too. Leaving, it says so, so
+ * Haligtree knows the tab is no longer on it. In your theme's colours, else light or dark as the Mac is.
  */
-const blockPage = (site: string, until: string | null, look: Colours | null): string => `<!doctype html><html><head><meta charset="utf-8"><title>${escape(siteSaid(site))} is blocked</title>
+const blockPage = (site: string, until: string | null, hours: boolean, look: Colours | null): string => {
+  const name = `<span class="shine">“${escape(siteSaid(site))}”</span>`
+  const cats = inPage(cat, 'image/gif'), sound = inPage(meow, 'audio/mpeg')
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escape(siteSaid(site))} is blocked</title>
 <meta name="color-scheme" content="light dark"><style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;user-select:none;-webkit-user-select:none;cursor:default;font:16px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;background:#f6f5f2;color:#1d1c1a}
-@media (prefers-color-scheme:dark){body{background:#1b1a19;color:#ecebe8}p{color:#a9a7a2}}
-main{max-width:30rem;padding:2rem;text-align:center}img{position:fixed;left:50%;bottom:0;width:126px;height:141px;transform:translateX(-50%);-webkit-user-drag:none;cursor:pointer}h1{font-size:1.6rem;font-weight:600;margin:0 0 .6rem}p{margin:.3rem 0;color:#6a6862}
-${look ? `body{background:${look.bg};color:${look.fg}}p{color:${look.muted}}
+:root{--bg:#f6f5f2;--ink:#1d1c1a;--soft:#6a6862}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1a19;--ink:#ecebe8;--soft:#a9a7a2}}
+body{margin:0;min-height:100vh;overflow-x:hidden;display:grid;place-items:center;user-select:none;-webkit-user-select:none;cursor:default;font:16px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--ink)}
+main{display:grid;justify-items:center;padding:2rem 2rem 11rem;text-align:center}
+h1{margin:26px 0 .6rem;font-size:1.6rem;line-height:1.3;font-weight:600;text-wrap:balance}p{margin:.3rem 0;max-width:52ch;color:var(--soft);text-wrap:balance}
+#cat{position:fixed;left:50%;bottom:0;width:126px;height:141px;transform:translateX(-50%);-webkit-user-drag:none;cursor:pointer}
+.sign{position:relative;width:252px;height:196px}.sign canvas{position:absolute;z-index:2;pointer-events:none}.swing{position:absolute;inset:0;will-change:transform;filter:drop-shadow(var(--sx,0) 7px 6px #0008)}
+.board{position:absolute;inset:66px 0 0;transform-style:preserve-3d;cursor:grab;touch-action:none;outline:0}.held .board{cursor:grabbing}
+.side{--st:#efe6d3;position:absolute;inset:0;display:grid;place-items:center;isolation:isolate;color:#1f1a16;background:var(--st) url(${inPage(paper, 'image/webp')}) 0 0/480px;background-blend-mode:multiply;box-shadow:inset 0 0 0 200px rgb(0 0 0/var(--dim,0)),inset 0 1px 0 #fff6,inset 0 -1.5px 0 #0003;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:translateZ(.8px);font-size:53px;font-weight:760;letter-spacing:-.055em;line-height:1}
+.side span{translate:0 5px}.side::before{content:'';position:absolute;inset:0;z-index:1;background:var(--st);mix-blend-mode:lighten;--flecks:url(${inPage(flecks, 'image/webp')});-webkit-mask:var(--flecks) 0 0/420px;mask:var(--flecks) 0 0/420px}
+.side::after{content:'';position:absolute;inset:7px;border:3px solid currentColor}.side+.side{--st:#c6d694;transform:rotateY(180deg) translateZ(.8px)}.board:focus-visible .side::after{border-style:double;border-width:7px}
+${look ? `:root{--bg:${look.bg};--ink:${look.fg};--soft:${look.muted}}
 .shine{background-image:linear-gradient(100deg,${look.primary} 0%,${look.primary} 38%,color-mix(in oklab,${look.primary} 45%,white) 47%,color-mix(in oklab,${look.primary} 65%,${look.purple}) 53%,${look.primary} 62%,${look.primary} 100%);background-size:300% 100%;background-position:30% 0;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:sheen 7s cubic-bezier(.65,0,.35,1) .6s infinite}
 @keyframes sheen{0%{background-position:100% 0}30%,100%{background-position:0% 0}}
 @media (prefers-reduced-motion:reduce){.shine{animation:none}}` : ''}
-</style></head><body><main><h1><span class="shine">“${escape(siteSaid(site))}”</span> is blocked${until ? ` until <span class="shine">${clock(until)}</span>` : ' while you focus'}</h1>
-<p>Haligtree is keeping it closed for this focus round.</p>
-<p>This tab goes on to the page you asked for once the round ends, and a refresh then takes you there too.</p></main>${catImage() ? `<img id="cat" src="${catImage()}" alt="" draggable="false">` : ''}${catMeow() ? `<audio id="meow" src="${catMeow()}" preload="auto"></audio>` : ''}
+</style></head><body><main><div class="sign" id="sign"><canvas aria-hidden="true"></canvas><div class="swing"><div class="board" role="button" tabindex="0" aria-label="The sign. Press to turn it over"><div class="side"><span>Closed</span></div><div class="side"><span>Open</span></div></div></div></div>
+<div role="status"><h1 id="words">${name} is blocked${until ? ` until <span class="shine">${clock(until)}</span>` : ' while you focus'}</h1>
+<p id="why">Haligtree is keeping it closed for ${hours ? 'your work hours' : 'this focus round'}.</p>
+<p id="next">This tab goes on to the page you asked for once ${hours ? 'they end' : 'the round ends'}, and a refresh then takes you there too.</p></div></main>${cats ? `<img id="cat" src="${cats}" alt="" draggable="false">` : ''}${sound ? `<audio id="meow" src="${sound}" preload="auto"></audio>` : ''}
 <script>
-var cat = document.getElementById('cat'), meow = document.getElementById('meow')
+${signScript.replace(/^export .*$/m, '')}
+var at = function (id) { return document.getElementById(id) }, cat = at('cat'), meow = at('meow'), sign = hang(at('sign'))
+sign.nudge()
 if (cat && meow) cat.addEventListener('click', function () { meow.volume = ${MEOW_LEVEL}; meow.currentTime = 0; meow.play().catch(function () {}) })
 var q = new URLSearchParams(location.search)
 var timer, gone = false
-function go() { var to = q.get('to'); if (!gone && /^https?:/i.test(to || '')) (gone = true), location.replace(to) }
+function go() { location.replace(q.get('to')) }
+// The site may open: the sign turns over in sight, and the page goes on. Nobody looking, at once.
+function open() {
+  if (gone || !/^https?:/i.test(q.get('to') || '')) return
+  gone = true
+  at('words').innerHTML = ${JSON.stringify(`${name} is open`).replace(/</g, '\\u003c')}
+  at('why').remove()
+  at('next').textContent = 'Taking you to the page you asked for.'
+  sign.turn(true)
+  if (document.hidden) return go()
+  setTimeout(go, 1400)
+}
 function ask() {
   clearTimeout(timer)
+  if (gone) return
   fetch('/haligtree-blocked/state' + location.search, { cache: 'no-store' }).then(function (r) { return r.json() })
-    .then(function (s) { if (!s.blocked) go(); else timer = setTimeout(ask, 2000) }, go)
+    .then(function (s) { if (!s.blocked) open(); else timer = setTimeout(ask, 2000) }, open)
 }
 timer = setTimeout(ask, 2000)
-document.addEventListener('visibilitychange', function () { if (!document.hidden) ask() })
+document.addEventListener('visibilitychange', function () { if (gone) go(); else if (!document.hidden) ask() })
 addEventListener('pagehide', function () { navigator.sendBeacon('/haligtree-blocked/gone' + location.search) })
 </script></body></html>`
+}
 
 /** The focus round running now, if one is: its session, and when it ends (null with no length). */
 type Round = { id: string; until: number | null; /** Its task's sites let through (site-hosts.ts throughOf). */ through: string[] }
@@ -481,11 +498,11 @@ export function registerSiteBlock({ notify }: { notify: (notice: BlockNotice) =>
     void Promise.race([putAllBack(), new Promise((done) => setTimeout(done, 3000))]).finally(() => app.quit())
   })
   // Whether a site is still kept closed now, for the block page: a round running, the address on the list, not allowed.
-  const stillBlocked = (site: string, to: string): { blocked: boolean; until: string | null } => {
+  const stillBlocked = (site: string, to: string): { blocked: boolean; until: string | null; hours: boolean } => {
     const { siteBlock, blockSites: list, blockHours } = blockPrefs()
     const round = siteBlock && list.length ? runningRound(blockHours) : null
     const blocked = !!round && blockedSite(to, letThrough(list, round.through)) === site && !((allowed.get(site) ?? 0) > Date.now())
-    return { blocked, until: blocked && round?.until ? new Date(round.until).toISOString() : null }
+    return { blocked, until: blocked && round?.until ? new Date(round.until).toISOString() : null, hours: !!round?.id.startsWith('hours:') }
   }
   // When each block page (by the mark on its address) last asked; 0 once it said it was leaving.
   const seen = new Map<string, number>()
@@ -514,7 +531,7 @@ export function registerSiteBlock({ notify }: { notify: (notice: BlockNotice) =>
     if (asked.pathname === '/haligtree-blocked/state') return void answer.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(now))
     // A refresh once the block is over: straight on to the page asked for.
     if (!now.blocked) return void answer.writeHead(302, { location: to, 'cache-control': 'no-store' }).end()
-    void lookNow().then((look) => answer.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(blockPage(site, now.until, look)))
+    void lookNow().then((look) => answer.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(blockPage(site, now.until, now.hours, look)))
   })
   server.on('error', () => undefined)
   server.listen(0, '127.0.0.1', () => {
@@ -567,7 +584,7 @@ export function registerSiteBlock({ notify }: { notify: (notice: BlockNotice) =>
     if (!round.id.startsWith('hours:')) db.prepare('insert into session_blocks (session_id, site, count) values (?, ?, 1) on conflict (session_id, site) do update set count = count + 1').run(round.id, site)
     if (told.has(site)) return
     told.add(site)
-    notify({ kind: 'blocked', id: site, site, until: round.until ? new Date(round.until).toISOString() : null, allowMinutes: ALLOW_MINUTES })
+    notify({ kind: 'blocked', id: site, site, until: round.until ? new Date(round.until).toISOString() : null, allowMinutes: ALLOW_MINUTES, hours: round.id.startsWith('hours:') })
   }
   // One look at a time, each a second after the last ended: never a pile of waiting asks.
   const loop = (): void => void setTimeout(() => void tick().catch(() => undefined).finally(loop), 1000)
@@ -589,6 +606,8 @@ export function registerSiteBlock({ notify }: { notify: (notice: BlockNotice) =>
     const back = await putBack(site, true)
     return { until: new Date(until).toISOString(), missed: back === 'missed' }
   })
+  // “Close it now”, on the same card: closed again before its minutes are up. The card says so itself, so no second one comes.
+  handle('site-block:close', (site: string) => (told.add(String(site)), allowed.delete(String(site))))
   // The Mac's Privacy & Security, at Automation: where a browser is allowed again.
   handle('site-block:privacy', () => void shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Automation'))
   // Quick capture's "From": what you were in as it came up; `asking`, the chip's "Add the page", may bring the Mac's question.

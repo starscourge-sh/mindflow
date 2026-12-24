@@ -29,6 +29,8 @@ const ids = (db: DatabaseSync, heldSince: number | null): string[] => dueAlerts(
 
 test('without a hold, only the last hour alerts', () => {
   assert.deepEqual(ids(tasks(), null), ['just-now'])
+  // The card says the time it was due.
+  assert.equal(dueAlerts(tasks(), at, 'quiet', null)[0].at, iso(at - 10 * 60000))
 })
 
 test('an alert held by quiet hours is shown when they end, however long they lasted', () => {
@@ -58,7 +60,7 @@ test('every Mac notification follows the Sounds setting', () => {
 
 test('an alert left unanswered is asked once more when its time comes, and never for a done task', () => {
   const db = new DatabaseSync(':memory:')
-  db.exec(`create table tasks (id text, title text, status text, alert_again_at text, notify text, held_at text, private integer default 0, goal_id text, recurrence text);
+  db.exec(`create table tasks (id text, title text, status text, due_at text, all_day integer default 0, deadline_at text, deadline_timed integer default 0, alert_again_at text, notify text, held_at text, private integer default 0, goal_id text, recurrence text);
     create table nuggets (id text, closed_at text, binned_at text, archived_at text); create table practices (task_id text, off integer default 0, goes integer default 0, binned_at text)`)
   const add = db.prepare("insert into tasks (id, title, status, alert_again_at, notify) values (?, ?, ?, ?, 'alerts')")
   add.run('due-again', 'Asked again now', 'open', iso(at - 60000))

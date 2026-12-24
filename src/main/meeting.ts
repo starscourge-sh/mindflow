@@ -63,7 +63,7 @@ export type SoundApp = { bundle: string; name: string }
 /** A microphone on this Mac, as "Microphone" lists it: `chosen` is the one System Settings uses. */
 export type Microphone = { uid: string; name: string; chosen: boolean }
 
-type Shown = { send: (live: Live, level?: { you: number; others: number }) => void; open: () => void; close: () => void; openNote: (id: string) => void; leftChanged: () => void }
+type Shown = { send: (live: Live, level?: { you: number; others: number }) => void; open: () => void; close: () => void; openNote: (id: string) => void; /** The main window is the one in front. */ inFront: () => boolean; leftChanged: () => void }
 type Saved = { seconds: number; peaks: number[]; you: boolean; others: boolean; heard?: number; stopped?: string; quietMic?: boolean; micName?: string }
 /** What only this side knows about a recording, written in its folder as it goes. */
 type Noted = { startedAt: string; event: MeetingEvent | null; words: Live['words'] }
@@ -163,6 +163,7 @@ export function microphone(on: boolean): void {
 }
 
 const seconds = (): number => {
+  if (live.state === 'saved') return saved?.seconds ?? 0
   if (!clock.began) return 0
   return ((clock.pausedAt || Date.now()) - clock.began - clock.pausedFor) / 1000
 }
@@ -333,11 +334,18 @@ export function pauseMeeting(pause: boolean): void {
   tell()
 }
 
+/** The page of the recording just kept, in the main window; its card goes. */
+function openKept(): void {
+  if (live.id) shown?.openNote(live.id)
+  live = blank()
+  shown?.close()
+}
+
 /** Stop: what was recorded is kept, whatever stopped it (Stop, the lid, quitting). Resolves once it is in the book. */
 export function stopMeeting(): Promise<void> {
   if (!child) {
     // Asked but never started: the card goes.
-    if (['ready', 'denied', 'failed', 'too-old'].includes(live.state)) (live = blank(), shown?.close())
+    if (['ready', 'denied', 'failed', 'too-old', 'saved'].includes(live.state)) (live = blank(), shown?.close())
     return Promise.resolve()
   }
   if (live.state === 'paused') pauseMeeting(false)
@@ -353,6 +361,7 @@ export function stopMeeting(): Promise<void> {
 }
 
 async function ended(): Promise<void> {
+  let kept = false
   child = null
   const done = finished
   finished = null
@@ -369,16 +378,18 @@ async function ended(): Promise<void> {
       return
     }
     const id = await keep(folder, { startedAt, event: live.event, words: live.words }, saved, found, take, live.moments)
+    kept = true
     live = { ...live, state: 'saved', id }
     tell()
-    shown?.openNote(id)
-    shown?.close()
+    // In the main window already: its page opens there. Anywhere else the card says it is kept, with “Open the note”:
+    // nothing is brought up over the app you are in.
+    if (shown?.inFront()) openKept()
   } catch (error) {
     // The disk or the database in the way: the folder stays, and is offered.
     live = { ...live, state: 'failed', stopped: true, message: `It could not be kept yet: ${(error as Error).message}. It is safe, and will be offered again in the main window.` }
     tell()
   } finally {
-    if (live.state === 'saved') await rm(folder, { recursive: true, force: true }).catch(() => undefined)
+    if (kept) await rm(folder, { recursive: true, force: true }).catch(() => undefined)
     shown?.leftChanged()
     done?.()
   }
@@ -645,6 +656,7 @@ export function registerMeeting(show: Shown): void {
   ipcMain.handle('haligtree:meeting:mark', () => noteMoment())
   ipcMain.handle('haligtree:meeting:pause', (_event, pause: unknown) => pauseMeeting(!!pause))
   ipcMain.handle('haligtree:meeting:stop', () => stopMeeting())
+  ipcMain.handle('haligtree:meeting:open', () => openKept())
   ipcMain.handle('haligtree:meeting:apps', () => soundApps())
   ipcMain.handle('haligtree:meeting:from', (_event, one: unknown) => soundFrom(one && typeof one === 'object' && typeof (one as SoundApp).bundle === 'string' ? { bundle: (one as SoundApp).bundle, name: String((one as SoundApp).name ?? '') } : null))
   ipcMain.handle('haligtree:meeting:mic', (_event, on: unknown) => microphone(!!on))

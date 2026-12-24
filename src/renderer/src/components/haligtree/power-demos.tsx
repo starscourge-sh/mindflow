@@ -2,7 +2,6 @@ import { EXAMPLE_GEM } from '@/lib/gem-stamp'
 import { StampPicture } from './daily-gem'
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Stone } from './goal-marks'
-import { LengthMark } from './length-mark'
 import { num, weekNumber } from '../../../../main/dates'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { Bell, BellOff, Check, ChevronRight, Eye, FileText, FlagTriangleRight, Folder, Link2, Lock, Pause, Repeat, ScanText, Share, Sparkles, Star, Unlock } from 'lucide-react'
@@ -869,8 +868,8 @@ const PractiseItDemo: Demo = ({ live }) => {
       <AnimatePresence>
         {at === 1 && (
           <motion.div key="offer" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.slow} className="rounded-xl border bg-popover px-3 py-2 text-meta shadow-[0_6px_16px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]">
-            {/* The offer as it is asked now: what it is and when, its name, and its length as a mark of its own. */}
-            <span className="text-foreground">Practice at 7:30: Spanish</span> <LengthMark>5 min</LengthMark>
+            {/* The offer as it is asked now: its name, when, and how long it is meant to be. */}
+            <span className="text-foreground">Spanish: practice at 7:30, 20 min</span>
             <span className="ml-2 text-muted-foreground">The timer, then asks “What stuck?”</span>
           </motion.div>
         )}

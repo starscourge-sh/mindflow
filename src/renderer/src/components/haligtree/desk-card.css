@@ -1,0 +1,128 @@
+/* The desktop's small cards (desk-card.tsx): a task due, a practice, the review, a recording. The session timer's own glass, keys and
+   colours (timer.css), each holding the one thing it is about. */
+@property --gone { syntax: '<number>'; inherits: true; initial-value: 0; }
+[data-desk] { position: relative; width: 332px; border-radius: 14px; font-size: 14.9px; line-height: 1.45; }
+[data-timer][data-desk]:not([data-timer='sample']) { transition: height 0.34s var(--timer-out); }
+/* A lift small enough for the room its window keeps round it. */
+[data-desk] > [data-timer-glass] { box-shadow: var(--glance-light), var(--glance-edge), 0 10px 18px -9px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.3); }
+/* Inside the app's own window: the panel's own sheet, no glass. */
+[data-timer='sample'][data-desk] { max-width: 90vw; background: var(--mf-float, var(--popover)); color: var(--foreground); box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 11%, transparent), var(--mf-panel-shadow); }
+[data-timer='sample'][data-desk][data-flat] { border-radius: 0; }
+[data-desk-in] { position: relative; padding: 14px; }
+[data-desk-in] h4 { margin: 0; font-size: 15px; line-height: 1.32; font-weight: 600; text-wrap: pretty; overflow-wrap: anywhere; }
+[data-desk-in] small { display: block; font-size: 12.8px; line-height: 1.4; color: var(--muted-foreground); }
+[data-desk-in][data-closes] h4, [data-desk-in][data-closes] [data-desk-row] small { padding-right: 20px; }
+[data-desk-row] { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; align-items: center; }
+[data-desk-row='top'] { align-items: start; }
+[data-desk-keys] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 13px; }
+.timer-key.timer-bare { background: none; box-shadow: none; font-weight: 500; color: color-mix(in oklab, var(--foreground) 80%, transparent); }
+.timer-key.timer-bare:is(:hover, :focus-visible) { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 10%, transparent); }
+.timer-key svg { width: 14px; height: 14px; }
+[data-desk-in] :is([data-desk-fade], [data-desk-told]) { animation: desk-fade 0.3s cubic-bezier(0.42, 0, 0.58, 1); }
+@keyframes desk-fade { from { opacity: 0; } }
+/* The green sheet of a break that is over: the lime one, turned. */
+[data-desk='green'] [data-timer-sheet] { filter: hue-rotate(62deg) saturate(0.72); }
+
+/* The timer's ring of ticks, with words in its middle. */
+.desk-dial { display: block; width: 54px; height: 54px; overflow: visible; }
+.desk-dial [data-tick], .desk-dial path[data-hour] { stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.desk-dial [data-ticks] path { stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; opacity: 0.24; transition: opacity 0.4s, stroke 0.4s; }
+.desk-dial[data-set] [data-ticks] path { opacity: 0.95; }
+.desk-dial [data-ticks] path[data-tick='gone'] { opacity: 1; stroke: var(--timer-lit); }
+.desk-dial text { fill: currentColor; font-size: 13.5px; font-weight: 650; letter-spacing: -0.03em; text-anchor: middle; }
+.desk-dial text[data-unit] { font-size: 5.6px; font-weight: 500; letter-spacing: 0; opacity: 0.75; }
+.desk-dial [data-hand] { stroke-linecap: round; transform-origin: 20px 20px; transition: transform 0.9s cubic-bezier(0.42, 0, 0.58, 1); }
+
+/* The time a notice has left, closing round its × or its tick. */
+[data-closing] { position: relative; display: grid; flex: none; place-items: center; }
+[data-closing] > * { grid-area: 1 / 1; }
+[data-closing] [data-timer-mark] [data-arc] { stroke-dasharray: calc(var(--gone) * 100) 200; transition: none; }
+.desk-x { position: absolute; top: 8px; right: 8px; z-index: 2; }
+.desk-x[data-timed] { top: 7px; right: 7px; width: 30px; height: 30px; border-radius: 50%; }
+.desk-x[data-timed] [data-closing] { width: 26px; height: 26px; }
+.desk-x[data-timed] [data-closing] > [data-timer-mark] { width: 26px; height: 26px; }
+.desk-x[data-timed] [data-closing] > svg:last-child { width: 11px; height: 11px; }
+[data-desk-said] { display: flex; align-items: center; gap: 10px; margin: -14px; padding: 9px 9px 9px 14px; line-height: 20px; }
+[data-desk-said] > span { display: flex; flex: 1; align-items: flex-start; gap: 9px; min-width: 0; }
+[data-desk-said] b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+[data-desk-said] [data-closing] { width: 34px; height: 34px; margin: -7px 0; }
+[data-desk-said] [data-closing] > [data-timer-mark] { width: 34px; height: 34px; }
+[data-desk-said] [data-closing] > svg:last-child { width: 15px; height: 15px; }
+.desk-draw { stroke-dasharray: 24; animation: desk-draw 0.42s 0.08s cubic-bezier(0.42, 0, 0.58, 1) backwards; }
+@keyframes desk-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+
+/* Paper: the stock with its tooth, over the worn sheet of print.css. */
+.desk-paper { display: grid; place-items: center; background: var(--st) url('../../assets/print/paper.webp') 0 0 / 480px; background-blend-mode: multiply; color: var(--in); line-height: 1; }
+/* The cards due, fanned. */
+.desk-fan { position: relative; width: 66px; height: 62px; }
+.desk-fan > * { position: absolute; left: 13px; top: 4px; width: 41px; height: 54px; font-size: 21px; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.2), 0 3px 7px -3px rgb(0 0 0 / 0.6); transform-origin: 50% 115%; transition: rotate 0.34s var(--timer-out); }
+.desk-fan > *::after { content: ''; position: absolute; inset: 3px; border: 1.3px solid var(--in); }
+.desk-fan > :nth-child(1) { rotate: -13deg; } .desk-fan > :nth-child(2) { rotate: -4deg; } .desk-fan > :nth-child(3) { rotate: 6deg; }
+[data-desk]:hover .desk-fan > :nth-child(1) { rotate: -22deg; } [data-desk]:hover .desk-fan > :nth-child(2) { rotate: -7deg; } [data-desk]:hover .desk-fan > :nth-child(3) { rotate: 10deg; }
+/* Tasks due. */
+.desk-ring { position: relative; display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; outline: none; color: transparent; box-shadow: inset 0 0 0 1.8px var(--ring, var(--timer-work)); transition: background-color 0.2s, color 0.2s, box-shadow 0.2s; }
+.desk-ring::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
+.desk-ring svg { width: 14px; height: 14px; stroke-width: 2.6; }
+.desk-ring:is(:hover, :focus-visible) { color: var(--ring, var(--timer-work)); }
+.desk-ring[aria-checked='true'] { color: var(--timer-on); background: var(--timer-up); box-shadow: none; }
+.desk-struck { text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); opacity: 0.72; }
+.desk-big { font-size: 38px; line-height: 1; font-variant-numeric: tabular-nums; mask-size: 300px; }
+.desk-due { max-height: 206px; margin: 10px -8px 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.desk-due [data-due] { display: flex; align-items: flex-start; gap: 10px; padding: 7px 8px; border-radius: 9px; line-height: 20px; transition: background-color 0.12s; }
+.desk-due [data-due]:hover { background: color-mix(in oklab, var(--foreground) 7%, transparent); }
+.desk-due .desk-ring { margin-top: -2px; }
+.desk-due [data-due-name] { flex: 1; min-width: 0; cursor: pointer; text-align: left; overflow-wrap: anywhere; outline: none; }
+.desk-due [data-due] small { flex: none; line-height: 20px; }
+.desk-times { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 12px 1px 1px; }
+.desk-times .timer-key { height: 34px; justify-content: space-between; font-weight: 500; }
+.desk-times .timer-key span { opacity: 0.72; }
+/* The sticky that went, with its first words. */
+.desk-sticky { position: relative; isolation: isolate; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.45)); }
+.desk-sticky > div { --in: #3c300d; position: relative; overflow: hidden; width: 62px; height: 62px; padding: 8px 7px; font-size: 7.6px; line-height: 1.35; font-weight: 560; letter-spacing: 0; color: var(--in); background: var(--st) url('../../assets/print/paper.webp') 0 0 / 480px; background-blend-mode: multiply; clip-path: polygon(0 0, 100% 0, 100% 74%, 74% 100%, 0 100%); }
+.desk-sticky::after { content: ''; position: absolute; right: 0; bottom: 0; z-index: 3; width: 16.2px; height: 16.2px; background: linear-gradient(135deg, color-mix(in oklab, var(--st) 76%, #3c300d) 48%, transparent 50%); }
+.desk-sticky > i { position: absolute; inset: 3px 5px; z-index: -1; background: color-mix(in oklab, var(--st) 90%, #000); box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); rotate: -9deg; }
+.desk-sticky > i + i { rotate: 8deg; background: color-mix(in oklab, var(--st) 84%, #000); }
+/* The shop sign on its rope: lib/sign.js swings, turns and lights it. */
+.desk-sign { position: relative; width: 96px; height: 78px; margin-top: -2px; user-select: none; -webkit-user-select: none; }
+.desk-sign canvas { position: absolute; z-index: 2; max-width: none; pointer-events: none; }
+.desk-sign .swing { position: absolute; inset: 0; will-change: transform; filter: drop-shadow(var(--sx, 0) 7px 6px rgb(0 0 0 / 0.5)); }
+.desk-sign .board { position: absolute; inset: 24px 0 0; transform-style: preserve-3d; cursor: grab; touch-action: none; outline: none; }
+.desk-sign.held .board { cursor: grabbing; }
+.desk-sign .board > * { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: translateZ(0.8px); font-size: 19px; box-shadow: inset 0 0 0 200px rgb(0 0 0 / var(--dim, 0)), inset 0 1px 0 rgb(255 255 255 / 0.4), inset 0 -1.5px 0 rgb(0 0 0 / 0.2); }
+.desk-sign .board > * + * { --st: #c6d694; transform: rotateY(180deg) translateZ(0.8px); }
+.desk-sign .board > * > span { translate: 0 3px; }
+.desk-sign .board > *::after { content: ''; position: absolute; inset: 3px; border: 1.5px solid var(--in); }
+.desk-sign .board:focus-visible > *::after { border-style: double; border-width: 4px; }
+/* The page with a question on it. */
+.desk-doc { position: relative; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.45)); }
+.desk-doc > div { width: 50px; height: 62px; font-size: 34px; clip-path: polygon(0 0, 72% 0, 100% 22.6%, 100% 100%, 0 100%); }
+.desk-doc > div::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: 8px; height: 7px; background: repeating-linear-gradient(var(--in) 0 1.4px, transparent 1.4px 5.6px); opacity: 0.4; }
+.desk-doc > div > span { margin-top: -9px; }
+.desk-doc::after { content: ''; position: absolute; top: 0; right: 0; z-index: 3; width: 14px; height: 14px; background: linear-gradient(45deg, #cbbd9f 49%, transparent 51%); }
+
+/* A recording: the cassette, and its two level meters. */
+[data-desk='tape'] { width: 400px; }
+[data-desk='tape'] [data-desk-row] { grid-template-columns: 148px minmax(0, 1fr); gap: 0 16px; }
+.desk-set { display: grid; gap: 2px; margin: 8px -7px 0; }
+.desk-set[data-two] { grid-template-columns: 1fr 1fr; margin-top: 10px; }
+.desk-set button { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: 30px; padding: 0 7px; border-radius: 7px; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; outline: none; transition: background-color 0.16s; }
+.desk-set button:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--foreground) 10%, transparent); }
+.desk-set button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk-set svg { flex: none; width: 14px; height: 14px; color: var(--muted-foreground); }
+.desk-vus { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 11px; }
+.desk-vu { display: block; width: 100%; overflow: hidden; border-radius: 5px; background: radial-gradient(120% 130% at 50% 0, #fffdf0 0, transparent 70%), #e9dcb8 url('../../assets/print/paper.webp') 0 0 / 200px; background-blend-mode: normal, multiply; box-shadow: 0 0 0 2px #17140f, 0 0 0 3px #57503f, inset 0 3px 7px rgb(0 0 0 / 0.4), 0 5px 9px rgb(0 0 0 / 0.4); }
+.desk-vu path { fill: none; stroke: #2a241a; stroke-width: 2; }
+.desk-vu [data-thin] { stroke-width: 1.2; }
+.desk-vu [data-loud] { stroke: #b2331f; }
+.desk-vu text { fill: #2a241a; font-size: 10.4px; font-weight: 700; letter-spacing: -0.01em; }
+.desk-vu [data-needle] { transform-box: view-box; transform-origin: 50px 66px; transition: transform 0.16s linear; }
+.desk-vu [data-needle] path { stroke: #1a140c; stroke-width: 1.3; filter: drop-shadow(1.6px 1.4px 0.6px rgb(0 0 0 / 0.3)); }
+.desk-vu [data-hub] { fill: #1b1712; stroke: none; }
+.desk-vu[data-tiny] { width: 30px; border-radius: 3px; box-shadow: 0 0 0 1px #17140f; }
+
+/* Home's practice line. */
+[data-practice-now] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 14px; align-items: center; padding: 14px 0 14px 8px; border-top: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent); }
+[data-practice-now] .desk-dial, [data-practice-now] [data-closing] { width: 46px; height: 46px; }
+[data-practice-now] [data-closing] > [data-timer-mark] { width: 34px; height: 34px; }
+[data-practice-now] [data-desk-keys] { margin-top: 0; }
+@container (max-width: 560px) { [data-practice-now] { grid-template-columns: auto minmax(0, 1fr); } [data-practice-now] > [data-desk-keys] { grid-column: 1 / -1; } }

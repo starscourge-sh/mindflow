@@ -3536,7 +3536,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
             </div>
           )}
         </Island>
-        {/* A repeating task can be practised: offered at its time as 5 minutes on the timer, and asked what stuck. Under
+        {/* A repeating task can be practised: offered at its time, on the timer, and asked what stuck. Under
             When, whose time it keeps, near the top (the owner, 20 Dec: "feel like practice it should be closer to the top"). */}
         {task.recurrence && task.status === 'open' && <PractiseIt taskId={task.id} />}
         {task.status === 'open' && <ShowAgain kind="task" one={task} />}

@@ -752,8 +752,7 @@ export default function App(): React.JSX.Element {
   // Summoned, the box is simply there: it is called up hundreds of times a
   // day, and a slide seen for the hundredth time only reads as waiting.
   // A focus session left running across a restart brings its timer back.
-  // So does one left running in another book by a switch: the pill names that book.
-  useEffect(() => void Promise.all([haligtree.focusNow(), haligtree.focusElsewhere().catch(() => null)]).then(([focus, elsewhere]) => (focus || elsewhere) && window.api.showFocus(true)), [])
+  useEffect(() => void haligtree.focusNow().then((focus) => focus && window.api.showFocus(true)), [])
   // One that ran out while Haligtree was closed was ended quietly at start: said
   // once, the first time the box is on screen, rather than ringing late.
   useEffect(() => {

@@ -7,7 +7,7 @@ import { Paperclip, Volume2, VolumeX, X as XSmall } from 'lucide-react'
 import '@/assets/styles/_variables.scss'
 import { TICKS, abandoned, alarm, chime, sessionClock, tickSample } from '@/lib/sound'
 import { keySaid } from '@/lib/keys'
-import { bareSession, call, isSession, useAppearance, useLive, haligtree, type Elsewhere, type Focus, type LogEntry, type Settings } from '@/lib/haligtree'
+import { bareSession, call, isSession, useAppearance, useLive, haligtree, type Focus, type LogEntry, type Settings } from '@/lib/haligtree'
 import { useAlive } from '@/lib/use-alive'
 import { Kbd, Tip, Typed } from './ui'
 import { DotMatrix } from './dot-matrix'
@@ -22,7 +22,6 @@ import { ArrowUpRight, Camera, Check, Screenshot, X } from '@/components/ui/icon
 import { breakMoment, type BreakMoment } from '@/lib/break-moment'
 import { offerUndo, takeBack } from '@/lib/float-undo'
 import { still } from '@/lib/motion'
-import { hueVar, type Hue } from '@/lib/books'
 import { said } from '@/lib/host'
 import { PICTURE_LOST, Unreadable, readBytes, saveClipboardImage } from '@/extensions/image-drop'
 import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
@@ -32,7 +31,6 @@ import { START_MIN, fillOf } from '../../../../main/practice-rules'
 import { APP_NAME } from '../../../../main/name'
 import { howLong } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
-import { InkDot } from './dot'
 import { PICTURE_END } from '../../../../main/media-words'
 import type { TimerPlace } from '../../../../main/timer-place'
 import { StripRoom, TimerShell } from './timer-shell'
@@ -160,8 +158,6 @@ function Here({ place }: { place: TimerPlace }): React.JSX.Element | null {
   // Asked again as the one underneath (a timer under a session, or a session under a timer) runs out: it shows then, and rings.
   const [ranOut, setRanOut] = useState(0)
   const focus = useLive(haligtree.focusNow, undefined as Focus | null | undefined, [ranOut])
-  // A session left running in another book by a switch: named, and a click goes back there.
-  const elsewhere = useLive(haligtree.focusElsewhere, null as Elsewhere | null)
   const settings = useLive(haligtree.settings, null as Settings | null)
   const [now, setNow] = useState(Date.now())
   useEffect(() => void (focus?.nextEnd && now >= focus.nextEnd && setRanOut(focus.nextEnd)), [now, focus])
@@ -225,7 +221,7 @@ function Here({ place }: { place: TimerPlace }): React.JSX.Element | null {
   // A question or a note took over from the fold: it carries on from there.
   useEffect(() => void ((asked || dropped || away || focus) && setFolding(false)), [asked, dropped, away, focus])
   // Nothing running, nothing asked, nothing folding: the pill goes away.
-  useEffect(() => void (focus === null && !elsewhere && !asked && !dropped && !away && !folding && window.api.showFocus(false)), [focus, elsewhere, asked, dropped, away, folding])
+  useEffect(() => void (focus === null && !asked && !dropped && !away && !folding && window.api.showFocus(false)), [focus, asked, dropped, away, folding])
 
   // After a session: the same shell, holding what is asked of it or said about it.
   const after = away && !focus ? 'away' : dropped && !focus ? 'abandoned' : asked ? 'ask' : null
@@ -253,36 +249,7 @@ function Here({ place }: { place: TimerPlace }): React.JSX.Element | null {
       : setAway(one))} />
   }
   if (folding) return <After stage="bye" id="" place={place} onDone={() => setFolding(false)} />
-  if (elsewhere) return <InAnotherBook focus={elsewhere} settings={settings} now={now} place={place} />
   return null
-}
-
-/**
- * A session left running in another book (“Keep it running” as you switched):
- * the book's name, its goal and time, and a click takes you back to it. Only
- * read from that book: nothing here pauses, ends or writes to it.
- */
-function InAnotherBook({ focus, settings, now, place }: { focus: Elsewhere; settings: Settings | null; now: number; place: TimerPlace }): React.JSX.Element {
-  const alive = useAlive()
-  const done = worked(focus, now)
-  const left = focus.plannedMs ? focus.plannedMs - done : null
-  const over = left !== null && left <= 0
-  const share = over ? 1 : focus.plannedMs ? done / focus.plannedMs : (done % 3600_000) / 3600_000
-  const time = focus.pausedAt ? 'Paused' : over ? 'Time’s up' : clock(left ?? done)
-  const mark = (big: boolean): React.JSX.Element => <BentMark kind={markOf(settings)} share={share} ms={focus.plannedMs} bold={!big} moving={alive && !focus.pausedAt && !over} className={big ? 'absolute inset-0 size-full' : '-mr-[3px] size-[22px] shrink-0'} />
-  return (
-    <TimerShell place={place} tone={over ? 'up' : focus.kind === 'break' ? 'break' : 'work'} open={false} name={`In ${focus.bookName}: ${focus.goal}`} said={time}
-      label={`${focus.goal} is running in ${focus.bookName}. Click to go back there`} marks={{ 'data-focus-elsewhere': focus.book }}
-      onPress={() => (chime('tap'), void window.api.haligtree('books:go', focus.book))}
-      mark={mark(false)} time={time} ring={<span className="relative grid size-full place-items-center">{mark(true)}<InkDot ink={focus.color ? hueVar(focus.color as Hue) : 'var(--timer-lit)'} size={2} /></span>}
-      row={<>
-        {mark(false)}
-        <InkDot ink={focus.color ? hueVar(focus.color as Hue) : 'var(--timer-lit)'} size={2} />
-        <span className="max-w-[45%] shrink-0 truncate font-semibold">In {focus.bookName}</span>
-        <span className="private-text min-w-0 flex-1 truncate">{focus.goal}</span>
-        <span className="shrink-0 font-semibold tabular-nums">{time}</span>
-      </>} />
-  )
 }
 
 /** A planned length as said under the time: "25 min", or "30 sec" for one under a minute. */
@@ -391,7 +358,7 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
   // A break's one card come back (lib/break-moment.ts), held open a moment to be read.
   const [moment, setMoment] = useState<BreakMoment | null>(null)
   const [showing, setShowing] = useState(false)
-  // A practice (main/practices.ts): its own bar, one ask at 5 whether to keep
+  // A practice (main/practices.ts): its own bar, one ask after “Try 5 min” whether to keep
   // going (never a stop), a pause when nobody is at the Mac, and one ask at twice the target.
   const practiceTarget = focus.practiceTarget ?? null
   const guard = usePracticeGuard(focus, worked(focus, now))
@@ -478,7 +445,8 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
   const resting = !!rounds && rounds.phase !== 'work'
   // A break, of either kind: its own colours, cup, words and sounds.
   const onBreak = resting || focus.kind === 'break'
-  const over = left !== null && left <= 0
+  // A practice is never over: “Try 5 min” asks, and carries on (practice-pill.tsx).
+  const over = left !== null && left <= 0 && !focus.practiceId
   const paused = !!focus.pausedAt
 
   // --- a break's one card: a gem to recall, or a line from a year ago, come
@@ -819,11 +787,11 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
   const gone = Math.floor(done / 60_000)
   const planned = focus.plannedMs ?? 0
   const so = count !== null ? 'Starting in a moment' : over ? overSaid : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused')
-    : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget)
+    : practiceTarget ? (focus.plannedMs ? `of ${START_MIN} min, then you choose` : stageWords(fillOf(done, practiceTarget), practiceTarget))
       : focus.plannedMs === null ? 'so far' : onBreak ? `${lengthSaid(planned)} break` : gone < 1 ? `of ${lengthSaid(planned)}`
         : `${howLong(gone)} done of ${planned < 3600_000 ? Math.round(planned / 60_000) : lengthSaid(planned)}`
   // A timer under a minute ends in the minute it began: nothing to say about when.
-  const until = over || paused || count !== null || !at || planned < 60_000 ? '' : onBreak ? `Back at ${at}` : `Ends at ${at}`
+  const until = over || practiceTarget || paused || count !== null || !at || planned < 60_000 ? '' : onBreak ? `Back at ${at}` : `Ends at ${at}`
   const small = <BentMark kind={kind} share={share} ms={whole} bold moving={moving} className={`-mr-[3px] size-[22px] shrink-0 transition-opacity duration-300 ${paused ? 'opacity-50' : ''}`} />
   const tick = settings?.sounds && settings.sessionTick ? TICKS.find((one) => one.id === (settings.sessionTickSound ?? 'wall')) : undefined
   // The session's sound, chosen where it plays (the owner, 20 Dec: "would be convenient if i could select sounds from
@@ -878,7 +846,7 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
   )
   const take = (): void => void haligtree.startBreak(focus.id, 5 * 60_000).then(() => (chime('breakIn'), glowScreen('done')))
   const cancel = (tone: 'cancel' | 'done'): void => void haligtree.cancelSession(focus.id).then(() => (tone === 'done' ? chime('done') : glowEnd('cancel')))
-  const more10 = focus.plannedMs !== null && <Tip key="more" label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more onClick={() => extend()} className={KEY}>+10 min</button></Tip>
+  const more10 = focus.plannedMs !== null && !practiceTarget && <Tip key="more" label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more onClick={() => extend()} className={KEY}>+10 min</button></Tip>
   /** Back to the session a break came from, or on to the next round. */
   const backTo = onBreak && (rounds ? (nth ? { on: roundOn, tip: `Start round ${nth.round} of ${rounds.rounds}` } : null) : lastKept ? { on: again, tip: `${quoted(lastKept.goal, 80)}${lastKept.plannedMs ? `, ${lengthSaid(lastKept.plannedMs)}` : ''}` } : null)
   const keys = onBreak ? (
@@ -961,7 +929,7 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
           {face}
           {sounds && soundButton && settings && <SoundsIn settings={settings} playing={!paused && count === null} />}
           {/* The 5 minutes up: keep going toward the target, or stop there. Left alone it keeps running. */}
-          {practiceTarget !== null && guard.five && !guard.asking ? ask(`${START_MIN} minutes done. Keep going${practiceTarget > START_MIN ? ` to ${practiceTarget}` : ''}?`, <span data-practice-five-said>Leave it and the timer keeps running.</span>, <>
+          {practiceTarget !== null && guard.five && !guard.asking ? ask(`${START_MIN} minutes done, and today counts`, <span data-practice-five-said>Leave it and the timer keeps running.</span>, <>
             <button type="button" data-practice-five-yes onClick={guard.carryOn} className={MAIN}>Keep going<Kbd className="border-current/30 bg-transparent text-current">↵</Kbd></button>
             <button type="button" data-practice-five-stop onClick={() => end()} className={KEY}>Stop here<Kbd className="border-current/30 bg-transparent text-current">S</Kbd></button>
           </>, { 'data-practice-five': '', role: 'group', 'aria-label': 'Keep going?' })

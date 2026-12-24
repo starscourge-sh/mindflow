@@ -11,12 +11,11 @@ import { Book as BookIcon, Plus } from 'lucide-react'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { ShelfList, ShelfRow, useCarried as useHeldInRow } from './sortable'
 import { pointerAt } from './carry'
-import { HUES, moveBook, moveToBook, type MovedKind, askCards, bookCardNow, bookCardOf, copyToBook, followBookHue, hueName, markInk, pickBookColor, shelf, switchBook, useShelf, type Book, type BookCard, type BookRef, type Hue, type RunningAsk } from '@/lib/books'
+import { HUES, moveBook, moveToBook, type MovedKind, askCards, bookCardNow, bookCardOf, copyToBook, followBookHue, hueName, markInk, pickBookColor, shelf, switchBook, useShelf, type Book, type BookCard, type BookRef, type Hue } from '@/lib/books'
 import { SANDBOX } from '@/lib/sandbox'
 import { chime } from '@/lib/sound'
 import { applyTheme, currentTheme } from '@/lib/theme'
 import { haligtree, useLive } from '@/lib/haligtree'
-import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { ago } from '../../../../main/dates'
 import './shelf.css'
@@ -124,7 +123,7 @@ function useCarried(): void {
  * The box over the page, for the two asks where a new book's name can be typed: “Copy into which book…” and
  * “Import into which book…”. Type to narrow, Enter to choose, or name a new book by the words typed. Your
  * other books, the one you were in last first; never the open one (both asks are about another book), never
- * the Sandbox. It also asks about a session running as you switch, from any way of switching.
+ * the Sandbox.
  */
 export function BookAsker(): React.JSX.Element | null {
   const [asked, setAsked] = useState<Asked | null>(null)
@@ -133,18 +132,6 @@ export function BookAsker(): React.JSX.Element | null {
   const [naming, setNaming] = useState(false)
   // Kept current: a book renamed or deleted in another window while the box is up is renamed or gone here too.
   const now = useShelf()
-  // A session running as you switch: End it, or Keep it running.
-  const [running, setRunning] = useState<RunningAsk | null>(null)
-  useEffect(() => {
-    const onRunning = (event: Event): void => {
-      const detail = (event as CustomEvent<RunningAsk>).detail
-      detail.heard = true
-      chime('open')
-      setRunning(detail)
-    }
-    window.addEventListener('haligtree:book-running', onRunning)
-    return () => window.removeEventListener('haligtree:book-running', onRunning)
-  }, [])
   useCarried()
   useEffect(followBookHue, [])
   useEffect(() => {
@@ -172,22 +159,6 @@ export function BookAsker(): React.JSX.Element | null {
       window.removeEventListener('haligtree:book-new', onNew)
     }
   }, [])
-  if (running) {
-    const answer = (choice: 'end' | 'keep' | null): void => (setRunning(null), running.answer(choice))
-    return (
-      <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 pt-[22vh]" onMouseDown={() => answer(null)}>
-        <div role="dialog" aria-modal="true" aria-label="A focus session is running" data-book-running className="w-[min(26rem,90vw)] rounded-xl bg-popover p-4 shadow-(--mf-panel-shadow)" onMouseDown={(event) => event.stopPropagation()}
-          onKeyDown={(event) => event.key === 'Escape' && (event.stopPropagation(), answer(null))}>
-          <p className="text-[0.8824rem] leading-5 font-semibold">A focus session is running in {running.book}</p>
-          <p className="mt-1 truncate text-[0.8235rem] leading-5">{running.goal}</p>
-          <div className="mt-4 flex justify-end gap-2">
-            <Button variant="ghost" data-running-choice="end" onClick={() => answer('end')}>End it</Button>
-            <Button autoFocus data-running-choice="keep" onClick={() => answer('keep')}>Keep it running</Button>
-          </div>
-        </div>
-      </div>
-    )
-  }
   if (!asked || !now) return null
   const close = (): void => setAsked(null)
   const pick = async (id: string, name = now.books.find((one) => one.id === id)?.name ?? 'the book'): Promise<void> => {

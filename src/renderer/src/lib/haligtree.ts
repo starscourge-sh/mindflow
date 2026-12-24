@@ -23,7 +23,7 @@ import type { Media, Moment, MomentKind } from '../../../main/celebrate'
 import type { GiphyMedia, GiphyWhy } from '../../../main/giphy'
 import type { Mood, Scene } from '../../../main/scenery'
 import type { LogEntry } from '../../../main/session-log'
-import type { Pin as GiphyPin, Settings } from '../../../main/haligtree'
+import type { AlertAgain, Pin as GiphyPin, Settings } from '../../../main/haligtree'
 import type { FutureNote, FutureStamp } from '../../../main/future-notes'
 import type { Was } from '../../../main/goal-plan'
 import { wearBarHidden } from './bar-hidden'
@@ -320,9 +320,6 @@ export type Spent = { spent: Record<string, [ms: number, sessions: number]>; run
 export const bareSession = (focus: Pick<Focus, 'taskId' | 'kind'>): boolean => !focus.taskId && focus.kind === 'focus'
 /** A focus session, on a task or bare: what has a log, asks whether to count an early end, and is kept. A timer, a break or rounds are not. */
 export const isSession = (focus: Pick<Focus, 'taskId' | 'kind'>): boolean => !!focus.taskId || focus.kind === 'focus'
-
-/** A session running in another book: which book, its name and colour, for the pill to name. */
-export type Elsewhere = Focus & { book: string; bookName: string; color: string | null }
 
 /** A note (a gem and a question too), or a goal or a card, by its tier. */
 export type Pin = { id: string; type: 'capture' | 'goal' | 'card'; kind: string; title: string; pinnedAt: string; private: number }
@@ -738,14 +735,10 @@ export const haligtree = {
   startFocus: (plannedMs: number | null, goal?: string | null) => call<string>('focus:start', plannedMs, goal ?? null),
   nameSession: (id: string, name: string) => call<boolean>('session:name', id, name),
   focusNow: () => call<Focus | null>('focus:now'),
-  /** A session left running in another book by a switch (“Keep it running”): read from there, never written. */
-  focusElsewhere: () => call<Elsewhere | null>('books:elsewhere'),
-  /** A task's alert answered from the nudge card: asked once more after `ms`, or seen and not asked again. */
-  alertLater: (id: string, ms: number) => call<boolean>('alert:later', id, ms),
-  alertSeen: (id: string) => call<boolean>('alert:seen', id),
-  /** The review reminder answered: asked again after `ms`, or seen. */
-  reviewLater: (ms: number) => call<boolean>('review:later', ms),
-  reviewSeen: () => call<boolean>('review:seen'),
+  /** When these tasks ask again, null for never: gives back when each would have. */
+  alertAgain: (asks: AlertAgain[]) => call<AlertAgain[]>('alert:again', asks),
+  /** When the review asks again today, null for not: gives back when it would have. */
+  reviewAgain: (at: string | null) => call<string | null>('review:again', at),
   /** More time on the running session or break: from its end, or from now if past it. Gives back the new planned length, or false. */
   extendSession: (id: string, ms: number) => call<number | false>('session:extend', id, ms),
   /** Past its end: the active minutes so far; and, once it closed, the overrun as it stands. */

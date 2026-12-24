@@ -10,12 +10,12 @@ import { isWelcoming, whenWelcoming } from './onboarding'
 import { endFocus } from './session-log'
 import { RESTING, planPracticeColumns, ruleKept } from './goal-plan'
 import { mondayOf } from './plan-days'
-import { DECLINES_TO_MOVE, HONEST_DAYS, bestHour, honestOf, logLine, minutesOf, minutesRun, offerDue, partOfDay, ruleDays, stageOf, type Stage } from './practice-rules'
+import { DECLINES_TO_MOVE, HONEST_DAYS, LATER_MIN, START_MIN, bestHour, honestOf, logLine, minutesOf, minutesRun, offerDue, partOfDay, ruleDays, stageOf, type Stage } from './practice-rules'
 
 /**
  * Practices: things that repeat with no end (reading, design patterns, a
  * LeetCode problem, Spanish). Unlike a task, a practice has no backlog and is
- * never overdue. At its time it is offered once, gently, for 5 minutes; it
+ * never overdue. At its time it is offered once, gently; it
  * never starts by itself. A practice session is a focus session (task_id '',
  * kind 'focus') with `practice_id` set, so it is logged and counted as any
  * session is. Every channel starts `haligtree:`.
@@ -40,7 +40,9 @@ export type PracticeRow = Practice & {
   /** What stuck last time: its "What stuck?" answer, or the last session's recap. */
   lastNote: string | null
 }
-export type Offer = { id: string; name: string; at: string; later: boolean; suggest: PracticeRow['suggest'] }
+export type Offer = { id: string; name: string; at: string; /** How long it is meant to be, in minutes. */ minutes: number; later: boolean; suggest: PracticeRow['suggest'] }
+/** How a practice's time stood before it was moved or kept. */
+export type Moved = { id: string; at: string; keptAt: string | null }
 export type Ended = { minutes: number; stage: Stage; target: number; name: string; line: string }
 
 const now = (): string => new Date().toISOString()
@@ -229,7 +231,7 @@ export function registerPractices(): void {
     for (const row of rows()) {
       const p = asPractice(row)
       const later = row.later_at ? Date.parse(row.later_at) : null
-      if (offerDue(p, new Date(), { ranToday: ranToday(row.id), skippedToday: row.skipped_on === today, laterAt: later })) return { id: row.id, name: row.name, at: row.at, later: later !== null, suggest: suggestFor(row) }
+      if (offerDue(p, new Date(), { ranToday: ranToday(row.id), skippedToday: row.skipped_on === today, laterAt: later })) return { id: row.id, name: row.name, at: row.at, minutes: row.target_min, later: later !== null, suggest: suggestFor(row) }
     }
     return null
   }
@@ -238,7 +240,7 @@ export function registerPractices(): void {
   handle('practices:answer', (id: string, answer: 'skip' | 'later') => {
     const row = one(id)
     if (!row) return write(false)
-    if (answer === 'later') db.prepare('update practices set later_at = ? where id = ?').run(new Date(Date.now() + 30 * 60_000).toISOString(), id)
+    if (answer === 'later') db.prepare('update practices set later_at = ? where id = ?').run(new Date(Date.now() + LATER_MIN * 60_000).toISOString(), id)
     else {
       db.prepare('update practices set skipped_on = ?, later_at = null where id = ?').run(dayKey(), id)
       db.prepare('insert into practice_declines (practice_id, at, slot) values (?, ?, ?)').run(id, now(), row.at)
@@ -256,24 +258,37 @@ export function registerPractices(): void {
     setTimeout(tick, 50)
     return write(true)
   })
-  // Moved to the time that suits you, or kept where it is: either way the count of skips starts again.
-  handle('practices:move', (id: string, at: string | null) => {
-    if (at && /^\d{2}:\d{2}$/.test(at)) {
-      db.prepare('update practices set at = ?, kept_time_at = ? where id = ?').run(at, now(), id)
-      // Its time is its task's: the task moves too, or the offer would stay where it was.
-      const task = db.prepare('select t.id, t.due_at, t.all_day from practices p join tasks t on t.id = p.task_id where p.id = ?').get(id) as { id: string; due_at: string | null; all_day: number } | undefined
-      const due = task?.due_at ? new Date(task.due_at) : null
-      if (task && due && !Number.isNaN(due.getTime()) && !task.all_day) {
-        due.setHours(minutesOf(at) / 60 | 0, minutesOf(at) % 60, 0, 0)
-        db.prepare('update tasks set due_at = ? where id = ?').run(due.toISOString(), task.id)
-        changed()
-      }
-    } else db.prepare('update practices set kept_time_at = ? where id = ?').run(now(), id)
+  // A practice's time is its task's: the task moves with it, or the offer would stay where it was.
+  const setTime = (id: string, at: string, keptAt: string | null): void => {
+    db.prepare('update practices set at = ?, kept_time_at = ? where id = ?').run(at, keptAt, id)
+    const task = db.prepare('select t.id, t.due_at, t.all_day from practices p join tasks t on t.id = p.task_id where p.id = ?').get(id) as { id: string; due_at: string | null; all_day: number } | undefined
+    const due = task?.due_at ? new Date(task.due_at) : null
+    if (!task || !due || Number.isNaN(due.getTime()) || task.all_day) return
+    due.setHours(minutesOf(at) / 60 | 0, minutesOf(at) % 60, 0, 0)
+    db.prepare('update tasks set due_at = ? where id = ?').run(due.toISOString(), task.id)
+    changed()
+  }
+  // Moved to the time that suits you, or kept where it is: either way the count of skips starts again. Gives back how it
+  // stood, for Undo.
+  handle('practices:move', (id: string, at: string | null): Moved | null => {
+    const row = one(id)
+    if (!row) return null
+    const was = { id, at: row.at, keptAt: row.kept_time_at }
+    if (at && /^\d{2}:\d{2}$/.test(at)) setTime(id, at, now())
+    else db.prepare('update practices set kept_time_at = ? where id = ?').run(now(), id)
+    return write(was)
+  })
+  handle('practices:unmove', (was: Moved) => {
+    setTime(was.id, was.at, was.keptAt)
+    lastOffer = null
+    // Up again at once, not at the next half minute.
+    setTimeout(tick, 50)
     return write(true)
   })
 
   // --- running one: a focus session with the practice on it, open-ended (it never stops you).
-  handle('practices:start', (id: string) => {
+  // `short`: “Try 5 min”. The timer counts to 5 and asks whether to go on (practice-pill.tsx); it never stops you by itself.
+  handle('practices:start', (id: string, short = false) => {
     const row = one(id)
     if (!row) return null
     const at = now()
@@ -283,13 +298,15 @@ export function registerPractices(): void {
     // A practice it ended gets its log line now, not at the next half-minute look.
     for (const one of was) logEnded(one.id)
     const session = randomUUID()
-    db.prepare("insert into sessions (id, task_id, started_at, goal, planned_ms, kind, practice_id) values (?, '', ?, ?, null, 'focus', ?)").run(session, at, row.name, row.id)
+    db.prepare("insert into sessions (id, task_id, started_at, goal, planned_ms, kind, practice_id) values (?, '', ?, ?, ?, 'focus', ?)").run(session, at, row.name, short || row.target_min <= START_MIN ? START_MIN * 60_000 : null, row.id)
     db.prepare('update practices set later_at = null where id = ?').run(id)
     lastOffer = null
     over?.(id)
     changed()
     return session
   })
+  // The 5 minutes are up: the same session, on toward its full length.
+  handle('practices:past-five', (session: string) => write(db.prepare('update sessions set planned_ms = null where id = ? and practice_id is not null and ended_at is null').run(session).changes > 0))
   // Nobody at the Mac for a few minutes: paused from when they left, so those minutes never count.
   handle('practices:idle', (session: string, since: string) => {
     const at = Date.parse(since)

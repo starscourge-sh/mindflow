@@ -11,6 +11,7 @@ windows-walk
 # Everyday user
 desk-pills
 save-keeps
+desk-cards
 # editor-walk runs as its two parts: the walk, and the sample note's painting carried by the picture itself
 editor-walk QA_ONLY=walk
 editor-walk QA_ONLY=picture

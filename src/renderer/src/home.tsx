@@ -128,7 +128,7 @@ import { UnusedFiles } from '@/components/haligtree/unused-files'
 import { Tour } from '@/components/haligtree/tour'
 import { SandboxHost, SandboxPill } from '@/components/haligtree/sandbox'
 import { SANDBOX, enterSandbox, leaveSandbox, resetSandbox } from '@/lib/sandbox'
-import { deletedNote, switchBook, useShelf, type Book } from '@/lib/books'
+import { deletedNote, endedNote, switchBook, useShelf, type Book } from '@/lib/books'
 import { nameNewDeck, useMadeDecks } from './components/haligtree/decks'
 import { BookMark, BookName, BookShelf, askNewBook, bookMenu, colourChoices, colourHeading, colourSwatches } from '@/components/haligtree/books'
 import { Welcome } from '@/components/haligtree/welcome'
@@ -1584,6 +1584,8 @@ export function Home(): React.JSX.Element {
     window.addEventListener('haligtree:books-changed', hear)
     return () => window.removeEventListener('haligtree:books-changed', hear)
   }, [])
+  // A session running in the book just left ended with it: said once, by the corner's card.
+  useEffect(() => void endedNote().then((left) => left && window.api.nudge({ kind: 'left', id: 'left', ...left })), [])
   const [spineMenu, setSpineMenu] = useState<string | null>(null)
   const spineHeld = useRef(false)
   const openBookMenu = (event: React.MouseEvent, book: Book | undefined, spine?: Element): void => {

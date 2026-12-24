@@ -61,7 +61,7 @@ export type ShellProps = {
 const last = { tall: REST, at: -Infinity }
 
 /** How tall what is inside is: measured, since the log, an attachment or a question change it. */
-function useTall(): [(node: HTMLDivElement | null) => void, number] {
+export function useTall(): [(node: HTMLDivElement | null) => void, number] {
   const [node, setNode] = useState<HTMLDivElement | null>(null)
   const [tall, setTall] = useState(0)
   useLayoutEffect(() => {

@@ -2,11 +2,11 @@ import { createElement, useEffect, useState } from 'react'
 import { Book as BookIcon, Check, Plus } from 'lucide-react'
 
 import { SANDBOX, barsOf, enterSandbox, gatherCarry, leaveSandbox, momentOn } from './sandbox'
-import { haligtree } from './haligtree'
 import { refuse, whyFailed } from '@/components/haligtree/ui'
 import { moveToBin } from './to-bin'
 import { EASING, byKeys, still } from '@/lib/motion'
 import { dayKey, num } from '../../../main/dates'
+import type { LeftRunning } from '../../../main/overrun'
 
 /**
  * Books, as a window sees them: more than one Haligtree of your own, each its own
@@ -210,10 +210,9 @@ const CARRY_MORE = ['scenery', 'sceneryFolders', 'coversFolder'] as const
 
 /**
  * To another book, or the sandbox. Your look comes along; anything being
- * typed is written down first, where it was. `then` is an import to run there.
+ * typed is written down first, where it was, and a session running ends there (main/overrun.ts). `then` is an import to run there.
  */
 export async function switchBook(id: string, then?: 'vault' | 'files' | { root: string }): Promise<void> {
-  if (!(await leaveSession(id))) return
   if (id === 'sandbox') return enterSandbox()
   if (SANDBOX) {
     // The sandbox's own way out, to the book asked for.
@@ -238,38 +237,6 @@ export async function switchBook(id: string, then?: 'vault' | 'files' | { root: 
   refuse(`Could not open ${name}: ${went}`, 'error')
 }
 
-/** What the main window's book asker is told when a session is running as you switch: answered with the choice, or null to stay. */
-export type RunningAsk = { book: string; goal: string; answer: (choice: 'end' | 'keep' | null) => void; heard?: boolean }
-
-/**
- * A focus session running as you switch: asked “End it” or “Keep it
- * running”. Ended, it is saved here first, as the pill's Stop saves it (a
- * plain timer simply goes). Kept, it runs on in this book's own database, and
- * the next book's pill names it. False: stay here.
- */
-async function leaveSession(to: string): Promise<boolean> {
-  const running = await haligtree.focusNow().catch(() => null)
-  const now = await shelf()
-  // Already in that book: nothing to leave.
-  if (!running || now.current === to) return true
-  const here = now.name
-  const ask: Partial<RunningAsk> = { book: here, goal: running.goal }
-  const choice = await new Promise<'end' | 'keep' | null>((answer) => {
-    ask.answer = answer
-    window.dispatchEvent(new CustomEvent('haligtree:book-running', { detail: ask }))
-    // Asked from a window without the book asker (the box): the main window asks instead.
-    if (!ask.heard) (answer(null), void window.api.haligtree('books:go', to))
-  })
-  if (choice === 'keep') await window.api.haligtree('books:keep')
-  if (choice === 'end')
-    for (let i = 0; i < 3; i++) {
-      const now = await haligtree.focusNow().catch(() => null)
-      if (!now) break
-      await (now.taskId === '' && now.kind !== 'focus' ? window.api.haligtree('session:cancel', now.id) : window.api.haligtree('session:end', now.id, '', false))
-    }
-  return choice !== null
-}
-
 /** A new, empty book by this name, and straight into it. */
 export async function newBook(name: string): Promise<void> {
   const id = await window.api.haligtree<string | null>('books:create', name)
@@ -282,6 +249,8 @@ export const renameBook = (id: string, name: string): Promise<boolean> => window
 export const deleteBook = (id: string): Promise<string | 'leaving' | null> => window.api.haligtree<string | 'leaving' | null>('books:delete', id)
 /** "… is deleted", once, in the run that deleted a book it had just left. */
 export const deletedNote = (): Promise<string | { text: string; folder: string } | null> => window.api.haligtree<string | { text: string; folder: string } | null>('books:deleted-note')
+/** What was running in the book just left, ended as this one opened: once. */
+export const endedNote = (): Promise<(LeftRunning & { book: string }) | null> => window.api.haligtree<(LeftRunning & { book: string }) | null>('books:ended-note')
 /** How many were copied into that book. */
 // The book's card asked again once the copy is down: it counts what waits to come in.
 export const copyToBook = (refs: BookRef[], id: string): Promise<number> => window.api.haligtree<number>('books:copy', refs, id).then((n) => (cards.delete(id), void bookCardOf(id), n))

@@ -1,82 +1,83 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AliveIcon } from '@/components/ui/alive-icon'
-import BrainCircuitIcon from '@/components/ui/brain-circuit-icon'
-import ClockIcon from '@/components/ui/clock-icon'
-import XIcon from '@/components/ui/x-icon'
-import EyeOffIcon from '@/components/ui/eye-off-icon'
-import LockIcon from '@/components/ui/lock-icon'
-import TriangleAlertIcon from '@/components/ui/triangle-alert-icon'
+import { Check, ChevronDown } from 'lucide-react'
 // The theme's colours: this window has no editor, which is what usually brings them.
 import '@/assets/styles/_variables.scss'
 import { chime } from '@/lib/sound'
-import { call, useAppearance, haligtree, type TaskFull } from '@/lib/haligtree'
-import { TOUCH_SAID, taskName, touchedDays, touches } from '@/lib/tasks'
+import { call, useAppearance, haligtree, type Finished, type TaskFull } from '@/lib/haligtree'
+import { PRIORITY_TINT, TOUCH_SAID, taskName, touchedDays, touches } from '@/lib/tasks'
 import { clock, useMinute } from '@/lib/clock'
-import { ISLAND } from '@/lib/float'
-import { Tip, whyFailed } from './ui'
-import { Check, ChevronDown } from 'lucide-react'
-import { tickRing, tickSaid } from './task-input'
+import { Rolling, Tip, TipPlace, VirtualList, whyFailed } from './ui'
+import { tickSaid } from './task-input'
 import { ProjectMark } from './side-folder-section'
 import { projects, type Project } from '@/lib/projects'
 import { loud } from '@/lib/loud'
-import { LengthMark } from './length-mark'
 import { usePatience } from '@/lib/patience'
-import type { Nudge } from '../../../../main/nudge'
+import type { DueTask, Nudge } from '../../../../main/nudge'
 import { sleptSaid } from '@/lib/slept'
 import { still } from '@/lib/motion'
-import { dayKey } from '../../../../main/dates'
+import { dayKey, dayjs, num, plural } from '../../../../main/dates'
+import { minutesOf } from '../../../../main/practice-rules'
 import { offerUndo, takeBack } from '@/lib/float-undo'
-import { OFFER_LENGTH, answerOffer, offerLead, offerSaid, practices, startPractice, suggestSaid, timeSaid } from '@/lib/practices'
-import CheckIcon from '@/components/ui/checked-icon'
+import { PracticeKeys, PracticeLater } from './practice-now'
+import { answerOffer, offerLead, offerSaid, practices, startPractice, suggestSaid, timeSaid } from '@/lib/practices'
 import { APP_NAME } from '../../../../main/name'
-import { quoted } from '../../../../main/clip'
-import { ANSWER, ANSWER_AWAY, READ, TAKE_BACK } from '../../../../main/waits'
-import { siteSaid } from '../../../../main/site-hosts'
+import { ANSWER, ANSWER_AWAY, READ, SAID, TAKE_BACK } from '../../../../main/waits'
+import { siteName } from '../../../../main/site-hosts'
+import { AskedPage, Big, Close, DeskCard, Dial, Done, Face, Key, Keys, Paper, Sign } from './desk-card'
+import { TINT_HUE } from './sticky-note'
+import '@/lib/stock'
 
 /** How long each card waits, by what it asks (main/waits.ts); unanswered, a task or review is still asked once more later. */
-const STAYS: Record<Nudge['kind'], number> = { practice: ANSWER, review: ANSWER, task: ANSWER, away: ANSWER_AWAY, sticky: TAKE_BACK, blocked: READ, failed: READ }
-/** Cards shown at once; more wait behind “+N more”. */
-const SHOWN = 3
-const keyOf = (nudge: Nudge): string => (nudge.kind === 'review' ? 'review' : `${nudge.kind}:${nudge.id}`)
+const STAYS: Record<Nudge['kind'], number> = { practice: ANSWER, review: ANSWER, task: ANSWER, away: ANSWER_AWAY, sticky: TAKE_BACK, blocked: READ, left: READ, failed: READ }
+/** The room round the cards for their shadow (the window is 360 wide, a card 332). */
+const ROOM = 14
+/** A card as it stands here. `times`: the same failure, that many times over. */
+type Up = Nudge & { times?: number }
+const keyOf = (nudge: Nudge): string => (nudge.kind === 'review' || nudge.kind === 'task' ? nudge.kind : nudge.kind === 'failed' ? `failed:${nudge.text}` : `${nudge.kind}:${nudge.id}`)
+/** Comes to the ones up: the tasks due join the one card of them, the same failure again is counted, any other takes its own card's place. */
+const joined = (all: Up[], nudge: Nudge): Up[] => {
+  const was = all.find((card) => keyOf(card) === keyOf(nudge))
+  const now: Up = nudge.kind === 'task' && was?.kind === 'task' ? { kind: 'task', tasks: [...nudge.tasks, ...was.tasks.filter((one) => !nudge.tasks.some((task) => task.id === one.id))] }
+    : nudge.kind === 'failed' ? { ...nudge, times: (was?.times ?? 0) + 1 } : nudge
+  return [now, ...all.filter((card) => card !== was)]
+}
 
-// The app's own buttons, never a coloured pill of their own (the user, 24 Nov: a blue pill and blue words read as
-// another app's notification): the main answer filled in the theme's ink, the others quiet words, each with the hand.
-const PRIMARY = 'flex h-7 shrink-0 cursor-pointer items-center rounded-md bg-primary px-3 text-control font-medium text-primary-foreground transition-colors hover:bg-primary/85 active:scale-[0.97]'
-/** Every card's sheet: the app's popover (FLOAT's corner, ring and fill), opaque, with a lift small enough for the window's 10px margin. */
-const SHEET = 'relative overflow-hidden rounded-float bg-[var(--mf-float)] ring-1 ring-foreground/10 shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_6px_18px_-4px_color-mix(in_oklab,var(--mf-shadow-ink)_18%,transparent)]'
-const WORD = 'flex h-7 shrink-0 cursor-pointer items-center rounded-md px-2.5 text-control font-medium text-(--mf-muted-strong) transition-colors hover:bg-accent hover:text-foreground active:scale-[0.97]'
+/** What an answer did, said in the card's place. `undo`: takes it back; `asks`: the card then asks again, rather than going. */
+type SaidOf = { words: string; undo?: () => Promise<unknown>; asks?: boolean }
+/** The tasks ticked on the card, each with how to take it back. */
+type Ticks = ReadonlyMap<string, () => Promise<unknown>>
+type Wait = ReturnType<typeof usePatience>
+/** What every kind of card is given. */
+type Of<K extends Nudge['kind']> = { nudge: Extract<Up, { kind: K }>; onDone: () => void; onSaid: (said: SaidOf) => void }
 
 /**
- * Haligtree's own nudge, in a window of its own at the top right: a task due now
- * (Done, In 10 min, Open), the daily review (Review now, In an hour), or a
- * session that ended while you were away (Go again, Keep going). A card is
- * answered with its buttons, and one left alone slides away after a while;
- * the task or review it was about is asked once more, then left be.
+ * Haligtree's own notices, in a window of their own at the top right: tasks due now, the daily review, a practice, a
+ * session that ended while you were away, a sticky just hidden, a site kept closed, something that did not go through.
+ * A card is answered with its keys, and one left alone slides away after a while; the task or review it was about is
+ * asked once more, then left be. However many are up, they scroll.
  */
 export function NudgeCards(): React.JSX.Element {
   useAppearance()
-  const [cards, setCards] = useState<Nudge[]>([])
+  const [cards, setCards] = useState<Up[]>([])
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     document.documentElement.style.background = 'transparent'
     document.body.style.background = 'transparent'
     return window.api.onNudge((one) => {
       const nudge = one as Nudge
-      // The same task or review again replaces its card rather than stacking a second.
-      // Three at most are shown; the rest wait under them as “+2 more” and come up as those are answered.
-      setCards((all) => [nudge, ...all.filter((card) => keyOf(card) !== keyOf(nudge))])
+      setCards((all) => joined(all, nudge))
       // A sticky just hidden made its own sound as it went: the card says so quietly.
       // A site sent away is a soft “not now”, never a bell.
       if (nudge.kind === 'blocked') chime('nope')
-      else if (nudge.kind === 'practice') chime('hint')
-      else if (nudge.kind !== 'sticky' && nudge.kind !== 'failed') chime(nudge.kind !== 'away' && nudge.again ? 'nudgeMore' : 'hint')
+      else if (nudge.kind === 'review' || nudge.kind === 'task') chime((nudge.kind === 'task' ? nudge.tasks.every((task) => task.again) : nudge.again) ? 'nudgeMore' : 'hint')
+      else if (nudge.kind !== 'sticky' && nudge.kind !== 'failed') chime('hint')
     })
   }, [])
   // The window is as tall as its cards; with none left (once they have slid away) it hides.
   useLayoutEffect(() => {
     if (!box.current || !cards.length) return
-    const watch = new ResizeObserver(() => box.current && window.api.nudgeSize(box.current.offsetHeight + 24))
+    const watch = new ResizeObserver(() => box.current && window.api.nudgeSize(box.current.offsetHeight))
     watch.observe(box.current)
     return () => watch.disconnect()
   }, [cards.length])
@@ -90,10 +91,11 @@ export function NudgeCards(): React.JSX.Element {
   // newest nearest the pill, and the window grows upward, so a card already up never moves.
   const above = cards.some((card) => card.kind === 'blocked' && card.above)
   return (
-    <div data-clear data-above={above || undefined} className={`mf-floating flex h-screen flex-col overflow-hidden p-[0.5882rem] font-sans text-[0.7647rem] text-foreground ${above ? 'justify-end' : ''}`}>
-      <div ref={box} data-clear className={`flex gap-2 ${above ? 'flex-col-reverse' : 'flex-col'}`}>
+    <TipPlace.Provider value={{ side: 'bottom', inset: ROOM }}>
+    <div data-clear data-above={above || undefined} className="mf-floating flex h-screen flex-col overflow-x-hidden overflow-y-auto text-foreground [scrollbar-width:none]">
+      <div ref={box} data-clear className={`flex shrink-0 items-center gap-3 pt-3 pb-6 ${above ? 'mt-auto flex-col-reverse' : 'flex-col'}`} style={{ paddingInline: ROOM }}>
         <AnimatePresence initial onExitComplete={() => setCards((all) => (all.length ? all : (window.api.nudgeSize(0), all)))}>
-          {cards.slice(0, SHOWN).map((nudge) => (
+          {cards.map((nudge) => (
             <motion.div
               key={keyOf(nudge)}
               // By position only, so a card's words never stretch as the others come and go.
@@ -108,319 +110,463 @@ export function NudgeCards(): React.JSX.Element {
               <Card nudge={nudge} onDone={() => drop(nudge)} />
             </motion.div>
           ))}
-          {cards.length > SHOWN && (
-            <motion.button key="more" type="button" data-nudge-more layout={calm ? false : 'position'}
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } }}
-              onClick={() => (chime('open'), window.api.openInHome('view', 'today'))}
-              className={`${SHEET} ml-auto flex h-7 cursor-pointer items-center px-3 text-control font-medium text-(--mf-muted-strong) transition-colors hover:text-foreground`}>
-              +{cards.length - SHOWN} more
-            </motion.button>
-          )}
         </AnimatePresence>
       </div>
     </div>
+    </TipPlace.Provider>
   )
 }
 
-function Card({ nudge, onDone }: { nudge: Nudge; onDone: () => void }): React.JSX.Element {
-  // Left alone it slides away, but never from under the pointer, nor while its window is hidden.
-  const wait = usePatience(STAYS[nudge.kind], onDone, true, nudge)
-  // What went wrong, said on the card: another session running, or a save that failed.
-  const [failed, setFailed] = useState<string | null>(null)
-  // Answered with something that can be taken back (Done, Not today, In 30 min): the card says so, with Undo, then goes.
-  const [said, setSaid] = useState<{ words: string; undo: () => Promise<unknown> } | null>(null)
+function Card({ nudge, onDone }: { nudge: Up; onDone: () => void }): React.JSX.Element {
+  const [said, setSaid] = useState<SaidOf | null>(null)
+  // Kept while an answer is said in the card's place: taken back, those ticked before it are still ticked.
+  const ticks = useState<Ticks>(new Map())
   // Asked again (an Undo brings an offer back): the card asks, rather than still saying the answer.
   useEffect(() => setSaid(null), [nudge])
-  // `checked`: the answer says whether it worked; when it did not, it is said, never cheered.
-  const act = (run: () => Promise<unknown>, cue: Parameters<typeof chime>[0], checked = false): void => void run().then((worked) => {
-    if (checked && !worked) return void (chime('nope'), setFailed('Another session is running now, so this one cannot start again.'))
-    chime(cue)
-    onDone()
-  }, refused)
+  if (said) return <Said said={said} onDone={onDone} onAsk={() => setSaid(null)} />
+  const to = { onDone, onSaid: setSaid }
+  switch (nudge.kind) {
+    case 'task': return nudge.tasks.length === 1 ? <TaskDue key={nudge.tasks[0].id} nudge={nudge} {...to} /> : <TasksDue nudge={nudge} ticks={ticks} {...to} />
+    case 'practice': return nudge.offer.suggest ? <PracticeMove nudge={nudge} {...to} /> : <PracticeOffer nudge={nudge} {...to} />
+    case 'left': return <LeftBehind nudge={nudge} {...to} />
+    case 'review': return <ReviewDue nudge={nudge} {...to} />
+    case 'away': return <Ended nudge={nudge} {...to} />
+    case 'sticky': return <StickyHidden nudge={nudge} {...to} />
+    case 'blocked': return <Blocked nudge={nudge} {...to} />
+    case 'failed': return <Failed nudge={nudge} {...to} />
+  }
+}
+
+/** What every card that asks shares: its wait (left alone it goes, never from under the pointer), an answer that may fail, and what it then says. */
+function useAsk(nudge: Nudge, onDone: () => void, more: { restart?: unknown; circle?: RefObject<HTMLSpanElement | null>; ms?: number } = {}): { wait: Wait; act: (run: () => Promise<unknown>, cue: Parameters<typeof chime>[0], then?: () => void) => void; refused: (error: unknown) => void; failed: string | null; say: (words: string | null) => void } {
+  const wait = usePatience(more.ms ?? STAYS[nudge.kind], onDone, true, more.restart ?? nudge, more.circle)
+  const [failed, setFailed] = useState<string | null>(null)
   // A save that failed keeps the card up, saying why, so it can be tried again.
   const refused = (error: unknown): void => (chime('nope'), setFailed(`Not saved: ${whyFailed(error)}.`))
-  if (said) return <Said said={said} onDone={onDone} />
-  if (nudge.kind === 'task') return <TaskDue nudge={nudge} wait={wait} act={act} onSaid={setSaid} refused={refused} failed={failed} />
-  if (nudge.kind === 'blocked') return <Blocked nudge={nudge} wait={wait} act={act} />
-  if (nudge.kind === 'practice') return <PracticeOffer nudge={nudge} wait={wait} onDone={onDone} onSaid={setSaid} />
-  if (nudge.kind === 'failed') return (
-    <div {...wait} data-nudge-failed-save role="alert" className={`${SHEET} px-3.5 pt-3 pb-3`}>
-      <Head icon={TriangleAlertIcon} lead="That did not go through" words={nudge.text}>
-        <Tip label="Got it"><button type="button" aria-label="Got it" onClick={() => act(() => Promise.resolve(), 'fold')}
-          className="-mt-1 -mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-          <AliveIcon icon={XIcon} size={14} />
-        </button></Tip>
-      </Head>
-    </div>
-  )
-  // When it was due, said: "Still due" alone left you guessing since when.
-  const lead = nudge.kind === 'sticky' ? 'Sticky hidden' : nudge.kind === 'review' ? (nudge.again ? 'Still time to review' : 'Time to review') : nudge.timer ? (nudge.breakOf ? 'Your break ended' : 'Your timer ended') : 'Your session ended'
-  const icon = nudge.kind === 'sticky' ? EyeOffIcon : nudge.kind === 'review' ? BrainCircuitIcon : ClockIcon
-  const words = nudge.kind === 'sticky' ? `${quoted(taskName(nudge.title).text, 80)} is hidden. ⌃⌥⌘N shows your stickies again, this one too` : nudge.kind === 'review' ? nudge.text : nudge.sleptAt ? sleptSaid({ ...nudge, kind: nudge.breakOf ? 'break' : null }).join(', ') : `At ${clock(nudge.endedAt)}, while you were away${nudge.timer ? '' : `: ${quoted(taskName(nudge.goal).text, 80)}`}`
-  const seen = (): void => act(() => (nudge.kind === 'sticky' ? Promise.resolve() : nudge.kind === 'review' ? haligtree.reviewSeen() : Promise.resolve()), 'fold')
-  return (
-    <div {...wait} className={`${SHEET} px-3.5 pt-3 pb-3`}>
-      <Head icon={icon} lead={lead} words={words}>
-        <Tip label={nudge.kind === 'review' ? 'Not today' : nudge.kind === 'sticky' ? 'Leave it hidden' : 'Got it: no more reminders about this one'}><button type="button" aria-label={nudge.kind === 'review' ? 'Not today' : 'Got it'} onClick={seen}
-          className="-mt-1 -mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-          <AliveIcon icon={XIcon} size={14} />
-        </button></Tip>
-      </Head>
-      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[1.5294rem] text-[0.7647rem] leading-snug text-foreground">{failed}</p>}
-      <div className="mt-2.5 flex items-center gap-1 pl-[1.5294rem]">
-        {nudge.kind === 'sticky' && (
-          <button type="button" data-nudge-unhide onClick={() => act(async () => window.api.unhideSticky(nudge.id), 'back')} className={PRIMARY}>Bring it back</button>
-        )}
-        {nudge.kind === 'review' && (
-          <>
-            <button type="button" data-nudge-review onClick={() => act(() => haligtree.reviewSeen().then(() => window.api.openInHome('view', 'review', ':today')), 'open')} className={PRIMARY}>Review now</button>
-            <button type="button" data-nudge-later onClick={() => act(() => haligtree.reviewLater(3600_000), 'fold')} className={WORD}>In an hour</button>
-          </>
-        )}
-        {nudge.kind === 'away' && (
-          <>
-            {(!nudge.timer || nudge.breakOf) && <button type="button" data-nudge-again onClick={() => act(() => haligtree.againSession().then((id) => (id && window.api.showFocus(true), !!id)), 'anew', true)} className={PRIMARY}>Go again</button>}
-            {!nudge.timer && nudge.idle && <button type="button" onClick={() => act(() => haligtree.unawaySession(nudge.id).then((back) => (back && window.api.showFocus(true), back)), 'back', true)} className={WORD}>Keep going</button>}
-          </>
-        )}
-      </div>
-    </div>
-  )
+  return { wait, refused, failed, say: setFailed, act: (run, cue, then = onDone) => void run().then(() => (chime(cue), then()), refused) }
 }
+const Why = ({ words }: { words: string | null }): React.JSX.Element | null => (words ? <p role="status" data-nudge-failed data-desk-fade className="mt-2.5 text-[13px] leading-snug">{words}</p> : null)
+
+/** When something asks again: “at 21:30”, “tomorrow at 9:00”. */
+const againAt = (at: Date): string => `${dayKey(at) === dayKey() ? '' : 'tomorrow '}at ${clock(at.toISOString())}`
+/** When it was due: its time, with its day once that is not today. */
+const dueAt = (at: string): string => (dayKey(new Date(at)) === dayKey() ? clock(at) : `${dayjs(at).format('ddd')} ${clock(at)}`)
+const isLate = (task: DueTask): boolean => task.again || (!!task.at && Date.now() - Date.parse(task.at) > 5 * 60_000)
 
 /** “Later”'s choices, each with when it comes back: an evening that has begun is not offered. */
 function laterChoices(now: Date): { label: string; at: Date }[] {
   const at = (days: number, hour: number): Date => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour)
   return [
-    { label: 'In 10 min', at: new Date(now.getTime() + 10 * 60_000) },
-    { label: 'In 1 hour', at: new Date(now.getTime() + 3600_000) },
+    { label: '10 min', at: new Date(now.getTime() + 10 * 60_000) },
+    { label: '1 hour', at: new Date(now.getTime() + 3600_000) },
     ...(now.getHours() < 17 ? [{ label: 'This evening', at: at(0, 18) }] : []),
-    { label: 'Tomorrow morning', at: at(1, 9) }
+    { label: 'Tomorrow', at: at(1, 9) }
   ]
 }
+function LaterTimes({ open, onPick }: { open: boolean; onPick: (at: Date) => void }): React.JSX.Element {
+  const calm = still()
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div key="later" data-nudge-later-menu role="menu" className="overflow-hidden"
+          initial={calm ? { opacity: 0 } : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={calm ? { opacity: 0 } : { height: 0, opacity: 0 }}
+          transition={{ duration: calm ? 0.12 : 0.32, ease: [0.42, 0, 0.58, 1] as const }}>
+          <div className="desk-times">
+            {laterChoices(new Date()).map((choice) => <Key key={choice.label} role="menuitem" data-later={choice.label} onClick={() => onPick(choice.at)}>{choice.label}<span>{clock(choice.at.toISOString())}</span></Key>)}
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+const LaterKey = ({ label, open, onOpen }: { label: string; open: boolean; onOpen: (open: boolean) => void }): React.JSX.Element =>
+  <Key data-nudge-later aria-expanded={open} onClick={() => (chime(open ? 'fold' : 'open'), onOpen(!open))}>{label}<ChevronDown className={`transition-transform ${open ? 'rotate-180' : ''}`} /></Key>
 
-/**
- * A task due, drawn as its own row in Tasks is, on a Mac banner: its tick (in its priority's ring) on the left, its
- * name in the row's type with its project small after it, when it was due quiet under it (red once late). Ticked, it
- * is done, with the done sound and Undo; the card itself opens the task; “Later” asks again then; the cross shows on
- * hover only (26 Nov: "a bit plain/basic first draft looking, not premium, not apple, not haligtree").
- */
-function TaskDue({ nudge, wait, act, onSaid, refused, failed }: {
-  nudge: Extract<Nudge, { kind: 'task' }>
-  wait: ReturnType<typeof usePatience>
-  act: (run: () => Promise<unknown>, cue: Parameters<typeof chime>[0]) => void
-  onSaid: (said: { words: string; undo: () => Promise<unknown> }) => void
-  refused: (error: unknown) => void
-  failed: string | null
-}): React.JSX.Element {
+/** The tasks' reminders set to come at `at`, or never, with the way back. */
+const askAgain = (ids: string[], at: Date | null): Promise<() => Promise<unknown>> =>
+  haligtree.alertAgain(ids.map((id) => ({ id, at: at?.toISOString() ?? null }))).then((was) => () => haligtree.alertAgain(was))
+
+/** A task as it is now, and its project. */
+function useTask(id: string): { task: TaskFull | null; project: Project | null } {
   const [task, setTask] = useState<TaskFull | null>(null)
   const [project, setProject] = useState<Project | null>(null)
+  useEffect(() => void haligtree.task(id).then((one) => {
+    setTask(one)
+    if (one?.projectId) void projects.list().then((all) => setProject(all.find((each) => each.id === one.projectId) ?? null), () => undefined)
+  }, () => undefined), [id])
+  return { task, project }
+}
+/** Its circle pressed: done, or, for one that runs over days, touched today as in every list (lib/tasks.ts `touches`). Gives back what was done, and how to take it back. */
+async function tickTask(id: string, task: TaskFull | null): Promise<{ touched: boolean; undo: () => Promise<unknown> }> {
+  if (task && touches(task)) {
+    const was = task.touched ?? null
+    await haligtree.saveTask(id, { touched: JSON.stringify([...new Set([...touchedDays(task), dayKey()])].sort()) })
+    await haligtree.alertAgain([{ id, at: null }])
+    return { touched: true, undo: () => haligtree.saveTask(id, { touched: was }) }
+  }
+  const was: Finished = await haligtree.doneTask(id)
+  return { touched: false, undo: () => haligtree.undoneTask(id, was) }
+}
+/** A task's circle, in its priority's colour. */
+function Ring({ name, task, ticked, onTick }: { name: string; task: TaskFull | null; ticked: boolean; onTick: () => void }): React.JSX.Element {
+  const tint = task?.priority && task.priority < 4 ? PRIORITY_TINT[task.priority] : null
+  return (
+    <Tip label={task && touches(task) ? TOUCH_SAID : tickSaid('Complete', task?.priority)}>
+      <button type="button" data-nudge-done data-task-tick role="checkbox" aria-checked={ticked} aria-label={tickSaid(name, task?.priority)} onClick={onTick} className="desk-ring"
+        style={tint ? { '--ring': `var(--tt-color-text-${tint})` } as React.CSSProperties : undefined}><Check /></button>
+    </Tip>
+  )
+}
+
+/** One task due: its circle, its name and its project, and the time it was due large enough to read from across the desk. */
+function TaskDue({ nudge, onDone, onSaid }: Of<'task'>): React.JSX.Element {
+  const due = nudge.tasks[0]
+  const { wait, act, refused, failed } = useAsk(nudge, onDone)
+  const { task, project } = useTask(due.id)
   const [ticked, setTicked] = useState(false)
   const [later, setLater] = useState(false)
   useMinute()
-  useEffect(() => void haligtree.task(nudge.id).then((one) => {
-    setTask(one)
-    if (one?.projectId) void projects.list().then((all) => setProject(all.find((each) => each.id === one.projectId) ?? null), () => undefined)
-  }, () => undefined), [nudge])
-  const name = taskName(nudge.title).text
-  const due = task?.dueAt && !task.allDay ? task.dueAt : null
-  const late = nudge.again || (!!due && Date.now() - new Date(due).getTime() > 5 * 60_000)
-  const lead = due ? (late ? `Late · it was ${clock(due)}` : `Due now · ${clock(due)}`) : late ? 'Still due' : 'Due now'
-  const calm = still()
-  const tick = (event: React.MouseEvent): void => {
-    event.stopPropagation()
+  const name = taskName(due.title).text
+  const late = isLate(due)
+  const tick = (): void => {
     if (ticked) return
-    // One that runs over days is touched for today, as its circle does in every list (lib/tasks.ts `touches`): done is for its last day.
-    if (task && touches(task)) {
-      const was = task.touched ?? null
-      chime('tick')
-      return void haligtree.saveTask(nudge.id, { touched: JSON.stringify([...new Set([...touchedDays(task), dayKey()])].sort()) }).then(() => haligtree.alertSeen(nudge.id))
-        .then(() => onSaid({ words: `Touched today: ${name}`, undo: () => haligtree.saveTask(nudge.id, { touched: was }) }), refused)
-    }
-    chime('done')
+    const over = !!task && touches(task)
+    chime(over ? 'tick' : 'done')
     setTicked(true)
-    // The check is seen landing in the ring before the card says “Done” with Undo.
-    void haligtree.doneTask(nudge.id).then((was) => setTimeout(() => onSaid({ words: `Done: ${name}`, undo: () => haligtree.undoneTask(nudge.id, was) }), calm ? 0 : 420), (error) => (setTicked(false), refused(error)))
+    // The tick is seen landing in its circle before the card says “Done” with Undo.
+    void tickTask(due.id, task).then(({ touched, undo }) => setTimeout(() => onSaid({ words: `${touched ? 'Touched today' : 'Done'}: ${name}`, undo }), still() ? 0 : 620), (error) => (setTicked(false), refused(error)))
   }
-  const open = (): void => act(() => haligtree.alertSeen(nudge.id).then(() => window.api.openInHome('task', nudge.id)), 'open')
+  const ask = (at: Date | null): void => {
+    let back = (): Promise<unknown> => Promise.resolve()
+    act(() => askAgain([due.id], at).then((undo) => (back = undo)), at ? 'later' : 'fold', () => onSaid({ words: at ? `Asking again ${againAt(at)}` : 'No more reminders', undo: back, asks: true }))
+  }
+  const open = (): void => act(() => haligtree.alertAgain([{ id: due.id, at: null }]).then(() => window.api.openInHome('task', due.id)), 'open', () => onSaid({ words: `Opened in ${APP_NAME}` }))
   return (
-    <div {...wait} data-nudge-task role="group" aria-label={`${name}, ${lead}`} onClick={open} className={`${SHEET} group/card cursor-pointer px-3.5 pt-3 pb-3`}>
-      <div className="flex items-start gap-3">
-        <Tip label={task && touches(task) ? TOUCH_SAID : tickSaid('Complete', task?.priority)}>
-          <button type="button" data-nudge-done data-task-tick data-priority={task?.priority || undefined} role="checkbox" aria-checked={ticked} aria-label={tickSaid(name, task?.priority)} onClick={tick}
-            className="group/tick relative mt-px flex size-[1.0588rem] shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors after:absolute after:-inset-[5px] after:rounded-full hover:bg-accent"
-            style={ticked ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : tickRing(task?.priority)}>
-            {ticked
-              ? <motion.span initial={calm ? false : { scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} className="flex text-white"><Check className="size-3" strokeWidth={3} /></motion.span>
-              : <Check className="size-3 opacity-0 transition-opacity group-hover/tick:opacity-60" />}
-          </button>
-        </Tip>
-        <span className="min-w-0 flex-1">
-          <span data-nudge-words className="line-clamp-2 text-body leading-snug">
-            <span className={ticked ? 'mf-strike' : undefined}>{name}</span>
-            {project && (
-              <span data-nudge-project className="ml-2 inline-flex translate-y-[-1px] items-center gap-1 align-middle text-meta text-muted-foreground">
-                <ProjectMark project={project} className="size-3" />{project.name}
-              </span>
-            )}
-          </span>
-          <span className="mt-1 flex items-center gap-2">
-            <span data-nudge-lead {...loud(late ? 'late' : undefined, 'min-w-0 flex-1 truncate text-meta text-muted-foreground')}>{lead}</span>
-            <button type="button" data-nudge-later aria-expanded={later} onClick={(event) => (event.stopPropagation(), chime(later ? 'fold' : 'open'), setLater(!later))}
-              className="-my-1 -mr-1 flex h-6 shrink-0 cursor-pointer items-center gap-0.5 rounded-md pr-1 pl-2 text-control font-medium text-(--mf-muted-strong) transition-colors hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground">
-              Later<ChevronDown className={`size-3.5 transition-transform ${later ? 'rotate-180' : ''}`} />
-            </button>
-          </span>
-        </span>
-        <Tip label="Got it: no more reminders about this one">
-          <button type="button" aria-label="Got it" onClick={(event) => (event.stopPropagation(), act(() => haligtree.alertSeen(nudge.id), 'fold'))}
-            className="-mt-1 -mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] group-hover/card:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-foreground">
-            <AliveIcon icon={XIcon} size={14} />
-          </button>
-        </Tip>
+    <DeskCard {...wait} closes data-nudge-task role="group" aria-label={`${name}, ${due.at ? `due ${dueAt(due.at)}` : 'due'}`}>
+      <div data-desk-row="top">
+        <span className="-mt-px"><Ring name={name} task={task} ticked={ticked} onTick={tick} /></span>
+        <div>
+          <h4 data-nudge-words className={`private-text line-clamp-3 ${ticked ? 'desk-struck' : ''}`}>{name}</h4>
+          {(project || late || !due.at) && (
+            <small className="flex flex-wrap items-center gap-x-2">
+              {project && <span data-nudge-project className="private-text inline-flex min-w-0 items-center gap-1"><ProjectMark project={project} className="size-3 shrink-0" /><span className="truncate">{project.name}</span></span>}
+              {(late || !due.at) && <span data-nudge-lead {...loud(late ? 'late' : undefined)}>{due.at ? 'Late' : late ? 'Still due' : 'Due now'}</span>}
+            </small>
+          )}
+        </div>
       </div>
-      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[1.7647rem] text-[0.7647rem] leading-snug text-foreground">{failed}</p>}
-      <AnimatePresence initial={false}>
-        {later && (
-          <motion.div key="later" data-nudge-later-menu role="menu" onClick={(event) => event.stopPropagation()}
-            initial={calm ? { opacity: 0 } : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={calm ? { opacity: 0 } : { height: 0, opacity: 0 }}
-            transition={calm ? { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} className="cursor-default overflow-hidden pl-[1.7647rem]">
-            <div className={`${ISLAND} mt-2.5 rounded-lg`}>
-              {laterChoices(new Date()).map((choice) => (
-                <button key={choice.label} type="button" role="menuitem" data-later={choice.label} onClick={() => act(() => haligtree.alertLater(nudge.id, choice.at.getTime() - Date.now()), 'fold')}
-                  className="flex h-8 w-full cursor-pointer items-center gap-2 px-2.5 text-left text-control text-foreground transition-colors hover:bg-accent">
-                  <span className="flex-1">{choice.label}</span>
-                  <span className="text-meta text-muted-foreground tabular-nums">{clock(choice.at.toISOString())}</span>
-                </button>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Close label="No more reminders about this one" onClick={() => ask(null)} />
+      <div className="mt-3 flex items-end justify-between gap-3">
+        <span className="min-w-0">{due.at && <Big data-nudge-time>{dueAt(due.at)}</Big>}</span>
+        <span className="flex shrink-0 gap-1.5"><LaterKey label="Later" open={later} onOpen={setLater} /><Key bare data-nudge-open onClick={open}>Open</Key></span>
+      </div>
+      <Why words={failed} />
+      <LaterTimes open={later} onPick={ask} />
+    </DeskCard>
+  )
+}
+
+/** One of several: its own circle, which can be put back in place; its name opens it. */
+function DueRow({ due, ticked, onTick, time }: { due: DueTask; ticked: boolean; onTick: (task: TaskFull | null) => void; /** Said when the tasks are due at different times. */ time: boolean }): React.JSX.Element {
+  const { task } = useTask(due.id)
+  const name = taskName(due.title).text
+  return (
+    <div data-due={due.id}>
+      <Ring name={name} task={task} ticked={ticked} onTick={() => onTick(task)} />
+      <button type="button" data-due-name className={`private-text ${ticked ? 'desk-struck' : ''}`} onClick={() => (chime('open'), window.api.openInHome('task', due.id))}>{name}</button>
+      {time && due.at && <small {...loud(isLate(due) ? 'late' : undefined)}>{dueAt(due.at)}</small>}
     </div>
   )
 }
 
-/**
- * A website sent away during a focus round, said under the pill: which, and
- * until when, with “Allow 5 min” to let it through for a while this round.
- * Allowed, the card says until when, then goes.
- */
-function Blocked({ nudge, wait, act }: { nudge: Extract<Nudge, { kind: 'blocked' }>; wait: ReturnType<typeof usePatience>; act: (run: () => Promise<unknown>, cue: Parameters<typeof chime>[0]) => void }): React.JSX.Element {
-  const [allowed, setAllowed] = useState<string | null>(null)
-  // Its tab could not be put back (the browser was closed): said, and left up longer to read.
-  const [missed, setMissed] = useState(false)
-  const allow = (): void => void call<{ until: string; missed: boolean } | null>('site-block:allow', nudge.site).catch(() => null).then((said) => {
+/** Several tasks due at once: one card, how many are left, each with its own circle, and one “All later”. */
+function TasksDue({ nudge, ticks: [ticked, setTicked], onDone, onSaid }: Of<'task'> & { ticks: [Ticks, React.Dispatch<React.SetStateAction<Ticks>>] }): React.JSX.Element {
+  const { wait, act, refused, failed } = useAsk(nudge, onDone, { restart: ticked })
+  const [later, setLater] = useState(false)
+  useMinute()
+  const left = nudge.tasks.filter((task) => !ticked.has(task.id))
+  const times = new Set(nudge.tasks.map((task) => (task.at ? dueAt(task.at) : '')))
+  const [one] = times
+  const same = times.size === 1 && !!one
+  const mark = (id: string, undo: (() => Promise<unknown>) | null): void => setTicked((was) => {
+    const next = new Map(was)
+    if (undo) next.set(id, undo)
+    else next.delete(id)
+    return next
+  })
+  const tick = (due: DueTask, task: TaskFull | null): void => {
+    const back = ticked.get(due.id)
+    if (back) return (chime('undo'), mark(due.id, null), void back().catch((error) => (mark(due.id, back), refused(error))))
+    chime(task && touches(task) ? 'tick' : 'done')
+    void tickTask(due.id, task).then(({ undo }) => mark(due.id, undo), refused)
+  }
+  // The last one ticked: nothing is left to ask about.
+  useEffect(() => {
+    if (left.length) return
+    const all = [...ticked.values()]
+    const then = setTimeout(() => onSaid({ words: `All ${num(all.length)} done`, undo: () => Promise.all(all.map((undo) => undo())).then(() => setTicked(new Map())), asks: true }), still() ? 0 : 620)
+    return () => clearTimeout(then)
+  }, [left.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ask = (at: Date | null): void => {
+    let back = (): Promise<unknown> => Promise.resolve()
+    const all = left.length > 1 ? `all ${num(left.length)} ` : ''
+    act(() => askAgain(left.map((task) => task.id), at).then((undo) => (back = undo)), at ? 'later' : 'fold', () => onSaid({ words: at ? `Asking ${all && 'about '}${all}again ${againAt(at)}` : 'No more reminders', undo: back, asks: true }))
+  }
+  const open = (): void => act(() => haligtree.alertAgain(left.map(({ id }) => ({ id, at: null }))).then(() => window.api.openInHome('view', 'tasks')), 'open', () => onSaid({ words: `Opened in ${APP_NAME}` }))
+  return (
+    <DeskCard {...wait} data-nudge-task data-nudge-tasks={left.length} role="group" aria-label={`${plural(left.length, 'task')} due${same ? ` at ${one}` : ''}`}>
+      <div className="flex items-end gap-2.5 pr-[26px]">
+        <Big data-nudge-count><Rolling text={num(left.length)} /></Big>
+        <h4 data-nudge-words className="pb-[3px]">{left.length === 1 ? 'task' : 'tasks'} due{same ? ` at ${one}` : ''}</h4>
+      </div>
+      <Close label="No more reminders about these" onClick={() => ask(null)} />
+      <div className="desk-due mf-fade-end" role="group" aria-label="Tasks due" tabIndex={0}>
+        <VirtualList items={nudge.tasks} keyOf={(task) => task.id} estimate={34} rowClass="">
+          {(due) => <DueRow due={due} ticked={ticked.has(due.id)} time={!same} onTick={(task) => tick(due, task)} />}
+        </VirtualList>
+      </div>
+      <Keys><Key main data-nudge-open onClick={open}>Open Tasks</Key><LaterKey label="All later" open={later} onOpen={setLater} /></Keys>
+      <Why words={failed} />
+      <LaterTimes open={later} onPick={ask} />
+    </DeskCard>
+  )
+}
+
+/** The review's cards themselves, printed as they are in Review, with how many are due. */
+function ReviewDue({ nudge, onDone, onSaid }: Of<'review'>): React.JSX.Element {
+  const { wait, act, failed } = useAsk(nudge, onDone)
+  const ask = (at: Date | null): void => {
+    let was: string | null = null
+    act(() => haligtree.reviewAgain(at?.toISOString() ?? null).then((one) => (was = one)), at ? 'later' : 'fold', () => onSaid({ words: at ? `Asking again ${againAt(at)}` : 'Not today', undo: () => haligtree.reviewAgain(was), asks: true }))
+  }
+  const next = againAt(new Date(useMinute().getTime() + 3600_000))
+  const count = num(nudge.cards)
+  const about = nudge.minutes === null ? null : `About ${plural(nudge.minutes, 'minute')}`
+  return (
+    <DeskCard {...wait} closes data-nudge-cards={nudge.cards} role="group" aria-label={nudge.text}>
+      <div data-desk-row>
+        <div className="desk-fan" aria-hidden><Paper stock="orange" /><Paper stock="green" /><Paper style={count.length > 3 ? { fontSize: count.length > 5 ? 10 : 12.5 } : undefined}>{count}</Paper></div>
+        <div>
+          <h4 data-nudge-words>{plural(nudge.cards, 'card')} to review</h4>
+          <small data-nudge-lead>{nudge.cards > 100 ? 'The ones you are likeliest to have forgotten come first' : about ?? (nudge.again ? 'Still time today' : 'Ready when you are')}</small>
+        </div>
+      </div>
+      <Close label="Not today" onClick={() => ask(null)} />
+      <Keys>
+        <Key main data-nudge-review onClick={() => act(() => haligtree.reviewAgain(null).then(() => window.api.openInHome('view', 'review', ':today')), 'open')}>Review now</Key>
+        <Tip label={`Asks again ${next}`}><Key data-nudge-later onClick={() => ask(new Date(Date.now() + 3600_000))}>In an hour</Key></Tip>
+      </Keys>
+      <Why words={failed} />
+    </DeskCard>
+  )
+}
+
+/** Another book opened with the timer running: it ended there, and here is what it came to. Only to read. */
+function LeftBehind({ nudge, onDone }: Of<'left'>): React.JSX.Element {
+  const circle = useRef<HTMLSpanElement>(null)
+  const { wait } = useAsk(nudge, onDone, { circle })
+  const { minutes } = nudge
+  const said = minutes < 1 ? 'less than a minute' : plural(minutes, 'minute')
+  const kept = nudge.what !== 'session' ? `After ${said}` : `${minutes < 1 ? 'Less than a minute is' : `Its ${said} ${minutes === 1 ? 'is' : 'are'}`} kept in “${nudge.book}”`
+  return (
+    <DeskCard {...wait} closes role="status">
+      <div data-desk-row>
+        <Dial lit={Math.max(1, Math.round(nudge.share * 20))} words={minutes < 1 ? '<1' : num(minutes)} unit="min" />
+        <div><small data-nudge-lead>Your {nudge.what} ended</small><h4 data-nudge-words className="private-text">{taskName(nudge.goal).text}</h4><small data-nudge-kept>{kept}</small></div>
+      </div>
+      <Close label="Got it" onClick={() => (chime('fold'), onDone())} circle={circle} />
+    </DeskCard>
+  )
+}
+
+/** A session, a break or a timer that ended while you were away: the timer's own sheet, its ring closed. */
+function Ended({ nudge, onDone }: Of<'away'>): React.JSX.Element {
+  const { wait, refused, failed, say } = useAsk(nudge, onDone)
+  // The answer says whether it worked; when it did not, it is said, never cheered.
+  const go = (run: () => Promise<boolean>, cue: Parameters<typeof chime>[0]): void => void run().then((worked) => {
+    if (!worked) return (chime('nope'), say('Another session is running now, so this one cannot start again.'))
+    window.api.showFocus(true)
+    chime(cue)
+    onDone()
+  }, refused)
+  const seen = (): void => (chime('fold'), onDone())
+  const name = nudge.breakOf ? 'Your break' : nudge.timer ? 'Your timer' : taskName(nudge.goal).text
+  const at = clock(nudge.endedAt)
+  const lead = nudge.sleptAt ? sleptSaid({ ...nudge, goal: undefined, kind: nudge.breakOf ? 'break' : null }).join(', ') : nudge.breakOf ? `Over since ${at}` : `${nudge.timer ? 'Rang' : 'Ended'} at ${at}, while you were away`
+  const again = !nudge.timer || nudge.breakOf
+  return (
+    <DeskCard {...wait} sheet={nudge.breakOf ? 'green' : 'lime'} closes role="group" aria-label={`${name}. ${lead}`}>
+      <div data-desk-row>
+        <Dial done />
+        <div><h4 data-nudge-words className="private-text">{name}</h4><small data-nudge-lead>{lead}</small></div>
+      </div>
+      <Close label="Got it" onClick={seen} />
+      <Keys>
+        {again ? <Key main data-nudge-again onClick={() => go(() => haligtree.againSession().then((id) => !!id), 'anew')}>Go again</Key> : <Key main data-nudge-seen onClick={seen}>Got it</Key>}
+        {!nudge.timer && nudge.idle && <Key data-nudge-keep onClick={() => go(() => haligtree.unawaySession(nudge.id), 'back')}>Keep going</Key>}
+      </Keys>
+      <Why words={failed} />
+    </DeskCard>
+  )
+}
+
+/** The sticky that just went, with its first words, or all of them: brought back from here for as long as every “Undo”. */
+function StickyHidden({ nudge, onDone, onSaid }: Of<'sticky'>): React.JSX.Element {
+  const circle = useRef<HTMLSpanElement>(null)
+  const { wait } = useAsk(nudge, onDone, { circle })
+  // Brought back by the key or the menu bar meanwhile: the card goes.
+  useDropped(nudge.id, onDone)
+  const all = nudge.id === 'all'
+  const many = nudge.count > 1
+  const paper = (nudge.tint && TINT_HUE[nudge.tint]) || 'var(--mf-sticky-plain, #f0e9db)'
+  const back = (): void => {
+    window.api.unhideSticky(nudge.id)
+    chime('back')
+    onSaid({ words: 'Back on your desktop' })
+  }
+  return (
+    <DeskCard {...wait} closes role="group" aria-label="Hidden from your desktop">
+      <div data-desk-row>
+        <div aria-hidden className="desk-sticky" style={{ '--st': paper } as React.CSSProperties}>{many && <><i /><i /></>}<div className="mf-stockpaper private-text">{nudge.words}</div></div>
+        <div><small data-nudge-lead>Hidden from your desktop</small><h4 data-nudge-words className="private-text line-clamp-2">{all ? plural(nudge.count, 'sticky', 'stickies') : taskName(nudge.title).text || 'A sticky'}</h4></div>
+      </div>
+      <Close label={many ? 'Leave them hidden' : 'Leave it hidden'} onClick={() => (chime('fold'), onDone())} circle={circle} />
+      <Keys><Key main data-nudge-unhide onClick={back}>{many ? 'Bring them back' : 'Bring it back'}</Key>{all && <small className="ml-1.5">or ⌃⌥⌘N</small>}</Keys>
+    </DeskCard>
+  )
+}
+
+/** A website kept closed during a focus round: a shop's sign on the door. Let through for a while, it turns over, and can be closed again before then. */
+function Blocked({ nudge, onDone }: Of<'blocked'>): React.JSX.Element {
+  const [open, setOpen] = useState<{ until: string; missed: boolean } | null>(null)
+  const circle = useRef<HTMLSpanElement>(null)
+  const { wait, refused, failed } = useAsk(nudge, onDone, { circle, restart: open ?? nudge })
+  const allow = (): void => void call<{ until: string; missed: boolean } | null>('site-block:allow', nudge.site).then((said) => {
     if (!said) return chime('nope')
     chime('back')
-    setAllowed(said.until)
-    setMissed(said.missed)
-    setTimeout(() => act(() => Promise.resolve(), 'fold'), said.missed ? 6000 : 2400)
-  })
-  const words = allowed ? `${quoted(siteSaid(nudge.site), 80)} is allowed until ${clock(allowed)}, then blocked again` : `${quoted(siteSaid(nudge.site), 80)} is blocked until ${nudge.until ? clock(nudge.until) : 'this session ends'}`
+    setOpen(said)
+  }, refused)
+  const close = (): void => void call('site-block:close', nudge.site).then(() => (chime('fold'), setOpen(null)), refused)
+  const name = siteName(nudge.site)
   return (
-    <div {...wait} className={`${SHEET} px-3.5 pt-3 pb-3`}>
-      <div className="flex items-start gap-2.5">
-        <span className="flex h-5 w-4 shrink-0 items-center justify-center text-muted-foreground">
-          <AliveIcon icon={LockIcon} size={14} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-meta text-muted-foreground">{allowed ? `Let through for ${nudge.allowMinutes} minutes` : 'Website blocked'}</span>
-          <span data-nudge-words className="line-clamp-2 text-body font-semibold">{words}</span>
-        </span>
-        <Tip label="Got it"><button type="button" aria-label="Got it" onClick={() => act(() => Promise.resolve(), 'fold')}
-          className="-mt-1 -mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-          <AliveIcon icon={XIcon} size={14} />
-        </button></Tip>
-      </div>
-      {missed && <p data-nudge-missed className="mt-2 pl-[1.5294rem] text-[0.7941rem] leading-[1.0588rem] font-semibold">{APP_NAME} could not open the page again. Open it in your browser.</p>}
-      {!allowed && (
-        <div className="mt-2.5 flex items-center gap-1 pl-[1.5294rem]">
-          <button type="button" data-nudge-allow onClick={allow} className={WORD}>Allow {nudge.allowMinutes} min</button>
+    <DeskCard {...wait} closes role="group" aria-label={`${name}, ${open ? 'open' : 'closed'}`}>
+      <div data-desk-row>
+        <Sign open={!!open} />
+        <div>
+          <h4 data-nudge-words>{open ? `${name} is open until ${clock(open.until)}` : nudge.until ? `${name} opens again at ${clock(nudge.until)}` : `${name} is closed while you focus`}</h4>
+          <small data-nudge-lead>{open ? 'Then it closes again' : nudge.hours ? 'When your work hours end' : nudge.until ? 'When this focus round ends' : 'Until this session ends'}</small>
         </div>
-      )}
-    </div>
+      </div>
+      <Close label="Got it" onClick={() => (chime('fold'), onDone())} circle={circle} />
+      {open?.missed && <p data-nudge-missed className="mt-2.5 text-[13px] leading-snug">{APP_NAME} could not open the page again. Open it in your browser.</p>}
+      <Keys>{open ? <Key data-nudge-close onClick={close}>Close it now</Key> : <Key data-nudge-allow onClick={allow}>Allow {nudge.allowMinutes} min</Key>}</Keys>
+      <Why words={failed} />
+    </DeskCard>
   )
 }
 
-/** The head every card shares: its icon on the title's line, what it is, and what it is about. `mark`: a quiet fact of its own at the end of the first line (a practice's “5 min”). */
-function Head({ icon, lead, words, mark, children }: { icon: Parameters<typeof AliveIcon>[0]['icon']; lead: string; words: string; mark?: string; children?: React.ReactNode }): React.JSX.Element {
-  // As a Mac notification reads: what it is about first, in the ink; why it is here under it, quiet; the icon in the
-  // theme's quiet ink on the title's first line, never a coloured badge (24 Nov) nor a disc (25 Nov: "feels like a separate app").
+/** Something from a floating window that did not go through: the cause first. */
+function Failed({ nudge, onDone }: Of<'failed'>): React.JSX.Element {
+  const circle = useRef<HTMLSpanElement>(null)
+  const { wait } = useAsk(nudge, onDone, { circle })
+  const seen = (): void => (chime('fold'), onDone())
+  // The cause, then what to do about it (whyFailed says both).
+  const [cause, ...rest] = nudge.text.split(/(?<=\.) (?=[A-Z])/)
   return (
-    <div className="flex items-start gap-2.5">
-      <span className="flex h-5 w-4 shrink-0 items-center justify-center text-muted-foreground">
-        <AliveIcon icon={icon} size={14} play />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span data-nudge-words className="line-clamp-2 text-body font-semibold">{words}</span>
-        {mark ? (
-          <span className="mt-0.5 flex items-center gap-2">
-            <span data-nudge-lead className="min-w-0 flex-1 text-meta text-muted-foreground">{lead}</span>
-            <LengthMark data-nudge-mark>{mark}</LengthMark>
-          </span>
-        ) : <span data-nudge-lead className="mt-0.5 block text-meta text-muted-foreground">{lead}</span>}
-      </span>
-      {children}
-    </div>
+    <DeskCard {...wait} closes data-nudge-failed-save role="alert">
+      <div data-desk-row>
+        <AskedPage />
+        <div><small data-nudge-lead>{(nudge.times ?? 1) > 1 ? `${num(nudge.times!)} things did not go through` : 'That did not go through'}</small><h4 data-nudge-words>{cause.replace(/\.$/, '')}</h4>{rest.length > 0 && <small>{rest.join(' ')}</small>}</div>
+      </div>
+      <Close label="Got it" onClick={seen} circle={circle} />
+      <Keys><Key main data-nudge-seen onClick={seen}>Got it</Key></Keys>
+    </DeskCard>
   )
+}
+
+/** Settled some other way (a practice started in another window, or asked inside the main window now that it is in front; a sticky brought back by its key): the card goes, with nothing more said. Never while its own answer is on the way. */
+function useDropped(id: string, onDone: () => void): RefObject<boolean> {
+  const answering = useRef(false)
+  useEffect(() => window.api.onNudgeDrop?.((one) => void (one === id && !answering.current && onDone())), [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  return answering
 }
 
 /**
- * A practice offered at its time: the one place it is asked, here with the
- * other asks. Start opens the timer and what it loads; Not today and In 30
- * min say so with Undo. The card never takes the keys (this window never
- * takes them from what you are typing in), so it shows no keys to press.
+ * A practice offered at its time: the timer, set to its length and waiting. Its whole length, or just 5 minutes of it;
+ * the other two say when it is asked again, with Undo. The card never takes the keys, so it shows none to press.
  */
-function PracticeOffer({ nudge, wait, onDone, onSaid }: { nudge: Extract<Nudge, { kind: 'practice' }>; wait: ReturnType<typeof usePatience>; onDone: () => void; onSaid: (said: { words: string; undo: () => Promise<unknown> }) => void }): React.JSX.Element {
+function PracticeOffer({ nudge, onDone, onSaid }: Of<'practice'>): React.JSX.Element {
   const offer = nudge.offer
   // Its first line tells the time truthfully for as long as it is up: how late it is asked, once past the hour.
   const now = useMinute()
-  const [failed, setFailed] = useState<string | null>(null)
-  const refused = (error: unknown): void => (chime('nope'), (answering.current = false), setFailed(`Not saved: ${whyFailed(error)}.`))
-  // Started or answered in another window, or asked inside the main window now that it is in front: this card goes,
-  // with nothing more said. Never while its own answer is on the way: that one stays to say so, with Undo.
-  const answering = useRef(false)
-  useEffect(() => window.api.onNudgeDrop?.((id) => void (id === offer.id && !answering.current && onDone())), [offer.id])
-  const answer = (how: 'skip' | 'later'): void => ((answering.current = true), void answerOffer(offer, how).then(onSaid, refused))
-  const move = (to: string | null): void => void practices.move(offer.id, to).then(() => chime(to ? 'move' : 'tap'), refused)
+  const { wait, refused, failed } = useAsk(nudge, onDone)
+  const answering = useDropped(offer.id, onDone)
+  const answer = useAnswers(offer, answering, onSaid, refused)
   return (
-    <div {...wait} data-nudge-practice data-practice-offer={offer.id} role="group" aria-label={offerSaid(offer, now)} className={`${SHEET} px-3.5 pt-3 pb-3`}>
-      <Head icon={ClockIcon} lead={offerLead(offer, now)} mark={OFFER_LENGTH} words={offer.name} />
-      <div className="mt-2.5 flex flex-wrap items-center gap-1 pl-[1.5294rem]">
-        <button type="button" data-practice-start onClick={() => void startPractice(offer.id).then(onDone, refused)} className={PRIMARY}>Start</button>
-        <button type="button" data-practice-skip onClick={() => answer('skip')} className={WORD}>Not today</button>
-        <button type="button" data-practice-later onClick={() => answer('later')} className={WORD}>In 30 min</button>
+    <DeskCard {...wait} closes data-nudge-practice data-practice-offer={offer.id} role="group" aria-label={offerSaid(offer, now)}>
+      <div data-desk-row>
+        <Dial set words={num(offer.minutes)} unit="min" />
+        <div><small data-nudge-lead>{offerLead(offer, now)}</small><h4 data-nudge-words className="private-text">{offer.name}</h4></div>
       </div>
-      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[1.5294rem] text-[0.7647rem] leading-snug text-foreground">{failed}</p>}
-      {offer.suggest && (
-        <div data-practice-suggest className="mt-2.5 ml-[1.5294rem] border-t pt-2">
-          <p className="text-[0.7647rem] leading-[1.0588rem] text-foreground">{suggestSaid(offer.suggest)} Move it?</p>
-          <div className="mt-1.5 flex gap-1">
-            <button type="button" data-practice-move onClick={() => move(offer.suggest!.to)} className={PRIMARY}>Move to {timeSaid(offer.suggest.to)}</button>
-            <button type="button" data-practice-keep-time onClick={() => move(null)} className={WORD}>Keep {timeSaid(offer.suggest.from)}</button>
-          </div>
-        </div>
+      <Close label="Not today" onClick={() => answer('skip')} />
+      <Keys><PracticeKeys offer={offer} onStart={(short) => void startPractice(offer.id, short).then(onDone, refused)} onLater={() => answer('later')} /></Keys>
+      <Why words={failed} />
+    </DeskCard>
+  )
+}
+/** Not now, or not today, for either practice card: what was answered is said in its place, with Undo. */
+function useAnswers(offer: Of<'practice'>['nudge']['offer'], answering: RefObject<boolean>, onSaid: (said: SaidOf) => void, refused: (error: unknown) => void): (how: 'skip' | 'later') => void {
+  return (how) => ((answering.current = true), void answerOffer(offer, how).then(onSaid, (error) => ((answering.current = false), refused(error))))
+}
+/** A practice skipped at the same time again and again: the time that seems to suit you, on a clock whose hands go there when you say so. */
+function PracticeMove({ nudge, onDone, onSaid }: Of<'practice'>): React.JSX.Element {
+  const offer = nudge.offer
+  const { from, to } = offer.suggest!
+  const [undo, setUndo] = useState<(() => Promise<unknown>) | null>(null)
+  const circle = useRef<HTMLSpanElement>(null)
+  const { wait, refused, failed } = useAsk(nudge, onDone, { circle, restart: undo ?? nudge, ms: undo ? TAKE_BACK : ANSWER })
+  const answering = useDropped(offer.id, onDone)
+  const answer = useAnswers(offer, answering, onSaid, refused)
+  const [skipped, better] = suggestSaid(offer.suggest!)
+  useEffect(() => (undo ? offerUndo(`Now at ${timeSaid(to)}`, undo, onDone) : undefined), [undo]) // eslint-disable-line react-hooks/exhaustive-deps
+  const move = (at: string | null): void => {
+    answering.current = true
+    void practices.move(offer.id, at).then((was) => {
+      chime(at ? 'move' : 'tap')
+      const back = (): Promise<unknown> => (was ? practices.unmove(was) : Promise.resolve())
+      if (at) setUndo(() => back)
+      else onSaid({ words: `Staying at ${timeSaid(from)}`, undo: back })
+    }, (error) => ((answering.current = false), refused(error)))
+  }
+  return (
+    <DeskCard {...wait} closes data-nudge-practice data-practice-offer={offer.id} data-practice-suggest role="group" aria-label={`${offer.name}. ${skipped}. ${better}`}>
+      <div data-desk-row>
+        <Face minutes={minutesOf(undo ? to : from) + (undo && minutesOf(to) < minutesOf(from) ? 720 : 0)} />
+        <div><small data-nudge-lead>{undo ? `Now at ${timeSaid(to)}` : skipped}</small><h4 data-nudge-words className="private-text">{offer.name}</h4></div>
+      </div>
+      {undo ? (
+        <>
+          <Close label="Close" onClick={() => (chime('fold'), onDone())} circle={circle} />
+          <Keys><Key data-nudge-undo onClick={() => (chime('undo'), void takeBack())}>Undo</Key></Keys>
+        </>
+      ) : (
+        <>
+          <Close label="Not today" onClick={() => answer('skip')} />
+          <p className="mt-[11px] text-[13.6px]">{better}</p>
+          <Keys><Key main data-practice-move onClick={() => move(to)}>Move to {timeSaid(to)}</Key><Key data-practice-keep-time onClick={() => move(null)}>Keep {timeSaid(from)}</Key></Keys>
+          <div className="mt-1.5 -ml-2.5 flex flex-wrap gap-0.5"><Key bare data-practice-start onClick={() => void startPractice(offer.id).then(onDone, refused)}>Start now</Key><PracticeLater onLater={() => answer('later')} /></div>
+        </>
       )}
-    </div>
+      <Why words={failed} />
+    </DeskCard>
   )
 }
 
-/** An answer that can be taken back: what was done, and Undo, for a few seconds. */
-function Said({ said, onDone }: { said: { words: string; undo: () => Promise<unknown> }; onDone: () => void }): React.JSX.Element {
-  const wait = usePatience(TAKE_BACK, onDone, true, said)
+/** An answer, said: with Undo while it can be taken back, or only that it was done. */
+function Said({ said, onDone, onAsk }: { said: SaidOf; onDone: () => void; onAsk: () => void }): React.JSX.Element {
+  const circle = useRef<HTMLSpanElement>(null)
+  const wait = usePatience(said.undo ? TAKE_BACK : SAID, onDone, true, said, circle)
   // ⌘Z in the main window takes it back too (this window never takes the keys from what you are typing in).
-  useEffect(() => offerUndo(said.words, said.undo, onDone), [said])
-  return (
-    <div {...wait} data-nudge-said role="status" className={`${SHEET} flex items-center gap-2.5 py-2.5 pr-2 pl-3.5`}>
-      {/* The tick on the words' first line, the two of them centred with "Undo" as one (design language, Lists and rows). */}
-      <span className="flex min-w-0 flex-1 items-start gap-2.5 text-body">
-        <span className="flex h-[1lh] w-4 shrink-0 items-center justify-center text-muted-foreground">
-          <AliveIcon icon={CheckIcon} size={14} play />
-        </span>
-        <span data-nudge-words className="min-w-0 flex-1 line-clamp-2 font-semibold">{said.words}</span>
-      </span>
-      <button type="button" data-nudge-undo onClick={() => (chime('undo'), void takeBack())} className={WORD}>Undo</button>
-    </div>
-  )
+  useEffect(() => (said.undo ? offerUndo(said.words, said.undo, said.asks ? onAsk : onDone) : undefined), [said]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <DeskCard {...wait}><Done words={said.words} circle={said.undo ? circle : undefined} undo={said.undo && (() => (chime('undo'), void takeBack()))} /></DeskCard>
 }

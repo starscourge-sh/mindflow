@@ -3,7 +3,7 @@
 // in a browser is matched to it, subdomains and all, but never a lookalike.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BROWSERS, browsersSaid, blockedSite, hostOf, letThrough, siteAt, siteIcon, siteSaid, sitesIn, throughOf, withSite, withThrough } from '../src/main/site-hosts.ts'
+import { BROWSERS, browsersSaid, blockedSite, hostOf, letThrough, siteAt, siteIcon, siteName, siteSaid, sitesIn, throughOf, withSite, withThrough } from '../src/main/site-hosts.ts'
 import { linkName } from '../src/main/task-links.ts'
 import { linkOut } from '../src/main/link-facts.ts'
 
@@ -90,4 +90,10 @@ test('Settings names every browser the blocker can read, Orion too, and no test 
   for (const one of Object.values(BROWSERS)) assert.match(said, new RegExp(one.name.replace(/^(?:Google|Microsoft) /, '').split(' ')[0]), one.name)
   assert.match(said, /^Safari, Orion, Chrome, .* and Chromium$/)
   assert.doesNotMatch(said, /Beta|Canary|Preview|Nightly|GX/)
+})
+
+test('a closed site is said by its name where it has one we know, else by its address', () => {
+  assert.equal(siteName('x.com'), 'Twitter')
+  assert.equal(siteName('youtube.com'), 'YouTube')
+  assert.equal(siteName('news.ycombinator.com'), siteSaid('news.ycombinator.com'))
 })

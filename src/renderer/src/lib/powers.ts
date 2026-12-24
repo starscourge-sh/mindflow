@@ -250,7 +250,7 @@ export const POWERS: Power[] = [
     show: { view: 'goals', text: 'Choose “Day”, “Week”, “Month” or “Year” at the foot of Goals. In “Year”, drag a checkpoint, a whole line, or the line of the hours you have.' }, used: (s) => s.items.some((item) => !isNote(item) && item.tier === 'goal') },
   { id: 'routines', group: 'Tasks and time', name: 'Routines', tryIt: 'Type a task that ends with every Monday.', line: 'Say every day, every Monday or every 3 days, and the task comes back by itself.', keys: ['G O'],
     show: { view: 'routines', at: ROW, text: 'Every task that repeats.' }, used: (s) => s.tasks.some((task) => !!task.recurrence) },
-  { id: 'practiseit', group: 'Tasks and time', name: 'Practise a routine', tryIt: 'Open a repeating task and turn on “Practise it”.', line: 'Turn on “Practise it” on a repeating task, and at its time it offers five minutes on the timer, then asks “What stuck?”.',
+  { id: 'practiseit', group: 'Tasks and time', name: 'Practise a routine', tryIt: 'Open a repeating task and turn on “Practise it”.', line: 'Turn on “Practise it” on a repeating task, and at its time it offers the timer (“Start”, or “Try 5 min” to begin with), then asks “What stuck?”.',
     show: { view: 'routines', at: ROW, text: 'Open a routine: “Practise it” is in its details.' } },
   { id: 'later', group: 'Tasks and time', name: 'Later, not lost', tryIt: 'Type a task that ends with this month, then in Later press F and group “By list”.', line: 'What has no day yet waits in This month, This year or Maybe.', keys: ['G Z'],
     show: { view: 'later', at: ROW, text: 'Tasks without a day.' } },
