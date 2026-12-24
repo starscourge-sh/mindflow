@@ -388,3 +388,18 @@ wins until `DESIGN.md` is rewritten (the first three were edited into it on 11 D
 The live page is built (above). Still to come: a copy of this file as an artifact for the owner. The hover card
 (`note-preview.tsx`) and the pane tabs are not on the live page: the first needs a real note under the pointer, the
 second is the row over every page already.
+
+## How long a notice stays
+
+Three lengths, by what the notice asks of you, all in `src/main/waits.ts` (24 Dec). A notice never has a number of its own;
+`test/waits.test.ts` fails on one that does.
+
+| It asks you to | It stays | Name |
+|---|---|---|
+| take it back (“Undo”, “Bring it back”) | 6 seconds; confetti waits as long | `TAKE_BACK` |
+| read it (a problem, a blocked site, a notice with a button) | 12 seconds | `READ` |
+| answer it (a practice, a review, a task, the end of a session) | 2 minutes; 10 when asked while you were away | `ANSWER`, `ANSWER_AWAY` |
+
+A plain word that something was done (“Copied”) asks nothing and goes after about 3 seconds (`SAID`). Pointing at any of
+them holds its time (`usePatience`). “Undo” stands only beside something that changed: opening a thing, or closing a
+notice, has none.

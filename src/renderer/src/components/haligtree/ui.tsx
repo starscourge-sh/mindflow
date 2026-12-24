@@ -1,3 +1,4 @@
+import { READ, SAID, TAKE_BACK } from '../../../../main/waits'
 import { Children, cloneElement, createContext, Fragment, isValidElement, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { faceOf } from '@/lib/face-of'
 import { afterLayout } from '@/lib/after-layout'
@@ -1367,9 +1368,9 @@ export type Made = { type: string; id: string; title?: string; /** Where in it t
  */
 const undone = (): void => void window.dispatchEvent(new CustomEvent('haligtree:undone'))
 
-export const toast = (text: string, undo?: () => void, tone: ToastTone = 'success', action?: ToastAction, made?: Made, /** How long it stays, unpressed, when not the usual. */ ms?: number): void => {
+export const toast = (text: string, undo?: () => void, tone: ToastTone = 'success', action?: ToastAction, made?: Made): void => {
   beam(tone)
-  window.dispatchEvent(new CustomEvent('haligtree:toast', { detail: { text, undo, tone, action, made, ms } }))
+  window.dispatchEvent(new CustomEvent('haligtree:toast', { detail: { text, undo, tone, action, made } }))
 }
 
 /**
@@ -1393,7 +1394,7 @@ export const news = (text: string, undo?: () => void, tone: ToastTone = 'info', 
 
 /** A notice with Undo for a change still being saved: said at once, so a quick ⌘Z takes back this change and not the one
  *  before; its Undo waits for the save first. */
-export const sayNow = (saved: Promise<unknown>, text: string, undo: () => void, tone?: ToastTone, ms?: number): void => toast(text, () => void saved.then(undo), tone, undefined, undefined, ms)
+export const sayNow = (saved: Promise<unknown>, text: string, undo: () => void, tone?: ToastTone): void => toast(text, () => void saved.then(undo), tone)
 
 /** Open what a toast made: in the main window's page, or to the side (⌥-click), as rows open. */
 const openMade = (made: Made, aside = false): void => {
@@ -2308,9 +2309,8 @@ export function Toaster({ page }: {
       const before = shownNow.current
       if (before?.undo && before.undo !== detail.undo) window.dispatchEvent(new CustomEvent('haligtree:undoable', { detail: { undo: before.undo, at: before.key } }))
       setShown({ ...detail, key: Date.now() })
-      // Longer when it can be taken back, so the undo is there to reach.
-      // A problem stays as long, so what to do about it can be read.
-      at.left = detail.ms ?? (detail.undo || detail.action || detail.tone === 'error' || detail.tone === 'warning' ? 6000 : 3200)
+      // By what it asks of you: main/waits.ts.
+      at.left = detail.undo ? TAKE_BACK : detail.action || detail.tone === 'error' || detail.tone === 'warning' ? READ : SAID
       at.since = Date.now()
       // A new toast is not under the pointer yet, whatever the old one was, nor its menu open.
       at.held.delete('pointer')

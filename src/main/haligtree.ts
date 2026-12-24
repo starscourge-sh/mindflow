@@ -3672,7 +3672,7 @@ export function registerHaligtree(): void {
   // 'on ice' is a pause, kept the same way: closed since it was put there, so
   // every open list (the strip, the stickies, the nudges) leaves it out.
   let cheering: NodeJS.Timeout | undefined
-  handle('goal:close', (id: string, how: 'made it' | 'missed' | 'let go' | 'on ice', at?: string | null) => {
+  handle('goal:close', (id: string, how: 'made it' | 'missed' | 'let go' | 'on ice', at?: string | null, spent?: boolean) => {
     if (!['made it', 'missed', 'let go', 'on ice'].includes(how)) return null
     const done = db.prepare("update nuggets set closed_at = ?, closed_how = ? where id = ? and tier = 'goal'").run(at || now(), how, id).changes > 0
     goalLog('close', id, `${how}${done ? '' : ' (no row changed)'}`)
@@ -3684,7 +3684,7 @@ export function registerHaligtree(): void {
       clearTimeout(cheering)
       cheering = setTimeout(() => {
         if (db.isOpen && db.prepare("select 1 from nuggets where id = ? and closed_how = 'made it' and binned_at is null").get(id)) app.emit('haligtree:goal-made')
-      }, CHEER_WAIT)
+      }, spent ? 0 : CHEER_WAIT)
     }
     return write(done)
   })

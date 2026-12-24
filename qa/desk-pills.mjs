@@ -297,7 +297,7 @@ try {
     await notch.locator(`[data-today-card] [data-sticky-task="${id}"]`).click({ button: 'right' }); await wait(1000)
     await electron.windows().find((w) => w.url().includes('view=menu'))?.getByRole('menuitem', { name: /^Mark it done/ }).first().click({ timeout: 4000 }).catch(() => {}); await wait(600)
   }
-  const cheered = await notch.locator('[data-today-card] [data-sticky-cheer] > *').first().waitFor({ state: 'attached', timeout: 6000 }).then(() => true, () => false)
+  const cheered = await notch.locator('[data-today-card] [data-sticky-cheer] > *').first().waitFor({ state: 'attached', timeout: 10000 }).then(() => true, () => false)
   const over1 = await counts()
   check('every task ticked in the strip: “All done”, celebrated there, and its ring at 0', cheered && over1[0] === 'All done' && over1[1] === '0', JSON.stringify({ cheered, over1 }))
   await wait(400); await shot(notch, '5b-all-done')
@@ -390,7 +390,7 @@ try {
   for (const [id, want] of [[due, 'Today'], [late, '3past']]) check(`a ring reads ${want}`, pressing.rings.find((one) => one.key === `goal:${id}`) ? (await notch.evaluate((sel) => { const n = document.querySelector(`${sel} [data-ring-number]`); return `${n.querySelector('[data-roll]')?.getAttribute('aria-label') ?? n.firstChild.textContent}${n.querySelector('[data-ring-unit]')?.textContent ?? ''}` }, ringOf(id))) === want : false, JSON.stringify(pressing.rings))
   check('nothing in the notch loops', await notch.evaluate(() => document.getAnimations().filter((one) => one.playState === 'running' && one.effect?.getTiming().iterations === Infinity).length) === 0)
   check('a goal with no day has no ring', !pressing.rings.some((one) => one.key === `goal:${someday}`))
-  // Past its day, answered on its own card, and a click elsewhere at once: the card folded inside the four seconds it says
+  // Past its day, answered on its own card, and a click elsewhere at once: the card folded inside the six seconds it says
   // “Made it.” with its Undo, and the goal was left open, to ask again (22 Dec).
   await electron.evaluate(({ app }) => { globalThis.__made = []; app.on('haligtree:goal-made', () => globalThis.__made.push(Date.now())) })
   await notch.click(ringOf(late)); await wait(800)
@@ -401,9 +401,9 @@ try {
   check('a late goal answered “Made it” on its card, the card folded at once: the goal is ended', /Made it/.test(answered) && !(await isOpen()) && over?.closedHow === 'made it', JSON.stringify({ answered, how: over?.closedHow ?? 'still open' }))
   // The confetti waits until “Undo” has gone; one ticked by a slip and taken back in time plays nothing (the owner, 24 Dec).
   const early = await electron.evaluate(() => globalThis.__made.length)
-  await wait(4200)
+  await wait(6200)
   const once = await electron.evaluate(() => globalThis.__made.length)
-  await v('goal:close', someday, 'made it'); await wait(1500); await v('goal:reopen', someday); await wait(3600)
+  await v('goal:close', someday, 'made it'); await wait(1500); await v('goal:reopen', someday); await wait(5600)
   const slip = await electron.evaluate(() => globalThis.__made.length)
   check('a goal reached plays its confetti once “Undo” has gone, and one taken back in time plays none', early === 0 && once === 1 && slip === 1, JSON.stringify({ early, once, slip }))
 
