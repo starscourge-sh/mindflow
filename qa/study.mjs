@@ -13,7 +13,7 @@ import { mkdirSync, mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 
-const dir = process.env.SHOTS ?? join(tmpdir(), 'study-shots')
+const dir = process.env.QA_SHOTS
 mkdirSync(dir, { recursive: true })
 const CARDS = !!process.env.CARDS
 if (!CARDS) {

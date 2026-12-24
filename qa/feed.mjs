@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 
-const SHOTS = process.env.SHOTS ?? '/private/tmp/claude-501/-Users-starscourge-Documents-forge-mindflow/703b99ba-c755-40e3-a385-896560d19061/scratchpad/briefs/shots/feed'
+const SHOTS = process.env.QA_SHOTS
 mkdirSync(SHOTS, { recursive: true })
 const { check, done } = checks()
 const s = await sandbox({ width: 1400, height: 900 })

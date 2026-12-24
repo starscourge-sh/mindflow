@@ -29,7 +29,7 @@ writeFileSync(process.env.HALIGTREE_QA_WEATHER, JSON.stringify({ type: 'Feature'
   instant: { details: { air_temperature: 9.1 } }, next_1_hours: { summary: { symbol_code: 'lightrainshowers_day' } }, next_6_hours: { summary: { symbol_code: 'cloudy' } } } }] } }))
 process.on('exit', () => rmSync(fakeSky, { recursive: true, force: true }))
 
-const SHOT = process.env.SHOT ?? 'scratchpad/focus-wave'
+const SHOT = process.env.QA_SHOTS
 mkdirSync(SHOT, { recursive: true })
 const { check, done } = checks()
 const wait = (ms) => new Promise((go) => setTimeout(go, ms))
