@@ -275,7 +275,10 @@ export function PlainField({ value, placeholder, label, line = false, journal = 
           if (line && event.key === "Enter" && !event.defaultPrevented && !half) {
             const words = under.current?.()
             if (words && !words.isDestroyed && words.isEditable && words.view.dom.checkVisibility()) {
+              // The caret first, then the keys at once: TipTap's own focus waits for the next frame, and the letter typed
+              // straight after ↵ went on the title's end.
               words.commands.focus("start")
+              words.view.focus()
               if (vim?.enabled && vim.mode === "insert") words.commands.enterInsertMode()
             } else one?.commands.blur()
             return true

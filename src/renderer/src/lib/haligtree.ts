@@ -802,6 +802,11 @@ export const haligtree = {
 const STAND_INS = new WeakSet<object>()
 export const unread = <T,>(initial: T): T => (initial && typeof initial === 'object' && STAND_INS.add(initial), initial)
 export const unloaded = (value: unknown): boolean => !!value && typeof value === 'object' && STAND_INS.has(value)
+/**
+ * What a read said, never the stand-in itself: a read that answers with that very object ("nothing to read here") left
+ * its list marked as not read, and the Month's page waited out its whole limit, 1.5 s, for a part long done (24 Dec).
+ */
+const answered = <T,>(said: T): T => (unloaded(said) ? ((Array.isArray(said) ? [...said] : { ...said }) as T) : said)
 
 export { CAPTURES, forgetSaid, landing, liveAll, liveNow, type Landing } from './landing'
 const keyOf = (deps: unknown[]): string | null => {
@@ -821,7 +826,7 @@ const keyOf = (deps: unknown[]): string | null => {
 const asking = new Map<unknown, Map<string, Promise<{ next: unknown; json: string }>>>()
 function readOnce<T>(by: unknown, key: string | null, read: () => Promise<T>): Promise<{ next: T; json: string }> {
   // Numbered as it is asked, so a move in flight knows whether this answer has it (`landing`).
-  const ask = (): Promise<{ next: T; json: string }> => numbered(() => read().then((next) => ({ next, json: JSON.stringify(next) })))
+  const ask = (): Promise<{ next: T; json: string }> => numbered(() => read().then((said) => ({ next: answered(said), json: JSON.stringify(said) })))
   if (key === null) return ask()
   let mine = asking.get(by)
   if (!mine) asking.set(by, (mine = new Map()))
