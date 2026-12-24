@@ -1,7 +1,7 @@
 // A first-timer's first Sunday: a brand-new book with one page in Writing ("Untitled") and nothing else (the user, 22 Nov).
 // Home has no week's digest at its top and no dot on Home in the sidebar (a week of one page has nothing to tell);
-// opening the week's digest anyway from ⌘K ("Your week’s digest") gives one honest card ("A quiet week: 1 page begun, nothing reviewed",
-// the page by name) with nothing to share; Writing shows the page loose at its top level with "New folder" in its head, never "nothing".
+// opening the week's digest anyway from ⌘K ("Your week’s digest") says it is their first week, in words and with no row of
+// noughts; Writing shows the page loose at its top level with "New folder" in its head, never "nothing".
 // Frames of each, light and dark, go to QA_SHOTS.
 // It always runs on a brand-new book of its own: a folder it makes beside QA_DATA (inside the same .noindex folder),
 // never the book QA_DATA holds, and without --sandbox, then deletes it. Given a seeded copy, the first run read two
@@ -13,10 +13,6 @@ import { dirname, join } from 'node:path'
 import { checks } from './harness.mjs'
 import { sandbox, CALM_HOUR } from './sandbox-lib.mjs'
 process.env.QA_ARGS = ''
-// Hal AI slow, as on a busy Mac: the digest opens without waiting for it, and its summary comes in after (22 Dec: the
-// pages stood on "Gathering your pages…" until it had written).
-process.env.HALIGTREE_QA_CAPS = 'ai'
-process.env.HALIGTREE_QA_AI_DELAY = '20000'
 const fresh = mkdtempSync(join(process.env.QA_DATA ? dirname(process.env.QA_DATA) : tmpdir(), 'first-week-'))
 process.env.QA_DATA = fresh
 const shots = process.env.QA_SHOTS
@@ -103,55 +99,35 @@ try {
   check('Home shows no digest for a week of one page, and no dot on Home', !cover && (await h.locator('[data-side-dot="wrap"]').count()) === 0, cover ? `cover: "${cover}" (${counts})` : counts)
   await shot('home-week')
 
-  // 2. Opened anyway, from ⌘K: one honest card, the page named, nothing to share.
+  // 2. Opened anyway, from ⌘K: the page says what there is, as their first week, and nothing beside a week before it.
   // As a person does: ⌘K, the words, and ↵ once the row is the first one shown (waited for, at most 10 s).
-  await h.keyboard.press('Meta+k')
-  await h.locator('[cmdk-input], [role="dialog"] input').first().waitFor({ timeout: 10000 }).catch(() => {})
-  await h.keyboard.type("Your week's digest", { delay: 15 })
-  let first = ''
-  for (let i = 0; i < 50 && !/Your week’s digest/.test(first); i++) { await wait(200); first = (await h.locator('[data-search-at]').first().innerText().catch(() => '')).trim() }
-  check('⌘K lists "Your week’s digest" first for its name, even in a week with nothing to tell', /Your week’s digest/.test(first), `first row: "${first.replace(/\s+/g, ' ')}"`)
-  await h.keyboard.press('Enter')
-  const opened = await h.waitForSelector('[data-wrap-card]:not([data-wrap-card="loading"])', { timeout: 12000 }).then(() => true, () => false)
-  check('↵ opens the week\'s digest, with Hal AI still writing', opened && (await h.locator('[data-wrap-draft]').count()) === 0, `first row was "${first.replace(/\s+/g, ' ')}"; story: ${await h.locator('[data-wrap-story]').count()}, card: ${await h.locator('[data-wrap-card]').getAttribute('data-wrap-card').catch(() => 'none')}`)
-  if (!opened) throw new Error('the week\'s digest did not open from ⌘K')
-  await wait(1500)
-  const kind = await h.getAttribute('[data-wrap-card]', 'data-wrap-card')
-  const said = (await h.locator('[data-wrap-card]').innerText()).replace(/\s+/g, ' ')
-  check('the week\'s digest opens on one plain page, "A quiet week"', kind === 'quiet' && /A quiet week/.test(said), `${kind}: ${said} (${counts})`)
-  // The quiet page says what there is as it counts pages elsewhere in Wrapped ("Pages begun"), since b6b3a6293.
-  check('…naming what there is: "1 page begun"', /\b1 page begun\b/.test(said), said)
-  check('…no "None yet", no 0 as a hero, no empty cover', !/None yet|\b0 minutes\b/.test(said) && (await h.locator('[data-wrap-report], [data-wrap-cover]').count()) === 0, said)
-  check('…nothing offered to share', (await h.locator('[data-wrap-copy], [data-wrap-save]').count()) === 0)
-  check('…and no bars for cards to turn through', (await h.locator('[data-wrap-story] button[aria-label^="Card "]').count()) === 0)
-  // Held with P, as someone reading it would: left alone, the pages turn by themselves to the week's figures. A page
-  // begun and never written in is nothing to sum up: Hal AI read it out as a note called “” (22 Dec).
-  await h.keyboard.press('p')
-  const held = await h.waitForSelector('[data-wrap-held]', { timeout: 3000 }).then(() => true, () => false)
-  await wait(21000)
-  check('P holds the page, and a week of one empty page has no summary by Hal AI', held && (await h.getAttribute('[data-wrap-card]', 'data-wrap-card')) === 'quiet' && (await h.locator('[data-wrap-draft]').count()) === 0, `held ${held}, ${await h.locator('[data-wrap-draft]').innerText().catch(() => 'none')}`)
-  // The page named, as they come back to it, and the digest opened again: at once, its summary in after it.
-  await h.keyboard.press('Escape'); await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 })
+  const openWeek = async () => {
+    await h.keyboard.press('Meta+k')
+    await h.locator('[cmdk-input], [role="dialog"] input').first().waitFor({ timeout: 10000 }).catch(() => {})
+    await h.keyboard.type("Your week's digest", { delay: 15 })
+    let first = ''
+    for (let i = 0; i < 50 && !/Your week’s digest/.test(first); i++) { await wait(200); first = (await h.locator('[data-search-at]').first().innerText().catch(() => '')).trim() }
+    await h.keyboard.press('Enter')
+    await h.waitForSelector('[data-digest-page][data-whole]', { timeout: 12000 }).catch(() => { throw new Error(`the week's digest did not open from ⌘K, first row "${first.replace(/\s+/g, ' ')}"`) })
+    await wait(1500)
+    return h.evaluate(() => {
+      const page = document.querySelector('[data-digest-page]')
+      return { text: page.innerText, figures: Object.fromEntries([...page.querySelectorAll('[data-count]')].map((one) => [one.dataset.count, one.querySelector('[data-figure]')?.dataset.figure ?? ''])) }
+    })
+  }
+  const begun = await openWeek()
+  check('↵ opens the week’s digest, told as your first week', /Your first week/.test(begun.text), begun.text.slice(0, 300))
+  check('…with the one note it holds, no nought for the rest, and nothing beside a week before it', begun.figures['Notes you added'] === '1' && !Object.values(begun.figures).includes('0') && !/the week before/.test(begun.text), JSON.stringify(begun.figures))
+  await shot('digest-first')
+  await h.keyboard.press('Escape'); await h.waitForSelector('[data-digest-page]', { state: 'detached', timeout: 5000 })
+  // The page named, as they come back to it, and the digest opened again: the words just written are in it.
   await c.go('articles'); await wait(1200)
   await h.locator('[data-page="articles"] button[data-row][data-type="capture"]').first().click(); await wait(1200)
   // Its first line is its name, as a person begins one: a note with no title of its own shows no title field.
   await h.locator('[data-open] .tiptap.ProseMirror').first().click(); await h.keyboard.type('What the sea took', { delay: 15 }); await h.keyboard.press('Enter'); await wait(1200)
-  await h.keyboard.press('Meta+k'); await h.locator('[cmdk-input], [role="dialog"] input').first().waitFor({ timeout: 10000 }).catch(() => {})
-  await h.keyboard.type("Your week's digest", { delay: 15 })
-  for (let i = 0; i < 50 && !/Your week’s digest/.test(await h.locator('[data-search-at]').first().innerText().catch(() => '')); i++) await wait(200)
-  await h.keyboard.press('Enter')
-  await h.waitForSelector('[data-wrap-card="quiet"]', { timeout: 12000 }); await wait(700)
-  const early = await h.locator('[data-wrap-draft]').count()
-  await h.keyboard.press('p')
-  const draft = await h.waitForSelector('[data-wrap-card="quiet"] [data-wrap-draft]', { timeout: 25000 }).then(() => h.locator('[data-wrap-draft]').innerText(), () => null)
-  check('its page named, the digest opens before Hal AI has written, and the summary comes in at its foot, naming it', early === 0 && /“What the sea took”/.test(draft ?? ''), JSON.stringify({ early, draft }))
-  await wait(700)
-  await shot('wrap-quiet')
-  // The arrows beside the card turn its two pages, there and back.
-  const turned = async (dir) => { await h.click(`[data-wrap-side="${dir}"]`); await wait(900); return h.getAttribute('[data-wrap-card]', 'data-wrap-card') }
-  check('its arrows go on to the week\'s figures and back', (await turned('next')) === 'figures' && (await turned('back')) === 'quiet')
-  await h.keyboard.press('Escape')
-  await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 })
+  const written = await openWeek()
+  check('the page named, the digest opened again counts the four words just written', written.figures['Words you wrote'] === '4', JSON.stringify(written.figures))
+  await h.keyboard.press('Escape'); await h.waitForSelector('[data-digest-page]', { state: 'detached', timeout: 5000 })
 
   // 3. Writing, with a page and no folder made: the page loose at its top level, never "nothing", never a
   // "Not in a folder" row; "New folder" in its head (one place, Writing, since 22 Nov).

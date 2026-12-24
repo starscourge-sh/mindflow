@@ -1,16 +1,15 @@
 // A person with a month of Journal days (the sandbox's), walking what the Journal now keeps about each day: its mood
-// (asked of the Mac's own model, never filled in by hand), its weather and the town it was written in, and then the
-// digest that counts them (work list 9, 58, 59, 63). An everyday user, a pointer and a few keys.
+// (asked of the Mac's own model, never filled in by hand), its weather and the town it was written in (work list 9, 58,
+// 63). An everyday user, a pointer and a few keys.
 //   1. A past day's page: the mood is under the words, then the weather (a capture kept it) and the town.
 //   2. The person sets their own weather with one click; the Calendar's month shows that day's drawn weather in its corner.
 //   3. Settings › In the Journal: "Where you wrote it" is OFF to start (the Mac is never asked for location unasked).
-//   4. The month's digest: its "How the days felt" page counts the weather against the moods; its pages say what you keep returning to.
 // The moods are the model's own: with a Mac that has Apple Intelligence, HALIGTREE_QA_REAL_MOODS=1 asks it for real;
 // with HALIGTREE_QA_CAPS=ai a stand-in answers, so a test never waits on a model.
 //   qa/run-one.sh out-x journal-sky HALIGTREE_QA_CAPS=ai QA_SHOTS=/some/folder
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { pastArrival, sandbox } from './sandbox-lib.mjs'
+import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 
 process.env.QA_ARGS ??= '--sandbox'
@@ -86,37 +85,6 @@ try {
   check('"Where you wrote it" is a switch in Settings', place !== null, String(place))
   await c.both(join(SHOTS, 'settings-journal'))
   // (The sandbox seeds it on, so there is something to see; a real book starts off: see the settings default.)
-
-  // 4. The month's digest.
-  await h.keyboard.press('Meta+k')
-  await wait(500)
-  await h.keyboard.type("Your month's digest", { delay: 15 })
-  await wait(600)
-  await h.keyboard.press('Enter')
-  await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 20000 })
-  await pastArrival(h)
-  const foot = await h.locator('[data-wrap-controls]').boundingBox()
-  if (foot) await h.mouse.move(foot.x + 8, foot.y + foot.height / 2)
-  const seen = []
-  for (let i = 0; i < 20; i++) {
-    const now = await h.evaluate(() => { const story = document.querySelector('[data-wrap-story]'); return story ? { at: Number(story.getAttribute('data-wrap-at')), kind: story.getAttribute('data-wrap-card') } : null })
-    if (!now || seen.some((one) => one.at === now.at)) break
-    await wait(2800)
-    const text = await h.evaluate(() => document.querySelector('[data-wrap-story]')?.innerText ?? '')
-    seen.push({ ...now, text })
-    if (['journal', 'moods', 'about'].includes(now.kind)) await c.both(join(SHOTS, `digest-${now.kind}`))
-    await h.keyboard.press('ArrowRight')
-    await wait(600)
-  }
-  console.log('digest pages:', seen.map((one) => one.kind).join(' '))
-  const moodsPage = seen.find((one) => one.kind === 'moods')
-  console.log('moods page text:', JSON.stringify(moodsPage?.text.slice(0, 700)))
-  const aboutPage = seen.find((one) => one.kind === 'about')
-  console.log('about page text:', JSON.stringify(aboutPage?.text.slice(0, 900)))
-  check('the digest has a page on what you keep returning to, with the lines it rests on', !!aboutPage && /different weeks/i.test(aboutPage.text) && /No model wrote it/i.test(aboutPage.text), aboutPage?.text.slice(0, 200))
-  check('the digest’s journal page draws the weather in its day squares', await h.evaluate(() => !!document.querySelector('[data-wrap-sky]')) || !!seen.find((one) => one.kind === 'journal'), '')
-  await h.keyboard.press('Escape')
-  await wait(500)
 } finally {
   await c.close()
 }

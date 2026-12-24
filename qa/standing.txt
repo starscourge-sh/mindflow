@@ -47,16 +47,12 @@ week-walk QA_ONLY=plan
 week-walk QA_ONLY=week
 week-walk QA_ONLY=year
 week-walk QA_ONLY=journal
-# the week's plain page, from the sidebar's stamp: three figures, a gem opened over it, one thing for next week, the year; and a first-timer's empty week
+# the digest's page: an everyday reader's Sunday from the sidebar's stamp to the year, then the same in the dark in a small
+# window; a first-timer's empty week; the week's ticket kept and a note written to next week
 digests QA_ONLY=page
+digests QA_ONLY=page QA_LOOK=dark QA_WIDTH=620
 digests QA_ONLY=page QA_FIRST=1
-# every digest read page by page on a Sunday evening; parts so each stays well inside a job's time: light and wide,
-# then dark on a narrower window (side arrows gone) and dark on a small one (the slider the whole window)
-digests QA_ONLY=week
-digests QA_ONLY=month SOLO_MAX=600
-digests QA_ONLY=year SOLO_MAX=600
-digests QA_ONLY=year QA_LOOK=dark QA_WIDTH=1000
-digests QA_ONLY=week QA_LOOK=dark QA_WIDTH=620
+digests QA_ONLY=pieces
 labels-whole
 export-trust
 db-quit
