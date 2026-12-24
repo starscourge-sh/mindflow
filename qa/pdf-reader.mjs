@@ -1,6 +1,7 @@
 // A PDF dropped into a note shows its pages in the note, page 1's words
 // readable and selectable, with its page count.
 //   QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-pdf/main/index.js HALIGTREE_QA_AWAY=1 node qa/pdf-reader.mjs
+import { join } from 'node:path'
 import zlib from 'node:zlib'
 import { DatabaseSync } from 'node:sqlite'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
@@ -852,7 +853,7 @@ try {
   // The slash menu's "PDF" in a fresh note, typed as a person types: the picker hands back a PDF, its pages show.
   // The Mac's own Open sheet, asked from main (src/main/pick-files.ts), stood in for under the dialog count
   // (globalThis.nativeDialog, test runs only): it hands back this PDF and keeps what it was asked to show.
-  const slashBook = (await import('node:path')).join(process.env.QA_DATA, 'slash-book.pdf')
+  const slashBook = join(process.env.QA_DATA, 'slash-book.pdf')
   ;(await import('node:fs')).writeFileSync(slashBook, Buffer.from(bytes))
   await c.electron.evaluate((_, file) => {
     const g = globalThis
@@ -940,7 +941,6 @@ try {
 
   // A PDF file copied in Finder and pasted into a note: its block, not its icon or name.
   const { writeFileSync } = await import('node:fs')
-  const { join } = await import('node:path')
   const finderFile = join(process.env.QA_DATA ?? '/tmp', 'finder-book.pdf')
   writeFileSync(finderFile, Buffer.from(bytes))
   const pasted = await v('article:new')
