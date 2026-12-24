@@ -45,11 +45,15 @@ const openWeek = async () => {
 const keptToday = async () => {
   const week = await h.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `week:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
   // The Mac looks at a new picture in its own time, a quiet minute: asked for now, and again until it has seen them all,
-  // the example book's too (counted with some unseen, two pictures became nine).
+  // the example book's too (counted with some unseen, two pictures became nine). A Mac that has to make its reader ready
+  // first took 40 s over one picture (24 Dec, 11:42): waited out, at most four minutes, so none is still unread as it is
+  // counted, and no reading runs on under the frames timed after it.
   const seen = async () => {
     await v('pictures:sight-now')
+    const from = Date.now()
     let r = await v('report', week)
-    for (let n = 0; n < 30 && r.pictures.left; n++) (await wait(1000), r = await v('report', week))
+    while (r.pictures.left && Date.now() - from < 240000) (await wait(1000), r = await v('report', week))
+    if (Date.now() - from > 30000) console.log(`(the Mac took ${Math.round((Date.now() - from) / 1000)} s to read the pictures, ${r.pictures.left} left)`)
     return r
   }
   const before = await seen()
