@@ -1526,6 +1526,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         letGoAt(event)
       } finally {
         performance.measure('carry: let go', { start: started })
+        // React draws what the drop changed right after this handler, in a microtask of its own that no frame's list of
+        // scripts names: timed too, so a slow frame says whether it was that drawing or something else.
+        queueMicrotask(() => performance.measure('carry: let go, drawn', { start: started }))
       }
     }
     /** What the place was said to do, done, with every picked thing that can go; the list lets go of its picks with them. */
