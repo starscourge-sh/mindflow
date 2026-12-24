@@ -219,7 +219,7 @@ function BrokenScreen({ error }: { error: Error }): React.JSX.Element {
         </div>
         {logSaid && <p className="mt-2 text-[13px] text-muted-foreground">{logSaid}</p>}
         <button type="button" data-broken-fold aria-expanded={shown} onClick={() => (setShown(!shown), setPicked(false))}
-          className={`${button} mt-2.5 flex items-center gap-1 font-medium! text-foreground/80 hover:bg-foreground/10 hover:text-foreground focus-visible:bg-foreground/10`}>
+          className={`${button} mt-2.5 flex items-center gap-1 font-medium! text-(--mf-muted-strong) hover:bg-foreground/10 hover:text-foreground focus-visible:bg-foreground/10`}>
           What went wrong
           <svg aria-hidden viewBox="0 0 16 16" className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${shown ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M6 4l4 4-4 4" /></svg>
         </button>

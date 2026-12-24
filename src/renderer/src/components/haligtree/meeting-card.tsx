@@ -226,7 +226,7 @@ function Marked({ fresh }: { fresh: boolean }): React.JSX.Element {
     const then = setTimeout(() => setOn(false), 1300)
     return () => clearTimeout(then)
   }, [on])
-  return on ? <><Check />Marked</> : <><Bookmark />Mark <span className="font-medium opacity-60">M</span></>
+  return on ? <><Check />Marked</> : <><Bookmark />Mark <span className="font-medium text-muted-foreground">M</span></>
 }
 
 /** Kept: where, how long and how many moments, with the way to its note; it closes by itself. */

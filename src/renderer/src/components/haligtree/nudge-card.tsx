@@ -428,7 +428,7 @@ function StickyHidden({ nudge, onDone, onSaid }: Of<'sticky'>): React.JSX.Elemen
   return (
     <DeskCard {...wait} closes role="group" aria-label="Hidden from your desktop">
       <div data-desk-row>
-        <div aria-hidden className="desk-sticky" style={{ '--st': paper } as React.CSSProperties}>{many && <><i /><i /></>}<div className="mf-stockpaper private-text">{nudge.words}</div></div>
+        <div aria-hidden className="desk-sticky" style={{ '--st': paper } as React.CSSProperties}>{many && <><i /><i className="desk-under" /></>}<div className="mf-stockpaper private-text">{nudge.words}</div></div>
         <div><small data-nudge-lead>Hidden from your desktop</small><h4 data-nudge-words className="private-text line-clamp-2">{all ? plural(nudge.count, 'sticky', 'stickies') : taskName(nudge.title).text || 'A sticky'}</h4></div>
       </div>
       <Close label={many ? 'Leave them hidden' : 'Leave it hidden'} onClick={() => (chime('fold'), onDone())} circle={circle} />

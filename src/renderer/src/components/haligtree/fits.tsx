@@ -19,7 +19,7 @@ import { runAt } from '@/lib/picked-run'
 import { usePicking } from '@/lib/pick-range'
 import { QUADS, byMatrix } from './matrix-view'
 import { quadrantOf } from '../../../../main/task-words'
-import { num, startOfDay } from '../../../../main/dates'
+import { num, plural, startOfDay } from '../../../../main/dates'
 
 /**
  * “I have 15 minutes”: the open tasks short enough for the time there is, in
@@ -253,7 +253,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
               {fit.length ? (
                 <p data-fits-said className="px-2 pb-2 text-body text-foreground">
                   <strong className="font-semibold"><Rolling text={fit.length === 1 ? 'One task fits' : `${num(fit.length)} tasks fit`} by="word" /></strong>
-                  <span className="text-muted-foreground">, most urgent and important first. Pick one to start a focus session.{longer.length > 0 && ` ${num(longer.length)} ${longer.length === 1 ? 'needs' : 'need'} longer.`}</span>
+                  <span className="text-muted-foreground">, most urgent and important first. Pick one to start a focus session.{longer.length > 0 && ` ${plural(longer.length, 'needs', 'need')} longer.`}</span>
                 </p>
               ) : (
                 <div data-fits-empty className="px-2 pb-2">

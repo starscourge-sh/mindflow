@@ -5,7 +5,7 @@
 .itk-dim { position: fixed; inset: 0; z-index: var(--layer-sheet); display: grid; overflow-y: auto; padding: 24px 16px; background: color-mix(in oklab, color-mix(in oklab, var(--background) 82%, #000) 90%, transparent); }
 .itk { --timer-on: var(--background); display: grid; justify-items: center; gap: 16px; width: 100%; max-width: 420px; margin: auto; outline: none; }
 .itk-slot { position: relative; width: min(326px, 100%); padding: 0 18px 26px; clip-path: inset(0 -48px -30px); }
-.itk-slot::before { content: ''; position: absolute; inset: 0 0 auto; z-index: 4; height: 12px; border-radius: 6px; background: linear-gradient(#26221e, #0a0908 34%, #050404 62%, #3b342d); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 1px 0 rgb(255 255 255 / 0.08); }
+.itk-slot::before { content: ''; position: absolute; inset: 0 0 auto; z-index: 4; height: 12px; border-radius: 6px; background: linear-gradient(#26221e, #0a0908 34%, #050404 62%, #3b342d); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.12); }
 .itk-slot::after { content: ''; position: absolute; inset: 12px 18px auto; z-index: 3; height: 16px; pointer-events: none; background: linear-gradient(rgb(0 0 0 / 0.6), transparent); transition: opacity 0.5s 0.5s; }
 .itk-slot[data-empty]::after { opacity: 0; }
 .itk-out { margin-top: 7px; perspective: 1400px; translate: 0 calc(var(--out, 0) * 1%); transition: translate var(--ms, 1.6s) var(--mf-ease); filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.4)) drop-shadow(0 16px 18px rgb(var(--mf-cast) / calc(0.55 * var(--mf-cast-k)))); }
@@ -32,7 +32,7 @@
 .itk-day { flex: none; padding-left: 10px; border-left: 1px solid color-mix(in oklab, var(--in) 40%, transparent); white-space: nowrap; font-size: 11.6px; line-height: 1.35; color: var(--faint); }
 .itk-rows { margin: 0 2px; border-top: 1.6px solid var(--in); font-size: 13px; font-weight: 500; }
 .itk-rows > :is(div, button) { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; height: 31px; }
-.itk-rows > * + * { border-top: 1px solid var(--rule); }
+.itk-rows > :not(:first-child) { border-top: 1px solid var(--rule); }
 .itk-rows b { font-size: 17px; letter-spacing: -0.03em; }
 .itk-rows > button { width: calc(100% + 12px); margin: 0 -6px; padding: 0 6px; text-align: left; cursor: pointer; outline: none; }
 .itk-rows > button > span { flex: 1; }

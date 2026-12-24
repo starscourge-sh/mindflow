@@ -121,7 +121,7 @@ export function MilestoneAsker(): React.JSX.Element | null {
                 <button type="button" className="sht-icon" aria-label="Day after" onClick={() => step(1)}><ChevronRight /></button>
               </span>
             </div>
-            <div className="sht-line">
+            <div className="sht-line" data-tall="">
               <span>Icon</span>
               <div role="group" aria-label="Its icon" className="sht-icons">
                 {MARK_ICONS.map((one) => (
@@ -131,7 +131,7 @@ export function MilestoneAsker(): React.JSX.Element | null {
                 <span className="contents" data-mark-other={other ? icon : ''} title="Another icon"><EmojiButton icon={icon} drawn={other ? <MarkGlyph icon={icon} /> : <Plus />} className={`sht-icon ${other ? 'bg-(--pick)! text-foreground!' : ''}`} onPick={(change) => change.icon && (chime('tap'), setIcon(change.icon))} /></span>
               </div>
             </div>
-            <div className="sht-line">
+            <div className="sht-line" data-tall="">
               <span>Colour</span>
               <div role="group" aria-label="Its colour" className="sht-icons">
                 {MARK_COLORS.map((one) => (

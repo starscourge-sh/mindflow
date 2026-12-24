@@ -115,6 +115,7 @@ export const TRICKS: Trick[] = [
   { group: 'Catching', what: 'A voice note’s own name', how: 'Click its name on the recording, or right-click it in Files and choose “Rename…”. It changes everywhere the recording is used.', from: ['renderer/src/lib/sound-names.ts'] },
   { group: 'Catching', what: 'Words for all your older recordings', how: 'In Files, open Audio and press “Transcribe” at the end of the row. They are done one at a time, and “Stop” ends it.', from: [`${H}media-view.tsx`] },
   { group: 'Catching', what: 'A recording’s own page', how: 'Click a line of what was said to hear it, double-click it to fix a word, or drag picked lines into a note as a quote with their times.', from: [`${H}meeting-page.tsx`] },
+  { group: 'Catching', what: 'A vault, straight in', how: 'When Haligtree asks which vault, double-click one, or press ↵ on it: it comes in at once.', from: ['renderer/src/components/haligtree/vault-picker.tsx'] },
   { group: 'Catching', what: 'The same vault, brought in again', how: 'Import the same Obsidian or Notion folder twice and only what is new comes in. What changed there is updated here.', from: ['main/index.ts'] },
   { group: 'Catching', what: 'A newer copy of an Anki deck', how: 'Import the deck again: changed cards are updated and your progress stays. An .apkg file dropped on the window comes in too.', from: ['main/index.ts'] },
   { group: 'Catching', what: 'How a file is read', how: 'An .html file comes in as bookmarks, and a .txt file of question, tab, answer as cards.', from: ['main/index.ts', 'main/import.ts'] },

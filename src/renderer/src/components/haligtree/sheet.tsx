@@ -4,7 +4,7 @@ import { motion } from 'motion/react'
 import { Check } from '@/components/ui/icons'
 import { shift, spring, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
-import { num } from '../../../../main/dates'
+import { plural } from '../../../../main/dates'
 import { Key } from './key'
 import { VirtualList } from './ui'
 import './print.css'
@@ -149,7 +149,7 @@ export function SheetRows<T>({ items, keyOf, cursor, estimate = 38, className = 
 }
 
 /** "3 tasks", "1 task". */
-export const many = (n: number, [one, more]: [string, string]): string => `${num(n)} ${n === 1 ? one : more}`
+export const many = (n: number, [one, more]: [string, string]): string => plural(n, one, more)
 
 /** A day's page off a calendar: its month on the band, the day in worn ink, and what is said of it below. No `color`, and the band wears the theme's. */
 export function DayLeaf({ month, day, color, children, ...rest }: { month: string; day: ReactNode; color?: string | null } & Omit<React.HTMLAttributes<HTMLDivElement>, 'color'>): React.JSX.Element {

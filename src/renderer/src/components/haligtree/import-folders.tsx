@@ -193,7 +193,7 @@ export function ImportFolders(): React.JSX.Element {
                 ) : <p className="sht-none">No folder has “{find.trim()}” in its name.</p>}
               </div>
               <div className="sht-foot">
-                <Key bare className="sht-left" data-folders-all="" onClick={() => all(!every)}>{every ? 'Untick all' : 'Tick all'}<kbd className="font-sans font-medium opacity-60">⌘A</kbd></Key>
+                <Key bare className="sht-left" data-folders-all="" onClick={() => all(!every)}>{every ? 'Untick all' : 'Tick all'}<kbd className="font-sans font-medium text-muted-foreground">⌘A</kbd></Key>
                 <Key bare onClick={close}>Cancel</Key>
                 <Key main data-folders-bring={total} disabled={!total} onClick={bring}>{total ? 'Bring them in' : 'Choose a folder'}</Key>
               </div>
