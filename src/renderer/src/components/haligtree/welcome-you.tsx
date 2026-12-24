@@ -132,7 +132,7 @@ function tipsOf(setup: Setup): { tool: string; line: string }[] {
   const from = setup.from.filter((one) => one !== 'Nothing yet' && FROM_SAID[one])
   const source = sourceFrom(setup.from)
   // The step to bring notes over goes under the app they come from, never under one with nothing to bring (Raycast, Todoist).
-  return from.map((tool) => ({ tool, line: `${TIP_KEYS.reduce((line, keys) => line.replaceAll(keys, keyNow(keys)), FROM_SAID[tool])}${tool === source ? ` Bringing your ${source} notes over is one step at the end.` : ''}` }))
+  return from.map((tool) => ({ tool, line: `${TIP_KEYS.reduce((line, keys) => line.replaceAll(keys, keyNow(keys)), FROM_SAID[tool])}${tool === source ? ` Bringing your notes over from ${source} is one step at the end.` : ''}` }))
 }
 
 /** A mark a tip says to type, standing alone between spaces, so a slash or @ inside a word stays text. */

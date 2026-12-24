@@ -544,7 +544,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
         {/* A count at a glance, as every list's: "25 posts". The split by kind is the tip's, where a sentence of it is wanted. */}
         {searching ? <FeedSaid data-feed-holds>{`${num(posts.filter((post) => !post.insight).length)} of ${plural(own.length, 'post')}`}</FeedSaid>
           : <Tip label={holds}><FeedSaid data-feed-holds>{plural(own.length, 'post')}</FeedSaid></Tip>}
-        <ListSearch value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => ((byKeys.current = true), setCursor(0))} placeholder="Search today's Feed"
+        <ListSearch fold value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => ((byKeys.current = true), setCursor(0))} placeholder="Search today's Feed"
           onStep={(by) => { byKeys.current = true; const next = Math.max(0, Math.min(posts.length - 1, cursor + by)); setCursor(next); root.current?.querySelector(`[data-feed-at="${next}"]`)?.scrollIntoView({ block: 'nearest' }) }} />
       </span>
     ) : undefined}>
@@ -965,7 +965,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
           )}
           {explain && (
             <p data-feed-explain className="text-control text-(--mf-muted-strong)">
-              “Add a thought” keeps a dated line under it, “Say it again” puts it in your own words for tomorrow, and “Read later” keeps it in your Queue.
+              “Add a thought” keeps a dated line under it, “Say it again” puts it in your own words for tomorrow, and “Read later” keeps it in your Reading queue.
             </p>
           )}
           {restacking && <Restack post={post} onDone={() => setRestacking(false)} onOpen={(id) => onOpenOther('capture', id)} />}
@@ -1681,7 +1681,7 @@ export function SideColumn({ onOpen }: { onOpen: (type: string, id: string) => v
           </div>
           {people.length > FACES && (
             <button type="button" data-feed-all-sources onClick={() => go(() => onOpen('view', 'sources'))} className={row}>
-              <span className="min-w-0 flex-1 truncate">All {num(people.length)} sources</span>
+              <span className="min-w-0 flex-1 truncate">All your sources</span>
               <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" />
             </button>
           )}

@@ -188,7 +188,7 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
   return (
     <>
     {/* Drawn with what is in it (lib/reads-in.tsx): before, the line over it came a beat late, with "Restore all" and "Hold to empty", and pushed the words down. */}
-    <Page aside={!!looked} waiting={unloaded(binned)} title="Bin" search={!unloaded(binned) && binned.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find in the Bin" />} count={unloaded(binned) ? undefined : chosen.length || shown.length} unit={chosen.length ? ['selected', 'selected'] : ['thing', 'things']} actions={
+    <Page aside={!!looked} waiting={unloaded(binned)} title="Bin" search={!unloaded(binned) && binned.length > 0 && <ListSearch fold value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find in the Bin" />} count={unloaded(binned) ? undefined : chosen.length || shown.length} unit={chosen.length ? ['selected', 'selected'] : ['thing', 'things']} actions={
       chosen.length ? (
         <span className="flex items-center gap-1">
           <Button size="sm" variant="secondary" onClick={() => restoreMany(pickedRows)}>{chosen.length === 1 ? 'Restore' : `Restore ${num(chosen.length)}`}</Button>

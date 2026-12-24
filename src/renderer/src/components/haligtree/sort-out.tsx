@@ -113,7 +113,7 @@ async function make(kept: Sorted[], line: (row: Sorted) => string, how: { verb: 
   chime('promote')
   how.made()
   const parts = counted(kept).filter(([kind]) => kind.id !== 'skip').map(([kind, n]) => many(n, kind.said))
-  const missed = unqueued ? `. ${unqueued === 1 ? 'One link' : `${num(unqueued)} links`} could not join the Queue and ${unqueued === 1 ? 'waits' : 'wait'} in the Inbox` : ''
+  const missed = unqueued ? `. ${unqueued === 1 ? 'One link' : `${num(unqueued)} links`} could not join the Reading queue and ${unqueued === 1 ? 'waits' : 'wait'} in the Inbox` : ''
   toast(`${how.verb}: ${parts.join(', ')}${reminded ? `, ${num(reminded)} in Reminders` : ''}${missed}`, () => {
     chime('undo')
     void Promise.all([

@@ -206,7 +206,7 @@ export function SourceFoot({ who, where, quote = false, gem = false, cite, body,
   const line = (quote || gem) ? (
     <p data-no-source className={part === 'caption' ? 'text-control text-muted-foreground' : 'px-2 text-body text-foreground'}>
       {/* One nudge said one way, for a quote and a gem alike: the gem's ran its reason first, the quote's its ask. */}
-      {quote ? 'No source yet: say who said it in the details, so this quote stays with them.' : 'No source yet: say who or where it is from in the details.'}
+      {quote ? 'No source yet: say who said it in “Details”, so this quote stays with them.' : 'No source yet: say who or where it is from in “Details”.'}
       {/* A quote whose source nobody knows, or that was never a quote, has its way out right here. */}
       {quote && item && <>
         {' '}<button type="button" data-source-unknown onClick={() => void sourceUnknown(item)} className="cursor-pointer text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">Source unknown</button>

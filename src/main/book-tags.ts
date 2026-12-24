@@ -161,11 +161,11 @@ export function bookTags(db: DatabaseSync) {
     return tagsBeside(fromWords, row.fields)
   }
 
-  /** The six tags most notes carry, with how many of those have left the Inbox and how many wait in it. Private notes are left out: a tag can say as much as a title. */
+  /** The six tags most notes carry, counted as the Tags page counts them, with how many of those have left the Inbox and how many wait in it. Private notes are left out: a tag can say as much as a title. */
   const sorted = (stamp: number): { tag: string; sorted: number; waiting: number }[] => {
     const open = new Set((db.prepare("select id from captures where status = 'open'").all() as { id: string }[]).map((row) => row.id))
     const by = new Map<string, { sorted: number; waiting: number }>()
-    for (const one of tagged(stamp)) if (one.type === 'capture' && !one.private) {
+    for (const one of tagged(stamp)) if (one.type === 'capture' && !one.private && !one.later) {
       const n = by.get(one.tag) ?? { sorted: 0, waiting: 0 }
       n[open.has(one.id) ? 'waiting' : 'sorted'] += 1
       by.set(one.tag, n)

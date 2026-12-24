@@ -824,7 +824,11 @@ try {
       check('three sides open, a link carried over them: four places of one size, none over another, their words whole',
         cards.length === 4 && new Set(cards.map((one) => one.wide)).size === 1 && cards.slice(1).every((one, i) => one.left > cards[i].right) && !cards.some((one) => one.cut), JSON.stringify(cards))
       for (let i = 1; i <= 14; i++) (await h.mouse.move(down.x + ((to.x - down.x) * i) / 14, down.y + ((to.y - down.y) * i) / 14), await wait(40))
-      await wait(300); await h.mouse.up()
+      await wait(300)
+      // No side's words are lit by the press that carried it, the note in the middle's included (25 Dec).
+      const picked = await h.evaluate(() => getSelection().toString())
+      check('…and the words of the side it crossed are not picked', picked === '', picked.slice(0, 80))
+      await h.mouse.up()
     }
     // Landed: “The Turn” stands in the upper half of the last side, well down from the note's top. Its words follow the
     // fold chevron's level ("H2The Turn"), so they are read by their end.

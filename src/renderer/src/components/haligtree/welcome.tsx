@@ -1016,7 +1016,7 @@ const THESIS = 'Most notes are written once and never seen again.'
 const THREE: [string, string][] = [
   ['Your writing', 'lives in one app.'],
   ['What you keep from reading', 'lives in another.'],
-  ['What you want to remember and practice', 'lives in a third.']
+  ['What you want to remember and practise', 'lives in a third.']
 ]
 /** Written in the margin beside the cause, as a reader annotates a page, its arrow drawn to it: the objection the answer meets. */
 const MARGIN_NOTE = 'But\u2026 you never write anything down to do nothing with it.'
@@ -1034,7 +1034,7 @@ const noteWrites = (): { starts: number[]; lengths: number[]; arrowAt: number; e
 /** Said once the three are up: why notes go unseen (going back is left to you). */
 const QUESTION = 'In each one, going back is your job. So mostly, nobody does.'
 // One thing is pitched: a commonplace book that returns what you kept. Tagline already named Haligtree.
-const ANSWER = `${APP_NAME} is a modern commonplace book. One place for what you write, keep and practice, and *they come back to you*.`
+const ANSWER = `${APP_NAME} is a modern commonplace book. One place for what you write, keep and practise, and *they come back to you*.`
 
 type ThesisState = { noted: boolean; opened: boolean; words: number; gaps: number; kept: number; line: number; move: Move; slanted: number; asked: boolean; answer: boolean; book: boolean }
 const THESIS_START: ThesisState = { noted: false, opened: false, words: 0, gaps: 0, kept: 0, line: -1, move: 'off', slanted: 0, asked: false, answer: false, book: false }

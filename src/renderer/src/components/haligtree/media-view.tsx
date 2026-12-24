@@ -78,7 +78,7 @@ const exampleFiles = (): Media[] => ([
   [idealCityUrl, 'picture', 'The Ideal City.webp', 'Vasari’s Lives: notes'],
   [vasariUrl, 'picture', 'Giorgio Vasari.webp', 'Vasari’s Lives: notes'],
   [`${EXAMPLE}hamlet.docx`, 'document', 'Hamlet, Act III, scene 1.docx', 'To be, or not to be'],
-  [`${EXAMPLE}reading.txt`, 'document', 'Classics to read this year.txt', 'Read twelve classics this year'],
+  [`${EXAMPLE}reading.txt`, 'document', 'Classics to read this year.txt', 'Read twelve classics in a year'],
   [`${EXAMPLE}frankenstein.m4a`, 'audio', 'Frankenstein, chapter 5, read aloud.m4a', 'Frankenstein: the dreary night']
 ] as const).map(([src, kind, name, title], at): Media => ({
   src, kind, name, size: kind === 'picture' ? 0 : 48_000 + at * 9_000, type: 'capture', id: `${EXAMPLE}file-${at}`, title, private: false, near: '',

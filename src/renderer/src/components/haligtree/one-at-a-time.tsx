@@ -911,7 +911,7 @@ function QueueDone({ ended, onBack, onPutBack }: { ended: { titles: { id: string
         className="mx-auto flex w-full max-w-[calc(36em+3rem)] flex-col px-6 pt-[clamp(4rem,15vh,8.5rem)] pb-16 sm:max-w-[calc(36em+8rem)] sm:px-16">
         <h1 className="font-heading text-[2.25rem] leading-[1.15] font-semibold tracking-[-0.022em] text-balance">That was the whole queue.</h1>
         <p className="mt-3 text-[1.1875rem] text-muted-foreground">
-          <strong className="font-semibold text-foreground">{num(count)} read in {took(ended.minutes)}.</strong> Each one waits under “Read” on the Queue page, dated.
+          <strong className="font-semibold text-foreground">{num(count)} read in {took(ended.minutes)}.</strong> Each one waits under “Read” in your Reading queue, dated.
         </p>
         {count > 0 && (
           <ol className="mt-8 flex flex-col gap-1.5 border-l-2 border-foreground/10 pl-4">
@@ -926,7 +926,7 @@ function QueueDone({ ended, onBack, onPutBack }: { ended: { titles: { id: string
         )}
         <div className="mt-10 flex flex-wrap items-center gap-3">
           <button type="button" autoFocus onClick={onBack} className="flex h-9 items-center gap-2 rounded-md bg-foreground px-4 text-control font-medium text-background transition-colors hover:bg-foreground/85">
-            Back to the Queue <Kbd className="bg-background/15 text-current">↵</Kbd>
+            Back to the Reading queue <Kbd className="bg-background/15 text-current">↵</Kbd>
           </button>
           <button type="button" onClick={onPutBack} className="h-9 rounded-md px-3 text-control text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
             Not finished with the last one? Put it back
