@@ -736,10 +736,10 @@ try {
     const standing = await h.evaluate(() => {
       const card = document.querySelector('[data-review-sheet] [data-card-face="front"]')
       const [ask, room, picture, all] = [card.querySelector('h2'), card.querySelector('[data-fit-room]'), card.querySelector('.mf-side-panel'), card].map((one) => one.getBoundingClientRect())
-      return { asks: Math.round(ask.height), room: Math.round(room.height), over: Math.round(picture.top - room.bottom), wide: Math.round(all.width), tall: Math.round(all.height), foot: Math.round(innerHeight - all.bottom), clear: Math.round(document.querySelector('[data-chips="review"]').getBoundingClientRect().top - document.querySelector('[data-show-answer]').getBoundingClientRect().bottom) }
+      return { asks: Math.round(ask.height), whole: ask.bottom <= room.bottom + 1 && ask.top >= room.top - 1, over: Math.round(picture.top - room.bottom), wide: Math.round(all.width), tall: Math.round(all.height), foot: Math.round(innerHeight - all.bottom), clear: Math.round(document.querySelector('[data-chips="review"]').getBoundingClientRect().top - document.querySelector('[data-show-answer]').getBoundingClientRect().bottom) }
     })
     await shot('review-standing')
-    check('In a narrow window the card asks its question whole, over its picture, and leaves “Show the answer” clear of the switch under it', standing.asks > 20 && standing.room >= standing.asks - 1 && standing.over >= 0 && standing.clear >= 0, JSON.stringify(standing))
+    check('In a narrow window the card asks its question whole, over its picture, and leaves “Show the answer” clear of the switch under it', standing.asks > 20 && standing.whole && standing.over >= 0 && standing.clear >= 0, JSON.stringify(standing))
     await size(1300, 860); await wait(500)
     const read = {}
     for (let n = 0; n < 2; n++) {

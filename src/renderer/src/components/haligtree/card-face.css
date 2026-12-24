@@ -53,6 +53,9 @@
 /* A question takes the height it is, its deck right under it, and no more than there is; its last line's tails are its own. */
 .mf-side:not([data-small]) > .mf-side-head > [data-fit-room] { flex: 0 1 auto; }
 .mf-side:not([data-small]) > .mf-side-head > [data-fit-room] .mf-ask { padding-bottom: 0.1em; }
+/* The words stand flush with the top, so the box that holds them starts higher, or it cuts the accent off a capital (“État”). */
+.mf-side-head > [data-fit-room] { --cap: 1.6cqw; margin-top: calc(var(--cap) * -1); padding-top: var(--cap); }
+.mf-side[data-small] > .mf-side-head > [data-fit-room] { --cap: 0.3rem; }
 /* The deck it is of. */
 .mf-of { display: flex; align-items: center; gap: 0.5em; min-width: 0; margin-top: 0.75em; font-size: max(0.75rem, 1.8cqw); font-weight: 500; letter-spacing: -0.005em; }
 .mf-of > svg { width: 1.15em; height: 1.15em; flex: none; }
