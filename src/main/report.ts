@@ -4,6 +4,7 @@ import { noteTags } from './book-tags.ts'
 import { cardWords } from './card-words.ts'
 import { clip } from './clip.ts'
 import { ADDED_NOTE, FOCUSED, freshSince, sessionMs, sinceFresh } from './counts.ts'
+import { siteSaid } from './site-hosts.ts'
 import { dayjs, dayKey } from './dates.ts'
 import { bookNamer } from './find-files.ts'
 import { goalsInSpan } from './goal-work.ts'
@@ -180,7 +181,10 @@ export function bookReport(db: DatabaseSync, breathe: () => Promise<void>): (id:
 
     // --- the words
     const wrote = tally('select day, sum(words) as n from word_days where day >= ? and day <= ? group by day', begins, till)
-    const words = count(wrote, firstDay('select min(day) as day from word_days where day >= ?', floor))
+    const beganWords = firstDay('select min(day) as day from word_days where day >= ?', floor)
+    const words = count(wrote, beganWords)
+    // Of the days the app counted words on: a year that began before it did is not 361 days you could have written on.
+    const wroteSince = beganWords && beganWords > from ? beganWords : null
     const written = writtenBetween(db, day0, till)
     const pages = written.filter((one) => one.kind !== 'capture')
     const typedOpen = written.filter((one) => !one.private && one.typed.trim())
@@ -320,7 +324,10 @@ export function bookReport(db: DatabaseSync, breathe: () => Promise<void>): (id:
       none: { tasks: doneFor.get(null) ?? 0, minutes: minutes[under.length] },
       past: { tasks: notUnder(doneFor), minutes: minutes[under.length + 1] }
     }
-    const sites = all<{ site: string; n: number }>('select b.site, sum(b.count) as n from session_blocks b join sessions s on s.id = b.session_id where s.started_at >= ? and s.started_at <= ? group by b.site order by n desc, b.site', since, until)
+    // By the name a person says: the list keeps “x.com”, the page says “twitter.com”.
+    const tries = new Map<string, number>()
+    for (const { site, n } of all<{ site: string; n: number }>('select b.site, sum(b.count) as n from session_blocks b join sessions s on s.id = b.session_id where s.started_at >= ? and s.started_at <= ? group by b.site', since, until)) tries.set(siteSaid(site), (tries.get(siteSaid(site)) ?? 0) + n)
+    const sites = [...tries].map(([site, n]) => ({ site, n })).sort((a, b) => b.n - a.n || a.site.localeCompare(b.site))
     await breathe()
 
     // --- the hours
@@ -348,7 +355,6 @@ export function bookReport(db: DatabaseSync, breathe: () => Promise<void>): (id:
         inbox: mine.filter((one) => within(one.day, days) && (one.status === 'open' || (one.sorted ?? '') > end)).length
       }
     }
-    const beganWords = firstDay('select min(day) as day from word_days where day >= ?', floor)
     const began = [mine.reduce((day, one) => (one.day < day ? one.day : day), '9999'), beganWords ?? '9999'].sort()[0]
     const first = began >= from
     const usual = past.filter((one) => one.till >= began).map((one) => counts(one, linked(mine.filter((note) => within(note.day, one)))))
@@ -366,7 +372,7 @@ export function bookReport(db: DatabaseSync, breathe: () => Promise<void>): (id:
 
     return {
       id, period, from, to, till, prior, first, cols,
-      wrote: { on: [...wrote].filter(([day, n]) => n > 0 && within(day, span)).length, of: dayjs(till).diff(dayjs(from), 'day') + 1 },
+      wrote: { on: [...wrote].filter(([day, n]) => n > 0 && within(day, span)).length, of: Math.max(0, dayjs(till).diff(dayjs(wroteSince ?? from), 'day') + 1), since: wroteSince },
       words, on, used: { words: used, ties, since: beganTyped && beganTyped > from ? beganTyped : null },
       journal,
       added: count(addedDays),

@@ -66,8 +66,8 @@ export type Report = {
   first: boolean
   /** Each day of a week, each week of a month (1 to 7, 8 to 14, 15 to 21, 22 to its end), each month of a year. */
   cols: { from: string; to: string }[]
-  /** On how many of its days you wrote a word. */
-  wrote: { on: number; of: number }
+  /** On how many of its days you wrote a word. `since`: the first day the app counted them, when that is after the span began: `of` counts from there, and is 0 when all of it was before. */
+  wrote: { on: number; of: number; since: string | null }
 
   /** Words you typed or spoke. `on` lists the notes they are in, the most first, the Journal as one; they add up to `words` with `rest`, and with `gone`, the words in notes no longer there. */
   words: Counted

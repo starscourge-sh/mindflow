@@ -116,8 +116,8 @@ function Journal({ r, of, heads }: { r: Report; of: NonNullable<Report['journal'
       </Pair>
       {lastYear && (
         <Box title="This time last year">
-          <Row name="Days you wrote" value={num(lastYear.now.days)} under={`${num(lastYear.then.days)} ${{ week: `in the same week of ${dayjs(r.from).year() - 1}`, month: `in ${dayjs(r.from).subtract(1, 'year').format('MMMM YYYY')}`, year: `in ${dayjs(r.from).year() - 1}` }[r.period]}`} />
-          <Row name="Words a day, on the days you wrote" value={num(lastYear.now.words)} under={`${num(lastYear.then.words)} back then`} />
+          <Row name="Days you wrote in your Journal" value={num(lastYear.now.days)} under={`${num(lastYear.then.days)} ${{ week: `in the same week of ${dayjs(r.from).year() - 1}`, month: `in ${dayjs(r.from).subtract(1, 'year').format('MMMM YYYY')}`, year: `in ${dayjs(r.from).year() - 1}` }[r.period]}`} />
+          <Row name="Words a day, on those days" value={num(lastYear.now.words)} under={`${num(lastYear.then.words)} back then`} />
           <Row name={<span className="private-text">“{lastYear.line}”</span>} what={`You wrote this on ${dayjs(lastYear.day).format('D MMMM YYYY')}`} />
         </Box>
       )}

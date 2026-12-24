@@ -20,6 +20,7 @@
 .mf-dg-swapped { animation: mf-dg-in 200ms var(--mf-ease); }
 @keyframes mf-dg-in { from { opacity: 0; } }
 
+.mf-dg .dt { margin-top: 1rem; }
 .mf-dg h1.mf-dg-title { margin: 1.55rem 0.3rem 0; font-family: inherit; font-size: 1.5rem; font-style: normal; font-weight: 500; line-height: 1.25; letter-spacing: -0.012em; }
 .mf-dg-sum { max-width: 62ch; margin: 0.5rem 0.3rem 0; font-size: 1.0625rem; line-height: 1.5; color: var(--dg-soft); text-wrap: pretty; }
 .mf-dg-part { margin-top: 3.4rem; scroll-margin-top: 1.5rem; }
@@ -195,7 +196,9 @@ button.mf-dg-row:is(:hover, :focus-visible) { background: color-mix(in srgb, var
 .mf-dg-slope[data-in] circle { scale: 1; }
 .mf-dg-slope[data-in] circle:last-child { transition-delay: 500ms, 0s; }
 .mf-dg-names { transition: opacity 200ms var(--mf-ease); }
-.mf-dg-names span { position: absolute; height: 1.2rem; margin-top: -0.6rem; overflow: hidden; font-size: var(--text-control); line-height: 1.2rem; color: var(--dg-soft); white-space: nowrap; text-overflow: ellipsis; }
+.mf-dg-names span { position: absolute; display: flex; height: 1.2rem; margin-top: -0.6rem; font-size: var(--text-control); line-height: 1.2rem; color: var(--dg-soft); white-space: nowrap; }
+/* A long deck's name gives way, never its number. */
+.mf-dg-names i { min-width: 0; overflow: hidden; font-style: normal; text-overflow: ellipsis; }
 .mf-dg-names b { font-weight: 500; color: var(--foreground); }
 .mf-dg-names span:first-child b { margin-left: 0.47rem; }
 .mf-dg-names:is([data-lead], [data-on]) span { color: var(--foreground); }

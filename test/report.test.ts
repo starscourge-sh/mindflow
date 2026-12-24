@@ -159,7 +159,7 @@ test('every day: a full week adds up, private things are counted and never named
   my.focus('practised', '2026-12-15', 1820, { practice_id: 'daily' })
   my.focus('on milk', '2026-12-16', 1520, { task_id: 'milk' })
   my.focus('on nothing left', '2026-12-16', 6000, { task_id: 'gone', kind: '' })
-  my.put('session_blocks', { session_id: 'on the draft', site: 'reddit.com', count: 3 }, { session_id: 'practised', site: 'reddit.com', count: 2 }, { session_id: 'on milk', site: 'youtube.com', count: 1 })
+  my.put('session_blocks', { session_id: 'on the draft', site: 'reddit.com', count: 3 }, { session_id: 'practised', site: 'reddit.com', count: 2 }, { session_id: 'on milk', site: 'youtube.com', count: 1 }, { session_id: 'on milk', site: 'x.com', count: 2 }, { session_id: 'practised', site: 'twitter.com', count: 1 })
 
   my.put('pdf_titles', { src: 'haligtree://assets/tides.pdf', title: 'The Tides' })
   my.put('pdf_reading', { src: 'haligtree://assets/tides.pdf', page: 2, pages: 4, read_at: at('2026-12-16') })
@@ -169,7 +169,7 @@ test('every day: a full week adds up, private things are counted and never named
   assert.deepEqual(figuresOf(week as Report), [{ what: 'words', n: 14 }, { what: 'notes', n: 10 }, { what: 'gems', n: 4 }, { what: 'pages', n: 4 }, { what: 'tasks', n: 6 }, { what: 'cards', n: 6 }])
   assert.deepEqual([week.added.by, week.added.before, week.first], [[1, 1, 1, 3, 3, 1, 0], 2, false])
   assert.deepEqual(week.kinds.map((one) => one.n), [3, 3, 1, 1, 1, 1])
-  assert.deepEqual([week.wrote, week.on.gone, week.on.rows[0].journal, week.on.rows[0].words], [{ on: 4, of: 7 }, 2, true, 6])
+  assert.deepEqual([week.wrote, week.on.gone, week.on.rows[0].journal, week.on.rows[0].words], [{ on: 4, of: 7, since: null }, 2, true, 6])
   assert.deepEqual([week.used.words.slice(0, 2), week.used.ties[0][1]], [[{ word: 'waves', n: 4 }, { word: 'rising', n: 2 }], 2])
 
   assert.deepEqual(week.came.rows.map((one) => [one.kind, one.name, one.n, one.fresh]), [
@@ -190,7 +190,7 @@ test('every day: a full week adds up, private things are counted and never named
   assert.deepEqual(week.knew, { kept: 1, of: 5, longest: { prompt: 'ser or estar?', days: 8 } })
   assert.deepEqual([week.goals.none, week.goals.past], [{ tasks: 1, minutes: 25 }, { tasks: 1, minutes: 0 }])
   assert.deepEqual(week.goals.rows.map((one) => [one.name, one.tasks, one.minutes, !!one.reached]), [['Write the book', 3, 81, false], [null, 1, 0, true]])
-  assert.deepEqual([week.focus.n, week.sites.map((one) => ({ ...one }))], [106, [{ site: 'reddit.com', n: 5 }, { site: 'youtube.com', n: 1 }]])
+  assert.deepEqual([week.focus.n, week.sites.map((one) => ({ ...one }))], [106, [{ site: 'reddit.com', n: 5 }, { site: 'twitter.com', n: 3 }, { site: 'youtube.com', n: 1 }]])
   assert.deepEqual(week.books.map((one) => [one.name, one.n, one.reached, one.finished]), [['The Tides', 4, 4, '2026-12-15']])
 
   assert.equal(week.hours.top, 21)
@@ -209,7 +209,7 @@ test('some days: a month with little in it keeps what was there before, and what
 
   const month = await my.report('month:2026-11', '2026-12-10')
   assert.deepEqual(month.cols.map((one) => `${one.from.slice(8)} to ${one.to.slice(8)}`), ['01 to 07', '08 to 14', '15 to 21', '22 to 30'])
-  assert.deepEqual([month.added.by, month.added.before, month.wrote], [[1, 0, 1, 1], 2, { on: 2, of: 30 }])
+  assert.deepEqual([month.added.by, month.added.before, month.wrote], [[1, 0, 1, 1], 2, { on: 2, of: 28, since: '2026-11-03' }])
   assert.deepEqual([month.focus.n, month.focus.before, month.words.since], [0, 60, '2026-11-03'])
   assert.deepEqual([month.journal, month.knew, month.decks, month.books, month.sites, month.goals.rows, month.hours.top], [null, null, [], [], [], [], null])
   assert.deepEqual(figuresOf(month as Report).map((one) => one.what), ['words', 'notes'])
@@ -227,7 +227,7 @@ test('the first week, still running and after “Start fresh…”: only its day
   my.wrote('2026-12-14', 'hello', 'hello there')
 
   const week = await my.report('week:2026-12-14', '2026-12-16')
-  assert.deepEqual([week.first, week.curious, week.till, week.wrote], [true, null, '2026-12-16', { on: 1, of: 3 }])
+  assert.deepEqual([week.first, week.curious, week.till, week.wrote], [true, null, '2026-12-16', { on: 1, of: 3, since: null }])
   assert.deepEqual([week.added.n, week.added.before, week.words.n, week.words.before], [2, 0, 2, 0])
   assert.deepEqual([week.gems.made.n, week.gems.back.n, week.gems.wentTo], [1, 0, []])
 })

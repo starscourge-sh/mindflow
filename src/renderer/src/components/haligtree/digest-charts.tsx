@@ -310,7 +310,7 @@ export function Slope({ items, heads, lead, change }: { items: Leaning[]; heads:
           )}
           {wide > 0 && items.map((one, i) => (
             <div key={one.name} className="mf-dg-names" data-lead={i === lead || undefined} data-on={i === on || undefined}>
-              <span style={{ top: a[i], right: wide - x0 + 10, maxWidth: x0 - 10 }}>{one.name}<b>{one.was}%</b></span><span style={{ top: b[i], left: x1 + 10 }}><b>{one.now}%</b></span>
+              <span style={{ top: a[i], right: wide - x0 + 10, maxWidth: x0 - 10 }}><i>{one.name}</i><b>{one.was}%</b></span><span style={{ top: b[i], left: x1 + 10 }}><b>{one.now}%</b></span>
             </div>
           ))}
         </div>
