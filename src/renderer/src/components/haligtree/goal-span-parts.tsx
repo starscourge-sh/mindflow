@@ -3,11 +3,12 @@ import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { TIP } from '@/lib/float'
 import { chime } from '@/lib/sound'
-import { haligtree, type Item } from '@/lib/haligtree'
+import { type Item } from '@/lib/haligtree'
 import { datedOn, doneKey, inDays, isDone, isLate, isSomeday, mins, plan as change, plusDays, sessionsOn, stepFor, weekdayOf, type Checkpoint, type Did, type GoalPlan, type PlanStep, type Session } from '@/lib/goal-plan'
 import { beginsOn, endsOn } from '../../../../main/plan-span'
+import { tickStep } from './goal-checkpoints'
 import { About, GoalFace, Stone, Tick, type What } from './goal-marks'
-import { Tip, refuse, undoably } from './ui'
+import { Tip, refuse } from './ui'
 
 /**
  * What Goals' Day, Week, Month and Year are made of (goal-span.tsx): each goal with its plan, what of it stands on a day,
@@ -45,13 +46,6 @@ export function tickSession(one: Session, today: string): void {
   chime(on ? 'done' : 'back')
   void change(goal, 'did', [practice.id, day, on], on ? `Done: ${practice.name}, ${mins(one.did?.min || one.min)}` : `${practice.name} is still to do`)
 }
-/** A step or a task ticked, as in the goal's own list. */
-export const tickStep = (step: PlanStep): void => {
-  chime(step.done ? 'back' : 'done')
-  if (step.done) void undoably(haligtree.saveTask(step.id, { status: 'open' }), () => void haligtree.doneTask(step.id))
-  else void undoably(haligtree.doneTask(step.id), (was) => void haligtree.undoneTask(step.id, was))
-}
-
 /** One session as a row: its tick, its name, when and how long, and the step it leads to hanging from it. */
 export function Job({ line, one, today, whose }: { line: Line; one: Session; today: string; /** Said with its goal's name, where a day holds several goals'. */ whose?: boolean }): React.JSX.Element {
   const done = isDone(one)

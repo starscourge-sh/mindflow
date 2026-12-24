@@ -57,6 +57,7 @@ import { LINGER } from './getting-started'
 import { browsersSaid } from '../../../../main/site-hosts'
 import { linkShown } from '../../../../main/task-links'
 import { tryCelebration } from './celebrate'
+import { CHEERS, setCheer, type Cheer } from '@/lib/cheers'
 import { drawingFor, GrainFill, PAINTED } from './grain'
 import { PageContents } from './page-contents'
 import { SectionSearch, SectionTabs } from './section-tabs'
@@ -949,6 +950,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Button variant="outline" size="sm" onClick={() => tryCelebration()}>Try a celebration</Button>
             <Switch checked={settings.celebrate !== false} onCheckedChange={(celebrate) => set({ celebrate })} />
           </Setting>
+          {CHEERS.map(({ id, label, options }) => (
+            <Setting key={id} off={settings.celebrate === false && 'Turn “Celebrate milestones” on to change this.'} title={`${label} reached`} note={id === 'goalCheer' ? 'What plays when you make it.' : 'What plays when you reach a checkpoint of a goal.'} more="It waits four seconds, so one ticked by mistake can be taken back first. Choosing one plays it." keywords="goal checkpoint reached confetti card celebrate celebration nothing party"
+              below={<Choices label={`${label} reached`} options={options.map((one) => ({ ...one, show: <CheerSample plays={one.id} /> }))} on={(plays) => plays === settings[id]} pick={(plays) => setCheer(id, plays as Cheer)} />} />
+          ))}
           <CelebrationsFolder folder={settings.celebrationsFolder ?? ''} on={settings.celebrate !== false} onSave={(celebrationsFolder) => set({ celebrationsFolder })} />
           <CelebrationPicks settings={settings} on={settings.celebrate !== false} set={set} />
           <GiphySettings settings={settings} on={settings.celebrate !== false} set={set} />
@@ -2217,6 +2222,18 @@ type Shown = { url: string; video: boolean; name: string; sprite?: boolean; stil
  * Files and a pinned GIF are kept when another choice is made, so going back
  * finds them again.
  */
+function CheerSample({ plays }: { plays: Cheer }): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 96 44" className="h-11 w-24 text-muted-foreground" aria-hidden>
+      {plays === 'confetti' && [[12, 10, 20], [24, 26, -30], [34, 12, 50], [46, 30, 10], [54, 8, -20], [66, 22, 40], [78, 12, -50], [86, 30, 25], [16, 36, 60], [70, 37, -10]].map(([x, y, turn], at) => (
+        <rect key={at} x={x - 3} y={y - 1.5} width="6" height="3" transform={`rotate(${turn} ${x} ${y})`} fill="currentColor" opacity={at % 3 ? 0.9 : 0.45} />
+      ))}
+      {plays === 'card' && <><rect x="24" y="8" width="48" height="28" rx="4" className="fill-card stroke-border" /><path d="m30.5 22 2.5 2.5 4.5-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" /><path d="M43 19.5h22M43 25h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity=".55" /></>}
+      {plays === 'none' && <path d="M40 22h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity=".55" />}
+    </svg>
+  )
+}
+
 function CelebrationPicks({ settings, on, set }: { settings: Settings; on: boolean; set: (patch: Partial<Settings>) => void }): React.JSX.Element {
   const picks: Picks = settings.celebrationPicks ?? {}
   const pins: Pins = settings.giphyPins ?? {}

@@ -707,7 +707,7 @@ export function FilterChips<T>({ view, onChange, facets, defaults = {}, quick = 
  * carries a dot, each section counts its changes, and Reset all puts them
  * back. F opens it from anywhere on the list; 1 to 4 pick a view while open.
  */
-export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, count, hidden = false, sortNote, items, onOpen, room, addAt, ticked = false, middle }: {
+export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, also, count, hidden = false, sortNote, items, onOpen, room, addAt, ticked = false, middle }: {
   /** Rows for the line's ⋯ over Display… (a folder's own rows, the Inbox's passes): given by the page through cloneElement. */
   middle?: React.ReactNode
   /** No button of its own (quick capture, through cloneElement): it comes as a sheet from the right. */
@@ -737,6 +737,8 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
   sortNote?: string
   /** Where a new row lands in the list's own order (Tasks' "New tasks go"): offered while that order is chosen. */
   addAt?: { at: 'top' | 'bottom'; manual: string; onPick: (at: 'top' | 'bottom') => void }
+  /** Rows of the page's own, in an island of theirs under the rest. */
+  also?: React.ReactNode
   /** A task list: offers "Ticked tasks", leave the list or stay until tomorrow, kept in this list's view. */
   ticked?: boolean
   groups?: Choice[]
@@ -879,6 +881,7 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
         ))}
       </Section>
     )}
+    {also}
     {active > 0 && (
       <div className="mt-2">
         <button

@@ -292,8 +292,8 @@ button.g-facekey:is(:hover, :focus-visible, [data-state='open']) > .g-face { col
 .g-c-next { min-width: 0; text-wrap: pretty; overflow-wrap: break-word; }
 .g-c-week, .g-c-said { font-size: 0.8118rem; color: var(--g-soft); }
 .g-c-log { display: flex; align-items: flex-start; gap: 0.5294rem; min-width: 0; font-size: 0.8118rem; }
-.g-c-log > small { flex: none; width: 2.9rem; font-size: 0.7529rem; color: var(--g-soft); white-space: nowrap; }
-.g-c-log > span { display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; text-wrap: pretty; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.g-row .g-c-log > small { flex: none; width: 2.9rem; font-size: 0.7529rem; color: var(--g-soft); white-space: nowrap; }
+.g-row .g-c-log > span { display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; text-wrap: pretty; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .g-c-log > .g-pic { margin: -0.1765rem 0; }
 .g-row .g-back { flex: none; margin: -0.2rem 0 -0.2rem auto; }
 .g-list .g-tree { padding-bottom: 0.25rem; }

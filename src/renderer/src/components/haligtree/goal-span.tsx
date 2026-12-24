@@ -15,9 +15,9 @@ import { useToday } from '@/lib/use-today'
 import { noon, plural } from '../../../../main/dates'
 import { daysTo, moveStops } from '../../../../main/plan-span'
 import { CarriedCard } from './carry'
-import { Steps } from './goal-checkpoints'
+import { Steps, tickStep } from './goal-checkpoints'
 import { About, AddingHere, GoalFace, Pick, POP, PopIsland } from './goal-marks'
-import { asked, dayOfPoint, Dot, GoalName, Job, linesOf, OwnJob, pointOf, SpanHead, tickSession, tickStep, useFollowTip, workOn, type Line, type Span, type Work } from './goal-span-parts'
+import { asked, dayOfPoint, Dot, GoalName, Job, linesOf, OwnJob, pointOf, SpanHead, tickSession, useFollowTip, workOn, type Line, type Span, type Work } from './goal-span-parts'
 import { YearPage } from './goal-span-year'
 import { RowMenu, type RowItem } from './row-menu'
 import { Overlay, SETTLE, takenElsewhere, underPointer } from './sortable'
@@ -41,7 +41,7 @@ const stepped = (view: SpanView, day: string, by: number, today: string): string
   return first.slice(0, part) === today.slice(0, part) ? today : first
 }
 
-export function GoalSpan({ view, goals, onOpen }: { view: SpanView; goals: Item[]; onOpen: (id: string) => void; inTasks?: boolean }): React.JSX.Element {
+export function GoalSpan({ view: at, onView, goals, onOpen }: { view: SpanView; /** A day opened from a wider view: the page's switch goes to Day with it. */ onView: (view: SpanView) => void; goals: Item[]; onOpen: (id: string) => void }): React.JSX.Element {
   const today = useToday()
   const plans = usePlans()
   const settings = useLive(haligtree.settings, null as Settings | null)
@@ -51,13 +51,9 @@ export function GoalSpan({ view, goals, onOpen }: { view: SpanView; goals: Item[
   // The whole year round the day, a week over each end: stepping about in it asks for nothing.
   const did = useDids(`${Number(day.slice(0, 4)) - 1}-12-20`, `${Number(day.slice(0, 4)) + 1}-01-12`)
   const lines = useMemo(() => linesOf(goals, plans), [goals, plans])
-  const [shown, setShown] = useState<SpanView | null>(null)
-  const at = shown ?? view
-  // “Open the whole day” and a day's own head lead to Day from a wider page; the page's switch leads on from there.
-  useEffect(() => setShown(null), [view])
   const go = (to: string): void => setPicked(to === today ? null : to)
   const step = (by: -1 | 0 | 1): void => (chime('slide'), go(by ? stepped(at, day, by, today) : today))
-  const openDay = (to: string): void => (chime('open'), go(to), setShown('day'))
+  const openDay = (to: string): void => (chime('open'), go(to), onView('day'))
   const here = useHere()
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {

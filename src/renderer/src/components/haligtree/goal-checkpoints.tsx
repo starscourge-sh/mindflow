@@ -89,7 +89,7 @@ function StepWhen({ goal, plan, step, today }: Of & { step: PlanStep }): React.J
     setOpen(false)
     void change(goal, 'whenStep', [step.id, when])
   }
-  const note = step.day ? <><Calendar strokeWidth={1.75} /><span>{step.day === today ? 'Today' : `${weekdayOf(step.day).slice(0, 3)} ${dm(step.day)}`}</span></> : said ? <><Repeat strokeWidth={1.75} /><span>{said.name}</span></> : 'When?'
+  const note = step.day ? <><Calendar strokeWidth={1.75} /><span>{step.day === today ? 'Today' : `${weekdayOf(step.day).slice(0, 3)} ${dm(step.day)}`}</span></> : said ? <><Repeat strokeWidth={1.75} /><span className="private-text">{said.name}</span></> : 'When?'
   return (
     <>
       <Popover open={open} onOpenChange={setOpen}>

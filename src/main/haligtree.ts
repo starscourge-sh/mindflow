@@ -1947,6 +1947,8 @@ export function registerHaligtree(): void {
 
   // --- settings and privacy
   handle('settings', () => settings())
+  // The confetti a goal reached plays, tried as it is chosen (Goals' Display, Settings).
+  handle('confetti:try', () => void app.emit('haligtree:goal-made'))
   /**
    * How long each theme has been worn in this book, in seconds, by theme id (the owner, 16 Dec: "im curious to see what
    * themes i rarely use"). Kept with the book's settings, added to by the main window when a stretch ends (the theme

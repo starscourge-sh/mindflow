@@ -1,4 +1,5 @@
 import dayjs from 'dayjs'
+import { dayKey } from './dates.ts'
 
 /**
  * A goal's plan, worked out day by day, the same in the main process and in the windows: its checkpoints, the steps under
@@ -77,7 +78,7 @@ export const nextOf = (plan: GoalPlan): Checkpoint | undefined => plan.checkpoin
 export function aimOf(goal: PlanGoal, plan: GoalPlan): { day: string | null; from: string; point: Checkpoint | null } {
   const next = nextOf(plan)
   const point = next?.day ? next : null
-  const began = goal.goalFrom ?? keyOf(dayjs(goal.createdAt))
+  const began = goal.goalFrom ?? dayKey(goal.createdAt)
   const last = point && plan.checkpoints.flatMap((one) => one.reached ?? []).sort().at(-1)
   return { day: point ? point.day : goal.goalAt, from: last && last > began && last < point!.day! ? last : began, point }
 }

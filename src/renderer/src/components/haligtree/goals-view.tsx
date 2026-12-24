@@ -60,6 +60,7 @@ import { CollectionHeader, MenuButton, pictureIn as firstPicture } from './colle
 import { aimOf, allReached, inDays, isSomeday, mins, nextOf, NO_PLAN, plan as changePlan, practisedIn, takeUp, undoPlan, usePlans, weekMinutes, type Checkpoint, type GoalLog, type GoalPlan, type PlanStep } from '@/lib/goal-plan'
 import { openOver } from '@/lib/over-page'
 import { Fold, PlanTree, PointDay, Points, reachPoint, RowPlus, tickStep, useRedatePoint } from './goal-checkpoints'
+import { CheerRows } from './goal-cheers'
 import { GoalSpan, type SpanView } from './goal-span'
 import './print.css'
 import { AddingHere, GoalFace, GoalIcons, HintOver, PartHead, POP, Stone, Tick, Told, useAdding, type What } from './goal-marks'
@@ -264,7 +265,9 @@ const LOOKS: { id: Look; label: string }[] = [{ id: 'list', label: 'List' }, { i
 type Aimed = Item & { point?: Checkpoint | null }
 const aimed = (item: Item, plan: GoalPlan = NO_PLAN): Aimed => {
   const { day, from, point } = aimOf(item, plan)
-  return point ? { ...item, goalAt: day, goalFrom: from, point } : item
+  // Its last log is the last thing written, as the Table's own column has it: a practice ticked is not one.
+  const lastLog = plan.last?.at ?? null
+  return point ? { ...item, lastLog, goalAt: day, goalFrom: from, point } : { ...item, lastLog }
 }
 /** What stands folded open in the list, by goal, checkpoint and part: kept while the app runs, so coming back finds it so. */
 const unfolded = new Set<string>()
@@ -1203,6 +1206,9 @@ function GoalsPage({ focus, onOpen, inTasks = false }: Shown): React.JSX.Element
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
+      // 1 to 5: List, Day, Week, Month, Year, as they stand in the switch.
+      const nth = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && /^[1-5]$/.test(event.key) ? LOOKS[Number(event.key) - 1] : null
+      if (nth && !event.defaultPrevented && here() && !typing()) return (event.preventDefault(), chime('tap'), turnTo(nth.id))
       const adds = isKey(event, 'S')
       if (!(isKey(event, 'L') || adds) || event.defaultPrevented || !here() || typing()) return
       if ((event.target as Element | null)?.closest?.('[data-slot="popover-content"], [role="menu"], [role="dialog"]')) return
@@ -1264,7 +1270,7 @@ function GoalsPage({ focus, onOpen, inTasks = false }: Shown): React.JSX.Element
       <Page aside={!!open || !!coming} waiting={unloaded(all) || unloaded(own.order) || (!!focus && (coming ?? open?.id) !== focus) || !listShown} apart={sent} title="Goals" search={look === 'list' && !unloaded(all) && all.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find a goal" />}
         count={several.chosen.length || undefined} unit={several.chosen.length ? ['selected', 'selected'] : ['goal', 'goals']}
         actions={several.bar ?? (look === 'list' && !unloaded(all) && all.length > 0 && <Display view={{ ...view, sort }} onChange={setView} facets={[]} sorts={table ? GOAL_SORTS : []} groups={table ? GOAL_GROUPS : []} count={items.length}
-              density={density} onDensity={(next) => setView({ ...view, density: next })} densities={['compact', 'list']} names={{ list: 'Countdown', compact: 'Table' }} />)}
+              density={density} onDensity={(next) => setView({ ...view, density: next })} densities={['compact', 'list']} names={{ list: 'Countdown', compact: 'Table' }} also={<CheerRows />} />)}
         main={several.bar ? undefined : <NewButton data-new-goal onClick={() => void startGoal(go)}>New goal</NewButton>}
       >
         {redating}
@@ -1275,7 +1281,7 @@ function GoalsPage({ focus, onOpen, inTasks = false }: Shown): React.JSX.Element
           <TabChips name="goals" float tabs={LOOKS.map((one) => ({ ...one, value: one.id }))} value={look} onChange={turnTo} />
         </FloatingSwitch></div>}
         {look === 'list' && live.length > 0 && <p data-goals-said className="-mt-1 mb-3 px-(--list-ink) text-control text-muted-foreground">{said}{lates > 0 && <>. <b className="font-medium" style={{ color: 'var(--tt-color-text-red)' }}>{num(lates)} {lates === 1 ? 'is' : 'are'} late</b></>}</p>}
-        {look !== 'list' ? <GoalSpan view={look} goals={all.filter((one) => !one.archivedAt)} onOpen={goalOver} inTasks={inTasks} /> : !listShown ? null : <div className="mf-goals g-list list-edge">
+        {look !== 'list' ? <GoalSpan view={look} onView={turnTo} goals={all.filter((one) => !one.archivedAt)} onOpen={goalOver} /> : !listShown ? null : <div className="mf-goals g-list list-edge">
         {!items.length && !finding && !unloaded(all) && (
           // Nothing under way, with goals set or none at all: the list as it will look, with a few made-up ones, and "set a
           // goal" live in the line (the owner, 18 Dec: a plain "Nothing counting down" card stood there).
@@ -1395,6 +1401,9 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
   // What those steps came to (done, thoughts in their Logs, focus sessions), read from the tasks: its logs too, on the
   // road's days and in the log under it (the owner, 6 Dec: "task updates are also goal logs").
   const trail = useLive(() => haligtree.goalTrail(item.id), [] as GoalTrail[], [item.id])
+  // A practice kept is a square on “Days” and a dot in “Every week”, never a line of the Log: kept daily, 147 lines of “Step
+  // done” stood over the few that say how it goes. Words written on one, and its focus sessions, are still listed.
+  const worked = trail.filter((one) => one.kind !== 'done' || !plan.practices.some((practice) => practice.id === one.taskId))
   const lit = useMemo(() => (trail.length ? { ...item, glosses: [...item.glosses, ...trail.map(trailGloss)].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) } : item), [item, trail])
   const why = useRef<PlainHandle>(null)
   const name = useRef<PlainHandle>(null)
@@ -1415,7 +1424,7 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
       quietly(() => void haligtree.goalDates(item.id, was))
     })
   }
-  const lastLog = [logs[0]?.createdAt, trail[0]?.at].filter(Boolean).sort().pop()
+  const lastLog = [logs[0]?.createdAt, worked[0]?.at].filter(Boolean).sort().pop()
   const iced = onIce(item)
   // The kind, small over the name, with its mark: a goal, a someday goal, on ice, ended.
   const label = <><GoalMark item={item} className="size-3.5 shrink-0" />{iced ? (waits ? 'Someday goal, on ice' : 'Goal, on ice') : item.closedAt ? (dateless ? (item.closedHow === 'made it' ? 'Someday goal, crossed off' : 'Someday goal, ended') : 'Goal, ended') : waits ? 'Someday goal' : 'Goal'}</>
@@ -1539,9 +1548,9 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
             {!dateless && <Part title="Days"><RoadCard item={lit} from={from} target={target} today={today} picked={picked} onPick={setPicked} steps={steps} /></Part>}
             {dateless && won && <CrossedOff id={item.id} day={item.closedAt!} />}
             <div className="g-beside" data-alone={of.still || undefined}>
-              <Part what="log" title={<>Log{logs.length + trail.length > 0 && <Rolling text={logs.length + trail.length} className="ml-1.5 font-normal tabular-nums" />}</>}>
+              <Part what="log" title={<>Log{logs.length + worked.length > 0 && <Rolling text={logs.length + worked.length} className="ml-1.5 font-normal tabular-nums" />}</>}>
                 <Told what="log" when={!of.still} after="tasks" />
-                <Logs item={item} plan={plan} trail={trail} picked={picked} onClear={() => setPicked(null)} />
+                <Logs item={item} plan={plan} trail={worked} picked={picked} onClear={() => setPicked(null)} />
               </Part>
               {!of.still && (
                 <Part what="tasks" title="Tasks">

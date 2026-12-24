@@ -55,7 +55,7 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-125 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 125 pass every code check; 0 are flagged in the last column.
+126 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 126 pass every code check; 0 are flagged in the last column.
 
 ### Writing (22)
 
@@ -160,7 +160,7 @@ What you keep comes back, so it stays with you.
 | A reminder to review `reviewreminder` | At the time you pick, a notification says how many cards are due, and stays quiet when none are. | In Settings, turn on “Review reminder” and pick a time. |  |  | wired |
 | Learn Haligtree by reviewing it `learnhaligtree` | One click adds about twenty cards on what Haligtree does without showing it, a few a day. | Add the deck here, or from Getting started. |  |  | wired |
 
-### Tasks and time (29)
+### Tasks and time (30)
 
 Tasks, timers and goals that check in on you.
 
@@ -173,7 +173,8 @@ Tasks, timers and goals that check in on you.
 | Put it in a project with > `projectpicker` | Type > in a task and pick a project from the list that drops down, or name a new one. In quick capture, a folder’s name keeps a note there. | Type a task, then > and the start of a project’s name, and pick it from the list. | > |  | wired |
 | Priority on the tick `prioritytick` | A task’s tick wears its priority, red for Urgent, orange for High and blue for Medium, so the list reads at a glance. | End a task with !!! for Urgent, !! for High or ! for Medium. | !! |  | wired |
 | A project as a board `projectboard` | See a project as columns, one for each section and “Done” last, and drag a task across to move it or tick it. | Open a project and choose “Board” at its top. |  |  | wired |
-| Goals with a road there `goals` | Each goal counts the days left and keeps a log of how it is going, in one list you sort by any column. | Right-click a task and choose “Turn into a goal…”. | G E |  | wired |
+| Goals with a road there `goals` | Each goal has checkpoints on the way, steps under each one, and practices for every week. The list names the next checkpoint and your last log. S adds a checkpoint, L writes a log, → opens a goal’s checkpoints in place and ← folds them. | Right-click a task and choose “Turn into a goal…”. | G E |  | wired |
+| Goals by day, week, month and year `goaltime` | What all your goals ask of one day, a week you rearrange by dragging (⌥← and ⌥→ on a card), a month with a line a day, and a year whose checkpoints you slide along. ← → go back and forward, T comes back to today. | In Goals choose “Week”, and drag a session to another day. | ← → T ⌥← ⌥→ |  | wired |
 | Routines `routines` | Say every day, every Monday or every 3 days, and the task comes back by itself. | Type a task that ends with every Monday. | G O |  | wired |
 | Practise a routine `practiseit` | Turn on “Practise it” on a repeating task, and at its time it offers five minutes on the timer, then asks “What stuck?”. | Open a repeating task and turn on “Practise it”. |  |  | wired |
 | Later, not lost `later` | What has no day yet waits in This month, This year or Maybe. | Type a task that ends with this month, then in Later press F and group “By list”. | G Z |  | wired |

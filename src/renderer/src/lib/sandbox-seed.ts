@@ -1917,11 +1917,11 @@ I stood in the crowd round it at the British Museum and could not get closer tha
   // --- what three goals have planned: checkpoints, the steps under them, and what is done for them every week ---------
   const planned = async (goal: string, act: string, ...args: unknown[]): Promise<string> => (await call<{ made: string }>('goal:plan', goal, act, ...args)).made
   await planned(homer, 'setGoal', { icon: 'book-open', done: 'All 24 books read, the last one out loud' })
-  const odyssey = await planned(homer, 'addPractice', { name: 'Read a book of the Odyssey', days: [0, 3], min: 45, at: null })
+  const evenings = await planned(homer, 'addPractice', { name: 'Read a book of the Odyssey', days: [0, 3], min: 45, at: null })
   const cyclops = await planned(homer, 'addCheckpoint', 'Past the Cyclops', day(-6))
   await planned(homer, 'reach', cyclops, true)
   const half = await planned(homer, 'addCheckpoint', 'Book 12 by here', day(30))
-  for (const book of ['Book 10: Circe', 'Book 11: the dead', 'Book 12: the Sirens']) await planned(homer, 'whenStep', await planned(homer, 'addStep', half, book, true), { session: odyssey })
+  for (const book of ['Book 10: Circe', 'Book 11: the dead', 'Book 12: the Sirens']) await planned(homer, 'whenStep', await planned(homer, 'addStep', half, book, [{ from: 0, to: book.length }]), { session: evenings })
   await planned(homer, 'addCheckpoint', 'Home to Ithaca', null)
   await planned(duneGoal, 'setGoal', { done: 'The last page, before the lights go down' })
   const water = await planned(duneGoal, 'addCheckpoint', 'Book Two finished', day(-1))

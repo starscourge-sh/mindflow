@@ -1,6 +1,6 @@
 /* Goals by time (goal-span.tsx): Day, Week, Month and Year. The stones, ticks and colours are goals.css's own (`g-`).
    Sized by this column's own width, never the window's: beside another page it is as narrow as on a phone. */
-.gs { --gs-names: 10.3529rem; container: gs / inline-size; width: 100%; font-size: 0.8765rem; line-height: 1.25rem; }
+.gs { --gs-names: 10.3529rem; margin: 0 var(--list-ink); container: gs / inline-size; width: auto; font-size: 0.8765rem; line-height: 1.25rem; }
 .gs :is(ul, p, h2, h3) { margin: 0; padding: 0; }
 .gs ul { list-style: none; }
 .gs small { font-size: 0.7529rem; color: var(--g-soft); }
