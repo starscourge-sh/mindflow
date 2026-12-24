@@ -35,15 +35,15 @@ nsis:
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
+afterPack: build/sign-plugins.cjs
 mac:
   # Where the Mac files it (Launchpad, Screen Time): left out, it kept Electron's own, Developer Tools. Finder's Get Info
   # takes its copyright line from `author` in package.json, with the year it is built.
   category: public.app-category.productivity
-  # Signed by this Mac alone (no Apple Developer ID yet): a whole, valid
-  # signature, so another Mac sees an app from an unknown developer to allow,
-  # not a "damaged" one to bin. Electron's own leftover signature, unsigned
-  # over, is broken once its files are changed.
-  identity: '-'
+  # Signed with the Developer ID certificate in this Mac's keychain (found by itself), then sent to Apple to be checked
+  # (`notarize`, below), so another Mac opens it with no warning. The login for that is the keychain's “haligtree”
+  # profile, named in package.json's build:mac: no password is ever in the project. The certificate runs out on
+  # 23 January 2028.
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   # A plain map, so each key lands at the top of Info.plist where macOS reads it.
@@ -106,16 +106,16 @@ mac:
             - markdown
           public.mime-type:
             - text/markdown
-  # Finder's Space on a .md file shows it in Haligtree's look. Built and signed
-  # (with its own sandbox) by native/build-quicklook.sh; electron-builder never
-  # re-signs what is in Contents/PlugIns, so that signature stays.
+  # Finder's Space on a .md file shows it in Haligtree's look. Built by
+  # native/build-quicklook.sh; electron-builder never signs what is in
+  # Contents/PlugIns, so build/sign-plugins.cjs (afterPack) does, each with its own sandbox.
   extraFiles:
     - from: build/quicklook/HaligtreeQuickLook.appex
       to: PlugIns/HaligtreeQuickLook.appex
     # "Haligtree" in the Share menu of Safari, Dia and most apps (item 69, Mac only): native/build-share.sh.
     - from: build/share/HaligtreeShare.appex
       to: PlugIns/HaligtreeShare.appex
-  notarize: false
+  notarize: true
 dmg:
   artifactName: Haligtree-${version}.${ext}
   # The disk's icon once opened; the .dmg file's own is set by the step below.
