@@ -41,7 +41,7 @@ let watch: IntersectionObserver | null = null
 function asItNears(el: Element, then: () => void): () => void {
   watch ??= new IntersectionObserver((all) => {
     for (const { isIntersecting, target } of all) if (isIntersecting) coming.get(target)?.()
-  }, { rootMargin: '300px' })
+  }, { rootMargin: '300px', scrollMargin: '300px' })
   coming.set(el, then)
   watch.observe(el)
   return () => { coming.delete(el); watch?.unobserve(el) }

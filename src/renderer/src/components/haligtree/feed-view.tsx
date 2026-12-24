@@ -56,6 +56,7 @@ import { FeedLiked } from './feed-liked'
 import { ChangedLink } from './changed-line'
 import { RowMenu } from './row-menu'
 import { useHere } from '@/lib/split'
+import { watchInView } from '@/lib/in-view'
 import { followLink, followPdfLink } from '@/components/pdf/pdf-reader'
 import { OfferNote } from './note-offers'
 import { Example } from './example'
@@ -428,9 +429,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
   useEffect(() => {
     const end = endRef.current
     if (!end || !feed.day) return
-    const watch = new IntersectionObserver(([one]) => one?.isIntersecting && finishFeed(feed.day))
-    watch.observe(end)
-    return () => watch.disconnect()
+    return watchInView(end, (seen) => seen && finishFeed(feed.day))
   })
   const shown = thread ? feed.posts.find((post) => `${post.type}:${post.id}` === thread) : undefined
   // Counted are the day's own posts, picked once a day: the cards made from your notes while the Feed is open (insights)

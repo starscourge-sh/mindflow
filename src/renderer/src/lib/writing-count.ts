@@ -5,9 +5,6 @@ import type { Folder } from './folders'
  * folders count everything they hold (side-folder-section.tsx `deepCount`), so Writing counting its pages alone said 4
  * over folders holding 6 once an import kept notes in one. Folders put away, and all inside them, count nothing.
  */
-export function writingHolds(pages: number, all: Pick<Folder, 'id' | 'parent' | 'archived' | 'notes'>[]): number {
-  const live = all.filter((one) => !one.archived)
-  const ids = new Set(live.map((one) => one.id))
-  const deep = (id: string): number => live.reduce((sum, one) => sum + (one.id === id ? one.notes : one.parent === id ? deep(one.id) : 0), 0)
-  return pages + live.filter((one) => !one.parent || !ids.has(one.parent)).reduce((sum, one) => sum + deep(one.id), 0)
+export function writingHolds(pages: number, all: Pick<Folder, 'archived' | 'notes'>[]): number {
+  return all.reduce((sum, one) => sum + (one.archived ? 0 : one.notes), pages)
 }

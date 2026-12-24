@@ -6,6 +6,7 @@ import { num } from '../../../main/dates'
 import { news, quietly, refuse, sayNow, toast } from '@/components/haligtree/ui'
 import type { BoardNote, Project, SectionWas, TaskGroup, TaskSection, Was } from '../../../main/project-shapes'
 import type { Folder } from '@/lib/folders'
+import { deepSum } from '@/lib/deep-sum'
 
 export type { BoardNote, Project, SectionWas, TaskGroup, TaskSection } from '../../../main/project-shapes'
 export { PROJECT_DEPTH, TOO_DEEP } from '../../../main/project-shapes'
@@ -80,7 +81,7 @@ export function projectPath(all: Project[], id: string | null): Project[] {
 }
 
 /** Open tasks in a project and every project inside it. */
-export const openIn = (all: Project[], id: string): number => all.reduce((sum, one) => sum + (one.id === id ? one.open : one.parent === id ? openIn(all, one.id) : 0), 0)
+export const openIn = deepSum<Project>((one) => one.open)
 
 const said = (n: number): string => (n === 1 ? 'the task' : `${num(n)} tasks`)
 

@@ -44,6 +44,7 @@ import { queueItems } from '@/lib/reading-queue'
 import { usePickMixed, type Pickable } from './pick-mixed'
 import { PICKED } from './row-shape'
 import { itemName, useEvery, type TreeRow } from '@/lib/tasks'
+import { watchInView } from '@/lib/in-view'
 import { Gem, List, ListTodo, Orbit } from '@/components/ui/icons'
 import { useFullMenu } from './side-menu'
 
@@ -270,9 +271,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   useEffect(() => {
     const mark = end.current
     if (!mark || !filled) return
-    const watch = new IntersectionObserver((seen) => seen.some((one) => one.isIntersecting) && setCount((n) => n + BATCH), { rootMargin: '600px' })
-    watch.observe(mark)
-    return () => watch.disconnect()
+    return watchInView(mark, (seen) => seen && setCount((n) => n + BATCH), { ahead: '600px 0px' })
   }, [loaded, view, filled, display, query])
   // The tags most often written beside this one, counted once per load.
   const facts = useMemo(() => {

@@ -3900,6 +3900,13 @@ export function registerHaligtree(): void {
   }
   /** A kept card's tags, from its name, question and answer: worked out once for each card read. */
   const tagsOfCard = (kept: CardKept): string[] => (kept.tags ??= tagsBeside(tagsIn(`${kept.row.title ?? ''} ${kept.row.prompt ?? ''} ${plain(JSON.parse((kept.row.body as string) ?? 'null'))}`), kept.row.fields))
+  /** A kept card with its exam and its tag's rule: worked out once a day for each card read (an exam's dates are read against today). */
+  const placedToday = (): ((kept: CardKept) => CardKept) => {
+    const exam = examOf()
+    const rule = tagRules()
+    const day = dayKey()
+    return (kept) => (kept.seen === day ? kept : Object.assign(kept, { seen: day, exam: exam(kept.row), rule: rule(kept.row) }))
+  }
   // Today's cards in Review's order, without the four grades' days each one shows (worked out only for Review's own
   // queue): Home, the menu bar's count and the Feed want which cards and how many, and working the days out for
   // every card due took most of 150 to 300 ms of main a time on a big book.
@@ -3911,20 +3918,13 @@ export function registerHaligtree(): void {
     const done = db.prepare('select sum(first) as fresh, count(*) - sum(first) as old from review_log where reviewed_at >= ?').get(today) as { fresh: number | null; old: number | null }
     // Most at risk: the lowest chance of recall now, by the card's own memory.
     const risk = scheduler()
-    const exam = examOf()
-    const tagRule = tagRules()
+    const placed = placedToday()
     // Everything tested, so a card with an exam ahead can be called in for the
     // last look even when its own schedule would wait past the date.
-    // A card's exam and its tag's rule are worked out once a day for each card read (an exam's dates are read against today).
-    const day = dayKey()
     const tested: CardKept[] = []
     for (const kept of cardRows().values()) {
       if (kept.off) continue
-      if (kept.seen !== day) {
-        kept.seen = day
-        kept.exam = exam(kept.row)
-        kept.rule = tagRule(kept.row)
-      }
+      placed(kept)
       // A paused tag's cards wait; a maintained tag's keep coming, but no new ones start.
       if (kept.rule !== 'paused' && (!!kept.state || kept.rule !== 'maintaining')) tested.push(kept)
     }
@@ -4852,21 +4852,21 @@ export function registerHaligtree(): void {
   const readiness = (): { tag: string; at: string; days: number; total: number; solid: number; learning: number; struggling: number; unseen: number; behind: number; perDay: number }[] => {
     const exams = examDates()
     if (!exams.length) return []
-    const exam = examOf()
     const { retention } = settings()
-    const rows = (db.prepare(`select ${ITEM}, body, state, (select grade from review_log where item_id = nuggets.id order by reviewed_at desc limit 1) as last
-      from nuggets where coalesce(prompt, '') != '' and suspended = 0 and archived_at is null`).all() as Record<string, unknown>[])
-      .map((row) => ({ row, exam: exam(row) }))
+    // Of the cards kept read: every card's words read again for it held main for half a second as a deck was opened (30,000 cards).
+    const cards = [...cardRows().values()].filter((kept) => !kept.off).map(placedToday()).filter((kept) => kept.exam)
+    missesOf(cards)
     const startOfToday = startOfDay()
     const risk = scheduler()
     return exams.map(({ tag, day, sweep }) => {
-      const mine = rows.filter((one) => one.exam?.tag === tag).map(({ row }) => row)
-      const unseen = mine.filter((row) => !row.state).length
-      const weak = mine.filter((row) => row.state && struggling(row.last as number | null, Number(row.lapses))).length
-      const solid = mine.filter((row) => row.state && !struggling(row.last as number | null, Number(row.lapses)) &&
-        risk.get_retrievability(cardOf(row.state as string), new Date(Math.max(day, Date.now())), false) >= retention).length
+      const mine = cards.filter((kept) => kept.exam!.tag === tag)
+      const unseen = mine.filter((kept) => !kept.state).length
+      const isWeak = (kept: CardKept): boolean => struggling(kept.last, kept.lapses ?? 0)
+      const weak = mine.filter((kept) => kept.state && isWeak(kept)).length
+      const solid = mine.filter((kept) => kept.state && !isWeak(kept) &&
+        risk.get_retrievability(kept.card ??= cardOf(kept.state), new Date(Math.max(day, Date.now())), false) >= retention).length
       // Behind: reviews left from before today, and in the sweep, anything still unseen.
-      const late = mine.filter((row) => row.state && row.dueAt && new Date(String(row.dueAt)).getTime() < startOfToday).length
+      const late = mine.filter((kept) => kept.state && kept.dueAt && new Date(kept.dueAt).getTime() < startOfToday).length
       const behind = late + (Date.now() >= sweep ? unseen : 0)
       const days = Math.max(0, daysFromToday(day))
       // Paced like the queue: everything met by the sweep, then within the days left.

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { MotionValue } from 'motion/react'
 import { falloff } from '@/lib/proximity'
 import { still } from '@/lib/motion'
+import { watchInView } from '@/lib/in-view'
 
 /**
  * A faint stream of light round the welcome's theme dial, saying "this turns,
@@ -318,8 +319,7 @@ export function DialParticles({ size, band, per, turn, at, touched, grabbing, li
     }
     const onFocus = (): void => ((focused = true), check())
     const onBlur = (): void => ((focused = false), check())
-    const sight = new IntersectionObserver(([entry]) => ((seen = entry.isIntersecting), check()))
-    sight.observe(el)
+    const unwatch = watchInView(el, (now) => ((seen = now), check()))
     window.addEventListener('pointermove', onMove, { passive: true })
     document.documentElement.addEventListener('pointerleave', onLeave)
     window.addEventListener('focus', onFocus)
@@ -329,7 +329,7 @@ export function DialParticles({ size, band, per, turn, at, touched, grabbing, li
     return () => {
       sleep()
       sparks.current = null
-      sight.disconnect()
+      unwatch()
       window.removeEventListener('pointermove', onMove)
       document.documentElement.removeEventListener('pointerleave', onLeave)
       window.removeEventListener('focus', onFocus)

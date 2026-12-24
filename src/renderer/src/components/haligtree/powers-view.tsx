@@ -309,7 +309,7 @@ const FIRST = 4
 const near = new Map<Element, () => void>()
 const nearing = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((all) => {
   for (const one of all) if (one.isIntersecting) near.get(one.target)?.()
-}, { rootMargin: '100% 0px' })
+}, { rootMargin: '100% 0px', scrollMargin: '100% 0px' })
 /** True once the stage is within a screen of the view, and from then on; at once for the cards the tab opens on. */
 function useNear(ref: React.RefObject<HTMLElement | null>, first: boolean): boolean {
   const [on, setOn] = useState(first || !nearing)

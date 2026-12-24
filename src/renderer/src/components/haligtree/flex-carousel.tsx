@@ -16,6 +16,7 @@ import { click } from '@/lib/sound'
 import { detent } from '@/lib/haptics'
 import { Tip } from './ui'
 import { useByKeys } from '@/lib/motion'
+import { watchInView } from '@/lib/in-view'
 import { num } from '../../../../main/dates'
 import type { CSSProperties } from 'react'
 import { Renderer, Program, Mesh, Triangle, Plane, Texture, RenderTarget } from 'ogl'
@@ -1109,12 +1110,11 @@ export default function FlexCarousel({
 
     const resizeObserver = new ResizeObserver(resize)
     resizeObserver.observe(container)
-    const intersectionObserver = new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting
-      if (inView) start()
+    const unwatch = watchInView(container, (seen) => {
+      inView = seen
+      if (seen) start()
       else stop()
     })
-    intersectionObserver.observe(container)
 
     resize()
     slots = itemsRef.current.map(loadSlot)
@@ -1169,7 +1169,7 @@ export default function FlexCarousel({
       alive = false
       stop()
       resizeObserver.disconnect()
-      intersectionObserver.disconnect()
+      unwatch()
       container.removeEventListener('pointerdown', onPointerDown)
       container.removeEventListener('pointermove', onPointerMove)
       container.removeEventListener('pointerup', onPointerUp)
