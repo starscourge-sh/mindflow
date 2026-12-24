@@ -21,6 +21,7 @@ import { DayDone } from './day-done'
 import { LooseWord } from './loose-word'
 import { MiniStamp } from './print'
 import { ReportPieces } from './design-report'
+import { SheetCancel, SheetCheck, SheetKey, SheetKeys, SheetRows, TickAll } from './sheet'
 
 /**
  * The design language, drawn from the live parts (work list 98): every shared part the app is built from, imported and
@@ -356,6 +357,22 @@ export function DesignLanguage(): React.JSX.Element {
             </div>
           </div>
           <Row label="When" note="Cut paper you look at: study cards, stamps, tickets. Never a menu, a panel, a list or a note" />
+        </Part>
+
+        <Part name="A working sheet" file="components/haligtree/sheet.tsx, sheet.css">
+          <div className="flex justify-center p-6">
+            <div className="sht w-full max-w-[460px]">
+              <h2>1,000 rows on this sheet</h2>
+              <p className="sht-say">Its heading and its keys stay; the rows scroll between them.</p>
+              <SheetRows items={rows} keyOf={(row) => row}>
+                {(row) => <div className="sht-row"><span className="sht-name">{row}</span><SheetCheck on={on} onChange={setOn}>Taken</SheetCheck></div>}
+              </SheetRows>
+              <div className="sht-foot">
+                <span className="sht-left"><TickAll all={on} onAll={setOn} /></span>
+                <SheetKeys><SheetCancel onClick={told('Cancel')} /><SheetKey main cap="⌘↵" capSaid="Command Return" onClick={told('Use these')}>Use these</SheetKey></SheetKeys>
+              </div>
+            </div>
+          </div>
         </Part>
 
         <Part name="VirtualList" file="components/haligtree/ui.tsx">

@@ -70,19 +70,17 @@ export const MANY = 12
  * A sheet's rows, as many as there are: only those in sight are drawn, in a box of their own that fades at an edge with
  * more past it. It is one list from the first row to the last, so a press in it changes a row and never where you were.
  */
-export function SheetRows<T>({ items, keyOf, cursor, estimate = 38, short, className = 'sht-rows', mark, children }: {
+export function SheetRows<T>({ items, keyOf, cursor, estimate = 38, className = 'sht-rows', mark, children }: {
   items: T[]
   keyOf: (item: T) => string
   cursor?: number
   estimate?: number
-  /** Half as tall: a second list on the same sheet. */
-  short?: boolean
   className?: string
   mark?: Record<`data-${string}`, string | undefined>
   children: (item: T, index: number) => ReactNode
 }): React.JSX.Element {
   return (
-    <div {...mark} data-short={short ? '' : undefined} data-few={items.length > MANY ? undefined : ''} className={`sht-long mf-more ${className}`}>
+    <div {...mark} data-few={items.length > MANY ? undefined : ''} className={`sht-long mf-more ${className}`}>
       <VirtualList items={items} keyOf={keyOf} cursor={cursor} estimate={estimate} rowClass="">{children}</VirtualList>
     </div>
   )

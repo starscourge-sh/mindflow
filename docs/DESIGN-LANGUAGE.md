@@ -346,7 +346,7 @@ the week (24 Dec). Start any new one here.
 
 - **`<Sheet width>`**: 460 to 540px, 20px of padding, no lines under the heading or over the keys. The heading says the result
   so far ("94 shorter names for your Inbox") and counts as you choose. The heading and the keys stay; the rows scroll between.
-- **`<SheetRows>`**: a `VirtualList` in a box of its own, 296px at most past a dozen (150 when it is the second list), faded at an edge with
+- **`<SheetRows>`**: a `VirtualList` in a box of its own, 296px at most past a dozen, faded at an edge with
   more past it. One list from first row to last, so a press never moves you. A row is lit 10px out from its words.
 - **`<SheetKey main>`** is filled with the ink, **`bare`** is the way out, a plain one a shade of the ink. A keycap follows its word.
 - **`<SheetTick>`, `<SheetCheck>`, `<TickAll>`**: 17px, filled with the ink. "Tick all" only past a dozen (`MANY`).

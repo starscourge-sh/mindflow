@@ -47,7 +47,6 @@
 .sht-rows { margin: 14px -10px 0; }
 .sht-long { flex: 0 1 auto !important; min-height: 5.5rem; max-height: 296px; overflow-y: auto; overscroll-behavior: contain; }
 .sht-long[data-few] { min-height: 2.5rem; max-height: 26rem; }
-.sht-long[data-short] { min-height: 2.5rem; max-height: 150px; }
 .sht-row { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 9px; transition: background-color 0.12s; }
 .sht-row:is(:hover, [data-cursor]) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
 .sht-row > svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--soft); }
