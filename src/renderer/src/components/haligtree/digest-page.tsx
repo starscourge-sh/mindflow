@@ -165,7 +165,7 @@ export function DigestPage({ id, onClose, onSeen }: { id: string; onClose: () =>
       </div>
       <PageContents page={whole === shown ? page : null} scroller={scroller} label="Parts on this page" />
       <BackToTop target={scroller} />
-      <Tip label="Close Esc">
+      <Tip label="Close  Esc">
         <button type="button" aria-label="Close" data-digest-close onClick={onClose} className="mf-dg-close"><X aria-hidden className="size-4" /></button>
       </Tip>
     </motion.div>,
