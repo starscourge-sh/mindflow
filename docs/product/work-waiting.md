@@ -5,6 +5,17 @@ This file is the source of truth: keep it current (see AGENTS.md, "Keep the hand
 Status words: **done** (date, commit) · **working** (who) · **queued** · **ask first** (plan with the owner before any
 work) · **needs your OK** · **on ice**.
 
+## 24 Dec: the hidden small screens (branch `helpers-23dec`)
+
+The owner, with a picture of the practice notice: "we've done a lot of work to improve the ui of bland components like these that look
+like a.i generated first drafts / we've done good work with the new session pill ui (approved from the artifact), the daily gems, the
+new interface for having desktop stickies and tasks and goals, but im starting to think there are other hidden interfaces that still
+look ugly and have not gotten the swame love, case in point: the practice notification / would you be able to hunt them down and create
+an artifact of the before and proposed 'after' designs for each?"
+- **The before and after page**: **working** (the lead). Every notice on the desktop, the recorder, the import sheets, the questions the
+  app asks, the sorting sheets, marking a day, what fits, closing the week, a word's meaning, the tour, blocked sites, a stopped window.
+- **Building them into the app**: **needs your OK**. Nothing is built until the owner has said yes to the page.
+
 ## 20 Dec: queued until the owner has more tokens ("add all of this to the work queue, you work on it when i get more tokens")
 
 Main is 6abd4e55c + defeeeab8. Nothing below is in flight; the drag helper was stopped mid-way (its unfinished carry rule is in
