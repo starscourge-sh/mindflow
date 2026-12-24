@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import HoloCard from '@/components/ui/holo-card-rb'
 import { still } from '@/lib/motion'
 import { dayjs } from '../../../../main/dates'
@@ -113,9 +113,10 @@ function ticketFace(id: string, title: string, figure: string): string {
  * look as real as possible real"): its printed face (ticketFace) under React Bits' holographic card ("now add
  * reactbits.dev/components/holo-card"), which tilts it to the pointer, lays a foil and glitter over it that catch the
  * light, and lifts it on its own shadow; each span its own foil. It floats while it waits. Focus shows on the object,
- * never a ring round its box.
+ * never a ring round its box. Drawn again only for new words: its foil wakes for a third of a second at every drawing,
+ * so in the sidebar's corner it drew itself on through every card answered.
  */
-export function WrapTicket({ id, title, figure, width }: { id: string; title: string; figure: string; width: number }): React.JSX.Element {
+export const WrapTicket = memo(function WrapTicket({ id, title, figure, width }: { id: string; title: string; figure: string; width: number }): React.JSX.Element {
   const { seed } = stampOf(id)
   const face = useMemo(() => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(ticketFace(id, title, figure))}`, [id, title, figure])
   // Its shape from the first frame: the holo card starts as a playing card (63:88) until its picture loads, which
@@ -138,4 +139,4 @@ export function WrapTicket({ id, title, figure, width }: { id: string; title: st
       <HoloCard image={face} alt={`${title}: ${figure}`} width={width} style={{ '--hc-ratio': 600 / 372 } as CSSProperties} radius={0} frame={0} preset={FOILS[seed % FOILS.length]} intensity={0.22} edgeSparkle={0.35} glare={0.3} tiltMax={12} hoverScale={1.03} idle={false} />
     </div>
   )
-}
+})
