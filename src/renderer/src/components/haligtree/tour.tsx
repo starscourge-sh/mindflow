@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { chime } from '@/lib/sound'
-import { still, useByKeys } from '@/lib/motion'
+import { useByKeys } from '@/lib/motion'
 import { keyFor } from '@/lib/keys'
 import { SheetKey } from './import-sheet'
 import { Rolling } from './ui'
@@ -9,7 +9,7 @@ import { enterSandbox } from '@/lib/sandbox'
 import { onboarding } from '@/lib/onboarding'
 
 /** The widest its card is: as wide as its words up to here. */
-const WIDE = 300
+const WIDE = 296
 
 /**
  * One place pointed at, from elsewhere (What Haligtree can do's "Show me", What's new's "Show me"): lit up with the
@@ -19,32 +19,46 @@ const WIDE = 300
 type Stop = { title: string; text: string; keys?: string[]; at: string; /** Offer the sandbox too, for a power shown in your own notes. */ sandbox?: boolean
   /** The page this stop says what it is for: its own first-visit line is put away, so the page never says it again (13 Dec). */ page?: string }
 
+/** What a keycap calls a key the Mac names otherwise. */
+const CAP: Record<string, string> = { ' ': 'SPACE', Enter: '↵', Tab: '⇥', Backspace: '⌫', Escape: 'ESC', ArrowLeft: '←', ArrowRight: '→' }
+const MARKS: [string, 'metaKey' | 'shiftKey' | 'altKey' | 'ctrlKey'][] = [['⌘', 'metaKey'], ['⇧', 'shiftKey'], ['⌥', 'altKey'], ['⌃', 'ctrlKey']]
+
 /**
  * The keys to press, as the app's own small keycaps beside the name (the owner, 24 Dec: as large blocks they were
- * “cartoonish”): lit in one after the other as the card arrives, to show they are for pressing, and
- * lit under your own fingers as you press them. As they are set now: changed in Settings, the new ones.
+ * “cartoonish”). Each lights under your own finger, and pressing them all answers the card (`onDone`) and does what they
+ * do. As they are set now: changed in Settings, the new ones.
  */
-function KeyCaps({ keys }: { keys: string[] }): React.JSX.Element | null {
-  const caps = keys.flatMap((one) => keyFor(one)?.split(' ') ?? []).flatMap((step) => step.match(/[⌃⌥⇧⌘]|[^⌃⌥⇧⌘]+/g) ?? [step])
+function KeyCaps({ keys, onDone }: { keys: string[]; onDone: () => void }): React.JSX.Element | null {
+  // Any one of these does it; each one step or two pressed one after the other ("G D").
+  const ways = keys.flatMap((one) => keyFor(one) || []).map((way) => way.split(' ').map((step) => step.match(/[⌃⌥⇧⌘]|[^⌃⌥⇧⌘]+/g) ?? [step]))
+  const caps = ways.flat(2)
   const [down, setDown] = useState<Set<string>>(new Set())
+  const latest = useRef({ ways, onDone })
+  useEffect(() => void (latest.current = { ways, onDone }))
   useEffect(() => {
-    const show = still() ? [] : caps.flatMap((cap, at) => [
-      setTimeout(() => setDown((was) => new Set(was).add(cap)), 900 + at * 130),
-      setTimeout(() => setDown(new Set()), 1360 + at * 60)
-    ])
-    const MARKS: [string, keyof KeyboardEvent][] = [['⌘', 'metaKey'], ['⇧', 'shiftKey'], ['⌥', 'altKey'], ['⌃', 'ctrlKey']]
+    // How many steps of each way are pressed so far.
+    let along: number[] = []
     const onKey = (event: KeyboardEvent): void => {
-      const held = new Set(MARKS.filter(([, held]) => event[held]).map(([mark]) => mark))
+      const held = new Set(MARKS.filter(([, mark]) => event[mark]).map(([cap]) => cap))
+      if (event.type === 'keyup' || event.repeat) return void (event.type === 'keyup' && setDown(held))
       // The Mac says nothing of a letter let go while ⌘ is held: it comes up with ⌘.
-      if (event.type === 'keydown' && event.key.length === 1) held.add(event.code.startsWith('Key') ? event.code.slice(3) : event.key.toUpperCase())
+      if (!['Meta', 'Shift', 'Alt', 'Control'].includes(event.key)) held.add(event.code.startsWith('Key') ? event.code.slice(3) : CAP[event.key] ?? event.key.toUpperCase())
       setDown(held)
+      const { ways, onDone } = latest.current
+      along = ways.map((way, at) => {
+        const fits = (step: string[]): boolean => step.length === held.size && step.every((cap) => held.has(cap.toUpperCase()))
+        const so = along[at] ?? 0
+        return fits(way[so]) ? so + 1 : fits(way[0]) ? 1 : 0
+      })
+      // Left to go on to the app, which does what they do.
+      if (ways.some((way, at) => along[at] === way.length)) onDone()
     }
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('keyup', onKey, true)
-    return () => (show.forEach(clearTimeout), window.removeEventListener('keydown', onKey, true), window.removeEventListener('keyup', onKey, true))
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    return () => (window.removeEventListener('keydown', onKey, true), window.removeEventListener('keyup', onKey, true))
+  }, [])
   if (!caps.length) return null
-  return <span data-tour-keys="" className="flex shrink-0 gap-1">{caps.map((cap, at) => <Kbd key={at} className="ims-cap" data-down={down.has(cap.toUpperCase()) ? '' : undefined}>{cap}</Kbd>)}</span>
+  return <span data-tour-keys="" className="flex shrink-0 gap-[3px]">{caps.map((cap, at) => <Kbd key={at} className="ims-cap" data-down={down.has(cap.toUpperCase()) ? '' : undefined}>{cap}</Kbd>)}</span>
 }
 
 export function Tour(): React.JSX.Element | null {
@@ -148,9 +162,9 @@ export function Tour(): React.JSX.Element | null {
         className={`ims ims-tour absolute! ${keyed ? '' : 'animate-in fade-in-0 slide-in-from-bottom-2 duration-200'}`}
         style={{ ...style, maxWidth: `min(${WIDE}px, calc(100vw - 2rem))` }}
       >
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between gap-3">
           <h2>{stop.title}</h2>
-          {stop.keys && <KeyCaps key={at} keys={stop.keys} />}
+          {stop.keys && <KeyCaps key={at} keys={stop.keys} onDone={() => go(at + 1)} />}
         </div>
         <p className="ims-say">{stop.text}</p>
         <div className="ims-foot">

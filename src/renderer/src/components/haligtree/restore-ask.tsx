@@ -15,7 +15,7 @@ const partOf = (hour: number): string => (hour < 5 || hour >= 22 ? 'that night' 
 function Leaf({ day, foot, now }: { day: Date; foot: string; now?: boolean }): React.JSX.Element {
   return (
     <div className="ims-leaf mf-stockpaper mf-printed" data-stock="plain" data-now={now ? '' : undefined}>
-      <header>{day.toLocaleDateString('en-GB', { month: 'long' })}</header>
+      <header><span>{day.toLocaleDateString('en-GB', { month: 'long' })}</span></header>
       <b>{day.getDate()}</b>
       <small className="mf-clear">{foot}</small>
     </div>
