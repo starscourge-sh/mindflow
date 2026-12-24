@@ -372,6 +372,8 @@ the week (24 Dec). Start any new one here.
 - **`<SheetTick>`, `<SheetCheck>`, `<TickAll>`**: 17px, filled with the ink. "Tick all" only past a dozen (`MANY`).
 - **`.sht-seg`**: a few choices side by side, the one taken a filled patch in bold. **`.sht-ruled`**: a line to
   write on, the words on the sheet over a thin dashed line, one line tall and growing.
+- **`<DayLeaf>`**: a day as a page off a calendar: a band with its month, the day in worn ink, a line under it. 118px, 96px
+  where two stand side by side (`.sht-leaves`). The band is printed as the page is, with its grain; `color` is one of the nine.
 - One ink. The only colours are ones the person picks (a day's) and a task's own quadrant mark.
 
 ### A goal's marks (`components/haligtree/goal-marks.tsx`, `goals.css`, `goal-span.css`)
@@ -437,11 +439,14 @@ The panel, menu or sheet that opens plays it, once. What opened it stays silent:
 
 1. A part of this file exists for each thing you drew, and you used it, not a copy.
 2. Beside the nearest existing screen: same left edge, same column width, same type size (`playbook/handbook/3-check.md`).
-3. Light, dark, Paper, Soft, Brutal; 100% and 150%; narrow window; empty, one, many and thousands.
-4. Hand cursor on everything clickable; every move glides or fades, none jumps; nothing moves under the pointer; no outline
+3. Light, dark, Paper, Soft, Brutal; 100% and 150%; narrow window.
+4. At scale, drawn and looked at before anybody asks (the owner, 24 Dec: "what doe sthis look like at scale?"): with
+   nothing, one, three, three hundred and thousands in it, and with a very long name. A long list says how many, scrolls in a
+   box of its own with its heading and keys still in sight, and can be searched.
+5. Hand cursor on everything clickable; every move glides or fades, none jumps; nothing moves under the pointer; no outline
    round a shaped thing.
-5. Words: plain English, no em dashes, every named button in curly quotes, every number formatted.
-6. Every icon beside words that wrap starts on their first line, with the longest words you can give it (Lists and rows).
+6. Words: plain English, no em dashes, every named button in curly quotes, every number formatted.
+7. Every icon beside words that wrap starts on their first line, with the longest words you can give it (Lists and rows).
 
 ## Where this file and `DESIGN.md` disagree
 
