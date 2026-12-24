@@ -7,7 +7,7 @@ import { ISLAND } from '@/lib/float'
 import { glideWay } from '@/lib/motion'
 import type { ChartSpan } from '@/lib/haligtree'
 import { spanBefore } from '../../../../main/span-before'
-import { css, inks, ramp, useWorn } from '@/lib/worn'
+import { css, inks, mix, ramp, useWorn } from '@/lib/worn'
 import { dated, dayjs, dayKey, hourMark, hourSpan, hourWords, howLong, num, weekdayName } from '../../../../main/dates'
 import type { HoursOf, WeekHours } from '../../../../main/book-charts'
 import { ColumnsStage, ResetView, useColumns } from './field-stage'
@@ -41,14 +41,15 @@ const any = ({ hours }: WeekChoice): boolean => sum(hours.now) >= 0.5
  * close. It draws the choices there is anything in (one of them needs no tabs; none, and there is no chart) and knows
  * nothing of the page round it. Its stage and the painter are the year of study's too (field-stage.tsx).
  */
-export function WeekChart({ span, choices }: { span: ChartSpan; choices: WeekChoice[] }): React.JSX.Element | null {
-  return choices.some(any) ? <Week span={span} choices={choices} /> : null
+export function WeekChart({ span, choices, paint = 'theme' }: { span: ChartSpan; choices: WeekChoice[]; /** The digest's “Graph colours”: each thing in a colour of the theme, all of them in its accent, or in ink. */ paint?: 'theme' | 'one' | 'none' }): React.JSX.Element | null {
+  return choices.some(any) ? <Week span={span} choices={choices} paint={paint} /> : null
 }
 
-function Week({ span, choices }: { span: ChartSpan; choices: WeekChoice[] }): React.JSX.Element {
+function Week({ span, choices, paint }: { span: ChartSpan; choices: WeekChoice[]; paint: 'theme' | 'one' | 'none' }): React.JSX.Element {
   const worn = useWorn()
   // Each keeps its colour whichever of the others are left out.
-  const shown = inks(worn, choices.length).map((hue, i) => ({ ...choices[i], hue })).filter(any)
+  const plain = mix(worn.page, worn.ink, worn.light ? 0.82 : 0.78)
+  const shown = inks(worn, choices.length).map((hue, i, [accent]) => ({ ...choices[i], hue: paint === 'none' ? plain : paint === 'one' ? accent : hue })).filter(any)
   const [asked, setAsked] = useState(shown[0].id)
   const said = shown.find((one) => one.id === asked) ?? shown[0]
   const { id: what, hue } = said
@@ -56,7 +57,7 @@ function Week({ span, choices }: { span: ChartSpan; choices: WeekChoice[] }): Re
   const columns = useColumns({ dayName: (d) => day(d * 24), hourName: (h, tight) => (tight ? hourMark(h).replace(' ', '') : hourMark(h)) })
   const { field, pick, small, close: near, stage } = columns
   const { now, before, since } = said.hours
-  useEffect(() => field?.wear(hue, worn), [field, worn, what]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => field?.wear(hue, worn), [field, worn, what, paint]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => field?.set(now, said.least), [field, now, said.least])
 
   const count = (n: number): string => (said.minutes ? howLong(Math.round(n)) : num(n))

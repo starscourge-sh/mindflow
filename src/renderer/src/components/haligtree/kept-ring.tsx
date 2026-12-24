@@ -11,6 +11,7 @@ import { cn } from '@/lib/cn'
 import { haligtree } from '@/lib/haligtree'
 import { byKeys, EASE, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
+import { percent } from '@/lib/report-words'
 import { openSource } from '@/lib/sources'
 import { css, useWorn } from '@/lib/worn'
 import { num, plural } from '../../../../main/dates'
@@ -27,7 +28,7 @@ const MEANS: Partial<Record<FromKind | WentKind, string>> = {
   inbox: 'Caught, not sorted yet', done: 'Dealt with, and out of the Inbox', bin: 'Thrown away, and can come back'
 }
 /** Each kind's own icon, the one it has in the sidebar and on a link, in its part's colour (the owner, 22 Dec: "icons here too. e.g globe for website"). */
-const ICONS: Record<FromKind | WentKind, React.ElementType> = {
+export const ICONS: Record<FromKind | WentKind, React.ElementType> = {
   pdf: FileText, book: BookOpen, own: Quill, web: Globe, person: UserRound, film: Clapperboard, none: CircleDashed,
   gem: Gem, writing: Quill, question: Orbit, word: typeOf('word').icon, task: ListTodo, inbox: Inbox, done: Check, bin: Trash2
 }
@@ -43,14 +44,16 @@ const kindOf = (id: string): FromKind | WentKind => id.split('/').at(-1) as From
 
 /** A part as the ring draws it: what it counts in each span (0 where it is among "18 more"), and its colour. */
 type Drawn = { part: KeptPart; n: number[]; hue: string }
-type Wedge = { a: number; b: number }
+/** A part of a ring, from `a` to `b` of the way round. */
+export type Wedge = { a: number; b: number }
 
-const [SIZE, OUT, IN] = [208, 97, 73]
+/** The one ring, drawn the same on every page (the digest's too, digest-charts.tsx). */
+export const SIZE = 208
+const [OUT, IN] = [97, 73]
 /** Its gap and its round corners go as it becomes the whole ring. */
 const parted = (one: Wedge): number => Math.min(1, (1 - one.b + one.a) * 100)
-const wedge = arc<Wedge>().innerRadius(IN).outerRadius(OUT).startAngle((one) => one.a * 2 * Math.PI).endAngle((one) => one.b * 2 * Math.PI)
+export const wedge = arc<Wedge>().innerRadius(IN).outerRadius(OUT).startAngle((one) => one.a * 2 * Math.PI).endAngle((one) => one.b * 2 * Math.PI)
   .padAngle((one) => (3 * parted(one)) / OUT).padRadius(OUT).cornerRadius((one) => 4 * parted(one))
-const percent = (n: number, whole: number): string => (n && n / whole < 0.005 ? '<1%' : `${Math.round((n / (whole || 1)) * 100)}%`)
 
 /**
  * A ring that opens: from everything, to one kind of place, to one PDF or book, to the gems made from it in their own

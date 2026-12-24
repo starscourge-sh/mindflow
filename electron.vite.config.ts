@@ -162,7 +162,8 @@ export default defineConfig({
       cssCodeSplit: false,
       rollupOptions: {
         input: Object.fromEntries(PAGES.map((page) => [page, resolve(`src/renderer/${page}.html`)])),
-        // The line that starts the Map's layout worker in a chunk of its own (map-layout-start.ts says why): in the
+        // The line that starts the Map's layout worker in a chunk of its own (map-layout-start.ts says why), and the
+        // digest's words' (words-land-start.ts): in the
         // main page's chunk, Vite mapped all of it again to write the worker's address, and the build ran out of memory.
         // The drawing editor shrinks a drawing's fonts to the letters it uses in a worker started from its own
         // subsetting file. Shared out by Rollup, that file imported the main page's chunk, which needs a window: the
@@ -171,7 +172,7 @@ export default defineConfig({
         // own: one chunk for all of them was loaded by every page for the sake of two small helpers inside it.
         output: {
           manualChunks: (id: string) =>
-            id.endsWith('/map-layout-start.ts') ? 'map-layout-start' : id.includes('/@excalidraw/excalidraw/dist/prod/') && SUBSET.has(realpathSync(id.split('?')[0])) ? `excalidraw-${basename(id.split('?')[0], '.js')}` : undefined
+            id.endsWith('/map-layout-start.ts') ? 'map-layout-start' : id.endsWith('/words-land-start.ts') ? 'words-land-start' : id.includes('/@excalidraw/excalidraw/dist/prod/') && SUBSET.has(realpathSync(id.split('?')[0])) ? `excalidraw-${basename(id.split('?')[0], '.js')}` : undefined
         }
       }
     }

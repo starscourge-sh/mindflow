@@ -246,14 +246,27 @@ export function BookAsker(): React.JSX.Element | null {
 /** One canvas to measure words in a given font, never laid out. */
 let ruler: CanvasRenderingContext2D | null = null
 /**
- * The longest run of whole words of `full`, with an ellipsis, that fits `room` px in `font`; `full` when it all fits, and
- * null when not even its first word does (then the line is cut by its box's own ellipsis).
+ * The longest run of whole words of `full`, with an ellipsis, that fits `room` px in `font`, on one line or in as many as
+ * `lines`; `full` when it all fits, and null when not even its first word does (then the line is cut by its box's own
+ * ellipsis).
  */
-export function wordsThatFit(full: string, room: number, font: string): string | null {
+export function wordsThatFit(full: string, room: number, font: string, lines = 1): string | null {
   ruler ??= document.createElement('canvas').getContext('2d')
   if (!ruler) return full
   ruler.font = font
-  const fits = (text: string): boolean => ruler!.measureText(text).width <= room + 0.5
+  const wide = (text: string): boolean => ruler!.measureText(text).width > room + 0.5
+  const fits = (text: string): boolean => {
+    if (lines === 1) return !wide(text)
+    // Broken as the page breaks it: a word that does not fit starts the next line.
+    let [line, used] = ['', 1]
+    for (const word of text.split(/\s+/)) {
+      const next = line ? `${line} ${word}` : word
+      if (!wide(next)) line = next
+      else if (!line || ++used > lines || wide(word)) return false
+      else line = word
+    }
+    return true
+  }
   if (fits(full)) return full
   const words = full.split(/\s+/)
   for (let n = words.length - 1; n > 0; n--) {
