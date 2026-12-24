@@ -1,10 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { chime } from '@/lib/sound'
-import { useByKeys } from '@/lib/motion'
-import { Button } from '@/components/ui/button'
-import { Kbd, Rolling, Pressed } from './ui'
+import { still, useByKeys } from '@/lib/motion'
+import { keyFor } from '@/lib/keys'
+import { SheetKey } from './import-sheet'
+import { Rolling } from './ui'
 import { enterSandbox } from '@/lib/sandbox'
 import { onboarding } from '@/lib/onboarding'
+
+/** How wide its card is. */
+const WIDE = 340
 
 /**
  * One place pointed at, from elsewhere (What Haligtree can do's "Show me", What's new's "Show me"): lit up with the
@@ -13,6 +17,33 @@ import { onboarding } from '@/lib/onboarding'
  */
 type Stop = { title: string; text: string; keys?: string[]; at: string; /** Offer the sandbox too, for a power shown in your own notes. */ sandbox?: boolean
   /** The page this stop says what it is for: its own first-visit line is put away, so the page never says it again (13 Dec). */ page?: string }
+
+/**
+ * The keys to press, drawn as keys: pressed in one after the other as the card arrives, to show they are for pressing, and
+ * going down under your own fingers as you press them. As they are set now: changed in Settings, the new ones.
+ */
+function KeyCaps({ keys }: { keys: string[] }): React.JSX.Element | null {
+  const caps = keys.flatMap((one) => keyFor(one)?.split(' ') ?? []).flatMap((step) => step.match(/[⌃⌥⇧⌘]|[^⌃⌥⇧⌘]+/g) ?? [step])
+  const [down, setDown] = useState<Set<string>>(new Set())
+  useEffect(() => {
+    const show = still() ? [] : caps.flatMap((cap, at) => [
+      setTimeout(() => setDown((was) => new Set(was).add(cap)), 900 + at * 130),
+      setTimeout(() => setDown(new Set()), 1360 + at * 60)
+    ])
+    const MARKS: [string, keyof KeyboardEvent][] = [['⌘', 'metaKey'], ['⇧', 'shiftKey'], ['⌥', 'altKey'], ['⌃', 'ctrlKey']]
+    const onKey = (event: KeyboardEvent): void => {
+      const held = new Set(MARKS.filter(([, held]) => event[held]).map(([mark]) => mark))
+      // The Mac says nothing of a letter let go while ⌘ is held: it comes up with ⌘.
+      if (event.type === 'keydown' && event.key.length === 1) held.add(event.code.startsWith('Key') ? event.code.slice(3) : event.key.toUpperCase())
+      setDown(held)
+    }
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('keyup', onKey, true)
+    return () => (show.forEach(clearTimeout), window.removeEventListener('keydown', onKey, true), window.removeEventListener('keyup', onKey, true))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!caps.length) return null
+  return <div data-tour-keys="" className="mb-5 flex flex-wrap gap-[7px]">{caps.map((cap, at) => <kbd key={at} className="ims-cap" data-down={down.has(cap.toUpperCase()) ? '' : undefined}>{cap}</kbd>)}</div>
+}
 
 export function Tour(): React.JSX.Element | null {
   // -1 is closed.
@@ -88,15 +119,15 @@ export function Tour(): React.JSX.Element | null {
   // Never over the line Home has just said ("Your book, opened ..."): a card that would sit on it goes under it.
   const clear = (top: number, left: number): number => {
     const line = document.querySelector('[data-book-opened]')?.getBoundingClientRect()
-    if (!line || !line.height || left > line.right || left + 320 < line.left || top > line.bottom || top + cardH < line.top) return top
+    if (!line || !line.height || left > line.right || left + WIDE < line.left || top > line.bottom || top + cardH < line.top) return top
     return Math.min(line.bottom + 16, window.innerHeight - cardH - 16)
   }
-  const beside = !!rect && rect.right + 16 + 320 < window.innerWidth && rect.width < window.innerWidth * 0.4
+  const beside = !!rect && rect.right + 16 + WIDE < window.innerWidth && rect.width < window.innerWidth * 0.4
   const style = !rect
     ? { top: '30%', left: '50%', transform: 'translateX(-50%)' }
     : beside
       ? { top: clear(fit(rect.top - 8), rect.right + pad + 14), left: rect.right + pad + 14 }
-      : { top: rect.bottom + pad + 10 + cardH + 16 <= window.innerHeight ? rect.bottom + pad + 10 : fit(rect.top - pad - 10 - cardH), left: `clamp(16px, ${rect.left}px, calc(100vw - 20rem - 16px))` }
+      : { top: rect.bottom + pad + 10 + cardH + 16 <= window.innerHeight ? rect.bottom + pad + 10 : fit(rect.top - pad - 10 - cardH), left: `clamp(16px, ${rect.left}px, calc(100vw - ${WIDE}px - 16px))` }
   return (
     <div role="dialog" aria-label="Where things are" className="fixed inset-0 z-[60]">
       {/* The dim, with a hole where the lit part is, outlined: one shadow, spread wide (a ring class would be overwritten by it). */}
@@ -112,21 +143,20 @@ export function Tour(): React.JSX.Element | null {
       <div
         key={at}
         ref={card}
-        className={`absolute w-[min(20rem,calc(100vw-2rem))] rounded-xl border bg-background p-4 text-body shadow-(--mf-panel-shadow) ${keyed ? '' : 'animate-in fade-in-0 slide-in-from-bottom-2 duration-200'}`}
-        style={style}
+        className={`ims absolute! ${keyed ? '' : 'animate-in fade-in-0 slide-in-from-bottom-2 duration-200'}`}
+        style={{ ...style, ['--ims-w' as string]: `${WIDE}px`, maxWidth: 'calc(100vw - 2rem)' }}
       >
-        <div className="mb-1 flex items-center gap-2">
-          <span className="font-heading text-heading font-semibold text-foreground">{stop.title}</span>
-          {stop.keys && <span className="flex gap-1">{stop.keys.map((key) => <Pressed key={key} keys={key} />)}</span>}
-          {stops.length > 1 && <Rolling text={`${at + 1} of ${stops.length}`} className="ml-auto text-meta tabular-nums text-muted-foreground" />}
+        {stop.keys && <KeyCaps key={at} keys={stop.keys} />}
+        <div className="flex items-start gap-2">
+          <h2 className="flex-1">{stop.title}</h2>
+          {stops.length > 1 && <Rolling text={`${at + 1} of ${stops.length}`} className="ims-soft" />}
         </div>
-        <p className="leading-relaxed text-muted-foreground">{stop.text}</p>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          {stops.length > 1 && <Button size="sm" variant="ghost" onClick={() => end(true)}>Skip <Kbd>Esc</Kbd></Button>}
-          {stop.sandbox && <Button size="sm" variant="ghost" onClick={() => (setAt(-1), void enterSandbox())}>Try in the sandbox</Button>}
-          <span className="flex-1" />
-          {at > 0 && <Button size="sm" variant="ghost" onClick={() => go(at - 1)}>Back</Button>}
-          <Button size="sm" onClick={() => go(at + 1)}>{stops.length === 1 ? 'Got it' : at === stops.length - 1 ? 'Done' : 'Next'} <Kbd>↵</Kbd></Button>
+        <p className="ims-say">{stop.text}</p>
+        <div className="ims-foot">
+          {stops.length > 1 && <SheetKey look="bare" left onClick={() => end(true)}>Skip</SheetKey>}
+          {stop.sandbox && <SheetKey look="bare" onClick={() => (setAt(-1), void enterSandbox())}>Try in the sandbox</SheetKey>}
+          {at > 0 && <SheetKey look="bare" onClick={() => go(at - 1)}>Back</SheetKey>}
+          <SheetKey look="main" onClick={() => go(at + 1)}>{stops.length === 1 ? 'Got it' : at === stops.length - 1 ? 'Done' : 'Next'}</SheetKey>
         </div>
       </div>
     </div>
