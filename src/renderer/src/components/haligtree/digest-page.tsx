@@ -18,7 +18,7 @@ import { Box, Marks, Note, Row } from './digest-rows'
 import { Orb } from './orb'
 import { PageContents } from './page-contents'
 import { TabChips } from './tab-chips'
-import { BackToTop, Tip, typing } from './ui'
+import { BackToTop, Tip } from './ui'
 
 /**
  * A week, a month or a year as a plain page, only to be read (the owner, 23 Dec: "when this is clicked, we open the plain
@@ -122,11 +122,14 @@ export function DigestPage({ id, onClose, onSeen }: { id: string; onClose: () =>
   const root = useRef<HTMLDivElement>(null)
   /** Esc closes it and j and k move along it, once whatever is over it or holds the caret has had its turn. */
   const onKey = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || document.querySelector(OVER_IT)) return
-    const field = event.target instanceof HTMLInputElement ? event.target : null
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+    // Opened from it or after it. A task open beside its list, under this page, holds nothing here.
+    const page = root.current!
+    if ([...document.querySelectorAll(OVER_IT)].some((one) => page.contains(one) || page.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING)) return
+    const field = event.target instanceof Element && event.target.closest('input, textarea, [contenteditable="true"]')
     const way = { j: 1, k: -1 }[keySaid(event)]
     if (event.key === 'Escape') (field ? scroller?.focus({ preventScroll: true }) : onClose())
-    else if (way && !typing()) scroller?.scrollBy({ top: way * 140, behavior: glideWay() })
+    else if (way && !field) scroller?.scrollBy({ top: way * 140, behavior: glideWay() })
     else return
     event.preventDefault()
     // Spent here: the page under it never hears it as well.

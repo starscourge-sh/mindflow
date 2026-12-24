@@ -836,6 +836,11 @@ const everydayWeek = async () => {
   else (console.log('the corner holds another digest: the week is opened from ⌘K'), await openFrom('week'))
   const id = await pageUp()
   const report = await v('report', id)
+  // Read by the keys, as any page of the app: j down, k up.
+  await h.keyboard.press('j'); await wait(700)
+  const down = await scrolled()
+  await h.keyboard.press('k'); await wait(700)
+  check('j goes down the page and k back up', down > 60 && (await scrolled()) < 2, String(down))
   const said = async (name) => { const one = h.locator(`[data-digest-page] [data-count="${name}"] [data-figure]`).first(); await one.scrollIntoViewIfNeeded(); await wait(1200); return (await one.innerText()).replace(/\s+/g, '') }
   const counts = [['Words you wrote', report.words.n], ['Gems you made', report.gems.made.n], ['Pages you read', report.pages.n], ['Cards you answered', report.cards.n], ['Tasks you finished', report.tasks.n]].filter(([, n]) => n).slice(0, 3)
   const read = []
