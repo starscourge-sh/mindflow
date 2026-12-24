@@ -4,11 +4,12 @@ import { still, useByKeys } from '@/lib/motion'
 import { keyFor } from '@/lib/keys'
 import { SheetKey } from './import-sheet'
 import { Rolling } from './ui'
+import { Kbd } from '../ui/kbd'
 import { enterSandbox } from '@/lib/sandbox'
 import { onboarding } from '@/lib/onboarding'
 
-/** How wide its card is. */
-const WIDE = 340
+/** The widest its card is: as wide as its words up to here. */
+const WIDE = 300
 
 /**
  * One place pointed at, from elsewhere (What Haligtree can do's "Show me", What's new's "Show me"): lit up with the
@@ -19,8 +20,9 @@ type Stop = { title: string; text: string; keys?: string[]; at: string; /** Offe
   /** The page this stop says what it is for: its own first-visit line is put away, so the page never says it again (13 Dec). */ page?: string }
 
 /**
- * The keys to press, drawn as keys: pressed in one after the other as the card arrives, to show they are for pressing, and
- * going down under your own fingers as you press them. As they are set now: changed in Settings, the new ones.
+ * The keys to press, as the app's own small keycaps beside the name (the owner, 24 Dec: as large blocks they were
+ * “cartoonish”): lit in one after the other as the card arrives, to show they are for pressing, and
+ * lit under your own fingers as you press them. As they are set now: changed in Settings, the new ones.
  */
 function KeyCaps({ keys }: { keys: string[] }): React.JSX.Element | null {
   const caps = keys.flatMap((one) => keyFor(one)?.split(' ') ?? []).flatMap((step) => step.match(/[⌃⌥⇧⌘]|[^⌃⌥⇧⌘]+/g) ?? [step])
@@ -42,7 +44,7 @@ function KeyCaps({ keys }: { keys: string[] }): React.JSX.Element | null {
     return () => (show.forEach(clearTimeout), window.removeEventListener('keydown', onKey, true), window.removeEventListener('keyup', onKey, true))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (!caps.length) return null
-  return <div data-tour-keys="" className="mb-5 flex flex-wrap gap-[7px]">{caps.map((cap, at) => <kbd key={at} className="ims-cap" data-down={down.has(cap.toUpperCase()) ? '' : undefined}>{cap}</kbd>)}</div>
+  return <span data-tour-keys="" className="flex shrink-0 gap-1">{caps.map((cap, at) => <Kbd key={at} className="ims-cap" data-down={down.has(cap.toUpperCase()) ? '' : undefined}>{cap}</Kbd>)}</span>
 }
 
 export function Tour(): React.JSX.Element | null {
@@ -143,17 +145,18 @@ export function Tour(): React.JSX.Element | null {
       <div
         key={at}
         ref={card}
-        className={`ims absolute! ${keyed ? '' : 'animate-in fade-in-0 slide-in-from-bottom-2 duration-200'}`}
-        style={{ ...style, ['--ims-w' as string]: `${WIDE}px`, maxWidth: 'calc(100vw - 2rem)' }}
+        className={`ims ims-tour absolute! ${keyed ? '' : 'animate-in fade-in-0 slide-in-from-bottom-2 duration-200'}`}
+        style={{ ...style, maxWidth: `min(${WIDE}px, calc(100vw - 2rem))` }}
       >
-        {stop.keys && <KeyCaps key={at} keys={stop.keys} />}
-        <div className="flex items-start gap-2">
-          <h2 className="flex-1">{stop.title}</h2>
-          {stops.length > 1 && <Rolling text={`${at + 1} of ${stops.length}`} className="ims-soft" />}
+        <div className="flex items-center gap-2.5">
+          <h2>{stop.title}</h2>
+          {stop.keys && <KeyCaps key={at} keys={stop.keys} />}
         </div>
         <p className="ims-say">{stop.text}</p>
         <div className="ims-foot">
-          {stops.length > 1 && <SheetKey look="bare" left onClick={() => end(true)}>Skip</SheetKey>}
+          {/* How far along, only where there is more than one place to be shown. */}
+          {stops.length > 1 && <Rolling text={`${at + 1} of ${stops.length}`} className="ims-soft ims-left" />}
+          {stops.length > 1 && <SheetKey look="bare" onClick={() => end(true)}>Skip</SheetKey>}
           {stop.sandbox && <SheetKey look="bare" onClick={() => (setAt(-1), void enterSandbox())}>Try in the sandbox</SheetKey>}
           {at > 0 && <SheetKey look="bare" onClick={() => go(at - 1)}>Back</SheetKey>}
           <SheetKey look="main" onClick={() => go(at + 1)}>{stops.length === 1 ? 'Got it' : at === stops.length - 1 ? 'Done' : 'Next'}</SheetKey>
