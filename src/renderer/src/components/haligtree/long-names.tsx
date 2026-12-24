@@ -70,7 +70,7 @@ export function RecordingNames({ on }: { on: boolean }): React.JSX.Element | nul
   return (
     <div data-recording-names>
       <RenamePreview run="recording-names" again={settingsAt('recording-names')} offer={`Name ${plural(count, 'recording')} ${namedHow(offered).replace('their events', count === 1 ? 'its event' : 'their events')}…`} list={() => call<Long[]>('names:recordings')} ask={(one) => call<string | null>('names:recording', one.id)}
-        done={(n, picked) => `Named ${plural(n, 'recording')} ${namedHow(picked)}, their old names kept`} kind={() => 'Recording'} after={() => setSeen((at) => at + 1)} />
+        done={(n, picked) => `Named ${plural(n, 'recording')} ${namedHow(picked)}, their old names kept`} after={() => setSeen((at) => at + 1)} />
     </div>
   )
 }

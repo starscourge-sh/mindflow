@@ -3,11 +3,11 @@ import { byKeys } from '@/lib/motion'
 import { call } from '@/lib/haligtree'
 import { capsNow, meets } from '@/lib/needs'
 import { chime } from '@/lib/sound'
-import { Button } from '@/components/ui/button'
 import { working } from './beam'
 import { Orb } from './orb'
 import type { RowItem } from './row-menu'
-import { namedByApp, news, refuse, TickBox, toast, VirtualList, whyFailed } from './ui'
+import { namedByApp, news, refuse, toast, whyFailed } from './ui'
+import { MANY, Sheet, SheetKey, SheetKeys, SheetRows, SheetTick, TickAll, many } from './sheet'
 import { num, plural } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
 import { isLong } from '../../../../main/long-rule'
@@ -64,10 +64,11 @@ export const shortenLine = (id: string, name: string, hidden: boolean): RowItem 
  * unseen with nothing to show for it. Kept here, it goes on while you are elsewhere and the list is there when you come
  * back, ticks and typed names as you left them; finished out of sight, a quiet notice says how many to look over.
  */
-type Run = { rows: Row[] | null; asking: { done: number; of: number } | null }
+type Run = { rows: Row[] | null; asking: { done: number; of: number } | null; /** Stopped before it had asked for all of them. */ cut?: boolean }
 const IDLE: Run = { rows: null, asking: null }
 const runs = new Map<string, Run>()
-const stopped = new Set<string>()
+/** The naming each list is on now: stopped, or its names used, and the one still being thought of is let go. */
+const turns = new Map<string, symbol>()
 /** How many of each list are drawn now: none, and its end is said in a notice. */
 const drawn = new Map<string, number>()
 const heard = new Set<() => void>()
@@ -80,14 +81,15 @@ const change = (key: string, how: (run: Run) => Run): void => put(key, how(runs.
 
 async function look(key: string, list: () => Promise<Long[]>, ask: (one: Long) => Promise<string | null>, again: () => void): Promise<void> {
   if (runs.get(key)?.asking) return
-  stopped.delete(key)
+  const turn = Symbol(key)
+  turns.set(key, turn)
   const long = await list()
   if (!long.length) return void toast('Nothing left to name: every one is named already')
   put(key, { rows: [], asking: { done: 0, of: long.length } })
   // One at a time, each shown as it comes: the model answers in about a second each.
   for (const [at, one] of long.entries()) {
-    if (stopped.has(key)) break
     const to = await ask(one).catch(() => null)
+    if (turns.get(key) !== turn) return
     change(key, (run) => ({ rows: to ? [...(run.rows ?? []), { ...one, to, on: true }] : run.rows, asking: { done: at + 1, of: long.length } }))
   }
   change(key, (run) => ({ ...run, asking: null }))
@@ -97,13 +99,17 @@ async function look(key: string, list: () => Promise<Long[]>, ask: (one: Long) =
       { label: 'Look over', key: 'L', run: again })
   }
 }
+/** No more names asked for: those found so far stay, to be looked over. */
+const stop = (key: string): void => (turns.delete(key), change(key, (run) => ({ ...run, asking: null, cut: true })))
+/** The list put away, whatever it was on. */
+const leave = (key: string): void => (turns.delete(key), put(key, IDLE))
 
 /**
- * A list of names the app would give, looked over before any is changed: each shown as Apple Intelligence names it,
- * ticked to be renamed, its new name changeable; “Rename all” up front, so a long list is skimmed and a few unticked,
- * then one notice with Undo for the lot. "Rename the long ones I have…" and "Name 12 recordings by what was said" are both this.
+ * A list of names the app would give, looked over before any is changed: each on top of the line it stands for, ticked to
+ * be used and typed over in place, then one notice with Undo for the lot. "Rename the long ones I have…" and "Name 12
+ * recordings by what was said" are this on Settings' own rows; “Tidy names…” is this in a sheet.
  */
-export function RenamePreview({ run: key, again, offer, list, ask, done, kind, after }: {
+export function RenamePreview({ run: key, again, offer, list, ask, done, kind, after, sheet }: {
   /** Which list: its naming outlives this row (runs above). */
   run: string
   /** Opens it again, from the notice when it finished out of sight. */
@@ -114,60 +120,63 @@ export function RenamePreview({ run: key, again, offer, list, ask, done, kind, a
   ask: (one: Long) => Promise<string | null>
   /** The notice once renamed. */
   done: (count: number, picked: Row[]) => string
-  /** What a row is, said before the name it had: "Note", "Task", "Recording". */
-  kind: (one: Long) => string
+  /** What a row is, said before the line it had, where a list holds more than one kind: "Note", "Task". */
+  kind?: (one: Long) => string
   /** Run once names were given, and again once Undo put them back. */
   after?: () => void
+  /** Inside a sheet, whose heading and foot it shares; else a part of the page it is on. */
+  sheet?: boolean
 }): React.JSX.Element {
-  const { rows, asking } = useSyncExternalStore(listen, () => runs.get(key) ?? IDLE)
+  const { rows, asking, cut } = useSyncExternalStore(listen, () => runs.get(key) ?? IDLE)
   useEffect(() => {
     drawn.set(key, (drawn.get(key) ?? 0) + 1)
     return () => void drawn.set(key, (drawn.get(key) ?? 1) - 1)
   }, [key])
+  const picked = (rows ?? []).filter((one) => one.on && one.to.trim())
+  const all = rows?.length ?? 0
   const apply = async (): Promise<void> => {
-    const picked = (rows ?? []).filter((one) => one.on && one.to.trim())
-    put(key, IDLE)
+    if (!picked.length) return chime('nope')
+    // Still naming: the rest are not asked for, and the names there are used.
+    leave(key)
     const { count, undo } = await giveNames(picked)
     chime('noted')
     after?.()
     toast(done(count, picked), () => void undo().then(() => (chime('undo'), after?.())))
   }
   const edit = (at: number, to: Partial<Row>): void => change(key, (run) => (run.rows?.[at] ? { ...run, rows: run.rows.with(at, { ...run.rows[at], ...to }) } : run))
-  const picked = rows?.filter((one) => one.on).length ?? 0
-  const all = rows?.length ?? 0
   return (
-    <div data-rename-preview data-rename-run={asking ? 'naming' : rows ? 'ready' : 'idle'} className="mt-2 space-y-2">
-      {rows === null && !asking && <Button size="sm" variant="outline" className="h-8 cursor-pointer px-3" data-rename-look onClick={() => void look(key, list, ask, again)}>{offer}</Button>}
-      {asking && <Orb label={`Naming ${num(Math.min(asking.done + 1, asking.of))} of ${num(asking.of)} on this Mac…`} stop={() => void stopped.add(key)} />}
-      {rows !== null && !asking && (
-        <div className="flex items-center gap-3">
-          <Button size="sm" className="h-8 cursor-pointer px-3" data-rename-apply disabled={!picked} onClick={() => void apply()}>
-            {!picked ? 'None picked' : picked === all ? `Rename all ${num(all)}` : `Rename ${num(picked)} of ${num(all)}`}
-          </Button>
-          <Button size="sm" variant="ghost" className="h-8 cursor-pointer px-3" onClick={() => (chime('fold'), put(key, IDLE))}>Leave them</Button>
-          {!all && <span className="text-control text-muted-foreground">Hal AI found no better name for any of them.</span>}
-        </div>
-      )}
+    <div data-rename-preview data-rename-run={asking ? 'naming' : rows ? 'ready' : 'idle'} className={sheet ? 'contents' : 'sht-in mt-2'}>
+      {rows === null && !asking && <SheetKey data-rename-look="" onClick={() => void look(key, list, ask, again)}>{offer}</SheetKey>}
       {!!rows?.length && (
         // Thousands of rows, only those in sight drawn.
-        <div data-rename-list className="max-h-[22rem] overflow-y-auto rounded-xl border bg-background">
-          <VirtualList items={rows} keyOf={(one) => `${one.kind}:${one.id}`} estimate={52} rowClass="">
-            {(one, at) => (
-              <div data-long-name={one.id} data-ticked={one.on || undefined} className="flex items-start gap-3 border-b px-3 py-2">
-                <button type="button" role="checkbox" aria-checked={one.on} aria-label={`Rename ${quoted(one.name, 60)}`} data-long-tick
-                  onClick={() => (chime(one.on ? 'off' : 'on'), edit(at, { on: !one.on }))}
-                  className="mt-0.5 grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm outline-none focus-visible:[&>span]:border-ring">
-                  <TickBox on={one.on} />
-                </button>
-                <span className="min-w-0 flex-1">
-                  <input aria-label="Its new name" value={one.to} disabled={!one.on} onChange={(event) => edit(at, { to: event.target.value })}
-                    className="w-full rounded-sm bg-transparent text-control font-medium text-foreground outline-none disabled:text-muted-foreground" />
-                  {/* What it is and the name it had: "was", so the long words never read as the new name. */}
-                  <span data-long-was className="block truncate text-meta text-muted-foreground" title={one.name}>{kind(one)} · was {quoted(one.name, 90)}</span>
-                </span>
-              </div>
-            )}
-          </VirtualList>
+        <SheetRows items={rows} keyOf={(one) => `${one.kind}:${one.id}`} estimate={58} mark={{ 'data-rename-list': '' }}>
+          {(one, at) => (
+            <div data-long-name={one.id} data-ticked={one.on || undefined} className="sht-row">
+              <button type="button" role="checkbox" aria-checked={one.on} aria-label={`Use this name for ${quoted(one.name, 60)}`} data-long-tick
+                onClick={() => (chime(one.on ? 'off' : 'on'), edit(at, { on: !one.on }))} className="-m-1.5 shrink-0 cursor-pointer p-1.5 outline-none">
+                <SheetTick />
+              </button>
+              <span className="sht-name">
+                <input aria-label="Its new name" value={one.to} disabled={!one.on} onChange={(event) => edit(at, { to: event.target.value })}
+                  className="private-text block w-full bg-transparent font-semibold text-ellipsis outline-none focus:text-clip disabled:opacity-50" />
+                {/* The line it had, struck through, so its words never read as the new name. */}
+                <span data-long-was className="sht-old private-text line-clamp-2" title={one.name}>{kind && <span className="mr-1.5 inline-block">{kind(one)}</span>}<s>{one.name}</s></span>
+              </span>
+            </div>
+          )}
+        </SheetRows>
+      )}
+      {rows !== null && !all && !asking && <p className="sht-say">{cut ? 'Stopped before a better name was found.' : 'Hal AI found no better name for any of them.'}</p>}
+      {(rows !== null || asking) && (
+        <div className="sht-foot">
+          {asking ? <span className="sht-left"><Orb label={`Naming ${num(Math.min(asking.done + 1, asking.of))} of ${num(asking.of)}…`} stop={() => stop(key)} /></span>
+            : all > MANY && <TickAll className="sht-left" all={rows!.every((one) => one.on)} onAll={(on) => change(key, (run) => ({ ...run, rows: run.rows?.map((one) => ({ ...one, on })) ?? null }))} />}
+          <SheetKeys><SheetKey bare onClick={() => (chime('fold'), leave(key))}>{all ? 'Leave them' : asking ? 'Stop and close' : 'Close'}</SheetKey>
+          {(all > 0 || asking) && (
+            <SheetKey main data-rename-apply="" disabled={!picked.length} onClick={() => void apply()} {...(sheet ? { cap: '⌘↵', capSaid: 'Command Return' } : {})}>
+              {!picked.length ? (all ? 'Choose a name' : 'No names yet') : picked.length === 1 ? 'Use it' : `Use these ${num(picked.length)}`}
+            </SheetKey>
+          )}</SheetKeys>
         </div>
       )}
     </div>
@@ -176,9 +185,9 @@ export function RenamePreview({ run: key, again, offer, list, ask, done, kind, a
 
 /** “Tidy names…” on the Inbox and on Tasks: that page's own long ones, in the one preview. */
 type Page = 'inbox' | 'tasks'
-const PAGES: Record<Page, { title: string; said: string; thing: [string, string] }> = {
-  inbox: { title: 'Tidy the Inbox’s names', said: 'A short name for each long one, given only when you say so. A note keeps its long name under it, and is found by either.', thing: ['note', 'notes'] },
-  tasks: { title: 'Tidy your tasks’ names', said: 'A short name for each long one, given only when you say so. The long words move to the task’s description.', thing: ['task', 'tasks'] }
+const PAGES: Record<Page, { title: string; where: string; said: string; thing: [string, string] }> = {
+  inbox: { title: 'Tidy the Inbox’s names', where: 'your Inbox', said: 'The old line stays in the note, and search finds both.', thing: ['note', 'notes'] },
+  tasks: { title: 'Tidy your tasks’ names', where: 'your tasks', said: 'The old line moves to the task’s description.', thing: ['task', 'tasks'] }
 }
 export const tidyNames = (page: Page): void => void window.dispatchEvent(new CustomEvent('haligtree:tidy-names', { detail: page }))
 
@@ -218,21 +227,16 @@ export function TidyNames(): React.JSX.Element | null {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!open || !page || !key) return null
-  const { title, said, thing } = PAGES[page]
+  const { title, where, said, thing } = PAGES[page]
+  const picked = rows?.filter((one) => one.on && one.to.trim()).length ?? 0
   return (
-    <div className={`fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[8vh] ${keyed ? '' : 'animate-in fade-in-0 duration-150'}`} onMouseDown={close}>
-      <div ref={box} role="dialog" aria-label={title} data-tidy-names={page}
-        className={`flex max-h-[80vh] w-[min(40rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border bg-background shadow-(--mf-panel-shadow) ${keyed ? '' : 'animate-in zoom-in-95 duration-150'}`}
-        onMouseDown={(event) => event.stopPropagation()}>
-        <div className="border-b px-4 py-3">
-          <h2 className="text-heading">{title}</h2>
-          <p className="text-meta text-muted-foreground">{said}</p>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-4">
-          <RenamePreview run={key} again={() => tidyNames(page)} offer="" list={() => call<Long[]>('names:long', page)} ask={(one) => call<string | null>('names:ask', one.name)}
-            done={(count) => `Renamed ${plural(count, ...thing)}, ${count === 1 ? 'its long name' : 'their long names'} kept`} kind={() => (page === 'tasks' ? 'Task' : 'Note')} />
-        </div>
+    <Sheet label={title} width={500} keyed={keyed} onClose={close} mark={{ 'data-tidy-names': page }}>
+      <h2>{picked ? `${many(picked, ['shorter name', 'shorter names'])} for ${where}` : rows?.length ? 'No name chosen' : asking ? `Looking for shorter names for ${where}` : `No shorter names for ${where}`}</h2>
+      <p className="sht-say">{said}</p>
+      <div ref={box} className="contents">
+        <RenamePreview sheet run={key} again={() => tidyNames(page)} offer="" list={() => call<Long[]>('names:long', page)} ask={(one) => call<string | null>('names:ask', one.name)}
+          done={(count) => `Renamed ${plural(count, ...thing)}, ${count === 1 ? 'its long name' : 'their long names'} kept`} />
       </div>
-    </div>
+    </Sheet>
   )
 }
