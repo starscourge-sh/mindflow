@@ -14,32 +14,35 @@ import { APP_NAME } from '../../../../main/name'
  * importFiles, captures.ts importAnki). Opened on the app you said you used before.
  */
 export type Source = 'Apple Notes' | 'Obsidian' | 'Notion' | 'Anki' | 'Other files'
-const SOURCES: Source[] = ['Apple Notes', 'Obsidian', 'Notion', 'Anki', 'Other files']
-type What = 'vault' | 'files' | 'apple-notes'
+export const SOURCES: Source[] = ['Apple Notes', 'Obsidian', 'Notion', 'Anki', 'Other files']
+export type What = 'vault' | 'files' | 'apple-notes'
+/** The welcome's panel: rounded, the paper of a popover, a hairline edge and the panel's soft shadow (the welcome's Your notes and Permissions pages). */
+export const PANEL = 'rounded-2xl border border-foreground/10 bg-popover text-popover-foreground shadow-(--mf-panel-shadow)'
 
-const MAPS: Record<Source, { pick: string; what: What; rows: [string, string][]; note: string }> = {
+/** `kind`: what you choose from it, in a few words, under its name on the welcome's tabs. */
+export const MAPS: Record<Source, { kind: string; pick: string; what: What; rows: [string, string][]; note: string }> = {
   'Apple Notes': {
-    pick: 'Choose folders…', what: 'apple-notes',
+    kind: 'Folders you choose', pick: 'Choose folders…', what: 'apple-notes',
     rows: [['Each folder you choose', 'A folder in “Writing”, with its name'], ['Each note', 'A note, kept in its folder'], ['Lists, checklists and links', 'Kept as they are'], ['Pictures', `Copied into ${APP_NAME}`], ['When it was made and changed', 'Kept with the note']],
     note: `macOS asks once whether ${APP_NAME} may read Notes. Nothing in Notes is changed. Locked notes stay behind.`
   },
   Obsidian: {
-    pick: 'Choose your vault…', what: 'vault',
+    kind: 'A vault', pick: 'Choose your vault…', what: 'vault',
     rows: [['Each folder you choose', 'A folder in “Writing”, its own folders inside it'], ['Each note', 'A note, kept in its folder'], ['Tags in its properties', '#tags'], ['Its other properties and date', 'Kept with the note'], ['[[Links]]', 'Links to what those notes became here'], ['Pictures and files', `Copied into ${APP_NAME}`]],
     note: 'Your vault is only read, never written to. Its settings and trash are left out.'
   },
   Notion: {
-    pick: 'Choose the unzipped export…', what: 'vault',
+    kind: 'An export', pick: 'Choose the unzipped export…', what: 'vault',
     rows: [['Each page', 'A note in “Writing”, in the same folders'], ['Callouts', 'Callouts'], ['Pictures', `Copied into ${APP_NAME}, at their width`]],
     note: 'In Notion: “Settings”, then “Export all workspace content”, as Markdown. Unzip it, then choose the folder.'
   },
   Anki: {
-    pick: 'Choose the deck…', what: 'files',
+    kind: 'A deck', pick: 'Choose the deck…', what: 'files',
     rows: [['Each deck', 'A deck in “Review”, by its own name'], ['Its front', 'The question “Review” asks'], ['Its back', 'The answer'], ['Its reviews', 'Kept if you choose, so nothing starts over']],
     note: 'In Anki: File, Export, “Anki Deck Package” (.apkg). A plain text export works too.'
   },
   'Other files': {
-    pick: 'Choose files…', what: 'files',
+    kind: 'Markdown, highlights, bookmarks', pick: 'Choose files…', what: 'files',
     rows: [['Markdown', 'A note for each line, with the lines indented under it'], ['Readwise or Kindle highlights', 'Quotes, signed with the author and the book'], ['Bookmarks', 'Links, with their title and site']],
     note: 'Markdown, HTML bookmarks, Readwise CSV or a Kindle clippings file.'
   }
@@ -55,7 +58,7 @@ export function ImportMap({ start, onImport, still = false, head }: { start?: So
   const [source, setSource] = useState<Source>(start ?? 'Obsidian')
   const map = MAPS[source]
   return (
-    <div className="flex w-full max-w-[44rem] flex-col gap-3 rounded-2xl border border-foreground/10 bg-popover p-4 text-popover-foreground shadow-(--mf-panel-shadow)">
+    <div className={`flex w-full max-w-[44rem] flex-col gap-3 p-4 ${PANEL}`}>
       {head}
       <div role="tablist" aria-label="Bring notes from" className="flex flex-wrap gap-1">
         {SOURCES.map((one) => (

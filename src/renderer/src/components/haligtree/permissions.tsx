@@ -16,7 +16,7 @@ import { num } from '../../../../main/dates'
  * turns "Grant…" into "Granted" by itself. The calendar and alerts hang on a setting too, so they are read here.
  */
 
-type Id = 'mic' | 'screen' | 'contacts' | 'calendar' | 'reminders' | 'alerts' | 'camera' | 'documents'
+export type Id = 'mic' | 'screen' | 'contacts' | 'calendar' | 'reminders' | 'alerts' | 'camera' | 'documents'
 /**
  * `away`: sent to System Settings, read again when the window comes back. `off`: not on this Mac (no row). `failed`:
  * macOS could not be asked at all; the row says why (main/mac-ask.ts) and "Try again", never "Grant…" as if refused.
@@ -24,10 +24,10 @@ type Id = 'mic' | 'screen' | 'contacts' | 'calendar' | 'reminders' | 'alerts' | 
 export type Stand = 'reading' | 'unasked' | 'asking' | 'away' | 'granted' | 'restart' | 'denied' | 'failed' | 'off'
 /** Each failed row's reason, and whether a refusal may be an earlier build's switch (this copy signed ad hoc). */
 type Why = { why: Partial<Record<Id, string>>; unsigned: boolean }
-type Row = { id: Id; icon: LucideIcon; name: string; line: string }
+export type Row = { id: Id; icon: LucideIcon; name: string; line: string }
 
-/** Writing first: what you keep, then who and when, then the rest. */
-const ROWS: Row[] = [
+/** Writing first: what you keep, then who and when, then the rest. The welcome's Permissions page groups the same rows. */
+export const ROWS: Row[] = [
   { id: 'mic', icon: Mic, name: 'Microphone', line: 'Talk a thought through before it slips, or record a lecture.' },
   { id: 'screen', icon: MonitorUp, name: 'Screen Recording', line: 'Put a picture of your screen in a note, or record a call.' },
   { id: 'contacts', icon: Contact, name: 'Contacts', line: 'The people in your notes get their photo and email from Contacts.' },
@@ -99,16 +99,57 @@ export function usePermissions(): { stands: Record<Id, Stand>; grant: (id: Id) =
   return { stands, grant, reopen: () => void call('permissions:reopen'), why }
 }
 
+/** How many of the rows on this Mac are given (of `ids`, else all), or null while any is still being read. */
+export function countOf(stands: Record<Id, Stand>, ids: Id[] = ROWS.map((row) => row.id)): { given: number; shown: number } | null {
+  const shown = ids.filter((id) => stands[id] !== 'off')
+  if (shown.some((id) => stands[id] === 'reading')) return null
+  return { given: shown.filter((id) => stands[id] === 'granted' || stands[id] === 'restart').length, shown: shown.length }
+}
+
 /** "3 of 7 granted": the rows on this Mac, and how many are given. */
 export function PermissionCount({ stands }: { stands: Record<Id, Stand> }): React.JSX.Element | null {
-  const shown = ROWS.filter((row) => stands[row.id] !== 'off')
-  if (shown.some((row) => stands[row.id] === 'reading')) return null
-  const given = shown.filter((row) => stands[row.id] === 'granted' || stands[row.id] === 'restart').length
+  const count = countOf(stands)
+  if (!count) return null
+  const { given, shown } = count
   return (
-    <span data-permit-count={`${given}/${shown.length}`} className="inline-flex h-6 items-center gap-1 rounded-full border border-border bg-background/60 px-2.5 text-meta tabular-nums text-muted-foreground">
-      {given === shown.length && <Check aria-hidden className="size-3.5" strokeWidth={2.4} style={{ color: 'var(--tt-color-text-green)' }} />}
-      <Rolling text={`${num(given)} of ${num(shown.length)} granted`} />
+    <span data-permit-count={`${given}/${shown}`} className="inline-flex h-6 items-center gap-1 rounded-full border border-border bg-background/60 px-2.5 text-meta tabular-nums text-muted-foreground">
+      {given === shown && <Check aria-hidden className="size-3.5" strokeWidth={2.4} style={{ color: 'var(--tt-color-text-green)' }} />}
+      <Rolling text={`${num(given)} of ${num(shown)} granted`} />
     </span>
+  )
+}
+
+/** A row's line as its state has it: the reason a failed ask gave, a restart to come, or what it is for. */
+export function lineOf(row: Row, stand: Stand, why?: Why): string {
+  return stand === 'restart' ? 'Granted. macOS lets Haligtree use it once Haligtree opens again.'
+    : stand === 'failed' ? `Haligtree could not ask macOS${why?.why[row.id] ? `: ${why.why[row.id]}` : ''}. Try once more.`
+    : stand === 'denied' && why?.unsigned && (row.id === 'contacts' || row.id === 'reminders' || row.id === 'calendar') ? `${row.line} Turned on but still refused? This build is not signed by a developer yet, so the switch may be an earlier build’s: remove Haligtree there with “−” and grant it again.`
+    : row.line
+}
+
+/** A row's one control: "Grant…", "Granted", "Try again" or "Reopen Haligtree", each fading into the next in one place. */
+export function GrantControl({ row, stand, grant, reopen }: { row: Row; stand: Stand; grant: (id: Id) => void; reopen: () => void }): React.JSX.Element {
+  return (
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.span key={stand === 'away' || stand === 'denied' ? 'unasked' : stand} className="[grid-area:1/1]"
+        initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.18, ease: EASE }}>
+        {stand === 'granted' ? (
+          <span data-granted className="flex h-8 items-center gap-1.5 text-control font-medium" style={{ color: 'var(--tt-color-text-green)' }}>
+            <Check className="size-4" strokeWidth={2.6} />Granted
+          </span>
+        ) : stand === 'restart' ? (
+          <Button size="sm" variant="outline" data-grant-reopen onClick={reopen}>Reopen Haligtree</Button>
+        ) : stand === 'failed' ? (
+          <Button size="sm" variant="outline" data-grant-again onClick={() => grant(row.id)}>Try again</Button>
+        ) : stand === 'unasked' || stand === 'denied' || stand === 'away' ? (
+          <Tip label={stand === 'unasked' && row.id !== 'screen' ? 'macOS asks, in its own words' : 'Opens System Settings at its page'}>
+            <Button size="sm" variant="outline" data-grant-ask onClick={() => grant(row.id)}>Grant…</Button>
+          </Tip>
+        ) : (
+          <span className="flex h-8 items-center text-control text-muted-foreground">{stand === 'asking' ? 'Waiting for macOS…' : ''}</span>
+        )}
+      </motion.span>
+    </AnimatePresence>
   )
 }
 
@@ -134,32 +175,10 @@ export function PermissionRows({ stands, grant, reopen, why, shows = () => true,
             <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background/70 text-foreground/75"><Icon className="size-4" strokeWidth={1.8} /></span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-body leading-snug font-medium text-foreground">{row.name}</span>
-              <span className={`${setting ? 'mf-prose ' : ''}text-meta leading-snug text-muted-foreground`}>{stand === 'restart' ? 'Granted. macOS lets Haligtree use it once Haligtree opens again.'
-                : stand === 'failed' ? `Haligtree could not ask macOS${why?.why[row.id] ? `: ${why.why[row.id]}` : ''}. Try once more.`
-                : stand === 'denied' && why?.unsigned && (row.id === 'contacts' || row.id === 'reminders' || row.id === 'calendar') ? `${row.line} Turned on but still refused? This build is not signed by a developer yet, so the switch may be an earlier build’s: remove Haligtree there with “−” and grant it again.`
-                : row.line}</span>
+              <span className={`${setting ? 'mf-prose ' : ''}text-meta leading-snug text-muted-foreground`}>{lineOf(row, stand, why)}</span>
             </span>
             <span className="grid min-w-[8.5rem] shrink-0 self-center justify-items-end">
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span key={stand === 'away' || stand === 'denied' ? 'unasked' : stand} className="[grid-area:1/1]"
-                  initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.18, ease: EASE }}>
-                  {stand === 'granted' ? (
-                    <span data-granted className="flex h-8 items-center gap-1.5 text-control font-medium" style={{ color: 'var(--tt-color-text-green)' }}>
-                      <Check className="size-4" strokeWidth={2.6} />Granted
-                    </span>
-                  ) : stand === 'restart' ? (
-                    <Button size="sm" variant="outline" data-grant-reopen onClick={reopen}>Reopen Haligtree</Button>
-                  ) : stand === 'failed' ? (
-                    <Button size="sm" variant="outline" data-grant-again onClick={() => grant(row.id)}>Try again</Button>
-                  ) : stand === 'unasked' || stand === 'denied' || stand === 'away' ? (
-                    <Tip label={stand === 'unasked' && row.id !== 'screen' ? 'macOS asks, in its own words' : 'Opens System Settings at its page'}>
-                      <Button size="sm" variant="outline" data-grant-ask onClick={() => grant(row.id)}>Grant…</Button>
-                    </Tip>
-                  ) : (
-                    <span className="flex h-8 items-center text-control text-muted-foreground">{stand === 'asking' ? 'Waiting for macOS…' : ''}</span>
-                  )}
-                </motion.span>
-              </AnimatePresence>
+              <GrantControl row={row} stand={stand} grant={grant} reopen={reopen} />
             </span>
           </div>
         )
