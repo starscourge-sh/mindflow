@@ -150,7 +150,8 @@ import { useFitBox } from './lib/fit-box'
 import { caretTakesEscape, menuAway, menuShowing, layerOpen, menuOpen } from '@/lib/menu-keys'
 import { clip, quoted } from '../../main/clip'
 import { siteSaid } from '../../main/site-hosts'
-import { soundTitle } from './components/haligtree/sound-player'
+import { clock as lengthOf } from './components/haligtree/sound-player'
+import { soundName } from '../../main/sound-words'
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, EyeOff, X } from '@/components/ui/icons'
 import { kMeansLink } from './extensions/link-tidy'
 import { BIG_PASTE, BigPaste } from './extensions/big-paste'
@@ -318,7 +319,7 @@ const leftoverName = (doc: JSONContent): string => {
   walk(doc)
   const found = file as { name?: string; duration?: number } | null
   if (!found) return 'a note'
-  return AUDIO_END.test(found.name ?? '') ? soundTitle(found.name, found.duration ?? null) : quoted(found.name ?? 'a file', 28)
+  return AUDIO_END.test(found.name ?? '') ? `${soundName(found.name)}${found.duration ? ` · ${lengthOf(found.duration)}` : ''}` : quoted(found.name ?? 'a file', 28)
 }
 
 /** youtube.com is YouTube, x.com is Twitter (site-hosts.ts `siteSaid`); anything else, its name with a capital. */

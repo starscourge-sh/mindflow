@@ -64,7 +64,7 @@ const ROW = '[data-row]'
 export const FOCUS_POWERS = new Set(['timer', 'rounds', 'focus', 'pickup', 'countin', 'notch'])
 
 /** Files opened on one shelf: on All its kinds sit in folders, and the tiles Try it points at are drawn on their own shelf. */
-const shelf = (kind: 'picture') => async (): Promise<undefined> => void (await import('@/components/haligtree/media-view')).showMediaKind(kind)
+const shelf = (kind: 'picture' | 'audio') => async (): Promise<undefined> => void (await import('@/components/haligtree/media-view')).showMediaKind(kind)
 
 export const POWERS: Power[] = [
   // Writing
@@ -124,6 +124,8 @@ export const POWERS: Power[] = [
     show: { view: 'inbox', at: ROW, text: 'What you share lands at the top of the Inbox, with the exact page it came from.' } },
   { id: 'calls', group: 'Catching', name: 'Record a call or lecture', needs: 'every', tryIt: 'Press ⌃⌥⌘M, or press ⌘K and choose “Record a call or lecture”.', line: 'Your microphone and your Mac’s sound kept as a page, each voice told apart, with nothing sent off this Mac.', keys: ['⌃⌥⌘M'],
     show: { view: 'inbox', at: ROW, text: 'A recording lands in the Inbox as a page of its own.' } },
+  { id: 'voicenote', group: 'Catching', name: 'A voice note that writes itself down', needs: 'every', tryIt: 'Press ⌘K, choose “Record a voice note”, and say what is on your mind.', line: 'Your Mac writes what you said under the recording and, with Hal AI on, names it by that. Click its name to change it.', keys: ['⌘K'],
+    show: { view: 'media', focus: shelf('audio'), at: '[data-media="audio"]', text: 'Right-click a recording: “Rename…”. “Transcribe” gives an older one its words.' } },
   { id: 'letter', group: 'Catching', name: 'Letters to future you', line: 'Add @1y, @6m or @2w to a note and it stays out of sight until then, then comes back on Home.', keys: ['⌘.'],
     show: { box: true, text: 'Type Will I still want the farm? @1y and press ⌘↵.' } },
   { id: 'credit', group: 'Catching', name: 'Who said it, read from the words', tryIt: 'In quick capture, type “So it goes.” - Kurt Vonnegut, Slaughterhouse-Five.', line: 'End a quote with a dash and a name, then where it is from, and both are filled in for you.', keys: ['⌘.'],

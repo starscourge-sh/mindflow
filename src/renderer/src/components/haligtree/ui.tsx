@@ -1778,9 +1778,11 @@ function RenameHere(): React.JSX.Element | null {
       const words = host && host.getBoundingClientRect().height <= 280 ? wordsIn(host, title) : null
       const box = words?.getBoundingClientRect()
       const room = host?.getBoundingClientRect()
+      // Up to whatever is pressed beside the name in its row (a recording's player), never over it.
+      const beside = box && host ? [...host.querySelectorAll('button, a, [role="button"]')].map((one) => one.getBoundingClientRect()).filter((one) => one.width && one.left >= box.right && one.top < box.bottom && one.bottom > box.top).map((one) => one.left - 8) : []
       // Over the name where it is; with no name on show to stand over (asked by keys), under the window's top, as ⌘K sits.
       const place: React.CSSProperties = box && room
-        ? { left: box.left - 4, top: box.top + box.height / 2 - 14, width: Math.min(window.innerWidth - box.left - 8, Math.max(180, room.right - box.left)) }
+        ? { left: box.left - 4, top: box.top + box.height / 2 - 14, width: Math.min(window.innerWidth - box.left - 8, Math.max(180, Math.min(room.right, ...beside) - box.left)) }
         : { left: window.innerWidth / 2 - 170, top: Math.round(window.innerHeight * 0.18), width: 340 }
       chime('open')
       setNow({ title, label, answer, place, font: words ? faceOf(words) : '' })

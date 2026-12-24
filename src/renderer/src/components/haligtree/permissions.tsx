@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BellRing, CalendarDays, Camera, Check, Contact, FolderOpen, ListTodo, Mic, MonitorUp, type LucideIcon } from 'lucide-react'
+import { BellRing, CalendarDays, Camera, Check, Contact, FolderOpen, ListTodo, Mic, MonitorUp, Speech, type LucideIcon } from 'lucide-react'
 import { EASE } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { calendar } from '@/lib/mac-calendar'
@@ -16,7 +16,7 @@ import { num } from '../../../../main/dates'
  * turns "Grant…" into "Granted" by itself. The calendar and alerts hang on a setting too, so they are read here.
  */
 
-type Id = 'mic' | 'screen' | 'contacts' | 'calendar' | 'reminders' | 'alerts' | 'camera' | 'documents'
+type Id = 'mic' | 'speech' | 'screen' | 'contacts' | 'calendar' | 'reminders' | 'alerts' | 'camera' | 'documents'
 /**
  * `away`: sent to System Settings, read again when the window comes back. `off`: not on this Mac (no row). `failed`:
  * macOS could not be asked at all; the row says why (main/mac-ask.ts) and "Try again", never "Grant…" as if refused.
@@ -29,6 +29,7 @@ type Row = { id: Id; icon: LucideIcon; name: string; line: string }
 /** Writing first: what you keep, then who and when, then the rest. */
 const ROWS: Row[] = [
   { id: 'mic', icon: Mic, name: 'Microphone', line: 'So you can keep a voice note, or record a call or a lecture.' },
+  { id: 'speech', icon: Speech, name: 'Speech Recognition', line: 'So what you say in a voice note is written under it, on this Mac.' },
   { id: 'screen', icon: MonitorUp, name: 'Screen Recording', line: 'So a screen picture, or a recorded call, can see what is on your screen.' },
   { id: 'contacts', icon: Contact, name: 'Contacts', line: 'So a person’s page can show their photo and where they work.' },
   { id: 'calendar', icon: CalendarDays, name: 'Calendars', line: 'So today’s events show in the Journal and the week. Read only.' },
@@ -37,7 +38,7 @@ const ROWS: Row[] = [
   { id: 'camera', icon: Camera, name: 'Camera', line: 'So you can snap something you are holding, a page or a sketch, into the log of the task you are focused on.' },
   { id: 'documents', icon: FolderOpen, name: 'Documents folder', line: 'So your book can be kept as a folder of files, and a vault in Documents can come in.' }
 ]
-const MAIN: Id[] = ['mic', 'screen', 'contacts', 'reminders', 'camera', 'documents']
+const MAIN: Id[] = ['mic', 'speech', 'screen', 'contacts', 'reminders', 'camera', 'documents']
 const SPAN = (): [string, string] => [new Date().toISOString(), new Date(Date.now() + 86400000).toISOString()]
 const call = <T,>(channel: string, ...args: unknown[]): Promise<T> => window.api.haligtree<T>(channel, ...args)
 

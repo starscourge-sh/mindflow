@@ -1,11 +1,14 @@
 import type { Editor } from "@tiptap/core"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 
-import { refuse, toast } from "@/components/haligtree/ui"
+import { news, refuse, toast } from "@/components/haligtree/ui"
 import { haligtree } from "@/lib/haligtree"
 import { chime } from "@/lib/sound"
 import { tidySpeech } from "@/lib/fillers"
+import type { Spoken } from "../../../main/sound-words"
 import { num } from '../../../main/dates'
+import { editorsWith, nameHere, nameRecording, unnamedSound } from "@/lib/sound-names"
+import { quoted } from "../../../main/clip"
 import { AUDIO_END } from '../../../main/media-words'
 
 /**
@@ -17,8 +20,7 @@ import { AUDIO_END } from '../../../main/media-words'
  */
 type Segment = { text: string; start: number; end: number }
 type Transcript = { segments: Segment[]; text: string; /** Why the words stop before the recording does. */ cut?: string } | { error: { code: string; message: string } } | { stopped: true }
-/** One paragraph of a transcript, as it was written under the recording, and when in the recording it starts. */
-export type Spoken = { at: number; text: string }
+export type { Spoken }
 
 /** A pause this long between sentences, in seconds, starts a new paragraph. */
 const PARAGRAPH_PAUSE = 2
@@ -151,64 +153,201 @@ const wordsAfter = (editor: Editor, src: string): { from: number; to: number; li
   return { from, to, lines, ...place }
 }
 
-/** Put a recording's words under it, in place of the ones it had, and keep their times on it. */
-const writeWords = (editor: Editor, src: string, spoken: Spoken[], lines?: ProseMirrorNode[]): void => {
+/** Put a recording's words under it, in place of the ones it had, and keep their times on it. `show`: the page scrolls to what was asked for. */
+const writeWords = (editor: Editor, src: string, spoken: Spoken[], lines?: ProseMirrorNode[], show = true): void => {
   const now = wordsAfter(editor, src)
   if (!now || editor.isDestroyed) return
   const { schema } = editor.state
   const nodes = lines ?? spoken.map((one) => schema.nodes.paragraph.create(null, schema.text(one.text)))
   const tr = editor.state.tr.replaceWith(now.from, now.to, nodes).setNodeMarkup(now.pos, undefined, { ...now.node.attrs, transcript: spoken })
-  editor.view.dispatch(tr.scrollIntoView())
+  editor.view.dispatch(show ? tr.scrollIntoView() : tr)
 }
 
-/** Turn the recording into words, written under it; words it had already are replaced in place, with Undo. */
-export async function transcribe(editor: Editor, src: string): Promise<void> {
-  if (busy.has(src) || !editor.isEditable) return
+/** The recording's `transcribe`: its words are asked for and not in yet. Kept with the note until they are, never an Undo step. */
+const asking = (editor: Editor, src: string, on: boolean): void => {
+  const place = placeOf(editor, src)
+  if (place && !!place.node.attrs.transcribe !== on) editor.view.dispatch(editor.state.tr.setNodeAttribute(place.pos, "transcribe", on).setMeta("addToHistory", false))
+}
+
+/** Why a recording has no words, when it was tried by itself: said on its own quiet line, never in a notice nobody asked for. */
+const whyNot = new Map<string, { short: string; long: string }>()
+export const whyNoWords = (src: string): { short: string; long: string } | undefined => whyNot.get(src)
+const SHORT: Record<string, string> = {
+  "not-asked": "macOS needs your OK first",
+  denied: "Speech recognition is off",
+  unavailable: "This Mac cannot do this one",
+  offline: "This Mac cannot do this one",
+  silent: "No words were heard",
+}
+
+/** What came of it: words in, none to write, stopped, or why not. */
+type Outcome = { said: string; paragraphs: number; tidied: boolean; cut?: string } | "none" | "stopped" | "elsewhere" | { code: string; message: string }
+
+/**
+ * Make out a recording's words and put them where it is used: in a note open here through its editor (`editor`, else
+ * whichever holds it by then), else into the stored note by main (main/sounds.ts). Its note may be long closed by the
+ * time they come (quick capture's box empties at once), so the words never hang on the editor that asked. `bare`: under
+ * every use with no words, asked for or not (Files).
+ */
+async function make(editor: Editor | null, src: string, pressed: boolean, bare = false): Promise<Outcome> {
   busy.add(src)
+  whyNot.delete(src)
   tell()
+  // Kept on the recording until the words are in, so a note closed, or the app quit, before then still gets them.
+  if (editor) asking(editor, src, true)
+  /** Nothing to wait for any more, wherever it is. */
+  const over = (): void => {
+    const here = editorsWith(src, editor)
+    here.forEach((one) => asking(one, src, false))
+    if (!here.length) void window.api.haligtree("sounds:words", src, null)
+  }
+  const failed = (code: string, message: string): Outcome => {
+    over()
+    if (!pressed) whyNot.set(src, { short: SHORT[code] ?? "The words did not come", long: message })
+    return { code, message }
+  }
   try {
-    // Under test a probe says what was heard (`window.haligtreeHeard`, sentences with their times): no recording is
-    // read, no helper is started and no sound device is opened.
-    const heardInTest = window.api.testRun ? (window as { haligtreeHeard?: Segment[] }).haligtreeHeard : undefined
+    // Under test a probe says what was heard (`window.haligtreeSaid`, sentences with their times, or a promise of them), else it is a Mac that
+    // was never asked: no recording is read, no helper is started and no sound device is opened.
+    const heardInTest = window.api.testRun ? ((await (window as { haligtreeSaid?: Segment[] | Promise<Segment[]> }).haligtreeSaid) ?? null) : undefined
     let wav: Uint8Array | undefined
     try {
-      wav = heardInTest ? undefined : ((await wavOf(src)) ?? undefined)
+      wav = heardInTest === undefined ? ((await wavOf(src)) ?? undefined) : undefined
     } catch {
-      return refuse("This recording could not be read for words")
+      return failed("unread", "This recording could not be read for words")
     }
-    if (halted.has(src)) return toast("Stopped", undefined, "info")
-    const result = heardInTest ? { segments: heardInTest, text: "" } : await window.api.haligtree<Transcript>("transcribe", src, wav)
-    if ("stopped" in result || halted.has(src)) return toast("Stopped", undefined, "info")
+    if (halted.has(src)) return (over(), "stopped")
+    const result = heardInTest ? { segments: heardInTest, text: "" }
+      : heardInTest === null ? { error: { code: "not-asked", message: "macOS asks once before Haligtree may turn speech into words" } }
+      : await window.api.haligtree<Transcript | { elsewhere: true }>("transcribe", src, wav, pressed)
+    // Asked for in another window since (its note opened there): that one writes them.
+    if ("elsewhere" in result) return "elsewhere"
+    if ("stopped" in result || halted.has(src)) return (over(), "stopped")
     // Off the internet, a Mac that cannot make out words on its own (or has not yet fetched the language's words,
     // once) fails with Apple's own message: said plainly instead.
-    if ("error" in result) return refuse((result.error.code === "failed" || result.error.code === "unavailable") && !navigator.onLine ? OFFLINE : result.error.message)
-    if (editor.isDestroyed) return
-    const had = wordsAfter(editor, src)
-    if (!had) return
-    if (!result.segments.length) return refuse("No words were heard in this recording", "info")
+    if ("error" in result) return failed(result.error.code, (result.error.code === "failed" || result.error.code === "unavailable") && !navigator.onLine ? OFFLINE : result.error.message)
+    if (!result.segments.length) return (failed("silent", "No words were heard in this recording"), "none")
     // Ums, uhs and doubled words always out, by rules; the words as said kept for Undo (the owner, 16 Dec: "this should be default,
     // does not need setting").
     const said = paragraphsOf(result.segments)
     const spoken = paragraphsOf(result.segments, tidySpeech)
-    const tidied = spoken.map((one) => one.text).join("\n") !== said.map((one) => one.text).join("\n")
+    const words = (all: Spoken[]): string => all.map((one) => one.text).join("\n")
+    const out = { said: words(spoken), paragraphs: spoken.length, tidied: words(spoken) !== words(said), cut: "cut" in result && result.cut ? `Only part of it: the words stop at ${clock(result.segments[result.segments.length - 1].end)}. ${result.cut}` : undefined }
+    const own = editorsWith(src, editor).find((one) => (bare ? !hasWords(one, src) : true) && placeOf(one, src))
+    if (!own) {
+      // Answered once they are in the book: with quick capture's box just emptied, its note lands a moment later.
+      const landed = window.api.haligtree("sounds:words", src, spoken, bare)
+      if (bare) await landed
+      return out
+    }
+    const had = wordsAfter(own, src)!
     const was = { spoken: spokenOf(had.node), lines: had.lines }
-    writeWords(editor, src, spoken)
-    chime("saved")
-    const heard = spoken.length === 1 ? "A paragraph" : `${num(spoken.length)} paragraphs`
-    // Not all of it: said, with where the words stop, never passed off as the whole.
-    if ("cut" in result && result.cut) return toast(`Only part of it: the words stop at ${clock(result.segments[result.segments.length - 1].end)}. ${result.cut}`, () => writeWords(editor, src, was.spoken, was.lines), "error")
-    // Undo here puts back the words exactly as said, wherever the note has moved since.
-    if (!had.lines.length) return toast(tidied ? `${heard} of words under the recording, without the ums and repeats. Undo keeps them as said` : `${heard} of words, under the recording`, tidied ? () => writeWords(editor, src, said) : undefined, "success")
-    // Transcribed again: the words it had are put back by Undo, wherever the note has moved since.
-    toast(`${heard} of words, in place of the recording's old ones`, () => writeWords(editor, src, was.spoken, was.lines), "success")
+    asking(own, src, false)
+    writeWords(own, src, spoken, undefined, pressed)
+    if (pressed) tellWords(out, had.lines.length ? () => writeWords(own, src, was.spoken, was.lines) : out.tidied ? () => writeWords(own, src, said) : undefined, !!had.lines.length, out.cut && (() => writeWords(own, src, was.spoken, was.lines)))
+    return out
   } catch {
-    refuse("The words could not be made out. Try again")
+    return failed("failed", "The words could not be made out. Try again")
   } finally {
     busy.delete(src)
     reached.delete(src)
     halted.delete(src)
     tell()
   }
+}
+
+/** The notice for words someone pressed for, with the way back. */
+const tellWords = ({ paragraphs, tidied, cut }: { paragraphs: number; tidied: boolean; cut?: string }, undo: (() => void) | undefined, again: boolean, uncut?: "" | (() => void)): void => {
+  chime("saved")
+  // Not all of it: said, with where the words stop, never passed off as the whole.
+  if (cut) return toast(cut, uncut || undefined, "error")
+  const heard = paragraphs === 1 ? "A paragraph" : `${num(paragraphs)} paragraphs`
+  // Transcribed again: the words it had are put back by Undo; the first time, Undo puts back the words exactly as said.
+  toast(again ? `${heard} of words, in place of the recording's old ones` : tidied ? `${heard} of words under the recording, without the ums and repeats. Undo keeps them as said` : `${heard} of words, under the recording`, undo, "success")
+}
+
+/**
+ * Its name, from what was said (main/long-names.ts `nameVoice`): only for one still under the name it was recorded with,
+ * and only with Apple Intelligence on. In a note open here it is one step of that note's; else main names it, and says
+ * so in the main window unless `quiet`. Gives back the way back, for a run of many with one notice.
+ */
+async function nameBySaid(src: string, words: string, quiet = false): Promise<(() => Promise<unknown>) | null> {
+  const here = nameHere(src)
+  if (here !== null && !unnamedSound(here)) return null
+  const named = await window.api.haligtree<{ to: string; was: string } | null>("names:voice", src, words, here !== null ? "ask" : quiet ? "quiet" : "tell")
+  if (!named) return null
+  if (here === null) return () => nameRecording(src, named.was || "Voice note")
+  const now = nameHere(src)
+  // Its note was closed while the model read it: named in the book instead.
+  if (now === null) return nameBySaid(src, words, quiet)
+  // Renamed by hand meanwhile: that name stays.
+  if (!unnamedSound(now)) return null
+  const undo = await nameRecording(src, named.to)
+  if (undo && !quiet) news(`Named ${quoted(named.to, 60)} by what was said`, () => void undo().then(() => chime("undo")))
+  return undo
+}
+
+/** The recording's words written under it, then its name. `pressed`: someone asked for them; else they come by themselves, quietly. */
+export async function transcribe(editor: Editor, src: string, pressed = true): Promise<void> {
+  if (busy.has(src) || !editor.isEditable) return
+  const made = await make(editor, src, pressed)
+  if (made === "stopped") return toast("Stopped", undefined, "info")
+  if (made === "elsewhere") return
+  if (made === "none") return pressed ? refuse("No words were heard in this recording", "info") : undefined
+  if ("code" in made) return pressed ? refuse(made.message) : undefined
+  // Not all of it, though nobody pressed: still said.
+  if (!pressed && made.cut) news(made.cut, undefined, "error")
+  await nameBySaid(src, made.said).catch(() => null)
+}
+
+/** Files' “Transcribe 12 recordings”: how far it is, kept here so it goes on while you are elsewhere. */
+export type Batch = { at: number; of: number; src: string }
+let batch: Batch | null = null
+let ended = false
+export const batchNow = (): Batch | null => batch
+export const stopBatch = (): void => {
+  if (!batch) return
+  ended = true
+  stopTranscribing(batch.src)
+}
+/** What stops the whole run, not one recording: said once. */
+const STOPS = new Set(["not-asked", "denied", "unstarted"])
+
+/** Every one of these recordings its words, one at a time, then one notice for the lot, whose Undo takes back the names. */
+export async function transcribeAll(srcs: string[]): Promise<void> {
+  if (batch || !srcs.length) return
+  ended = false
+  let worded = 0
+  let silent = 0
+  let failed: string | null = null
+  const names: (() => Promise<unknown>)[] = []
+  for (const [i, src] of srcs.entries()) {
+    batch = { at: i + 1, of: srcs.length, src }
+    tell()
+    if (busy.has(src)) continue
+    const made = await make(null, src, true, true)
+    if (typeof made === "object" && "code" in made) {
+      failed = made.message
+      if (STOPS.has(made.code)) break
+    } else if (typeof made === "object") {
+      worded++
+      const undo = await nameBySaid(src, made.said, true).catch(() => null)
+      if (undo) names.push(undo)
+    } else if (made === "none") silent++
+    if (ended) break
+  }
+  batch = null
+  tell()
+  if (!worded && failed) return refuse(failed)
+  chime("saved")
+  const parts = [
+    ended ? !worded ? "Stopped" : `Stopped. ${num(worded)} of ${num(srcs.length)} recordings have their words` : worded ? `${worded === 1 ? "The recording has its words" : `${num(worded)} recordings have their words`}` : "",
+    names.length ? `${num(names.length)} named by what was said` : "",
+    silent ? `no words were heard in ${num(silent)}` : "",
+    failed ? `one could not be read: ${failed}` : "",
+  ].filter(Boolean)
+  const text = parts.join(", ")
+  toast(text.charAt(0).toUpperCase() + text.slice(1), names.length ? () => void Promise.all(names.map((undo) => undo())).then(() => chime("undo")) : undefined, worded ? "success" : "info")
 }
 
 /** The recording has its words under it already. */
@@ -223,7 +362,7 @@ export const recordingsWithoutWords = (): number => document.querySelectorAll(".
 export const transcribePage = (): void => void window.dispatchEvent(new Event("haligtree:transcribe-page"))
 
 /** A recording just kept is turned into words as soon as its block is on the page, when Settings says so. */
-export const wantsWords = async (): Promise<boolean> => (await haligtree.settings()).transcribeAsYouRecord === true
+export const wantsWords = async (): Promise<boolean> => (await haligtree.settings()).transcribeAsYouRecord !== false
 
 /** The recordings in a note whose words are under them (or one of them, by its address), with “Show with times” on or off. */
 const withWords = (editor: Editor, src?: string): { pos: number; on: boolean }[] => {

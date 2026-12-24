@@ -1,5 +1,7 @@
 import { gitHubEmojis, shortcodeToEmoji } from '@tiptap/extension-emoji'
 import { ownName } from './property-words.ts'
+import { AUDIO_END } from './media-words.ts'
+import { soundName } from './sound-words.ts'
 
 // What a #tag is, as in tag-words.ts (test/tag-words.test.ts keeps the two the same):
 // written out here because node's test runner loads this file on its own.
@@ -261,11 +263,12 @@ const textBlocks = (node: Node): Node[] =>
   node.type === 'blockMath' ? [node] :
   node.content?.some((child) => child.text !== undefined || child.type === 'hardBreak' || child.type === 'emoji' || child.type === 'noteLink' || child.type === 'inlineMath') ? [node] : (node.content ?? []).flatMap(textBlocks)
 
-/** A note holding a file alone goes by the file's own name ("box-book.pdf"), read from its stored body: it was "File". */
+/** A note holding a file alone goes by the file's own name ("box-book.pdf"), read from its stored body: it was "File". A recording's is the one it shows, without the file's ending. */
 export function fileNamed(raw: string): string {
   const name = /"type":"attachment","attrs":\{[^}]*?"name":"((?:[^"\\]|\\.)+)"/.exec(raw)?.[1]
   try {
-    return name ? (JSON.parse(`"${name}"`) as string) : ''
+    const own = name ? (JSON.parse(`"${name}"`) as string) : ''
+    return AUDIO_END.test(own) ? soundName(own) : own
   } catch {
     return ''
   }

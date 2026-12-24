@@ -1,7 +1,8 @@
 import type { MotionValue } from 'motion/react'
 import type { Media } from '../../../../main/media'
 import { bytes } from './unused-files'
-import { clock, soundTitle } from './sound-player'
+import { clock } from './sound-player'
+import { soundName } from '../../../../main/sound-words'
 import { Cassette } from './cassette'
 import './files-records.css'
 
@@ -27,11 +28,8 @@ const fullness = (seconds?: number | null): number => (seconds ? Math.min(1, Mat
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
 
-/** What a recording is called on its tape: its own name, else its meeting's (the note it is in). */
-const tapeName = (one: Media): string => {
-  const own = one.name ? soundTitle(one.name, null) : ''
-  return own && own !== 'Voice note' ? own : one.uses[0]?.title || own || 'Voice note'
-}
+/** What a recording is called on its tape: the one name it has everywhere, else (a call's, kept with none) the note it is in. */
+const tapeName = (one: Media): string => (one.name ? soundName(one.name) : one.uses[0]?.title || 'Voice note')
 
 /** The tape alone, as a recording's face wherever a file shows its cover (a table's face, a frost); its name is said under it there. */
 export function TapeFace({ one, className = '' }: { one: Media; className?: string }): React.JSX.Element {
