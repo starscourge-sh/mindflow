@@ -355,7 +355,7 @@ const watchTurns = () => h.evaluate(() => {
   const seen = (el, area) => { let o = 1; for (let up = el; up && up !== area; up = up.parentElement) o *= Number(getComputedStyle(up).opacity); return o }
   // A line written on behind a clip shows nothing until the clip opens past a tenth of it.
   const clipped = (el) => { const m = /inset\(\S+ (\S+)%/.exec(getComputedStyle(el).clipPath); return !!m && Number(m[1]) >= 90 }
-  let blankFrom = null, shownOnce = false, last = '', n = 0
+  let blankFrom = null, held = null, frames = 0, shownOnce = false, last = '', n = 0
   const tick = (now) => {
     const story = document.querySelector('[data-wrap-story]')
     const area = story?.querySelector('[data-wrap-page-area]')
@@ -389,13 +389,15 @@ const watchTurns = () => h.evaluate(() => {
       }
       const shown = layers.filter((one) => one.o > 0.1)
       if (shown.length > 1 && log.overlap.length < 12) log.overlap.push(shown.map((one) => `${one.name} ${one.o.toFixed(2)}`).join(' with '))
-      if (!shown.length && shownOnce) blankFrom ??= now
+      if (!shown.length && shownOnce) (blankFrom === null && (frames = 0), frames += 1, blankFrom ??= now)
       if (shown.length) {
-        if (blankFrom !== null && now - blankFrom > 150 && log.blank.length < 12) log.blank.push(Math.round(now - blankFrom))
-        blankFrom = null
         shownOnce = true
         const top = layers.reduce((a, b) => (b.o > a.o ? b : a))
         const state = top.o > 0.5 ? (top.name.startsWith('lead-in') ? top.name : `page ${story.getAttribute('data-wrap-card')}`) : last
+        // Told once the page that follows is known, so a red one names the turn it was.
+        if (blankFrom !== null && now - blankFrom > 150) held = { from: last, ms: Math.round(now - blankFrom), frames }
+        blankFrom = null
+        if (held && state !== last) (log.blank.length < 12 && log.blank.push(`${held.from} to ${state}: ${held.ms} in ${held.frames} frames`), held = null)
         if (state !== last) (log.states.push(state), last = state)
       }
     }
@@ -658,12 +660,21 @@ const objectPages = async (kind, said) => {
       const wire = document.querySelector('[data-wrap-room] [data-tall-clip] path')?.getBoundingClientRect()
       const foot = [...document.querySelectorAll('[data-wrap-room] [data-tall-print]')][0]?.querySelector('.truncate')
       if (!wire || !foot?.textContent) return null
+      // The print lies turned, so its words climb: each letter under the clip is measured, not the box round the whole line.
       const range = document.createRange()
-      range.selectNodeContents(foot)
-      const words = range.getBoundingClientRect()
-      return { over: Math.round(wire.bottom - words.top), beside: wire.right <= words.left }
+      const under = []
+      const walk = document.createTreeWalker(foot, NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) {
+        for (let i = 0; i < walk.currentNode.length; i += 1) {
+          range.setStart(walk.currentNode, i)
+          range.setEnd(walk.currentNode, i + 1)
+          const letter = range.getBoundingClientRect()
+          if (letter.width && letter.left < wire.right && letter.right > wire.left) under.push(letter.top)
+        }
+      }
+      return { letters: under.length, over: under.length ? Math.round(wire.bottom - Math.min(...under)) : 0 }
     })
-    check(`${said}: the paperclip lies on the top print's picture, never on the words under it`, !clipped || clipped.beside || clipped.over <= 0, JSON.stringify(clipped))
+    check(`${said}: the paperclip lies on the top print's picture, never on the words under it`, !clipped || clipped.over <= 0, JSON.stringify(clipped))
     const line = h.locator('[data-wrap-room] .dp-line').first()
     let lit = null
     if (await line.count()) {
