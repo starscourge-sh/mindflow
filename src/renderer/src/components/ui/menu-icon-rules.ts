@@ -126,6 +126,8 @@ const RULES: [RegExp, Drawn][] = [
   [/^don.t show/i, EyeOff],
   // A task grown into a goal (tasks-view.tsx): the goal's own flag.
   [/^turn into a goal/i, Flag],
+  [/^i reached it$/i, CircleCheck],
+  [/^not reached after all$/i, RotateCcw],
   [/^define a word/i, BookA],
   [/^take off the board/i, SquareMinus],
   [/^make a project for this folder/i, CABINET],
@@ -546,7 +548,7 @@ const RULES: [RegExp, Drawn][] = [
   [/settings/i, Settings],
   [/keyboard|shortcut|vim/i, Keyboard],
   [/welcome/i, DoorOpen],
-  [/celebrat|wrapped/i, Gift],
+  [/celebrat|^your digests$/i, Gift],
   [/^what .*haligtree|power/i, Sparkles],
   [/words|meaning/i, Type],
   [/safe mode/i, ShieldCheck],

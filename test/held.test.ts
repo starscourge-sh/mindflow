@@ -9,7 +9,7 @@ const { freeWith, holdArchived, rollOver } = await import('../src/main/held.ts')
 const fresh = (): DatabaseSync => {
   const db = new DatabaseSync(':memory:')
   db.exec(`create table tasks (id text primary key, status text not null default 'open', due_at text, deadline_at text, get_ready integer,
-    recurrence text, rollovers integer not null default 0, rolled_on text, held_at text, span_end text, project_id text, step_of text, priority integer not null default 0, plan_for text);
+    recurrence text, rollovers integer not null default 0, rolled_on text, held_at text, span_end text, project_id text, step_of text, checkpoint_id text, priority integer not null default 0, plan_for text);
     create table note_groups (id text primary key, list text, archived_at text)`)
   return db
 }

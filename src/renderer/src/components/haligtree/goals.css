@@ -19,9 +19,9 @@
 /* THE STONE: a checkpoint, wherever it stands. A thin outline; reached, one ink with a single fold, light on one side. */
 .g-stone { display: block; flex: none; width: 0.875rem; height: 0.875rem; overflow: visible; transition: scale 0.14s var(--g-ease, ease); }
 .g-stone path { fill: var(--g-bg, var(--background)); stroke: color-mix(in srgb, currentColor 60%, transparent); stroke-width: 1.5; stroke-linejoin: round; }
-.g-stone path + path { fill: none; stroke: none; }
+.g-stone path:nth-child(2) { fill: none; stroke: none; }
 .g-stone[data-on] path { fill: currentColor; stroke: none; }
-.g-stone[data-on] path + path { fill: color-mix(in oklab, currentColor 74%, var(--g-bg, var(--background))); }
+.g-stone[data-on] path:nth-child(2) { fill: color-mix(in oklab, currentColor 74%, var(--g-bg, var(--background))); }
 .g-tick:is(:hover, :focus-visible) .g-stone:not([data-on]) path:first-child { stroke: currentColor; }
 /* A goal reached is the one thing here with a colour: the lime a finished timer turns to. */
 .g-stone[data-goal] { color: var(--g-lime); }
@@ -36,10 +36,10 @@
 
 /* What is pressed when it is done: a stone for a checkpoint, a circle for everything else. Room for a finger round both. */
 .g-tick { position: relative; display: block; flex: none; width: 1.125rem; height: 1.125rem; margin-top: 0.0625rem; cursor: pointer; }
-.g-tick::after { content: ''; position: absolute; inset: -0.375rem; border-radius: 50%; }
+.g-tick::after { content: ''; position: absolute; inset: -0.375rem; border-radius: 50%; corner-shape: round; }
 .g-tick .g-stone { width: 1.125rem; height: 1.125rem; }
 .g-tick:is(:hover, :focus-visible) .g-stone { scale: 1.14; }
-.g-tick > i { display: grid; place-items: center; width: 100%; height: 100%; border: 1.5px solid color-mix(in srgb, var(--g-ink, var(--foreground)) 48%, transparent); border-radius: 50%; color: var(--g-bg, var(--background)); transition: background-color 0.16s, border-color 0.16s; }
+.g-tick > i { display: grid; place-items: center; width: 100%; height: 100%; border: 1.5px solid color-mix(in srgb, var(--g-ink, var(--foreground)) 48%, transparent); border-radius: 50%; corner-shape: round; color: var(--g-bg, var(--background)); transition: background-color 0.16s, border-color 0.16s; }
 .g-tick:is(:hover, :focus-visible) > i { border-color: var(--g-ink, var(--foreground)); }
 .g-tick > i svg { width: 0.75rem; height: 0.75rem; stroke-width: 3; opacity: 0; scale: 0.6; transition: opacity 0.12s, scale 0.16s var(--g-ease, ease); }
 .g-tick[aria-checked='true'] > i { border-color: var(--g-ink, var(--foreground)); background: var(--g-ink, var(--foreground)); }
@@ -94,7 +94,7 @@
 .g-adder > button:not(.g-when) { display: flex; align-items: center; gap: 0.5625rem; min-height: 1.375rem; cursor: pointer; }
 .g-adder > button:is(:hover, :focus-visible) { color: var(--g-ink); }
 .g-adder .g-when { margin-left: auto; }
-.g-dash { display: block; flex: none; width: 1rem; height: 1rem; margin: 0 0.0625rem; border: 1.4px dashed color-mix(in srgb, var(--g-ink) 42%, transparent); border-radius: 50%; }
+.g-dash { display: block; flex: none; width: 1rem; height: 1rem; margin: 0 0.0625rem; border: 1.4px dashed color-mix(in srgb, var(--g-ink) 42%, transparent); border-radius: 50%; corner-shape: round; }
 .g-dash[data-point] { width: 0.75rem; height: 0.75rem; margin: 0 0.1875rem; border-radius: 2px; rotate: 45deg; }
 /* When: a day in quiet words, pressed to change it. */
 .g-when { font-size: 0.8118rem; line-height: 1.25rem; color: var(--g-soft); white-space: nowrap; }
@@ -125,7 +125,7 @@ button.g-when:is(:hover, :focus-visible) { color: var(--g-ink); text-decoration:
 .g-pic[data-large] { width: fit-content; margin-top: 0.4375rem; }
 .g-pic[data-large] img { width: auto; max-width: min(14.4rem, 100%); height: auto; max-height: 10.5rem; border-radius: 0.5rem; }
 /* What a part is, beside its name. */
-.g-about { display: inline-grid; place-items: center; width: 1.375rem; height: 1.375rem; margin: -0.1875rem 0 -0.1875rem 0.1875rem; border-radius: 50%; color: color-mix(in srgb, var(--g-soft) 76%, transparent); vertical-align: middle; cursor: help; }
+.g-about { display: inline-grid; place-items: center; width: 1.375rem; height: 1.375rem; margin: -0.1875rem 0 -0.1875rem 0.1875rem; border-radius: 50%; corner-shape: round; color: color-mix(in srgb, var(--g-soft) 76%, transparent); vertical-align: middle; cursor: help; }
 .g-about svg { width: 0.8438rem; height: 0.8438rem; }
 .g-about:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--g-ink) 8%, transparent); color: var(--g-ink); }
 .g-head { display: flex; align-items: center; font-size: 0.8118rem; font-weight: 500; line-height: 1.25rem; color: var(--g-soft); }
@@ -170,7 +170,7 @@ button.g-when:is(:hover, :focus-visible) { color: var(--g-ink); text-decoration:
 .g-days { display: grid; grid-template-columns: repeat(7, 1.6471rem); position: relative; margin-top: -0.0588rem; }
 .g-days::before { content: ''; position: absolute; left: 0.8235rem; right: 0.8235rem; top: 50%; height: 1px; background: var(--g-line); }
 .g-days button { position: relative; display: grid; place-items: center; height: 1.8824rem; cursor: pointer; }
-.g-days i { width: 0.2941rem; height: 0.2941rem; border-radius: 50%; background: color-mix(in srgb, var(--g-ink) 34%, var(--g-bg)); transition: width 0.16s var(--mf-ease), height 0.16s var(--mf-ease), background-color 0.16s, scale 0.16s var(--mf-ease); }
+.g-days i { width: 0.2941rem; height: 0.2941rem; border-radius: 50%; corner-shape: round; background: color-mix(in srgb, var(--g-ink) 34%, var(--g-bg)); transition: width 0.16s var(--mf-ease), height 0.16s var(--mf-ease), background-color 0.16s, scale 0.16s var(--mf-ease); }
 .g-days [aria-pressed='true'] i { width: 0.7059rem; height: 0.7059rem; background: var(--g-ink); }
 .g-days button:is(:hover, :focus-visible) i { scale: 1.35; }
 .g-min { display: flex; align-items: center; justify-content: space-between; height: 1.7647rem; font-size: 0.8118rem; font-weight: 500; white-space: nowrap; }
@@ -238,7 +238,7 @@ button.g-when:is(:hover, :focus-visible) { color: var(--g-ink); text-decoration:
 .g-links > button[data-done] { color: var(--g-soft); }
 .g-links > button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--g-ink) 8%, transparent); }
 .g-links .g-stone { margin: 0.1765rem 0; }
-.g-ring { display: block; flex: none; width: 0.5882rem; height: 0.5882rem; margin: 0.2941rem 0.1176rem; border: 1.5px solid color-mix(in srgb, currentColor 80%, transparent); border-radius: 50%; background: var(--g-bg); }
+.g-ring { display: block; flex: none; width: 0.5882rem; height: 0.5882rem; margin: 0.2941rem 0.1176rem; border: 1.5px solid color-mix(in srgb, currentColor 80%, transparent); border-radius: 50%; corner-shape: round; background: var(--g-bg); }
 .g-ring[data-on] { background: currentColor; }
 .g-ring[data-dot] { width: 0.4118rem; height: 0.4118rem; margin: 0.4118rem 0.2059rem; border: 0; background: color-mix(in srgb, currentColor 46%, var(--g-bg)); }
 .g-logs { margin: 0 -0.7059rem; }

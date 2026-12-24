@@ -46,7 +46,7 @@ button.gs-name:is(:hover, :focus-visible) u:not(.g-done) { text-decoration: unde
 .gs-dayhead { padding-bottom: 0.25rem; border-bottom: 1px solid var(--g-edge); }
 .gs-scale { position: relative; grid-column: 3; height: 1.0625rem; font-size: 0.7529rem; color: var(--g-soft); }
 .gs-scale span { position: absolute; white-space: nowrap; }
-.gs-scale span + span { translate: -50% 0; }
+.gs-scale span:not(:first-child) { translate: -50% 0; }
 .gs-days > li { align-items: start; min-height: 2.7059rem; padding: 0.5294rem 0; border-bottom: 1px solid var(--g-hair); }
 .gs-do { display: grid; gap: 0.5rem; min-width: 0; }
 .gs-to { min-width: 0; font-size: 0.8118rem; line-height: 1.1765rem; color: var(--g-soft); }
@@ -61,7 +61,7 @@ button.gs-name:is(:hover, :focus-visible) u:not(.g-done) { text-decoration: unde
 .gs-wd { position: relative; display: flex; align-items: baseline; gap: 0.375rem; height: 2.3529rem; padding: 0.5625rem 0.125rem 0; border-bottom: 1px solid var(--g-edge); font-size: 0.7529rem; color: var(--g-soft); cursor: pointer; }
 .gs-wd b { font-size: 0.9353rem; font-weight: 600; color: var(--g-ink); }
 .gs-wd:is(:hover, :focus-visible) { color: var(--g-ink); }
-.gs-wd[data-now], .gs-wd[data-now] b { color: var(--primary); }
+.gs-wd[data-now], .gs-wd[data-now] b { color: var(--mf-accent-words); }
 .gs-wd[data-now]::after { content: ''; position: absolute; left: 0; right: 0.4118rem; bottom: -1px; height: 1.5px; background: var(--primary); }
 .gs-week > .gs-name { padding: 0.7059rem 0.4118rem 0.7059rem 0; border-bottom: 1px solid var(--g-hair); }
 .gs-cell { display: grid; align-content: start; gap: 0.3125rem; min-width: 0; padding: 0.4706rem 0.4118rem 0.4706rem 0; border-bottom: 1px solid var(--g-hair); position: relative; }
@@ -89,7 +89,7 @@ button.gs-name:is(:hover, :focus-visible) u:not(.g-done) { text-decoration: unde
 /* Narrow, the week is a list of its days. */
 .gs-list > section { display: grid; gap: 0.5625rem; padding: 0.7059rem 0; border-top: 1px solid var(--g-hair); }
 .gs-list h3 { display: flex; justify-content: space-between; color: var(--g-ink); }
-.gs-list [data-now] h3 { color: var(--primary); }
+.gs-list [data-now] h3 { color: var(--mf-accent-words); }
 
 /* MONTH: a stroke a day, as in the Journal's year. Every day is the same whole number of pixels wide (`--cell`), so no
    gap between two strokes differs from the next at any width; what is left over stands at the end. */
@@ -97,7 +97,7 @@ button.gs-name:is(:hover, :focus-visible) u:not(.g-done) { text-decoration: unde
 .gs-monthhead { height: 1.375rem; border-bottom: 1px solid var(--g-edge); font-size: 0.7529rem; color: var(--g-soft); }
 .gs-monthhead > div { position: relative; container-type: inline-size; }
 .gs-monthhead div > span { position: absolute; left: calc((var(--i) + 0.5) * round(down, 100cqw / var(--n), 1px)); translate: -50% 0; white-space: nowrap; }
-.gs-monthhead [data-now] { font-weight: 500; color: var(--primary); }
+.gs-monthhead [data-now] { font-weight: 500; color: var(--mf-accent-words); }
 .gs-key { display: flex; align-items: center; gap: 0.4118rem; }
 .gs-key i { flex: none; width: 2px; height: 0.7059rem; border-radius: 1px; background: color-mix(in srgb, var(--g-ink) 30%, transparent); }
 .gs-key i[data-is] { background: color-mix(in srgb, var(--g-ink) 84%, transparent); }
@@ -184,8 +184,8 @@ button.gs-line:is(:hover, :focus-visible)::before { height: 2px; background: var
 .gs-bars > span { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; height: 100%; }
 .gs-bars > span > i { background: color-mix(in srgb, var(--g-ink) 52%, var(--g-bg)); transition: height 0.24s var(--g-ease); }
 .gs-bars u { border: solid color-mix(in srgb, var(--g-ink) 40%, transparent); border-width: 0; border-radius: 2px 2px 0 0; transition: height 0.24s var(--g-ease); }
-.gs-bars u[data-on] { border-width: 1px 1px 0; }
-.gs-bars u:not([data-on]) + i { border-radius: 2px 2px 0 0; }
+.gs-bars u[data-on='true'] { border-width: 1px 1px 0; }
+.gs-bars u[data-on='false'] + i { border-radius: 2px 2px 0 0; }
 .gs-bars > span:hover > i { background: color-mix(in srgb, var(--g-ink) 74%, var(--g-bg)); }
 .gs-have { position: absolute; left: 0; right: 0; height: 1.2941rem; margin-bottom: -0.6471rem; cursor: grab; touch-action: none; transition: bottom 0.24s var(--g-ease); }
 .gs-have::before { content: ''; position: absolute; inset: calc(50% - 0.5px) 0 auto; border-top: 1px solid var(--g-ink); }

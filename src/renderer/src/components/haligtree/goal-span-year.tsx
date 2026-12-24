@@ -4,7 +4,7 @@ import { useBeforePaint } from '@/lib/before-paint'
 import { dayFull, dm, inDays, isLate, mins, minutesIn, mondayOf, named, nextOf, plan as change, plusDays, weekMinutes, type Checkpoint, type GoalPlan } from '@/lib/goal-plan'
 import { haligtree, type Item } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
-import { dayKey, noon, num, plural, spelled } from '../../../../main/dates'
+import { dayKey, dayMonth, noon, num, plural, spelled } from '../../../../main/dates'
 import { beginsOn, daysTo, endsOn, moveLine, moveMark, namesFit } from '../../../../main/plan-span'
 import { DatePicker } from './date-picker'
 import { reachPoint } from './goal-checkpoints'
@@ -137,7 +137,7 @@ function YearRow({ line, now, today, edge, start, whole, pc, onOpen, say, set, s
   return (
     <li data-goal-row={goal.id} data-goal-year={goal.id} data-private={line.hidden}>
       <GoalName line={line} onOpen={onOpen} small={<>
-        {won ? `Reached ${dm(goal.closedAt!)}` : weekMinutes(plan) ? `${mins(weekMinutes(plan))} a week` : 'Nothing every week'}
+        {won ? `Reached ${dayMonth(goal.closedAt!)}` : weekMinutes(plan) ? `${mins(weekMinutes(plan))} a week` : 'Nothing every week'}
         {!won && line.to && line.to < today && <><br /><span className="g-late">{inDays(line.to, today)}</span></>}
         {!won && open > 0 && <><br />{num(open)} without a date</>}
         {away > 0 && <><br />{num(away)} in another year</>}
@@ -265,7 +265,7 @@ function Hours({ weeks, asks, have: kept, today, say }: { weeks: string[]; asks:
           {weeks.map((week, i) => {
             const hours = asks[i] / 60
             const fits = have ? Math.min(hours, have) : hours
-            return <span key={week} data-goal-week={week} onPointerEnter={(event) => !held && event.buttons === 0 && tell(i, event.currentTarget)}><u style={{ height: `${((hours - fits) / tall) * 100}%` }} data-on={hours > fits || undefined} /><i style={{ height: `${(fits / tall) * 100}%` }} /></span>
+            return <span key={week} data-goal-week={week} onPointerEnter={(event) => !held && event.buttons === 0 && tell(i, event.currentTarget)}><u style={{ height: `${((hours - fits) / tall) * 100}%` }} data-on={hours > fits} /><i style={{ height: `${(fits / tall) * 100}%` }} /></span>
           })}
           <button type="button" role="slider" data-goal-have-line aria-label="Hours you have each week" aria-valuemin={1} aria-valuemax={MOST} aria-valuenow={at} aria-valuetext={have ? plural(have, 'hour') : 'Not said yet'} className="gs-have" style={{ bottom: `${(at / tall) * 100}%` }}
             onPointerDown={(event) => {

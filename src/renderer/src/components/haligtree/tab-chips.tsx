@@ -87,11 +87,13 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
 }): React.JSX.Element {
   const ink = useInkPlace(name, float, value, tabs)
   const lit = tabs.find((one) => one.value === value)?.tint
+  // How the tab was reached, asked as it gets the focus: the first key pressed makes a clicked one `:focus-visible` too.
+  const byKeys = useRef(false)
   return (
-    <span ref={ink.ref} role="tablist" data-chips={name} onKeyDown={(event) => {
+    <span ref={ink.ref} role="tablist" data-chips={name} onFocus={(event) => void (byKeys.current = event.target.matches(':focus-visible'))} onKeyDown={(event) => {
       // ← and → move the choice along the row from a tab reached by Tab, as a Mac segmented control does; the new tab takes
       // the focus. A tab only clicked leaves them to the page (the Journal's ← and → step its days).
-      if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || !event.currentTarget.querySelector(':focus-visible')) return
+      if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || !byKeys.current) return
       const at = tabs.findIndex((one) => one.value === value)
       const to = tabs[Math.min(tabs.length - 1, Math.max(0, at + (event.key === 'ArrowRight' ? 1 : -1)))]
       event.preventDefault()
