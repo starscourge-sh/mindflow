@@ -440,6 +440,10 @@ export const isProse = (text: string): boolean => {
   // as each sentence is). A list keeps one thing to a line, full stop or not.
   const lines = text.split('\n').filter((one) => one.trim()).length
   const ends = (text.match(/[.!?](?=\s|$)/g) ?? []).length
+  // Said in one breath, one thing a comma ("call mum friday, pay rent, book the dentist", fifty of them): a list however
+  // long, with next to no full stops. Taken for one endless sentence, fifty things came out as one task (24 Dec).
+  const commas = (text.match(/[,;](?!\s*\d)/g) ?? []).length
+  if (commas > 4 * ends && words / (commas + 1) <= 8) return false
   return (words >= 60 && words / Math.max(1, sentences.length) >= 9) || (words >= 30 && ends >= 2 * lines)
 }
 

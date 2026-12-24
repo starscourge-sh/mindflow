@@ -339,6 +339,21 @@ look like a.i generated first drafts"). A box with an icon, a line, a chip and a
 - **Finished is a sheet of textured paper** in that colour (`--timer-sheet`), not a box with a tick in it.
 - It arrives in 0.42s on `--timer-out` and leaves in 0.26s; Motion off, it is there and gone.
 
+### A working sheet: `sheet.tsx` and `sheet.css`
+
+For a sheet you do a job in and leave: Sort this out, the brain dump, shorter names, unused files, marking a day, closing
+the week (24 Dec). Start any new one here.
+
+- **`<Sheet width>`**: 460 to 540px, 20px of padding, no lines under the heading or over the keys. The heading says the result
+  so far ("94 shorter names for your Inbox") and counts as you choose. The heading and the keys stay; the rows scroll between.
+- **`<SheetRows>`**: a `VirtualList` in a box of its own, 296px at most past a dozen (150 when it is the second list), faded at an edge with
+  more past it. One list from first row to last, so a press never moves you. A row is lit 10px out from its words.
+- **`<SheetKey main>`** is filled with the ink, **`bare`** is the way out, a plain one a shade of the ink. A keycap follows its word.
+- **`<SheetTick>`, `<SheetCheck>`, `<TickAll>`**: 17px, filled with the ink. "Tick all" only past a dozen (`MANY`).
+- **`.sht-seg`**: a few choices side by side, the one taken a filled patch in bold. **`.sht-ruled`**: a line to
+  write on, the words on the sheet over a thin dashed line, one line tall and growing.
+- One ink. The only colours are ones the person picks (a day's) and a task's own quadrant mark.
+
 ### A goal's marks (`components/haligtree/goal-marks.tsx`, `goals.css`, `goal-span.css`)
 
 - **A checkpoint is a stone, a step is a circle**, everywhere: two kinds of thing never share a mark. The stone (`Stone`) is

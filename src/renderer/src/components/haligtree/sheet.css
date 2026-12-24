@@ -1,0 +1,144 @@
+/* The working sheets (sheet.tsx): Sort this out, the brain dump, shorter names, unused files, marking a day, what fits, closing
+   the week. One frame, one set of keys, rows, ticks and choices, all in the theme's own ink: nothing here has a colour of its own. */
+.sht, .sht-in {
+  --ink: var(--foreground);
+  --soft: var(--mf-muted-strong);
+  --pick: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --hair: color-mix(in oklab, var(--foreground) 12%, transparent);
+}
+.sht {
+  display: flex; flex-direction: column; max-height: 88vh; padding: 20px; border-radius: calc(var(--radius) * 1.03);
+  background: var(--popover); color: var(--ink); font-size: 0.875rem; line-height: 1.25rem;
+  box-shadow: 0 0 0 1px var(--hair), 0 26px 54px -26px #000c;
+}
+.sht > * { flex: none; }
+.sht h2 { margin: 0; font-family: var(--mf-app-font, inherit); font-size: 0.9375rem; line-height: 1.35; font-weight: 600; text-wrap: pretty; }
+.sht-say { margin-top: 3px; font-size: 0.8125rem; line-height: 1.45; color: var(--soft); text-wrap: pretty; }
+.sht-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 18px; }
+.sht-foot > :first-child:not(:last-child).sht-left { margin-right: auto; }
+.sht-left { font-size: 0.75rem; color: var(--soft); }
+.sht-left > .sht-key:first-child, .sht-key.sht-left { margin-left: -11px; }
+
+/* Kept together, a line of their own under what stands on the left when the two do not fit side by side. */
+.sht-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+
+/* Keys: the one it hopes for filled in the ink, the rest a shade of it, the way out bare. */
+.sht-key {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-height: 30px; max-width: 100%; padding: 0 11px;
+  border-radius: calc(var(--radius) * 0.52); font-size: 0.775rem; font-weight: 600; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums;
+  color: var(--ink); background: color-mix(in oklab, var(--ink) 9%, transparent); cursor: pointer; outline: none;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.07), 0 0 0 0.5px color-mix(in oklab, var(--ink) 22%, transparent);
+  transition: background-color 0.16s, scale 0.12s, opacity 0.16s;
+}
+.sht-key:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--ink) 17%, transparent); }
+.sht-key:active { scale: 0.97; }
+.sht-key[data-main] { background: var(--ink); color: var(--popover); box-shadow: none; }
+.sht-key[data-main]:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--ink) 87%, transparent); }
+.sht-key[data-bare] { background: none; box-shadow: none; font-weight: 500; color: color-mix(in oklab, var(--ink) 80%, transparent); }
+.sht-key[data-bare]:is(:hover, :focus-visible, [data-listening]) { color: var(--ink); background: color-mix(in oklab, var(--ink) 10%, transparent); }
+.sht-key:disabled { opacity: 0.45; cursor: default; scale: none; }
+.sht-key kbd { font: inherit; font-weight: 500; opacity: 0.68; }
+.sht-key svg { width: 14px; height: 14px; }
+
+/* A sheet of several parts: they scroll between its heading and its keys. */
+.sht-body { flex: 0 1 auto !important; min-height: 0; margin: 0 -20px; padding: 0 20px 4px; overflow-y: auto; }
+
+/* Rows: a lit row's edge stands 10px out from the words' own. A long list scrolls in its own box, under the heading. */
+.sht-rows { margin: 14px -10px 0; }
+.sht-long { flex: 0 1 auto !important; min-height: 5.5rem; max-height: 296px; overflow-y: auto; overscroll-behavior: contain; }
+.sht-long[data-few] { min-height: 2.5rem; max-height: 26rem; }
+.sht-long[data-short] { min-height: 2.5rem; max-height: 150px; }
+.sht-row { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 9px; transition: background-color 0.12s; }
+.sht-row:is(:hover, [data-cursor]) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+.sht-row > svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--soft); }
+.sht-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sht-soft { color: var(--soft); font-size: 0.79rem; }
+.sht-under { padding: 0 10px 6px; margin-top: -5px; color: var(--soft); font-size: 0.79rem; overflow-wrap: anywhere; }
+.sht-q { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 17px; font-size: 0.8125rem; font-weight: 600; }
+.sht-q > small { font-size: inherit; font-weight: 400; color: var(--soft); }
+
+/* The tick: filled with the ink when on. Over a picture it is white, so it reads on any. */
+.sht-tick { display: grid; flex: none; place-items: center; width: 17px; height: 17px; margin-top: 1.5px; border-radius: calc(var(--radius) * 0.37); color: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 50%, transparent); transition: background-color 0.14s, color 0.14s; }
+.sht-tick svg { width: 12px; height: 12px; stroke-width: 3; }
+[aria-checked='true'] > .sht-tick { background: var(--ink); color: var(--popover); box-shadow: none; }
+button:focus-visible > .sht-tick { box-shadow: inset 0 0 0 2.5px var(--ink); }
+[aria-checked='true']:focus-visible > .sht-tick { background: color-mix(in oklab, var(--ink) 78%, transparent); }
+.sht-check { display: flex; align-items: flex-start; gap: 9px; font-size: 0.79rem; line-height: 20px; text-align: left; color: var(--ink); cursor: pointer; outline: none; }
+
+/* A choice of a few, side by side: the one taken is a filled patch, in bold. */
+.sht-seg { display: flex; flex: none; gap: 2px; margin: -4px -6px -4px auto; }
+.sht-seg button { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border-radius: calc(var(--radius) * 0.52); font-size: 0.775rem; color: var(--soft); cursor: pointer; outline: none; transition: background-color 0.14s, color 0.14s; }
+.sht-seg button:is(:hover, :focus-visible) { color: var(--ink); background: color-mix(in oklab, var(--ink) 7%, transparent); }
+.sht-seg :is([aria-checked='true'], [aria-pressed='true']) { background: var(--pick) !important; color: var(--ink); font-weight: 600; }
+.sht-seg kbd { font: inherit; font-weight: 400; opacity: 0.7; }
+
+/* Small square buttons and the quiet kind button at a row's start. */
+.sht-icon { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: calc(var(--radius) * 0.55); color: var(--soft); cursor: pointer; outline: none; transition: background-color 0.14s, color 0.14s; }
+.sht-icon:is(:hover, :focus-visible) { color: var(--ink); background: color-mix(in oklab, var(--ink) 8%, transparent); }
+.sht-icon:is([aria-checked='true'], [aria-pressed='true']) { color: var(--ink); background: var(--pick); }
+.sht-icon svg { width: 16px; height: 16px; }
+.sht-row > .sht-icon { width: 26px; height: 26px; margin: -3px -5px -3px 0; }
+.sht-kind { display: inline-flex; flex: none; align-items: center; gap: 7px; width: 108px; height: 26px; margin: -3px 0 -3px -7px; padding: 0 7px; border-radius: calc(var(--radius) * 0.52); font-size: 0.775rem; color: var(--soft); cursor: pointer; outline: none; transition: background-color 0.14s, color 0.14s; }
+.sht-kind:is(:hover, :focus-visible, [data-state='open']) { background: var(--pick); color: var(--ink); }
+.sht-kind svg { width: 15px; height: 15px; flex: none; }
+.sht-sums { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 3px; font-size: 0.8125rem; color: var(--soft); }
+.sht-sums b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sht-sums:has(button) { gap: 2px; margin-left: -9px; }
+.sht-sums button { padding: 3px 9px; border-radius: calc(var(--radius) * 0.52); cursor: pointer; outline: none; transition: background-color 0.14s, color 0.14s; }
+.sht-sums button:is(:hover, :focus-visible) { color: var(--ink); background: color-mix(in oklab, var(--ink) 7%, transparent); }
+.sht-sums button[aria-pressed='true'] { color: var(--ink); background: color-mix(in oklab, var(--ink) 13%, transparent); }
+
+/* Somewhere to write. */
+.sht-field { display: block; width: 100%; min-height: 92px; max-height: 148px; margin-top: 12px; padding: 12px 14px; border-radius: calc(var(--radius) * 0.66); background: color-mix(in oklab, var(--ink) 6%, transparent); line-height: 1.6; resize: none; outline: none; field-sizing: content; }
+.sht :is(input, textarea)::placeholder { color: var(--soft); opacity: 0.85; font-style: normal; }
+
+/* A line to write on: the words on the sheet itself over a thin dashed line, one line tall and growing. */
+.sht-ruled { margin-top: 8px; padding-bottom: 6px; border-bottom: 1px dashed color-mix(in oklab, var(--ink) 34%, transparent); cursor: text; transition: border-color 0.15s; }
+.sht-ruled:is(:hover, :focus-within) { border-color: color-mix(in oklab, var(--ink) 60%, transparent); }
+.sht-ruled .tiptap, .sht-ruled .tiptap p { font-size: 0.875rem; line-height: 1.5; }
+.sht-ruled .tiptap p::before { font-style: normal !important; }
+
+/* Names: the new one over the old one. */
+.sht-old { color: var(--soft); font-size: 0.775rem; overflow-wrap: anywhere; }
+.sht-old s { text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); }
+
+/* Files: a contact sheet, four across. */
+.sht-contact { display: grid; grid-template-columns: repeat(var(--across, 4), minmax(0, 1fr)); gap: 8px; }
+.sht-shot { position: relative; min-width: 0; font-size: 0.72rem; line-height: 1.35; color: var(--soft); }
+.sht-shot > button:first-child { position: relative; display: block; width: 100%; text-align: left; cursor: pointer; outline: none; }
+.sht-pic { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; margin-bottom: 5px; overflow: hidden; background: color-mix(in oklab, var(--ink) 7%, transparent); transition: opacity 0.16s; }
+.sht-shot [aria-checked='false'] > .sht-pic { opacity: 0.38; }
+.sht-shot .sht-tick { position: absolute; top: 5px; left: 5px; margin: 0; background: #0007; box-shadow: inset 0 0 0 1.5px #fffc; }
+.sht-shot [aria-checked='true'] > .sht-tick { background: #fff; color: #161616; box-shadow: 0 0 0 0.5px #0006; }
+.sht-shot button:focus-visible > .sht-pic { opacity: 0.8; }
+.sht-look { position: absolute; top: 1px; right: 1px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: calc(var(--radius) * 0.45); color: #fff; background: #0009; cursor: pointer; outline: none; opacity: 0; transition: opacity 0.14s; }
+.sht-look svg { width: 14px; height: 14px; }
+.sht-shot:is(:hover, :focus-within) .sht-look, .sht-shot[data-file] .sht-look { opacity: 1; }
+
+/* A day's own calendar page, and the lines that fill it in. */
+.sht-day { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0 22px; }
+.sht-leaf { width: 118px; padding-bottom: 10px; text-align: center; border-radius: 0; background: var(--st) url('../../assets/print/paper.webp') 0 0 / 480px; background-blend-mode: multiply; color: var(--in); box-shadow: 0 1px 2px #0005, 0 12px 20px -12px #0009; font-family: var(--mf-print-font); }
+/* The band is printed as the page is: grain and flecks through its colour, its words worn by them too. */
+.sht-leaf > header { z-index: 2; display: grid; place-items: center; min-height: 25px; padding: 0 4px; background: var(--st) url('../../assets/print/paper.webp') 0 0 / 300px; background-blend-mode: multiply; color: var(--in); font-size: 12.4px; font-weight: 760; letter-spacing: -0.01em; transition: background-color 0.2s, color 0.2s; }
+.sht-leaf > header::before { background: #f7efe0; mix-blend-mode: normal; opacity: 0.5; mask-size: 300px; }
+.sht-leaf > b { display: block; margin-top: 9px; font-size: 64px; line-height: 1; font-weight: 760; letter-spacing: -0.055em; }
+.sht-leaf > small { display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 42px; margin-top: 4px; padding: 0 9px; font-size: 11.8px; line-height: 1.3; font-weight: 560; overflow-wrap: anywhere; }
+.sht-leaf > small svg { width: 16px; height: 16px; }
+.sht-line { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: 0 8px; min-height: 40px; font-size: 0.8125rem; }
+.sht-line + .sht-line { border-top: 1px solid var(--hair); }
+.sht-line > span:first-child:not(:only-child) { color: var(--soft); }
+.sht-line:has(.sht-icons) > span:first-child { align-self: start; padding-top: 10px; }
+.sht-line input { width: 100%; height: 36px; background: none; outline: none; }
+.sht-icons { display: flex; flex-wrap: wrap; margin: 4px 0 4px -7px; }
+.sht-icons > .sht-icon { width: 30px; height: 32px; }
+.sht-dot { width: 15px; height: 15px; border-radius: 50%; box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--ink) 30%, transparent); }
+
+/* The week's printed numbers. */
+.sht-big { line-height: 0.95; font-variant-numeric: tabular-nums; }
+.sht-week { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: 12px; margin: 14px 0 6px; }
+.sht-week small { display: block; margin-top: 5px; font-size: 0.75rem; line-height: 1.3; color: var(--soft); }
+
+@media (max-width: 480px) { .sht { padding: 16px; } .sht-day { grid-template-columns: minmax(0, 1fr); } .sht-leaf { margin: 0 0 12px; } }
+@media (pointer: coarse) { .sht-key, .sht-seg button { min-height: 40px; } }
+:root[data-motion='off'] :is(.sht, .sht *) { transition: none !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) { :is(.sht, .sht *) { transition: none !important; animation: none !important; } }

@@ -113,6 +113,13 @@ test('a brain dump said in one breath splits into one task a thing', () => {
   assert.deepEqual(splitDump('- water plants\n- [ ] renew passport next week then pick up parcel\n\nok'), ['water plants', 'renew passport next week', 'pick up parcel'])
 })
 
+// The same breath going on for a minute: fifty things with a comma between are still fifty, not one long sentence (24 Dec).
+test('a brain dump of fifty things with only commas between gives all fifty', async () => {
+  const { dumpOut } = await import('../src/main/day-lines.ts')
+  const things = Array.from({ length: 50 }, (_, n) => ['call mum friday', 'pay the rent', 'book the dentist', 'water the fig tree tomorrow', 'take the library books back'][n % 5] + ` for flat ${'abcdefghij'[Math.floor(n / 5)]}`)
+  assert.equal(dumpOut(things.join(', ')).length, 50)
+})
+
 // Someone writes a page of what is on their mind, in sentences, worries and all (the owner's own test, 3 Dec): only the
 // things to do come out, one each, never a task a comma.
 test('a brain dump written in sentences keeps only the things to do', async () => {

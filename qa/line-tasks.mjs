@@ -207,6 +207,20 @@ await undo.click().catch(() => {})
 await wait(1500)
 check('one Undo takes it all back', !(await tasks()).some((one) => one.title === 'Write the toast for Sam') && (await h.evaluate(() => window.api.captures.list())).length === beforeCaptures)
 
+// A power user's page of 150 lines: the heading adds up each kind, a count pressed shows only its lines, and a line changed
+// far down leaves the list where it was scrolled.
+await h.evaluate((text) => window.dispatchEvent(new CustomEvent('haligtree:sort-out', { detail: { text, origin: null } })), ['Now:', ...Array.from({ length: 120 }, (_, n) => `- Task number ${n + 1}`), 'Bits:', ...Array.from({ length: 30 }, (_, n) => `"Saying number ${n + 1}." - Navy SEALs`)].join('\n'))
+await wait(900)
+const sums = (await h.locator('[data-sort-counts]').innerText()).replace(/\s+/g, ' ').trim()
+const lines = h.locator('[data-sort-out] .sht-long')
+await lines.hover(); await h.mouse.wheel(0, 1500); await wait(700)
+const placeWas = await lines.evaluate((one) => one.scrollTop)
+await h.locator('[data-kind-chip]').nth(10).focus(); await h.keyboard.press('ArrowDown'); await wait(500)
+const placeNow = await lines.evaluate((one) => one.scrollTop)
+await h.locator('[data-sort-only="saying"]').click(); await wait(500)
+const onlyKinds = await h.locator('[data-sort-row]').evaluateAll((rows) => [...new Set(rows.map((row) => row.dataset.kind))].join())
+check('150 lines: the heading adds up each kind, one changed far down keeps the list where it was, and a count pressed shows only its lines', /120 tasks/.test(sums) && /30 sayings/.test(sums) && placeWas > 1000 && Math.abs(placeNow - placeWas) < 45 && onlyKinds === 'saying', JSON.stringify({ sums, placeWas, placeNow, onlyKinds }))
+await h.keyboard.press('Escape'); await wait(500)
 // Quick capture: a pasted list or mixed page is offered nothing there either.
 const { page } = c
 // ⌘A grows the pick a step at a time, as Obsidian's does (the line, its block, its list, the note): a person clearing
