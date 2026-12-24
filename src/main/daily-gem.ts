@@ -34,10 +34,17 @@ export type DailyGem = {
   from: string
   who: string
   work: string
+  /** How a term is said, or the place a passage is from (“Page 42”). */
   say: string
   part: string
   shots: { src: string; alt: string }[]
 }
+
+/** What main asks of the gem's window: come up in the corner (or open, `from` its place in the strip), or go, and how. */
+export type GemAsk =
+  | { do: 'come'; gem: DailyGem; at: 'corner' | 'open'; from?: { x: number; y: number } | null }
+  /** Not now; no longer a gem; a press elsewhere; its note opened from the menu; off the screen at once. */
+  | { do: 'later' | 'stop' | 'left' | 'close' | 'away' }
 
 /** Days before the same gem, or one that looks the same, may come again. */
 const REST = 7
@@ -65,8 +72,8 @@ function shotsIn(body: string | null): { src: string; alt: string }[] {
   const out = new Map<string, string>()
   const walk = (node: { attrs?: Record<string, unknown>; content?: unknown[] } | null): void => {
     if (!node || typeof node !== 'object') return
-    const src = String(node.attrs?.src ?? '')
-    if (STORED_PICTURE.test(src) && !out.has(src)) out.set(src, String(node.attrs?.alt ?? '').trim())
+    const src = STORED_PICTURE.exec(String(node.attrs?.src ?? ''))?.[0]
+    if (src && !out.has(src)) out.set(src, String(node.attrs?.alt ?? '').trim())
     for (const kid of node.content ?? []) walk(kid as typeof node)
   }
   try { walk(JSON.parse(body ?? 'null')) } catch { /* plain words hold no picture */ }
@@ -78,6 +85,14 @@ function named(row: Row): { name: string; rest: string } {
   const title = flat(ownTitle(row.title, row.body))
   if (title) return { name: title, rest: lines.join('\n') }
   return { name: lines[0] ?? '', rest: lines.slice(1).join('\n') }
+}
+
+/** Words lifted from a book end on a line that links back to it (“Walden, p. 85”): the words without it, and the place it names. */
+function placed(text: string, passage: string | null): { text: string; where: string } {
+  const lines = text.split('\n')
+  const link = lines.length > 1 ? /(?:^|, )(p\. ?\S+|chapter [^,]+|\d{1,2}(?::\d\d){1,2})$/i.exec(lines.at(-1)!) : null
+  const where = (/^p\. ?\S+$/.exec(passage?.trim() ?? '')?.[0] ?? link?.[1] ?? '').replace(/^p\. ?/, 'Page ')
+  return { text: link ? lines.slice(0, -1).join('\n') : text, where }
 }
 
 type Said = Pick<DailyGem, 'kind' | 'note' | 'words' | 'text' | 'who' | 'work' | 'say' | 'part' | 'shots'>
@@ -97,12 +112,12 @@ function saidOf(row: Row): Said | null {
     if (term && text) return { ...base, kind: 'word', note: term, words: flat(term), text, say: field(row.fields, 'phonetic'), part: field(row.fields, 'part') }
   }
   if (row.kind === 'quote') {
-    const quoted = flat(quotedAndOwn(row.body ?? '').quoted) || name
-    return quoted ? { ...base, kind: 'quote', note: name || quoted, words: quoted } : null
+    const { text, where } = placed(flat(quotedAndOwn(row.body ?? '').quoted) || name, row.passage)
+    return text ? { ...base, kind: 'quote', note: name || text, words: text, work: [base.work, base.work && where].filter(Boolean).join(', ') } : null
   }
   if (row.kind === 'passage') {
-    const text = flat(cardWords(row.body ?? ''))
-    return text ? { ...base, kind: 'passage', words: base.work || flat(ownTitle(row.title, row.body)), text } : null
+    const { text, where } = placed(flat(cardWords(row.body ?? '')), row.passage)
+    return text ? { ...base, kind: 'passage', words: base.work || flat(ownTitle(row.title, row.body)), text, say: where } : null
   }
   // A picture with a few words to it is the picture; words with pictures among them are your words.
   if (shots.length && (name + rest).length < 160) return { ...base, kind: 'picture', note: name || 'A picture', words: name, text: rest, shots: shots.slice(0, 1) }
@@ -166,3 +181,24 @@ export const dailyState = (db: DatabaseSync, today = dayKey()): { id: string; wa
   return row ? { id: row.id, waits: !!row.waits } : null
 }
 export const dailyWaits = (db: DatabaseSync, waits: boolean, today = dayKey()): void => void db.prepare('update daily_gems set waits = ? where day = ?').run(waits ? 1 : 0, today)
+
+/** A gem's mark as it was, to put back: its moment, its mode, and its card where it had one never reviewed. */
+export type Stopped = { at: string; mode: string | null; card: Record<string, string | number | null> | null }
+/**
+ * “Stop remembering” from the stamp: the mark comes off, and a card never reviewed goes with it. Nothing you wrote is
+ * touched. What it was is given back, and put back exactly: made again by “Remember”, it would be a new gem of today.
+ */
+export function stopGem(db: DatabaseSync, id: string): Stopped | null {
+  const was = db.prepare(`select remembered_at as at, mode from captures where id = ? and ${GEM_NOTE}`).get(id) as { at: string; mode: string | null } | undefined
+  if (!was) return null
+  const card = db.prepare("select * from nuggets where tier = 'card' and capture_id = ? and line_of is null and state is null limit 1").get(id) as Stopped['card'] | undefined
+  if (card) db.prepare('delete from nuggets where id = ?').run(card.id)
+  db.prepare('update captures set remembered_at = null, mode = null where id = ?').run(id)
+  return { ...was, card: card ?? null }
+}
+export function unstopGem(db: DatabaseSync, id: string, was: Stopped): void {
+  db.prepare('update captures set remembered_at = ?, mode = ? where id = ? and remembered_at is null').run(was.at, was.mode, id)
+  if (!was.card) return
+  const names = Object.keys(was.card)
+  db.prepare(`insert or ignore into nuggets (${names.join(', ')}) values (${names.map(() => '?').join(', ')})`).run(...Object.values(was.card))
+}

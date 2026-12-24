@@ -10,6 +10,7 @@ import { mediaForget, mediaFromBin, mediaInBin, mediaPeek } from './media'
 import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './meeting-doc'
 import { awayDays } from './away'
 import { keepShown, makeShownDays } from './shown-days'
+import { makeDailyGems } from './daily-gem'
 import { ADDED_NOTE, NOTES_IN_BOOK, countSpan, freshSince, sessionMs, sinceFresh, spanBounds, type SpanName } from './counts'
 import { overIntoWorked, settleOver } from './overrun'
 import { BrowserWindow, Notification, app, dialog, ipcMain, session } from 'electron'
@@ -546,6 +547,8 @@ const DEFAULTS = {
   monthCaptures: false,
   // A goal with no log for a week says so in the box, more plainly as it goes on.
   goalNudges: true,
+  // One thing you kept, back in the screen's corner the first time you open the Mac each day (daily-gem.ts).
+  dailyGem: true,
   // Every bar that fills: the plain line (the Goals page's, to start), a
   // plain bar, a lightsaber, or a dinosaur running along it.
   progressBars: 'line' as 'line' | 'plain' | 'saber' | 'dino',
@@ -932,6 +935,8 @@ export const celebrationPrefs = (): { on: boolean; folder: string; picks: Picks;
 
 /** The Motion setting, for the window's own arrival. */
 export const motionOn = (): boolean => settings().motion
+/** The daily gem comes up (Settings, “A gem a day”). */
+export const dailyGemOn = (): boolean => settings().dailyGem !== false
 /** The app's small sounds, and the welcome's music, are on. */
 export const soundsOn = (): boolean => settings().sounds !== false
 export const appIcon = (): 'bronze' | 'gold' => settings().appIcon
@@ -2030,6 +2035,8 @@ export function registerHaligtree(): void {
     if ('appIcon' in patch) iconTold()
     // The Dock's number counts something else, or nothing: worn at once (index.ts wearBadge).
     if ('dockBadge' in patch) app.emit('haligtree:dock-badge')
+    // The daily gem turned off: one that is up, or waiting in the strip, goes at once (index.ts gemDesk).
+    if ('dailyGem' in patch) app.emit('haligtree:daily-gem')
     // The lock turned on or off: private notes are shut again, to be checked afresh (private-lock.ts).
     if ('privateLock' in patch) app.emit('haligtree:private-lock')
     // Celebrations turned on, or Giphy asked for other words: a few fetched now, so the next card has one ready.
@@ -2557,6 +2564,7 @@ export function registerHaligtree(): void {
   // Kept quietly (captures.ts): no list, search or kept answer reads it, and moving the book's stamp for it read every
   // list again after each hint (a big book's Inbox, files and focus totals, on every page).
   makeShownDays(db)
+  makeDailyGems(db)
   const shown = (ids: string[], rests: boolean): void => quietly(() => {
     keepShown(db, dayKey(), ids)
     if (rests) for (const id of ids) db.prepare('update captures set surfaced_at = ? where id = ?').run(now(), id)

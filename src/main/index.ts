@@ -58,7 +58,7 @@ import iconGold from '../../resources/icon-gold.png?asset'
 import { registerUsage, type Via } from './usage'
 import { resolveWaiting, resolveWithin } from './renames'
 import { importApkg, HOLD_OVER, type ApkgAsk, type ApkgChoice } from './anki-apkg'
-import { alreadyImported, blankNote, sourceChanged, captureText, changed, tellFolded, rescueDrawing, database, bookOpen, shutDatabase, importAnki, importBookmarks, importHighlights, importMarkdown, importNote, linkImported, recordOpen, registerCaptures, registerImportConversion, whenChanged, dropDuplicateTags, setImporting, type Imported } from './captures'
+import { alreadyImported, blankNote, sourceChanged, captureText, changed, tellFolded, rescueDrawing, database, bookOpen, shutDatabase, importAnki, importBookmarks, importHighlights, importMarkdown, importNote, linkImported, recordOpen, registerCaptures, registerImportConversion, whenChanged, dropDuplicateTags, setImporting, quietly, type Imported } from './captures'
 import { isPrivateFile, looksPrivate, withoutNotionId } from './import'
 import { warmChrono } from './lazy/chrono'
 import { warmEmoji } from './lazy/emoji'
@@ -68,7 +68,7 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
-import { pillSits, putPill, timerRuns, nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, tasksOutOfInbox, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
+import { dailyGemOn, pillSits, putPill, timerRuns, nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, tasksOutOfInbox, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { cardComesDown } from './goal-tuck'
 import { cursorAgain, cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
@@ -123,8 +123,10 @@ import { registerIphone } from './iphone'
 import { registerSpotlight, SPOTLIGHT_ITEM } from './spotlight'
 import { registerDictation } from './dictation'
 import { floatingPanel, glassShapes, nonActivating, registerGlass, claimForce, stationary, watchForce, watchScroll, windowsNow, notchOn, frontApp, handFront } from './glass'
-import { fillsEdge, NOTCH, NOTCH_WINDOW, notchMiddle, notchTall, STEP, TIMER_ROOM } from './notch-place'
+import { coversScreen, fillsEdge, NOTCH, NOTCH_WINDOW, notchMiddle, notchTall, STEP, TIMER_ROOM } from './notch-place'
 import { timerDrop, type TimerPlace, type TimerWhere } from './timer-place'
+import { dailyGem, dailyState, dailyWaits, gemSaid, stillGem, stopGem, unstopGem, type DailyGem, type GemAsk, type Stopped as GemStopped } from './daily-gem'
+import { keyIds } from './book-feed'
 import type { NotchRing, NotchState, RingWords } from './goal-glance'
 import { registerPeople } from './people'
 import { registerSources } from './sources'
@@ -2230,7 +2232,7 @@ function applyDesk(): void {
     deskTold = said
     for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('desk:away', deskSaid())
   }
-  if (same) return
+  if (same) return gemComes()
   if (!blackout) {
     applyStickies(true)
     if (hidden) {
@@ -2240,6 +2242,7 @@ function applyDesk(): void {
       nudgesAway.clear()
     }
   }
+  gemDesk()
   updateTray()
 }
 /**
@@ -2673,7 +2676,7 @@ function safeWindows(on: boolean): void {
       win.showInactive()
     }
   }
-  tellNotch()
+  gemDesk()
 }
 
 /**
@@ -3402,7 +3405,7 @@ const timerOnStrip = (): number => (timerNear || (timerWhere === 'strip' && !tim
 /** Whether the notch is up: with the session timer or any ring, or with the stickies shown at all (its “+” alone), never over the welcome. */
 const notchUp = (): boolean => {
   const { blackout, away } = gate()
-  return !quitting && !handedOff() && !blackout && (timerOnStrip() > 0 || (!writingAlone.size && (notchRings.length > 0 || (stickiesRestored && stickyPrefs().shown && !deskAway(away, shownAnyway()) && !isWelcoming()))))
+  return !quitting && !handedOff() && !blackout && (timerOnStrip() > 0 || (!writingAlone.size && (notchRings.some((one) => !one.gem) || (notchRings.length > 0 && !deskAway(away, shownAnyway())) || (stickiesRestored && stickyPrefs().shown && !deskAway(away, shownAnyway()) && !isWelcoming()))))
 }
 /** A screen's room for cards, without the notch's strip while it stands there; `card`: only where that card is level with it. */
 function besideNotch(area: Electron.Rectangle, card?: Electron.Rectangle): Electron.Rectangle {
@@ -3452,6 +3455,9 @@ function tellNotch(): void {
       ...(key === notchMore[0] ? { more: notchMore.length } : {})
     }
   })
+  // Today's gem, waiting: after the first of them, its own small stamp and never a ring of the six.
+  const waiting = gemWaiting()
+  if (waiting) notchRings.splice(Math.min(1, notchRings.length), 0, { key: GEM_RING, words: { words: 'Today’s gem' }, gem: waiting, ...(gemComing ? { coming: true } : {}) })
   // Its goal ended, taken down, or past the sixth: the notch closes.
   // The keys go with it, as when it is folded (openInNotch): left able to take them, it was a window to switch to.
   if (notchOpen && !notchRings.some((one) => one.key === notchOpen && !one.more)) {
@@ -3546,6 +3552,7 @@ const opensInStrip = (key: string): boolean => key === 'today:today' || /^goals?
 ipcMain.on('notch:press', (event, key: unknown, x: unknown, y: unknown) => {
   if (BrowserWindow.fromWebContents(event.sender) !== notch || !notch) return
   if (typeof key !== 'string') return openInNotch(null)
+  if (key === GEM_RING) return gemUp(true)
   const win = stickies.get(key)
   if (!win || win.isDestroyed()) return
   if (key !== notchMore[0]) return opensInStrip(key) ? openInNotch(notchOpen === key ? null : key) : pinCard(key, win)
@@ -3560,6 +3567,7 @@ ipcMain.on('notch:press', (event, key: unknown, x: unknown, y: unknown) => {
 })
 /** A ring right-clicked: its card's own menu. */
 ipcMain.on('notch:menu', (_event, key: unknown, x: unknown, y: unknown) => {
+  if (key === GEM_RING) return notchMenu(gemLines(), x, y)
   const win = stickies.get(String(key))
   const lines = win && !win.isDestroyed() ? stickyLines.get(win)?.({ x: 0, y: 0, isEditable: false, selectionText: '', editFlags: { canCut: false, canCopy: false, canPaste: false } }) : undefined
   if (lines) notchMenu(lines, x, y)
@@ -3579,6 +3587,206 @@ function besideStrip(nth: number, size: { width: number; height: number }, inset
 }
 /** Where a card coming to this place beside the strip sets out from: a little way back toward it. */
 const outOfStrip = (at: Electron.Point): Electron.Point => ({ x: at.x + (notchSide === 'right' ? 40 : -40), y: at.y })
+/**
+ * The daily gem (daily-gem.ts picks it, daily-gem.tsx draws it): one thing you kept, on a stamp in the corner of the screen
+ * you are on, the first time the Mac is opened each day. It has one see-through window over that screen's work area, up only
+ * while something of it is drawn: the stamp flies across it, from the corner to the middle or to the strip at the edge.
+ *
+ * It waits through whatever has the screen or your attention: a meeting, quiet hours, safe mode, a full-screen app, writing
+ * alone, Wrapped, the welcome. Left alone it waits in the strip until midnight; closed, only the menu bar still has it.
+ */
+const GEM_RING = 'gem:today'
+let gemWin: BrowserWindow | null = null
+/** Its page has loaded and hears what it is told; what was asked before that waits here. */
+let gemHears = false
+let gemAsked: GemAsk | null = null
+/** Where it is now, as its page last said. */
+let gemPlace: 'none' | 'corner' | 'open' | 'kept' = 'none'
+/** The Mac was opened (started, woken, unlocked, or come back to after an hour) and its gem has not come yet. */
+let gemDue = false
+let gemIdled = false
+/** Flying to the strip: its room is made there, and its small stamp shows as it lands. */
+let gemComing = false
+/** The gem as printed for the strip, read again only when its day or the book moves on. */
+let gemKept: { day: string; gem: DailyGem | null } | null = null
+/** For the probes, which bring it themselves: never by itself over a test that is about something else. */
+const gemQa = globalThis as { haligtreeGem?: (full?: boolean) => { place: string; due: boolean; shown: boolean }; haligtreeGemFull?: boolean }
+
+/** Nothing of it may be up over the person now: turned off, safe mode, a meeting, quiet hours set to take it, or a book being left. */
+const gemHidden = (): boolean => {
+  const { blackout, away } = gate()
+  return quitting || !dailyGemOn() || handedOff() || blackout || !!writingAlone.size || deskAway(away, shownAnyway())
+}
+/** Whether an app has this screen to itself. */
+const gemCovered = (display: Electron.Display): boolean =>
+  process.env.HALIGTREE_QA_AWAY ? gemQa.haligtreeGemFull === true : coversScreen(windowsNow(), display.bounds, display.workArea, notchOn(display)?.height)
+/** Today's, once it has come and while it is still a gem: what the menu bar's line opens. */
+function gemToday(): DailyGem | null {
+  if (!bookOpen() || !dailyGemOn()) return null
+  const came = dailyState(database())
+  if (!came || !stillGem(database(), came.id)) return null
+  if (gemKept?.day !== dayKey() || gemKept.gem?.id !== came.id) gemKept = { day: dayKey(), gem: gemSaid(database(), came.id) }
+  return gemKept.gem
+}
+/** Today's, waiting in the strip: not while it is up, and not once it was opened and closed. */
+const gemWaiting = (): DailyGem | null => (gemPlace === 'corner' || gemPlace === 'open' || !bookOpen() || !dailyState(database())?.waits ? null : gemToday())
+/** Tries again whenever what held it back may have gone: each signal of the desk, and the half minute. */
+function gemComes(): void {
+  if (!gemDue || !bookOpen() || !dailyGemOn() || (SANDBOX && !process.env.HALIGTREE_QA_AWAY)) return
+  if (gemHidden() || gate().held || screenLocked || reading || isWelcoming()) return
+  if (dailyState(database())) return void (gemDue = false)
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  if (gemCovered(display)) return
+  const gem = quietly(() => dailyGem(database(), dayKey(), keyIds))
+  gemDue = false
+  if (!gem) return
+  gemKept = { day: dayKey(), gem }
+  gemTell({ do: 'come', gem, at: 'corner' }, display)
+  updateTray()
+}
+/** The Mac was just opened: a gem comes if today's has not. */
+function gemOpened(): void {
+  if (process.env.HALIGTREE_QA_AWAY) return
+  gemDue = true
+  gemComes()
+}
+/** The half minute: a day gone by, and a Mac left awake that you have come back to. */
+function gemTick(): void {
+  const idle = powerMonitor.getSystemIdleTime()
+  if (idle >= 3600) gemIdled = true
+  else if (idle < 60 && gemIdled) (gemIdled = false, gemOpened())
+  gemComes()
+  // Midnight: yesterday's is in the strip no longer.
+  if (notchRings.some((one) => one.gem) !== !!gemWaiting()) tellNotch()
+}
+/** What the desk's going away does to one that is up: it is in the strip when the desk comes back, the day not lost. */
+function gemDesk(): void {
+  if (gemHidden() && (gemPlace === 'corner' || gemPlace === 'open')) {
+    gemTell({ do: 'away' })
+    gemPlace = 'none'
+    gemWin?.hide()
+    gemKeys(false)
+  }
+  tellNotch()
+  gemComes()
+}
+/** Opened from the strip (it flies from its place there) or fetched from the menu bar. */
+function gemUp(strip: boolean): void {
+  const gem = gemToday()
+  if (!gem || gemPlace === 'open' || gate().blackout) return
+  const from = strip ? gemSpot() : null
+  const display = strip ? screen.getDisplayMatching(notchPlace().area) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  gemTell({ do: 'come', gem, at: 'open', from }, display)
+}
+/** The middle of its place in the strip, on that screen's work area; null with no strip up. */
+function gemSpot(): Point | null {
+  const nth = notchRings.findIndex((one) => one.gem)
+  if (nth < 0 || !notchUp()) return null
+  const { area, middle } = notchPlace()
+  return { x: notchSide === 'right' ? area.width - NOTCH.wide / 2 : NOTCH.wide / 2, y: middle - notchTall(notchRings.length) / 2 + NOTCH.pad + nth * STEP + NOTCH.ring / 2 - area.y }
+}
+/** The keys, only while it is open: so Esc and a press anywhere else close it, and nothing is taken from what you were typing in before that. */
+function gemKeys(on: boolean): void {
+  if (!gemWin || gemWin.isDestroyed()) return
+  gemWin.setFocusable(on)
+  if (on) gemWin.focus()
+}
+function gemTell(what: GemAsk, display?: Electron.Display): void {
+  if (what.do !== 'come' && (!gemWin || gemWin.isDestroyed())) return
+  if (!gemWin || gemWin.isDestroyed()) {
+    const win = (gemWin = new BrowserWindow({ ...DESK_WINDOW, ...(display ?? screen.getPrimaryDisplay()).workArea, focusable: false }))
+    gemHears = false
+    onDesk(win)
+    win.on('blur', () => menuOpenFor(win) || (gemPlace === 'open' && gemTell({ do: 'left' })))
+    // Filed away by a window manager as the workspace changed (parkedBy): brought to the one you are on, as the strip is.
+    win.on('moved', () => win.isVisible() && process.platform === 'darwin' && parkedBy(win))
+    win.on('closed', () => gemWin === win && ((gemWin = null), (gemPlace = 'none'), (gemHears = false)))
+    guard(win)
+    load(win, '?view=gem')
+  }
+  if (display) {
+    gemWin.setBounds(display.workArea)
+    gemWin.showInactive()
+  }
+  if (gemHears) gemWin.webContents.send('gem', what)
+  else gemAsked = what
+}
+/** Its menu, on the stamp and on the small one in the strip: opened in the app's own menu window. */
+function gemLines(): PopupLine[] {
+  const gem = gemToday()
+  if (!gem) return []
+  const up = gemPlace === 'corner' || gemPlace === 'open'
+  const note = (type: string): void => {
+    gemOver()
+    gemTell({ do: 'close' })
+    sendHome(type, gem.id, undefined, 'window')
+  }
+  return [
+    ...(up ? [] : [{ label: 'Open it', run: () => gemUp(true) }]),
+    { label: 'Open its note', run: () => note('capture') },
+    { label: 'Add a thought', run: () => note('thought') },
+    ...(up ? [{ label: 'Later today', run: () => gemTell({ do: 'later' }) }] : [{ label: 'Close it for today', run: () => gemOver() }]),
+    // A question you asked is kept until you answer or drop it: there is no mark on it to take off.
+    ...(gem.asked ? [] : [{ separator: true } as const, { label: 'Stop remembering', run: () => (up ? gemTell({ do: 'stop' }) : void gemStop(gem.id)) }])
+  ]
+}
+/** Closed: nothing of it waits in the strip any more. */
+function gemOver(): void {
+  if (bookOpen()) quietly(() => dailyWaits(database(), false))
+  tellNotch()
+}
+/** Its mark taken off, or (`was`) put back exactly as it was. */
+function gemStop(id: string, was?: GemStopped): GemStopped | null {
+  const done = was ? (unstopGem(database(), id, was), was) : stopGem(database(), id)
+  gemKept = null
+  changed({ kind: 'capture', id })
+  tellNotch()
+  updateTray()
+  return done
+}
+app.on('haligtree:daily-gem' as 'ready', () => (gemDesk(), updateTray()))
+ipcMain.handle('gem:ready', (event) => {
+  if (event.sender !== gemWin?.webContents) return
+  gemHears = true
+  if (gemAsked) event.sender.send('gem', gemAsked)
+  gemAsked = null
+})
+ipcMain.on('gem:at', (event, at: unknown) => {
+  if (event.sender !== gemWin?.webContents) return
+  if (at === 'rest') return void ((gemPlace === 'none' || gemPlace === 'kept') && (gemKeys(false), gemWin.hide()))
+  if (at === 'landed') return void ((gemComing = false), tellNotch())
+  if (at !== 'none' && at !== 'corner' && at !== 'open') return
+  const was = gemPlace
+  gemPlace = at
+  // Back from “Closed for today”, it waits again until it is closed; opened and closed, it does not.
+  if (bookOpen()) quietly(() => dailyWaits(database(), at !== 'none'))
+  if (at === 'open') gemKeys(true)
+  else if (was === 'open' && at === 'corner') gemKeys(false)
+  tellNotch()
+  updateTray()
+})
+/** Off to the strip: its room made there now, and where that is. Null when the strip is on another screen, or none is up. */
+ipcMain.handle('gem:strip', (event) => {
+  if (event.sender !== gemWin?.webContents) return null
+  gemPlace = 'kept'
+  gemComing = true
+  gemKeys(false)
+  tellNotch()
+  const { area } = notchPlace(), its = gemWin.getBounds()
+  return its.x === area.x && its.y === area.y ? gemSpot() : null
+})
+ipcMain.on('gem:note', (event, id: unknown) => void (event.sender === gemWin?.webContents && sendHome('capture', String(id), undefined, 'window')))
+ipcMain.handle('gem:stop', (_event, id: unknown, was: unknown) => gemStop(String(id), (was as GemStopped | null) ?? undefined))
+ipcMain.on('gem:menu', (event, x: unknown, y: unknown) => {
+  if (!gemWin || event.sender !== gemWin.webContents) return
+  const at = gemWin.getBounds(), lines = gemLines()
+  void popupMenu(gemWin, { x: at.x + (Number(x) || 0), y: at.y + (Number(y) || 0) }, lines, load).then((path) => path && lineAt(lines, path)?.())
+})
+if (process.env.HALIGTREE_QA_AWAY) gemQa.haligtreeGem = (open) => {
+  if (open) (gemDue = true, gemComes())
+  return { place: gemPlace, due: gemDue, shown: !!gemWin && !gemWin.isDestroyed() && gemWin.isVisible() }
+}
+
 /** The “+”: a new empty note, stuck on the desktop open and with the keys. It comes out of the “+” to stand beside it. */
 ipcMain.on('notch:new-note', () => {
   const id = blankNote(nextNote && !nextNote.win.isDestroyed() ? nextNote.id : undefined)
@@ -5621,7 +5829,7 @@ function createTray(): void {
   // Collecting what you copy: the icon in the Mac's accent colour and the count in the menu, while it is on.
   whenCollecting(updateTray)
   // Kept current without a window open: the count changes as the day goes on.
-  setInterval(() => (updateTray(), beacons()), 30_000)
+  setInterval(() => (gemTick(), updateTray(), beacons()), 30_000)
   // A task done, moved or renamed, a goal renamed, anywhere: the menu bar says so at once, not at the next half minute.
   whenChanged(updateTray)
   tellFolded((win) => peeking.has(keyOfSticky(win) ?? ''))
@@ -5869,6 +6077,8 @@ function updateTray(): void {
   if (tempusDrawn?.key !== tempusKey) void drawTempus(tempusKey, rows, tempusDots(), widest)
   // What the menu bar used to say beside its counts, each on its own line here.
   const now: Electron.MenuItemConstructorOptions[] = [
+    // Until midnight today's gem is a press away, wherever it went.
+    ...(!safe && gemToday() ? [{ label: 'Today’s gem', click: () => gemUp(false) }] : []),
     ...(tasks ? [{ label: `${plural(tasks, 'task')} due now`, click: () => sendHome('view', 'today', undefined, 'window') }] : []),
     ...(due ? [{ label: `${num(due)} to review`, click: () => sendHome('view', 'review', undefined, 'window') }] : []),
     ...(session ? [{ label: `Session running, ${howLong(minutes)}`, click: openHome }] : [])
@@ -6296,7 +6506,12 @@ app.whenReady().then(() => {
       const width = Number(new URL(request.url).searchParams.get('w'))
       if (width && /\.(png|jpe?g|webp|heic|tiff?)$/i.test(name)) {
         const small = await smallCopy(name, width <= 256 ? 256 : width <= 640 ? 640 : width <= 2048 ? 2048 : 4096)
-        if (small) return await servedFile(small, request)
+        if (small) {
+          // Open to the app's own pages, so a stamp can take its two colours from the picture on it (lib/gem-stamp.ts).
+          const copy = await servedFile(small, request)
+          copy.headers.set('access-control-allow-origin', '*')
+          return copy
+        }
       }
       // A scanned book whose pages were read (pdf-text.ts): its copy with the words on it, wherever it opens.
       const read = readCopy(name)
@@ -6839,6 +7054,7 @@ app.whenReady().then(() => {
       reading = null
       for (const win of was.hid) if (!win.isDestroyed()) win.showInactive()
       for (const card of was.cards) showNudge(card)
+      gemComes()
     }
   })
   ipcMain.handle('glow:waiting', () => {
@@ -6919,8 +7135,10 @@ app.whenReady().then(() => {
     if (was !== timerWhere && timerWhere !== 'strip' && pillUp()) fadeInPlace(focusPill)
     tellPlaced()
   })
-  powerMonitor.on('unlock-screen', () => beaconMoment('wake'))
-  powerMonitor.on('resume', () => beaconMoment('wake'))
+  powerMonitor.on('unlock-screen', () => (beaconMoment('wake'), gemOpened()))
+  powerMonitor.on('resume', () => (beaconMoment('wake'), gemOpened()))
+  // The app started: the gem comes once the main window has, if it is on its way.
+  afterHome(gemOpened)
   // Quiet hours start and end by the clock.
   setInterval(applyDesk, 30_000)
   // Three hours since the last, and you at a pause: still at the Mac (touched in the last two minutes) but not in the

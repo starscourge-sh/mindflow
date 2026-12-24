@@ -1,0 +1,215 @@
+/*
+ * The daily gem: one stamp, printed (lib/gem-stamp.ts), and the desk it stands on (daily-gem.tsx). The stamp is measured in
+ * its own width of 420 and scaled whole, so it is the same print small in the corner, tiny in the strip, and large. Its two
+ * faces are its own, never the interface's: Archivo and Anybody (OFL, assets/fonts), whose letters widen to fill a line.
+ * The landscapes and the field are cut from the app's own public-domain paintings (assets/scenery).
+ */
+@font-face {
+  font-family: 'Archivo';
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: block;
+  src: url('../../assets/fonts/archivo-latin-wdth-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Anybody';
+  font-weight: 100 900;
+  font-stretch: 50% 150%;
+  font-display: block;
+  src: url('../../assets/fonts/anybody-latin-wdth-normal.woff2') format('woff2');
+}
+
+.mf-gem {
+  --ease: var(--mf-ease, cubic-bezier(0.42, 0, 0.58, 1));
+
+  /* A drawing's own ground: none of the app's rules for pictures, raised figures or icons reach into the print. */
+  svg { display: block; flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .stamp sup { position: static; vertical-align: baseline; }
+  .stamp img { max-width: none; }
+
+  /* The stamp. Everything on it is measured in its own width of 420. */
+  .stamp { position: relative; width: 420px; color: #17140f; text-align: left; font-family: Archivo,Arial,sans-serif; font-variant-numeric: normal; }
+  .stamp .cast { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke: none; }
+  .cast path { fill: rgb(0 0 0/.55); filter: blur(16px); transform: translateY(16px); }
+  .cast .near { fill: rgb(0 0 0/.5); filter: blur(2.5px); transform: translateY(2px); }
+  .sheet { position: relative; background: var(--stock) url('../../assets/print/paper.webp') 0 0/300px; background-blend-mode: multiply; }
+  /* Worn ink on the large words and figures, the same print as the study cards': the stock shows through in small flecks. */
+  .worn { mask: url('../../assets/print/worn.webp?inline') 0 0/420px; }
+  .nth .worn, .base .worn { mask-position: -150px -210px; }
+  .caps { font-weight: 600; font-stretch: 88%; font-size: 9px; line-height: 1.35; letter-spacing: .15em; text-transform: uppercase; }
+
+  /* One size, one set of holes, one paper, and three things always in the same place: the number, the day, how often seen. */
+  .sheet { display: flex; flex-direction: column; min-height: 600px; padding: 21px 21px 18px; --stock: #f3ead6; }
+  .stamp { --pen: #17140f; }
+  .sheet>* { flex: none; }
+  .nth { position: absolute; right: 31px; top: 30px; text-align: right; color: var(--num,var(--pen)); }
+  .nth strong { display: flex; justify-content: flex-end; font-weight: 900; font-stretch: 104%; font-size: 52px; line-height: 1; letter-spacing: -.05em; margin-top: -7px; }
+  .nth .many { font-size: 38px; padding-top: 7px; }
+  .nth strong sup { font-size: .4em; line-height: 1; margin: .16em 0 0 .06em; letter-spacing: -.02em; }
+  .nth span { display: block; font-size: 9px; letter-spacing: .17em; margin-right: -.17em; white-space: nowrap; }
+  .gap { float: right; width: 130px; height: 62px; }
+  .foot { display: flex; align-items: flex-end; gap: 10px; margin-top: auto; padding-top: 11px; color: var(--pen); }
+  .foot .caps:first-child { flex: 1; font-size: 9px; min-width: 0; white-space: nowrap; }
+  .foot .bars { width: 58px; height: 13px; stroke: none; fill: #3257d0; align-self: center; }
+  .foot .cell { padding-left: 9px; border-left: 1px solid currentColor; font-size: 9px; letter-spacing: .12em; }
+  .said { margin: 0; font: 500 18.6px/1.4 Archivo,Arial,sans-serif; font-stretch: 98%; letter-spacing: -.002em; color: var(--pen); }
+  .few .said { font-size: 25px; line-height: 1.28; font-weight: 600; letter-spacing: -.012em; text-wrap: balance; }
+  .mark { display: grid; gap: 5px; color: var(--pen); }
+  .mark span { display: block; height: var(--ch); white-space: nowrap; font-weight: 900; text-transform: uppercase; line-height: var(--ch); width: max-content; transform-origin: 0 0; letter-spacing: -.035em; }
+  .o { position: relative; font-style: normal; }
+  .o::before, .o::after { content: ""; position: absolute; left: 50%; top: 50%; translate: calc(-50% - .018em) -50%; }
+  .o::before { width: 58%; height: .5em; border-radius: 50%; background: #17140f; }
+  .o::after { width: 66%; height: .68em; background: #eee4cf; clip-path: polygon(50% 0,54% 36%,60% 44%,100% 50%,60% 56%,54% 64%,50% 100%,46% 64%,40% 56%,0 50%,40% 44%,46% 36%); }
+
+  /* Your own words: after HORIZONS. */
+  .own { --num: #f3ead6; }
+  .own:has(.four) { --num: #17140f; }
+  .four { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 5px; padding-right: 123px; }
+  .four figure { margin: 0; }
+  .four i { display: block; height: 112px; background: #17140f; mask: var(--m) 50% 45% / cover; }
+  .four figcaption { padding: 7px 2px 7px; font-size: 8.3px; letter-spacing: .12em; }
+  .four figcaption b { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+  .four figcaption b::after { content: ""; width: 11px; height: 1px; background: currentColor; }
+  .sheet>.ground { flex: 1 0 auto; }
+  .ground { position: relative; display: flex; flex-direction: column; background: var(--ground); color: #f3ead6; --pen: #f3ead6; padding: 15px 15px 13px; min-height: 158px; }
+  .ground::before { content: ""; position: absolute; inset: 0; background: url('../../assets/gem/field.webp') 0 0/260px; pointer-events: none; }
+  .ground>* { position: relative; flex: none; }
+  .mine { max-width: 300px; font: 600 21px/1.28 Archivo,Arial,sans-serif; font-stretch: 96%; letter-spacing: -.008em; text-wrap: balance; }
+  .low { height: 112px; margin-top: auto; }
+  .words~.low { padding-top: 0; }
+  .year { position: absolute; right: 50px; bottom: -5px; width: 190px; height: 120px; }
+  .year svg { width: 190px; height: 120px; overflow: visible; stroke: #f3ead6; stroke-width: .9; }
+  .year span { position: absolute; font-size: 8.8px; line-height: 10px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; white-space: nowrap; font-stretch: 88%; }
+  .tags { position: absolute; left: 0; bottom: 0; font-size: 8.8px; line-height: 1.75; }
+  .tags::after { content: ""; display: block; width: 12px; height: 1px; background: currentColor; margin-top: 7px; }
+  .inks { position: absolute; right: 0; bottom: 0; display: grid; justify-items: center; gap: 6px; }
+  .inks i { display: block; width: 13px; height: 42px; background: linear-gradient(#3257d0 33.300%,#f3ead6 0 66.600%,#17140f 0); box-shadow: 0 0 0 .5px #f3ead655; }
+  .inks svg { width: 21px; height: 21px; stroke-width: 1.25; }
+  .own .mark { margin-top: 10px; }
+  .bare .low { position: static; }
+  .bare .tags { bottom: auto; left: 15px; top: 15px; }
+  .bare .inks { right: 15px; bottom: 13px; }
+  .bare .year { right: 50px; bottom: 14px; transform: scale(1.5); transform-origin: 100% 100%; }
+  .bare .year svg { stroke-width: .8; }
+
+  /* A quote: after Kitsune. Two inks: the disc, and everything else. */
+  .quote { --pen: var(--ink); }
+  .quote .sheet { --stock: inherit; }
+  .bust { position: relative; container-type: size; margin: 0 -21px; min-height: 150px; }
+  .sheet>.bust { flex: 1 1 0; }
+  .bust i, .bust b { position: absolute; }
+  .disc { left: 41%; top: 4cqh; height: 88cqh; aspect-ratio: 1; border-radius: 50%; background: var(--disc); translate: -50% 0; }
+  .bust b { left: 41%; top: 4cqh; height: 88cqh; translate: -50% 0; display: grid; place-items: center; font: 900 92cqh/1 Archivo,Arial,sans-serif; font-stretch: 112%; color: var(--ink); letter-spacing: -.04em; }
+  .quote.long .bust>* { left: 30%; }
+  .quote .mark { margin-top: 12px; gap: 9px; }
+  .quote .words { margin-top: 12px; }
+  .band { display: flex; justify-content: space-between; gap: 16px; margin-top: 13px; padding: 8px 13px 9px; background: var(--ink); color: var(--stock); font: 700 18px/1.15 Archivo,Arial,sans-serif; }
+  .band p { min-width: 0; }
+  .band p+p { text-align: right; }
+  .band span { display: block; margin-bottom: 5px; padding-bottom: 5px; border-bottom: 1px solid currentColor; font-size: 11.4px; font-weight: 500; min-width: 92px; white-space: nowrap; }
+  .band b { font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+
+  /* A word: after TOMORROW. The word stands up, and its shadow lies on the paper. */
+  .word .sheet { --stock: #ece5d6; }
+  .word { --num: var(--ink); }
+  .entry { height: 62px; margin: 9px 0 14px; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; font: 500 15px/1.2 Archivo,Arial,sans-serif; color: #17140f; }
+  .entry b { font-weight: 700; font-size: 17px; white-space: nowrap; }
+  .tower { color: var(--ink); }
+  .tower>div { margin-bottom: 5px; }
+  .tower span { display: block; height: var(--ch); line-height: var(--ch); width: max-content; transform-origin: 0 0; font-weight: 900; letter-spacing: -.02em; text-transform: uppercase; white-space: nowrap; }
+  .sheet>.shade { flex: 1 1 46px; max-height: 190px; }
+  .shade { min-height: 34px; margin: -5px -21px 0; padding: 0 21px; overflow: hidden; mask-composite: intersect; }
+  .shade .tower { color: #17140f; transform-origin: 50% 0; transform: skewX(var(--sk)) scaleY(calc(var(--l)*-1)) translateY(calc(var(--h)*-1)); }
+  :is(.tiny, .small) .shade { mask: linear-gradient(rgb(0 0 0/.66),rgb(0 0 0/.38) calc(var(--h)*var(--l)*.5),transparent calc(var(--h)*var(--l))); }
+  .means { margin-top: 4px; }
+  .some .said { font-size: 21px; line-height: 1.36; letter-spacing: -.008em; }
+
+  /* A question: after JAPAN 100. One black ink on coloured paper; the answer is under the eclipse. */
+  .question .sheet { --stock: inherit; }
+  .ask { margin: 4px 0 13px; font: 800 32px/1.04 Archivo,Arial,sans-serif; font-stretch: 94%; letter-spacing: -.028em; color: #17140f; text-wrap: pretty; }
+  .ask .gap { height: 68px; width: 150px; }
+  .sheet>.sky { flex: 1 0 auto; }
+  .sky { position: relative; display: flex; flex-direction: column; min-height: 150px; padding: 15px 16px 13px; overflow: hidden; box-shadow: inset 0 0 0 1.5px #17140f; }
+  .sky .words, .sky .rest { position: relative; visibility: hidden; opacity: 0; transition: opacity .4s var(--ease) .34s,visibility 0s .34s; }
+  .sun { position: absolute; inset: 0; width: 100%; height: 100%; stroke: none; fill: #17140f; }
+  .sun .rays { fill: var(--stock); }
+  .sun .dark { transition: opacity .62s var(--ease); }
+  .sun .moon { transition: transform .8s var(--ease),opacity .5s var(--ease) .2s; }
+  .told .sun .dark { opacity: 0; }
+  .told .sun .moon { transform: translate(var(--mx),var(--my)); }
+  .told .sun .moon.off { transform: translate(calc(var(--mx) + 90px),var(--my)); opacity: 0; }
+  .told .sky .words, .told .sky .rest { visibility: visible; opacity: 1; }
+  .told .sky .rest.leaves { opacity: 0; transition-delay: 0s; }
+  .sun .dark rect { fill: #17140f; }
+  .ans { position: relative; }
+  .ans .said { font-size: var(--big); line-height: var(--lead); font-weight: 600; letter-spacing: -.012em; }
+
+  /* A passage: after Mount Asama, by night. A picture: after Mizzurna Falls. Both have a bite out of the corner for the number. */
+  .passage { --pen: var(--top); }
+  .passage .sheet { --stock: inherit; }
+  .sheet>.view { flex: 1 1 0; }
+  .view { position: relative; min-height: 120px; overflow: hidden; background: color-mix(in srgb,var(--stock,#000) 62%,#000); }
+  .view i { position: absolute; inset: 0; mask: var(--m) 50% 42%/cover; }
+  .view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .passage .mark, .picture .mark { margin-top: 13px; }
+  :is(.passage, .picture) .mark { font-family: Anybody,Archivo,Arial,sans-serif; }
+  :is(.passage, .picture) .mark span { letter-spacing: -.03em; }
+  .src { display: flex; align-items: center; gap: 10px; margin: 8px 0 11px; font: 500 13.4px/18px Archivo,Arial,sans-serif; color: var(--pen); }
+  .src span:first-child { font-weight: 700; }
+  .src svg { width: 30px; height: 18px; stroke: none; margin-left: auto; }
+  .picture .words { margin-top: 10px; }
+  .thin { display: grid; gap: 7px; margin-top: 9px; }
+  .thin span { display: block; height: var(--ch); line-height: var(--ch); white-space: nowrap; width: max-content; font-weight: 380; font-stretch: 100%; text-transform: uppercase; letter-spacing: -.01em; }
+  .base { display: flex; align-items: center; gap: 12px; margin-top: 12px; height: 24px; }
+  .base strong { font: 900 25px/1 Anybody,Archivo,Arial,sans-serif; font-stretch: 150%; letter-spacing: -.04em; }
+  .base span { flex: 1; font-size: 12.4px; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+  .base svg { width: 40px; height: 24px; stroke: none; }
+
+  /* A gem longer than eight lines: cut at a whole word, with a line saying there is more. Pressed, its words run on in place. */
+  .words { padding: 6px 4px 0 0; margin: -6px -4px 0 0; overflow: clip; }
+  .words .said { margin-bottom: 6px; }
+  .ground .words { margin-bottom: 8px; }
+  .rest { color: var(--pen); display: flex; align-items: center; gap: 6px; height: 14px; margin: 4px 0; transition: opacity .18s var(--ease); }
+  .rest svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .low { transition: opacity .18s var(--ease); }
+  .leaves { opacity: 0; }
+  .words.runs { overflow: hidden; mask: linear-gradient(transparent,#000 var(--up,0px),#000 calc(100% - var(--dn,0px)),transparent); }
+  .words.runs .said { margin-bottom: 0; }
+}
+
+/* How much of a dissolve has come through all over, under its grains (daily-gem.tsx). */
+@property --g { syntax: '<number>'; inherits: false; initial-value: 1; }
+
+.mf-gem-desk {
+  position: fixed; inset: 0; overflow: hidden; color: var(--foreground); font-size: 13.8px; line-height: 1.45;
+
+  /* The stamp stands by itself on whatever is open. */
+  .win { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform, opacity; transition: translate 0.18s var(--ease); pointer-events: none; }
+  .win.melts { mask: linear-gradient(rgb(0 0 0 / var(--g)) 0 0), var(--grain) 0 0 / var(--grains); mask-clip: no-clip; mask-composite: add; }
+  .face { position: absolute; left: 0; top: 0; visibility: hidden; cursor: pointer; outline: none; }
+  .face.on { visibility: visible; }
+  .win:has(~ .face.on:is(:hover, :focus-visible)) { translate: 0 -4px; }
+  .win:has(~ .face.on:active) { translate: 0 0; }
+
+  .peek { position: absolute; left: 0; top: 0; visibility: hidden; }
+  .peek.on { visibility: visible; }
+  .press { position: absolute; inset: 0; cursor: pointer; outline: none; }
+  .win:has(~ .peek.on .press:is(:hover, :focus-visible)) { translate: 0 -5px; }
+  .away { position: absolute; left: -9px; top: -9px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--popover); color: var(--popover-foreground); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.4); opacity: 0; scale: 0.86; cursor: pointer; outline: none; transition: opacity 0.16s var(--ease), scale 0.16s var(--ease); }
+  .away svg { width: 13px; height: 13px; stroke-width: 2.2; }
+  .away.wait { left: 23px; }
+  .peek:is(:hover, :focus-within) .away { opacity: 1; scale: 1; }
+  .away:active { scale: 0.93; }
+
+  .tip { position: absolute; left: 0; top: 0; translate: -50% 4px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--popover); color: var(--popover-foreground); font-size: 12.8px; white-space: nowrap; box-shadow: 0 6px 18px -6px rgb(0 0 0 / 0.5); opacity: 0; visibility: hidden; transition: opacity 0.14s var(--ease), translate 0.14s var(--ease), visibility 0s 0.14s; pointer-events: none; }
+  .tip.on { opacity: 1; visibility: visible; translate: -50% 0; transition-delay: 0s; }
+
+  .note { position: absolute; left: 0; top: 0; translate: 0 6px; min-height: 36px; padding: 6px 14px 6px 10px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--popover); color: var(--popover-foreground); box-shadow: 0 12px 30px -12px rgb(0 0 0 / 0.5), 0 2px 8px -2px rgb(0 0 0 / 0.35); font-weight: 500; opacity: 0; visibility: hidden; transition: opacity 0.2s var(--ease), translate 0.2s var(--ease), visibility 0s 0.2s; }
+  .note.on { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
+  .note > svg { color: light-dark(#3f7d3a, #8bc48a); stroke-width: 2.2; }
+  .undo { margin-left: 4px; font-weight: 500; white-space: nowrap; cursor: pointer; outline: none; text-decoration: underline color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+  .undo:is(:hover, :focus-visible) { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+  .note kbd { font: inherit; font-size: 12.8px; color: var(--muted-foreground); }
+}
+:root[data-motion='off'] :is(.mf-gem, .mf-gem-desk) *, :root[data-motion='off'] .mf-gem-desk { transition-duration: 0s; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { :is(.mf-gem, .mf-gem-desk) * { transition-duration: 0s; transition-delay: 0s; } }
