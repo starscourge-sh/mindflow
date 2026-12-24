@@ -436,13 +436,13 @@ async function importDeck() {
     const page = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.webContents
     page?.emit('will-navigate', { preventDefault() {}, defaultPrevented: false }, url)
   }, `file://${deckFile}`),
-    () => !!document.querySelector('[data-apkg-ask] [data-apkg-go]') && getComputedStyle(document.querySelector('[data-apkg-ask] [role="dialog"]')).opacity === '1', 60000)
+    () => !!document.querySelector('[data-apkg-ask] [data-apkg-go]') && getComputedStyle(document.querySelector('[data-apkg-ask]')).opacity === '1', 60000)
   TIMES('import: dropped to the sheet asking', ask)
   const sheet = await inPage(() => document.querySelector('[data-apkg-ask]')?.textContent ?? '')
   await shot('import-ask')
   // Its button is on screen: a deck of 411 topics had every one of their names read out over it, past the window's foot (24 Dec).
   const go = await inPage(() => { const r = document.querySelector('[data-apkg-go]').getBoundingClientRect(); return { foot: Math.round(r.bottom), window: innerHeight } })
-  check('a deck of hundreds of topics is asked about on one screen, “Bring them in” in sight', go.foot <= go.window, JSON.stringify(go))
+  check('a deck of hundreds of topics is asked about on one screen, its key in sight', go.foot <= go.window, JSON.stringify(go))
   await inPage(() => document.querySelector('[data-apkg-option="keep"]')?.click())
   await inPage(() => document.querySelector('[data-apkg-option="all"]')?.click())
   await wait(300)

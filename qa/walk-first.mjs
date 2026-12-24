@@ -220,15 +220,13 @@ try {
     const picker = await waitFor(() => h.$('[data-vault-picker]'), 8000)
     check('the vault picker lists the vault from Obsidian', !!picker)
     await shot('08-vault-pick')
-    // A first run offers a test book of its own by default; this walk brings the notes into the book it is in.
-    check('the vault picker offers a test book of its own first', (await h.locator('[data-vault-picker] [data-chip="apart"]').getAttribute('aria-selected')) === 'true')
-    await h.locator('[data-vault-picker] [data-chip="here"]').click()
-    await wait(300)
-    await h.locator('[data-vault]').first().click()
-    await h.waitForSelector('[data-import-folders="choose"]', { timeout: 8000 })
-    await wait(500)
-    await shot('08-vault-folders')
-    await h.click('[data-folders-bring]')
+    // Your own book first (the owner, 24 Dec); a new book is one box, off until ticked. Tried and thought better of.
+    const into = () => h.textContent('[data-vault-where]')
+    check('the vault picker brings them into the book you have open, unless a box is ticked', /the book you have open/.test(await into()) && (await h.getAttribute('[data-vault-apart]', 'aria-checked')) === 'false', await into())
+    await h.click('[data-vault-apart]')
+    check('ticked, it says a new book', /copied into a new book/.test(await into()), await into())
+    await h.click('[data-vault-apart]')
+    await h.click('[data-vault-bring]')
     await h.waitForSelector('[data-import-done]', { timeout: 60000 })
     await wait(600)
     const done = await h.textContent('[data-import-done]')
@@ -247,7 +245,7 @@ try {
     const kept = (await h.evaluate(() => window.api.captures.list())).filter((one) => one.importedAt && one.status === 'filed').length
     check('the import does what the welcome said: every note kept in a folder of Writing',
       /A folder in “Writing”/.test(promised) && /A note, kept in its folder/.test(promised) && !/yet sorted|A group/.test(promised) && made > 0 && kept === made, JSON.stringify({ made, kept, promised: promised.slice(-260) }))
-    await h.getByRole('button', { name: 'Done' }).click()
+    await h.locator('[data-import-close]').click()
     await wait(600)
   })
 
@@ -287,7 +285,7 @@ try {
     console.log('  apple done:', done)
     check('Apple Notes: three notes in, said where', /3 notes are in/.test(done) && /Apple Notes › Recipes/.test(done), done)
     await shot('10-apple-done')
-    await h.getByRole('button', { name: 'Done' }).click()
+    await h.locator('[data-import-close]').click()
   })
 
   await step('files', async () => {
@@ -300,7 +298,7 @@ try {
     console.log('  files done:', said)
     await shot('11-files-done')
     // Where, as the sidebar shows it (the folder under Writing), and the card opens it, as every import filed into a folder does.
-    check('a Markdown file comes in and its card says where, and opens it', /Reading list/.test(said ?? '') && /kept in “Markdown”, in Writing/.test(said ?? '') && /Open “Markdown”/.test(said ?? ''), said)
+    check('a Markdown file comes in and its card says where, and opens it', /Reading list/.test(said ?? '') && /kept in “Markdown”, in Writing/.test(said ?? '') && (await h.textContent('[data-open-import-folder]')) === 'Open', said)
   })
 
   console.log('errors:', c.errors.join(' | ') || 'none')

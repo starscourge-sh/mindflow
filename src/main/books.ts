@@ -98,9 +98,9 @@ async function switchTo(id: BookId, carry: unknown, then?: unknown): Promise<boo
   if (!folder || id === here() || SANDBOX) return false
   await mkdir(folder, { recursive: true })
   if (carry && typeof carry === 'object') await writeFile(join(folder, CARRY), JSON.stringify(carry))
-  // What to import once there: a kind, or a vault already chosen (a test book made for it), not asked for again.
+  // What to import once there: a kind, or a vault already chosen (a new book made for it), not asked for again.
   const root = then && typeof then === 'object' && typeof (then as { root?: unknown }).root === 'string' ? (then as { root: string }).root : undefined
-  if (then === 'vault' || then === 'files' || root) await writeFile(join(folder, NEXT), JSON.stringify({ import: root ? 'vault' : then, root }))
+  if (then === 'vault' || then === 'files' || root) await writeFile(join(folder, NEXT), JSON.stringify({ import: root ? 'vault' : then, root, whole: !!root && (then as { whole?: unknown }).whole === true }))
   await flushWindows()
   endHere()
   writeShelf({ ...readShelf(), last: id })
@@ -289,12 +289,12 @@ export const carried = (): unknown => {
   }
 }
 /** The import asked for by Import into…, taken once. */
-export async function nextImport(): Promise<{ what: 'vault' | 'files'; root?: string } | null> {
+export async function nextImport(): Promise<{ what: 'vault' | 'files'; root?: string; whole?: boolean } | null> {
   const file = join(dataRoot(), NEXT)
   try {
-    const asked = JSON.parse(await readFile(file, 'utf8')) as { import?: string; root?: string }
+    const asked = JSON.parse(await readFile(file, 'utf8')) as { import?: string; root?: string; whole?: boolean }
     await rm(file, { force: true })
-    return asked.import === 'vault' || asked.import === 'files' ? { what: asked.import, root: typeof asked.root === 'string' ? asked.root : undefined } : null
+    return asked.import === 'vault' || asked.import === 'files' ? { what: asked.import, root: typeof asked.root === 'string' ? asked.root : undefined, whole: asked.whole === true } : null
   } catch {
     return null
   }
@@ -614,8 +614,8 @@ export function registerBooks(backupBase: () => string, onChange: () => void): v
   }
 
   handle('switch', (id: unknown, carry: unknown, then: unknown) => switchTo(String(id), carry, then))
-  // A vault or export folder chosen before its test book is made (vault-picker.tsx): the path, or null.
-  handle('pick-vault', async () => (await dialog.showOpenDialog({ title: 'Try a vault in a test book of its own: an Obsidian vault or a Notion export (unzipped)', properties: ['openDirectory'] })).filePaths[0] ?? null)
+  // A vault or export folder chosen before its new book is made (vault-picker.tsx): the path, or null.
+  handle('pick-vault', async () => (await dialog.showOpenDialog({ title: 'A new book of its own for an Obsidian vault or a Notion export (unzipped)', properties: ['openDirectory'] })).filePaths[0] ?? null)
   // What was running in the book just left, ended with it: said once, by the window that asks.
   handle('ended-note', () => {
     const { ended, ...shelf } = readShelf()

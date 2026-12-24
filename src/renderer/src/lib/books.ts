@@ -212,7 +212,7 @@ const CARRY_MORE = ['scenery', 'sceneryFolders', 'coversFolder'] as const
  * To another book, or the sandbox. Your look comes along; anything being
  * typed is written down first, where it was, and a session running ends there (main/overrun.ts). `then` is an import to run there.
  */
-export async function switchBook(id: string, then?: 'vault' | 'files' | { root: string }): Promise<void> {
+export async function switchBook(id: string, then?: 'vault' | 'files' | { root: string; whole?: boolean }): Promise<void> {
   if (id === 'sandbox') return enterSandbox()
   if (SANDBOX) {
     // The sandbox's own way out, to the book asked for.

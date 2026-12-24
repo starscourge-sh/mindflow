@@ -1,0 +1,64 @@
+/* An import's printed ticket (import-done.tsx), coming out of a slot as the notes arrive: a straight cut with a dotted
+   line to tear at and a hole punched at each end of it. The other side is the list a row on it opens. Its paper and
+   ink are the printed things' (print.css). */
+/* The page behind goes nearly out, in its own colour a little darker: the ticket and its keys lie on it with no sheet round them. */
+.itk-dim { position: fixed; inset: 0; z-index: var(--layer-sheet); display: grid; overflow-y: auto; padding: 24px 16px; background: color-mix(in oklab, color-mix(in oklab, var(--background) 82%, #000) 90%, transparent); }
+.itk { --timer-on: var(--background); display: grid; justify-items: center; gap: 16px; width: 100%; max-width: 420px; margin: auto; outline: none; }
+.itk-slot { position: relative; width: min(326px, 100%); padding: 0 18px 26px; clip-path: inset(0 -48px -30px); }
+.itk-slot::before { content: ''; position: absolute; inset: 0 0 auto; z-index: 4; height: 12px; border-radius: 6px; background: linear-gradient(#26221e, #0a0908 34%, #050404 62%, #3b342d); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 1px 0 rgb(255 255 255 / 0.08); }
+.itk-slot::after { content: ''; position: absolute; inset: 12px 18px auto; z-index: 3; height: 16px; pointer-events: none; background: linear-gradient(rgb(0 0 0 / 0.6), transparent); transition: opacity 0.5s 0.5s; }
+.itk-slot[data-empty]::after { opacity: 0; }
+.itk-out { margin-top: 7px; perspective: 1400px; translate: 0 calc(var(--out, 0) * 1%); transition: translate var(--ms, 1.6s) var(--mf-ease); filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.4)) drop-shadow(0 16px 18px rgb(var(--mf-cast) / calc(0.55 * var(--mf-cast-k)))); }
+.itk-turn { position: relative; transform-style: preserve-3d; transition: transform 0.7s var(--mf-ease); }
+.itk-turn[data-turned] { transform: rotateY(180deg); }
+:is([data-motion='off'], [data-motion='reduced']) .itk-turn, :is([data-motion='off'], [data-motion='reduced']) .itk-out { transition: none; }
+@media (prefers-reduced-motion: reduce) { .itk-turn, .itk-out { transition: none; } }
+.itk-paper {
+  --cut: 92px; --faint: color-mix(in oklab, var(--in) 74%, var(--st)); --rule: color-mix(in oklab, var(--in) 18%, transparent);
+  position: relative; width: 100%; padding: 12px 12px 0; border-radius: 0; color: var(--in); font-family: var(--mf-print-font); font-variant-numeric: tabular-nums; backface-visibility: hidden;
+  background: linear-gradient(color-mix(in srgb, var(--st) 62%, transparent) 0 0), var(--st) url('../../assets/print/paper.webp') 0 0 / 620px; background-blend-mode: normal, multiply;
+  --punch: calc(100% - var(--cut));
+  mask: radial-gradient(circle 7px at 0 var(--punch), transparent 96%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle 7px at 100% var(--punch), transparent 96%, #000) 100% 0 / 51% 100% no-repeat;
+}
+.itk-paper::after { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: linear-gradient(90deg, rgb(0 0 0 / 0.1), transparent 5%, rgb(255 255 255 / 0.08) 34%, transparent 70%, rgb(0 0 0 / 0.08)); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.4), inset 0 -1px 0 rgb(0 0 0 / 0.18); }
+.itk-paper b { display: block; line-height: 1; }
+.itk-paper small { display: block; font-size: 11.6px; font-weight: 560; line-height: 1.35; color: var(--faint); }
+.itk-paper figure { height: 104px; margin: 0; overflow: hidden; }
+.itk-paper figure img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.itk-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 13px 2px 11px; }
+.itk-head > div { min-width: 0; }
+.itk-head b { margin-top: 5px; font-size: var(--named, 31px); overflow-wrap: anywhere; }
+.itk-head b[data-long] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; padding-bottom: 0.12em; line-height: 1.02; text-wrap: balance; }
+.itk-day { flex: none; padding-left: 10px; border-left: 1px solid color-mix(in oklab, var(--in) 40%, transparent); white-space: nowrap; font-size: 11.6px; line-height: 1.35; color: var(--faint); }
+.itk-rows { margin: 0 2px; border-top: 1.6px solid var(--in); font-size: 13px; font-weight: 500; }
+.itk-rows > :is(div, button) { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; height: 31px; }
+.itk-rows > * + * { border-top: 1px solid var(--rule); }
+.itk-rows b { font-size: 17px; letter-spacing: -0.03em; }
+.itk-rows > button { width: calc(100% + 12px); margin: 0 -6px; padding: 0 6px; text-align: left; cursor: pointer; outline: none; }
+.itk-rows > button > span { flex: 1; }
+.itk-rows > button > svg { width: 14px; height: 14px; margin: 0 -5px 0 -6px; }
+.itk-rows > button:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--in) 9%, transparent); }
+.itk-stub { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; height: var(--cut); margin-top: 11px; padding: 0 2px; background: radial-gradient(circle at 2px 1px, color-mix(in oklab, var(--in) 62%, transparent) 1px, transparent 1.3px) 3px 0 / 6.5px 3px repeat-x; }
+.itk-stub b { min-width: 88px; font-size: 46px; }
+.itk-stub small { margin-top: 3px; }
+.itk-bars { flex: none; width: 90px; height: 52px; background: repeating-linear-gradient(90deg, var(--in) 0 1px, transparent 1px 3.5px, var(--in) 3.5px 4.5px, transparent 4.5px 6px, var(--in) 6px 7.5px, transparent 7.5px 9px, var(--in) 9px 10px, transparent 10px 12.5px, var(--in) 12.5px 14.5px, transparent 14.5px 15.5px, var(--in) 15.5px 17px, transparent 17px 19px, var(--in) 19px 20px, transparent 20px 21px, var(--in) 21px 22.5px, transparent 22.5px 24.5px, var(--in) 24.5px 25.5px, transparent 25.5px 27px, var(--in) 27px 30px, transparent 30px 31px); }
+/* A short window: the ticket goes without its painting, so its keys are always in sight. */
+@media (max-height: 660px) { .itk-dim { padding-block: 12px; } .itk-paper figure { display: none; } }
+/* Its other side. */
+.itk-paper[data-back] { position: absolute; inset: 0; display: flex; flex-direction: column; transform: rotateY(180deg); }
+.itk-paper[data-back] .itk-head { flex: none; padding-top: 8px; }
+.itk-paper[data-back] .itk-head b { font-size: 27px; }
+.itk-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 2px; border-top: 1.6px solid var(--in); font-size: 12.8px; line-height: 1.35; scrollbar-width: none; outline: none; }
+.itk-item { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+.itk-item > button { flex: 1; min-width: 0; text-align: left; cursor: pointer; outline: none; }
+.itk-item > button > strong { display: block; font-weight: 640; overflow-wrap: anywhere; }
+.itk-item > button > span { display: block; font-size: 11.8px; color: var(--faint); overflow-wrap: anywhere; }
+.itk-item > button:is(:hover, :focus-visible) > strong { text-decoration: underline; text-underline-offset: 2px; }
+.itk-item > i { flex: none; font-style: normal; font-weight: 640; }
+.itk-item > p { overflow-wrap: anywhere; }
+.itk-rest { width: 100%; padding: 9px 0 22px; font-weight: 640; text-align: left; cursor: pointer; outline: none; }
+.itk-rest:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
+.itk-over { padding: 7px 11px; border: 1.6px solid var(--in); font-size: 12.8px; font-weight: 640; cursor: pointer; outline: none; transition: background-color 0.16s; }
+.itk-over:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--in) 12%, transparent); }
+.itk-gone { position: absolute; inset: 0; display: grid; place-content: center; gap: 4px; padding: 24px; text-align: center; font-size: 14.9px; color: var(--foreground); text-wrap: balance; }
+.itk-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 30px; }

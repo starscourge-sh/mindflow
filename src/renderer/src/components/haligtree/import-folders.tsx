@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { Check, FolderClosed } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
+import { FolderClosed } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
-import { EASE, shift, spring, still } from '@/lib/motion'
 import { isKey } from '@/lib/keys'
 import { chime } from '@/lib/sound'
-import { cn } from '@/lib/cn'
 import { whenDrawn } from '@/lib/when-drawn'
 import { num, plural } from '../../../../main/dates'
 import type { Asked, NotesFolder } from '../../../../main/apple-notes'
-import { Kbd, Rolling, stopJob, toast } from './ui'
+import { Rolling, stopJob, toast, VirtualList } from './ui'
+import { ImportSheet, SheetKey, TickBox } from './import-sheet'
+import { ListSearch } from './note-list'
 import { Orb } from './orb'
 import { APP_NAME } from '../../../../main/name'
 
@@ -19,6 +18,9 @@ type From = 'Apple Notes' | 'Obsidian'
 type Ask = { from: From; root?: string; name?: string; folders?: NotesFolder[]; refused?: Refused }
 type Refused = Extract<Asked, { refused: string }>['refused']
 type Step = { at: 'ask' } | { at: 'asking' } | { at: 'refused'; why: Refused; detail?: string } | { at: 'choose'; folders: NotesFolder[] }
+
+/** Past this many folders, a field to find one stands over them. */
+const FIND_OVER = 12
 
 /** Notes said yes before: the sheet asks it straight away next time. */
 const ALLOWED = 'appleNotesAllowed'
@@ -51,11 +53,12 @@ const REFUSED: Record<Refused, { head: string; line: string }> = {
  * means. Every folder chosen becomes a folder in Writing, its notes "not yet
  * sorted". Main opens it (haligtree:import-folders) from every way in.
  */
-export function ImportFolders(): React.JSX.Element | null {
+export function ImportFolders(): React.JSX.Element {
   const [ask, setAsk] = useState<Ask | null>(null)
   const [step, setStep] = useState<Step>({ at: 'ask' })
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [cursor, setCursor] = useState(0)
+  const [find, setFind] = useState('')
   const list = useRef<HTMLDivElement>(null)
   const readNotes = (): void => {
     setStep({ at: 'asking' })
@@ -73,6 +76,7 @@ export function ImportFolders(): React.JSX.Element | null {
     // Every folder to begin with: leaving some out is the choice.
     setPicked(new Set(folders.filter((one) => one.count).map((one) => one.id)))
     setCursor(0)
+    setFind('')
   }
   useEffect(() => {
     const onAsk = (event: Event): void => {
@@ -88,10 +92,12 @@ export function ImportFolders(): React.JSX.Element | null {
     return () => window.removeEventListener('haligtree:import-folders', onAsk)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => void (ask && whenDrawn(() => list.current, (one) => one.focus())), [ask, step.at])
-  if (!ask) return null
   const close = (): void => (chime('off'), setAsk(null))
   const folders = step.at === 'choose' ? step.folders : []
-  const total = folders.filter((one) => picked.has(one.id)).reduce((sum, one) => sum + one.count, 0)
+  const chosen = folders.filter((one) => picked.has(one.id))
+  const total = chosen.reduce((sum, one) => sum + one.count, 0)
+  const said = find.trim().toLocaleLowerCase()
+  const shown = said ? folders.filter((one) => one.name.toLocaleLowerCase().includes(said)) : folders
   const toggle = (id: string): void => {
     chime('tap')
     setPicked((was) => {
@@ -104,136 +110,96 @@ export function ImportFolders(): React.JSX.Element | null {
   const every = folders.length > 0 && folders.every((one) => picked.has(one.id) || !one.count)
   const all = (on: boolean): void => (chime('tap'), setPicked(new Set(on ? folders.filter((one) => one.count).map((one) => one.id) : [])))
   const bring = (): void => {
-    if (!total) return void chime('nope')
+    if (!ask || !total) return void chime('nope')
     chime('send')
-    void window.api.haligtree('notes-import:run', ask.from, folders.filter((one) => picked.has(one.id)), ask.root)
+    void window.api.haligtree('notes-import:run', ask.from, chosen, ask.root)
     setAsk(null)
   }
-  const title = ask.from === 'Obsidian' ? `Bring in ${ask.name ?? 'your vault'}` : 'Bring in Apple Notes'
-  const flat = still()
+  const walk = (by: 1 | -1): void => setCursor((at) => Math.max(0, Math.min(shown.length - 1, at + by)))
+  const obsidian = ask?.from === 'Obsidian'
+  const title = obsidian ? `Bring in ${ask?.name ?? 'your vault'}` : 'Bring in Apple Notes'
   return (
     <AnimatePresence>
-      <motion.div
-        key="import-folders"
-        data-import-folders={step.at}
-        className="fixed inset-0 z-(--layer-sheet) flex items-start justify-center bg-black/40 pt-[14vh]"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.16, ease: [0.42, 0, 0.58, 1] as const }}
-        onMouseDown={close}
-      >
-        <motion.div
-          role="dialog"
-          aria-modal="true"
-          aria-label={title}
-          initial={flat ? false : { opacity: 0, transform: shift('translateY(8px) scale(0.98)') }}
-          animate={{ opacity: 1, transform: shift('translateY(0px) scale(1)') }}
-          transition={spring.slow}
-          className="flex max-h-[76vh] w-[min(34rem,92vw)] flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-(--mf-panel-shadow)"
-          onMouseDown={(event) => event.stopPropagation()}
-          onKeyDown={(event) => {
-            event.stopPropagation()
-            if (event.key === 'Escape') return close()
-            if (step.at !== 'choose') return
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-              event.preventDefault()
-              return setCursor((at) => Math.max(0, Math.min(folders.length - 1, at + (event.key === 'ArrowDown' ? 1 : -1))))
-            }
-            if (event.key === ' ' && folders[cursor]) return (event.preventDefault(), folders[cursor].count ? toggle(folders[cursor].id) : chime('nope'))
-            if (isKey(event, '⌘A')) return (event.preventDefault(), all(!every))
-            if (event.key === 'Enter') return (event.preventDefault(), bring())
-          }}
-        >
-          <div className="px-5 pt-5 pb-3">
-            <h2 className="font-serif text-2xl leading-tight text-foreground">{title}</h2>
-            {step.at === 'choose' && (
-              <p className="mt-1.5 text-body text-foreground/85">
-                Each folder you choose becomes a folder in Writing with its name{ask.from === 'Obsidian' ? ', and the folders in it come too' : ''}. Every note is kept there, not in your Inbox.
-              </p>
-            )}
-          </div>
+      {ask && (
+        <ImportSheet key="import-folders" label={title} data-import-folders={step.at} onLeave={close} onKey={(event) => {
+          if (step.at !== 'choose') return false
+          const typing = (event.target as HTMLElement).tagName === 'INPUT'
+          // A key of the sheet in hand (Cancel, “Untick all”) is pressed by Space and ↵; a folder's row is not one.
+          const onKey = (event.target as HTMLElement).closest('.timer-key')
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') return (walk(event.key === 'ArrowDown' ? 1 : -1), true)
+          if (event.key === ' ' && !typing && !onKey && shown[cursor]) return (shown[cursor].count ? toggle(shown[cursor].id) : chime('nope'), true)
+          if (!typing && isKey(event, '⌘A')) return (all(!every), true)
+          if (event.key === 'Enter' && !typing && !onKey) return (bring(), true)
+          return false
+        }}>
+          {step.at !== 'choose' && <h2>{title}</h2>}
 
           {step.at === 'ask' && (
-            <div data-notes-ask="" className="flex flex-col gap-3 px-5 pb-5">
-              <p className="text-body text-foreground">{APP_NAME} reads your notes through the Notes app, folder by folder: their words, lists, links, pictures and dates.</p>
-              <p className="rounded-lg bg-accent px-3 py-2.5 text-body text-foreground">
-                <strong className="font-semibold">macOS will ask once</strong> whether {APP_NAME} may control Notes. Choose “OK”. {APP_NAME} only reads; nothing in Notes is changed.
-              </p>
-              <div className="mt-1 flex justify-end gap-2">
-                <Button variant="ghost" size="lg" onClick={close}>Cancel</Button>
-                <Button size="lg" data-notes-continue="" autoFocus onClick={() => (chime('tap'), readNotes())}>Continue</Button>
+            <div data-notes-ask="">
+              <p className="ims-say">{APP_NAME} reads your notes through the Notes app, folder by folder: their words, lists, links, pictures and dates.</p>
+              <p className="ims-say mt-2.5!"><strong className="font-semibold text-foreground">macOS will ask once</strong> whether {APP_NAME} may control Notes. Choose “OK”. {APP_NAME} only reads; nothing in Notes is changed.</p>
+              <div className="ims-foot">
+                <SheetKey look="bare" onClick={close}>Cancel</SheetKey>
+                <SheetKey look="main" data-notes-continue="" autoFocus onClick={() => (chime('tap'), readNotes())}>Continue</SheetKey>
               </div>
             </div>
           )}
 
           {step.at === 'asking' && (
-            <div className="flex flex-col items-start gap-2 px-5 pb-6">
+            <div className="mt-3 flex flex-col items-start gap-2">
               <Orb state="working" label="Asking Notes for its folders…" stop={() => stopJob('notes-folders')} />
-              <p className="text-body text-foreground/85">If macOS asks whether {APP_NAME} may control Notes, choose “OK”.</p>
+              <p className="ims-say">If macOS asks whether {APP_NAME} may control Notes, choose “OK”.</p>
             </div>
           )}
 
           {step.at === 'refused' && (
-            <div data-notes-refused={step.why} className="flex flex-col gap-3 px-5 pb-5">
-              <div className="rounded-lg border border-[color-mix(in_oklch,var(--tt-color-text-orange),transparent_70%)] bg-[color-mix(in_oklch,var(--tt-color-text-orange),transparent_92%)] px-3 py-2.5">
-                <p className="text-body font-semibold text-foreground">{REFUSED[step.why].head}</p>
-                <p className="mt-0.5 text-body text-foreground/90">{REFUSED[step.why].line}</p>
-                {step.detail && <p className="mt-1 truncate text-sm text-muted-foreground" title={step.detail}>{step.detail}</p>}
-              </div>
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button variant="ghost" size="lg" onClick={close}>Close</Button>
-                {step.why === 'denied' && <Button variant="outline" size="lg" onClick={() => (chime('open'), void window.api.haligtree('notes-import:privacy'))}>Open Privacy settings</Button>}
-                {step.why !== 'none' && <Button size="lg" autoFocus onClick={() => (chime('tap'), readNotes())}>Try again</Button>}
+            <div data-notes-refused={step.why}>
+              <p className="mt-2.5 text-[14.9px] font-semibold">{REFUSED[step.why].head}</p>
+              <p className="ims-say">{REFUSED[step.why].line}</p>
+              {step.detail && <p className="ims-say truncate" title={step.detail}>{step.detail}</p>}
+              <div className="ims-foot">
+                <SheetKey look="bare" onClick={close}>Close</SheetKey>
+                {step.why === 'denied' && <SheetKey onClick={() => (chime('open'), void window.api.haligtree('notes-import:privacy'))}>Open Privacy settings</SheetKey>}
+                {step.why !== 'none' && <SheetKey look="main" autoFocus onClick={() => (chime('tap'), readNotes())}>Try again</SheetKey>}
               </div>
             </div>
           )}
 
           {step.at === 'choose' && (
             <>
-              <div className="flex items-center gap-2 border-y border-foreground/[0.07] px-5 py-1.5">
-                <span className="flex-1 text-control text-foreground">{num(folders.length)} {folders.length === 1 ? 'folder' : 'folders'}</span>
-                <button type="button" data-folders-all="" onClick={() => all(!every)} className="flex h-7 items-center gap-1.5 rounded-md px-2 text-control text-foreground hover:bg-accent">
-                  {every ? 'Choose none' : 'Choose all'}<Kbd>⌘A</Kbd>
-                </button>
+              {/* What you are about to do, counting as you tick. */}
+              <h2 data-folders-total={total}>{chosen.length ? <><Rolling text={num(total)} /> {total === 1 ? 'note' : 'notes'} from <Rolling text={num(chosen.length)} /> {chosen.length === 1 ? 'folder' : 'folders'}</> : 'No folder chosen'}</h2>
+              <p className="ims-say">Each folder keeps its name, in Writing{obsidian ? ', with the folders in it' : ''}. Nothing in {obsidian ? (ask.name ?? 'the vault') : 'Notes'} is changed.</p>
+              {folders.length > FIND_OVER && (
+                <ListSearch value={find} onChange={(words) => (setFind(words), setCursor(0))} onStep={walk} onDone={() => list.current?.focus()} placeholder="Find a folder" className="w-full" />
+              )}
+              <div ref={list} tabIndex={0} role="listbox" aria-multiselectable="true" aria-label="Folders" data-walk="" className="ims-rows ims-long mf-more">
+                {shown.length ? (
+                  <VirtualList items={shown} keyOf={(one) => one.id || '(top)'} cursor={cursor} estimate={38} rowClass="">
+                    {(one, at) => {
+                      const on = picked.has(one.id)
+                      return (
+                        <button type="button" role="option" aria-selected={on} tabIndex={-1} data-pickable="" data-on={at === cursor ? '' : undefined} data-import-folder={one.name} disabled={!one.count}
+                          onMouseMove={() => at !== cursor && setCursor(at)} onClick={() => toggle(one.id)} className="ims-row">
+                          <TickBox />
+                          <FolderClosed aria-hidden />
+                          <span className="ims-main">{one.name}{obsidian && !one.id && <span className="ims-soft"> (notes at the top)</span>}</span>
+                          <span data-folder-unread={one.unread ? '' : undefined} className={one.unread ? 'max-w-[55%] text-[13.4px]' : 'ims-soft'}>{one.unread ? `Could not be read: ${one.unread}` : plural(one.count, 'note')}</span>
+                        </button>
+                      )
+                    }}
+                  </VirtualList>
+                ) : <p className="ims-none">No folder has “{find.trim()}” in its name.</p>}
               </div>
-              <div ref={list} tabIndex={-1} role="listbox" aria-multiselectable="true" aria-label="Folders" className="min-h-0 flex-1 overflow-y-auto p-1.5 outline-none">
-                {folders.map((one, at) => {
-                  const on = picked.has(one.id)
-                  return (
-                    <button
-                      key={one.id || '(top)'}
-                      type="button"
-                      role="option"
-                      aria-selected={on}
-                      data-import-folder={one.name}
-                      disabled={!one.count}
-                      onMouseEnter={() => setCursor(at)}
-                      onClick={() => toggle(one.id)}
-                      className={cn('flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors', !one.unread && 'disabled:opacity-45', at === cursor && 'bg-accent')}
-                    >
-                      {/* Haligtree's own tick box: filled with the brand colour when chosen. */}
-                      <span aria-hidden className={cn('flex size-[1.0588rem] shrink-0 items-center justify-center rounded-[5px] border transition-colors duration-150', on ? 'border-transparent bg-[var(--tt-brand-color-500)] text-white' : 'border-foreground/25 bg-background')}>
-                        <motion.span initial={false} animate={{ scale: on ? 1 : 0.4, opacity: on ? 1 : 0 }} transition={flat ? { duration: 0 } : { duration: 0.14, ease: EASE }}><Check className="size-3.5" strokeWidth={3} /></motion.span>
-                      </span>
-                      <FolderClosed className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 flex-1 truncate text-base text-foreground" title={one.name}>{one.name}{ask.from === 'Obsidian' && !one.id && <span className="text-muted-foreground"> (notes at the top)</span>}</span>
-                      <span data-folder-unread={one.unread ? '' : undefined} className="shrink-0 text-control text-foreground tabular-nums">{one.unread ? `Could not be read: ${one.unread}` : plural(one.count, 'note')}</span>
-                    </button>
-                  )
-                })}
-              </div>
-              <div className="flex items-center gap-3 border-t border-foreground/[0.07] px-5 pt-3 pb-4">
-                <span className="hidden flex-1 items-center gap-1.5 text-control text-(--mf-muted-strong) sm:flex"><Kbd>Space</Kbd> choose <Kbd>↵</Kbd> bring in</span>
-                <span className="flex-1 sm:hidden" />
-                <Button variant="ghost" size="lg" onClick={close}>Cancel</Button>
-                <Button size="lg" data-folders-bring={total} disabled={!total} onClick={bring}>
-                  Bring in <Rolling text={num(total)} /> {total === 1 ? 'note' : 'notes'}
-                </Button>
+              <div className="ims-foot">
+                <SheetKey look="bare" left data-folders-all="" onClick={() => all(!every)}>{every ? 'Untick all' : 'Tick all'}<kbd className="font-sans font-medium opacity-60">⌘A</kbd></SheetKey>
+                <SheetKey look="bare" onClick={close}>Cancel</SheetKey>
+                <SheetKey look="main" data-folders-bring={total} disabled={!total} onClick={bring}>{total ? 'Bring them in' : 'Choose a folder'}</SheetKey>
               </div>
             </>
           )}
-        </motion.div>
-      </motion.div>
+        </ImportSheet>
+      )}
     </AnimatePresence>
   )
 }

@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react'
-import { FolderOpen } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
+import { Check, FolderClosed, FolderOpen } from 'lucide-react'
 
-import { Command, CommandItem, CommandList } from '@/components/ui/command'
 import { chime } from '@/lib/sound'
 import { switchBook } from '@/lib/books'
-import { TabChips } from './feed-view'
 import { refuse, whyFailed } from './ui'
 import { num } from '../../../../main/dates'
 import type { VaultChoice } from '../../../../main/obsidian'
-import { Gem as Library } from '@/components/ui/icons'
+import { ImportSheet, SheetKey, TickBox } from './import-sheet'
 
-/** `here`: the book open now, by name; `apart`: a test book of its own can be made for it (not from the sandbox). */
+/** `here`: the book open now, by name; `apart`: a new book of its own can be made for it (not from the sandbox). */
 type Asked = { into: string | null; here: string; apart: boolean; vaults: VaultChoice[] }
 
 /** Where a vault is, the home folder said as ~, and a long one cut at its start so its own folder shows. */
@@ -18,84 +17,96 @@ const shortPath = (path: string): string => {
   const home = path.replace(/^\/Users\/[^/]+/, '~')
   return home.length > 56 ? `…${home.slice(-55)}` : home
 }
+/** "1,240 notes"; "50,000+ notes" for one too large to count to its end. */
+const notesIn = (one: VaultChoice): string => `${num(one.notes)}${one.more ? '+' : ''} ${one.notes === 1 && !one.more ? 'note' : 'notes'}`
 
 /**
- * Import's first question when Obsidian is on this Mac: which of its vaults.
- * Each one by name, where it is and how many notes it holds, the open one
- * first; the folder dialog is the last row, for a Notion export or anything
- * else. Arrow keys and Enter, or a click; Esc puts it away.
+ * Import's first question when Obsidian is on this Mac: which of its vaults. Each by name, where it is and how many
+ * notes it holds, the open one first and picked. It goes into the book you have open unless the box under the list asks
+ * for a new book of its own. “Choose folders…” brings in part of one (import-folders.tsx), and the last row opens the folder dialog, for
+ * a Notion export or anything else. ↑ and ↓ pick, ↵ brings it in, Esc puts it away.
  */
-export function VaultPicker(): React.JSX.Element | null {
+export function VaultPicker(): React.JSX.Element {
   const [asked, setAsked] = useState<Asked | null>(null)
-  // Where it goes: a test book of its own to start, so trying it never mixes into the notes you have.
-  const [where, setWhere] = useState<'apart' | 'here'>('apart')
+  const [picked, setPicked] = useState(0)
+  // Your own book unless you ask for another (the owner, 24 Dec: "why are we suggesting they first put them into a test book?").
+  const [alone, setAlone] = useState(false)
   useEffect(() => {
     const onAsk = (event: Event): void => {
       chime('open')
+      setPicked(0)
+      setAlone(false)
       setAsked((event as CustomEvent<Asked>).detail)
     }
     window.addEventListener('haligtree:vault-pick', onAsk)
     return () => window.removeEventListener('haligtree:vault-pick', onAsk)
   }, [])
-  if (!asked) return null
-  const close = (): void => setAsked(null)
-  const apart = asked.apart && where === 'apart'
-  const pick = async (from: string | null, name?: string): Promise<void> => {
-    chime('tap')
-    close()
-    if (!apart) return void window.api.importFrom('vault', from)
+  const close = (): void => (chime('off'), setAsked(null))
+  const apart = !!asked?.apart && alone
+  /** `whole`: all of it, with no asking which folders. No vault: the folder dialog chooses one. */
+  const bring = async (one: VaultChoice | null, whole = false): Promise<void> => {
+    chime(whole ? 'send' : 'tap')
+    setAsked(null)
+    if (!apart) return void window.api.importFrom('vault', one?.path ?? null, whole)
     // Another folder: chosen here first, so the new book knows what to bring in.
-    const root = from ?? (await window.api.haligtree<string | null>('books:pick-vault').catch(() => null)) ?? null
+    const root = one?.path ?? (await window.api.haligtree<string | null>('books:pick-vault').catch(() => null)) ?? null
     if (!root) return
-    const named = name ?? root.split('/').filter(Boolean).pop() ?? 'Vault'
-    const id = await window.api.haligtree<string>('books:create', `${named} (trying it)`).catch((error: unknown) => void refuse(`Could not make a book for ${named}: ${whyFailed(error)}`, 'error'))
+    const named = one?.name ?? root.split('/').filter(Boolean).pop() ?? 'Vault'
+    const id = await window.api.haligtree<string>('books:create', named).catch((error: unknown) => void refuse(`Could not make a book for ${named}: ${whyFailed(error)}`, 'error'))
     if (!id) return
-    await switchBook(id, { root })
+    await switchBook(id, { root, whole })
   }
-  const title = asked.into ? `Import into ${asked.into}` : 'Import a vault'
+  const one = asked?.vaults[picked]
+  const step = (to: number): void => {
+    if (!asked) return
+    const next = (to + asked.vaults.length) % asked.vaults.length
+    setPicked(next)
+    requestAnimationFrame(() => document.querySelectorAll<HTMLElement>('[data-vault]')[next]?.focus())
+  }
   return (
-    <div data-vault-picker="" className="fixed inset-0 z-(--layer-sheet) flex items-start justify-center bg-black/40 pt-[18vh]" onMouseDown={close}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="w-[min(32rem,92vw)] overflow-hidden rounded-xl bg-popover shadow-(--mf-panel-shadow) animate-in fade-in-0 zoom-in-95 duration-150" onMouseDown={(event) => event.stopPropagation()}>
-        <div className="border-b px-4 pt-4 pb-3">
-          <h2 className="font-serif text-lg leading-tight text-foreground">{title}</h2>
-          <p className="mt-1 text-sm text-muted-foreground"><strong className="font-medium text-foreground">{asked.vaults.length === 1 ? 'Obsidian knows this vault.' : 'Obsidian knows these vaults.'}</strong> Each note comes in as its own, with its tags, links and pictures. Your vault is only read, never changed.</p>
+    <AnimatePresence>
+      {asked && one && (
+        <ImportSheet key="vault" label="Which vault?" data-vault-picker="" first="[data-vault]" onLeave={close} onKey={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') return (step(picked + (event.key === 'ArrowDown' ? 1 : -1)), true)
+          // On a vault ↵ brings it in; on any other key of the sheet it presses that one.
+          if (event.key === 'Enter' && !(event.target as HTMLElement).closest('button:not([data-vault])')) return (void bring(one, true), true)
+          return false
+        }}>
+          <h2>Which vault?</h2>
+          <p data-vault-where className="ims-say">Its notes, tags, links and pictures are copied into {apart ? 'a new book' : asked.apart ? `${asked.here}, the book you have open` : asked.here}. The vault itself is never changed.</p>
+          <div className="ims-rows ims-long mf-more" role="radiogroup" aria-label="Vaults">
+            {asked.vaults.map((vault, at) => (
+              <button key={vault.path} type="button" role="radio" aria-checked={at === picked} tabIndex={at === picked ? 0 : -1} data-vault={vault.name} data-own-focus="" className="ims-row"
+                onClick={() => at !== picked && (chime('tap'), setPicked(at))} onDoubleClick={() => void bring(vault, true)}>
+                <FolderClosed aria-hidden />
+                <span className="ims-main"><b>{vault.name}</b><span className="ims-soft block truncate" title={vault.path}>{shortPath(vault.path)}</span></span>
+                <span className="ims-soft">{notesIn(vault)}</span>
+                <span aria-hidden className="ims-tick">{at === picked && <Check />}</span>
+              </button>
+            ))}
+          </div>
+          <div className="ims-rows">
+            <button type="button" data-vault-other="" data-own-focus="" className="ims-row" onClick={() => void bring(null)}>
+              <FolderOpen aria-hidden />
+              <span className="ims-main">Choose another folder…</span>
+              <span className="ims-soft">or a Notion export</span>
+            </button>
+          </div>
           {asked.apart && (
-            <div className="mt-3">
-              <TabChips name="vault-where" value={where} onChange={setWhere} tabs={[{ value: 'apart', label: 'A test book of its own' }, { value: 'here', label: `Into ${asked.here}` }]} />
-              <p data-vault-where className="mt-2 text-control text-foreground">
-                {where === 'apart' ? 'Try it out apart from your notes. Delete the test book any time from Settings, under “Books”.' : `It joins the notes already in ${asked.here}.`}
-              </p>
+            <div className="ims-rows mt-3.5!">
+              <button type="button" role="checkbox" aria-checked={alone} data-vault-apart="" data-own-focus="" className="ims-row" onClick={() => (chime(alone ? 'off' : 'on'), setAlone(!alone))}>
+                <TickBox />
+                <span className="ims-main">Put them in a new book of their own<br /><span className="ims-soft">Named “{one.name}”, and kept apart from your notes</span></span>
+              </button>
             </div>
           )}
-        </div>
-        <Command loop onKeyDown={(event) => {
-          event.stopPropagation()
-          if (event.key === 'Escape') close()
-        }}>
-          {/* Focus for the keys at once, with no search box to type in. */}
-          <input autoFocus aria-hidden className="sr-only" tabIndex={-1} readOnly />
-          <CommandList className="max-h-[min(22rem,50vh)] p-1.5">
-            {asked.vaults.map((one) => (
-              <CommandItem key={one.path} value={one.path} data-vault={one.name} onSelect={() => void pick(one.path, one.name)} className="items-start gap-3 px-3 py-2.5">
-                <Library className="mt-0.5 text-muted-foreground" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-base font-medium text-foreground">{one.name}</span>
-                  <span className="truncate text-xs text-muted-foreground" title={one.path}>{shortPath(one.path)}</span>
-                </span>
-                <span className="mt-0.5 shrink-0 text-sm text-foreground tabular-nums">
-                  {num(one.notes)}{one.more ? '+' : ''} {one.notes === 1 && !one.more ? 'note' : 'notes'}
-                </span>
-              </CommandItem>
-            ))}
-            <div className="mx-2 my-1 border-t" />
-            <CommandItem value="choose another folder" data-vault-other="" onSelect={() => void pick(null)} className="gap-3 px-3 py-2.5">
-              <FolderOpen className="text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate text-base">Choose another folder…</span>
-              <span className="shrink-0 text-xs text-muted-foreground">A vault or a Notion export</span>
-            </CommandItem>
-          </CommandList>
-        </Command>
-      </div>
-    </div>
+          <div className="ims-foot">
+            <SheetKey look="bare" left data-vault-folders="" onClick={() => void bring(one)}>Choose folders…</SheetKey>
+            <SheetKey look="bare" onClick={close}>Cancel</SheetKey>
+            <SheetKey look="main" data-vault-bring="" onClick={() => void bring(one, true)}>{one.notes ? `Bring in ${notesIn(one)}` : 'Bring it in'}</SheetKey>
+          </div>
+        </ImportSheet>
+      )}
+    </AnimatePresence>
   )
 }

@@ -43,8 +43,8 @@ export const HOLD_OVER = 200
 export type ApkgChoice = { keepReviews: boolean; hold: boolean }
 
 type Steps = {
-  /** Asked once the deck is read, before anything is kept. */
-  choose?: (ask: ApkgAsk) => Promise<ApkgChoice>
+  /** Asked once the deck is read, before anything is kept. No answer (Cancel) is a stop: it throws Stopped. */
+  choose?: (ask: ApkgAsk) => Promise<ApkgChoice | null>
   /** How far it has got: pictures first, then cards. */
   progress?: (done: number, total: number, what: 'opening' | 'pictures' | 'cards') => void
   /** “Stop”, heard while it opens the package and keeps its pictures: what it kept is taken away again and it throws Stopped. */
@@ -328,6 +328,7 @@ export async function importApkg(path: string, steps: Steps = {}): Promise<ApkgC
       const choice = (reviewed || holdable) && incoming && steps.choose
         ? await steps.choose({ reviewed, cards: incoming, names: counts.names, topics })
         : { keepReviews: false, hold: holdable }
+      if (!choice) throw new Stopped()
 
       // Media: a list from number to name, JSON in older packages.
       const list = files.media ? unpacked(files.media) : new Uint8Array()

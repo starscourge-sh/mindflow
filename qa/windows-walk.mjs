@@ -482,6 +482,8 @@ try {
   await until(() => shown(h, '[data-wordnet] [data-sense]'), 6000)
   const senses = await h.evaluate(() => ({ senses: document.querySelectorAll('[data-wordnet] [data-sense]').length, said: document.querySelector('[data-wordnet]')?.textContent?.replace(/\s+/g, ' ').trim().slice(0, 140) ?? '' }))
   check('⌘K "define serendipity": the WordNet sheet with its senses', senses.senses > 0 && /serendipity/i.test(senses.said), JSON.stringify(senses))
+  await h.click('[data-wordnet] [data-save-word]')
+  check('…“Keep in Lookups” keeps it, and says so on the key', await until(() => h.evaluate(async () => document.querySelector('[data-save-word]')?.textContent === 'In Lookups' && (await window.api.captures.list()).some((one) => one.kind === 'word' && one.label === 'serendipity')), 5000))
   await h.keyboard.press('Escape'); await wait(700)
   check('…Esc puts it away', !(await shown(h, '[data-wordnet]')))
 

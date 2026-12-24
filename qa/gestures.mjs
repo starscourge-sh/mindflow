@@ -1338,7 +1338,14 @@ try {
     await h.keyboard.press('Escape'); await h.waitForTimeout(200)
     await h.keyboard.press('Backspace'); await h.waitForTimeout(400)
     const ask = await h.evaluate(() => document.querySelector('[data-bin-ask]')?.innerText.replace(/\s+/g, ' ') ?? '')
-    check('Bin: ⌫ asks “Delete N for good? They cannot come back.” first', /Delete \d[\d,]* for good\? They cannot come back/.test(ask) || /Delete for good\? It cannot come back/.test(ask), ask)
+    check('Bin: ⌫ asks “Delete these N things for good?” first, each named', /Delete (these \d[\d,]*|this) \w+ for good\? There is no way back after this/.test(ask) && (await h.locator('[data-delete-row]').count()) > 0, ask)
+    // One of them is worth keeping: taken out where it is named, the question counts one fewer. Then it goes back in.
+    const asked = Number(await h.getAttribute('[data-bin-ask]', 'data-bin-ask'))
+    if (asked > 1) {
+      await h.locator('[data-delete-keep]').first().click(); await h.waitForTimeout(300)
+      check('Bin: “Keep” on a row takes it out of the count', Number(await h.getAttribute('[data-bin-ask]', 'data-bin-ask')) === asked - 1, `${asked} → ${await h.getAttribute('[data-bin-ask]', 'data-bin-ask')}`)
+      await h.locator('[data-delete-keep]').first().click()
+    }
     // Pointed at, its button opens no tip over the question's own words ("5 things, deleted for good" hid "come back.").
     await h.locator('[data-bin-ask] button', { hasText: 'Hold to delete' }).first().hover(); await h.waitForTimeout(900)
     const over = await h.evaluate(() => [...document.querySelectorAll('[data-slot="tooltip-content"]')].map((one) => one.textContent).join(' / '))
@@ -1352,13 +1359,13 @@ try {
       return { n: Number(el?.getAttribute('data-list-count') ?? NaN), said: el?.textContent.replace(/\s+/g, ' ').trim() ?? '', asked: !!document.querySelector('[data-bin-ask]') }
     }, page('discarded'))
     const held = await binCount()
-    const kept = await h.locator('[data-bin-ask] button', { hasText: /Keep/ }).first().click({ timeout: 3000 }).then(() => true, () => false)
+    const kept = await h.locator('[data-delete-no]').click({ timeout: 3000 }).then(() => true, () => false)
     await h.waitForTimeout(300)
     const answered = await binCount()
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
     const after = await readAt(h, page('discarded'))
     const left = await binCount()
-    check('Bin: “Keep them” keeps every one, Esc clears', kept && !answered.asked && left.n === held.n && /thing/.test(left.said) && !after.picked,
+    check('Bin: “Keep them all” keeps every one, Esc clears', kept && !answered.asked && left.n === held.n && /thing/.test(left.said) && !after.picked,
       `“Keep them” ${kept ? 'clicked' : 'not there to click'}, question ${answered.asked ? 'still up' : 'gone'}; “${held.said}” > “${left.said}”, ${after.picked} still picked`)
   } else check('Bin: has rows to try', false)
 
