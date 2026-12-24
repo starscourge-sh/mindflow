@@ -619,7 +619,7 @@ Every problem found while working through the queue, why, and where it stands. N
 | 791 | “Queue” in some places and “Reading queue” in others; the @ list headed “Link to a note” though it holds tasks and goals | Named at different times | Fixed: “Reading queue”; “Link to a note, a task or a goal”. By eye |
 | 792 | Files with only the decks' pictures asked for still showed every filter | The whole row of filters came back with it | Fixed: only “Deck pictures”, lit, which is the way back. Step in `qa/anki-apkg.mjs` |
 | 793 | A book's menu ended “Add to collection”, not “Copy link” as every other menu does | The shelf's lines were put after it | Fixed. Step in `qa/files-walk.mjs` |
-
-The second hunt (22 Dec, 21:00 to 21:30) looked for the usual kinds by a list. What else it found is being fixed on branches of its own, for the update after this one; each gets a row here as it is done. What it did not look at is at the end of `hardcoded-audit.md`.
 | 794 | Learn mode's fourth answer was under the switch at the foot again, in a window 860 high (87 px) | Drawn in to leave the answers room, its card became narrow enough to stand up as it does in a narrow window, and stood up it is taller | It stands up only where the page itself is narrow, and there it leaves the same room. `study`: the wide and the narrow window |
 | 795 | A walk that lost its app said only that its page had closed | The app's end was told a moment after the walk had given up | The end is waited for, and says so when the Mac's screen is locked: search-kinds lost its app the second the lid was shut (13:49, 24 Dec) |
+
+The second hunt (22 Dec, 21:00 to 21:30) looked for the usual kinds by a list. What else it found is being fixed on branches of its own, for the update after this one; each gets a row here as it is done. What it did not look at is at the end of `hardcoded-audit.md`.
