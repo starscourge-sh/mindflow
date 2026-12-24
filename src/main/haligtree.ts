@@ -2942,11 +2942,11 @@ export function registerHaligtree(): void {
   // For good: what is in the Bin, and what hangs off it.
   // One thing in the Bin let go for good, the way emptying lets them all go;
   // only one that is in the Bin, never anything still in use.
-  handle('bin:forget', (type: string, id: string) => {
-    if (type === 'event' || type === 'calendar') return write(forgetEvents(id) > 0)
-    if (type === 'practice') return write(forgetPractices(id) > 0)
-    if (type === 'media') return write(mediaForget(id) > 0)
-    const gone = atomically(() => {
+  const forgetBinned = (type: string, id: string): boolean => {
+    if (type === 'event' || type === 'calendar') return forgetEvents(id) > 0
+    if (type === 'practice') return forgetPractices(id) > 0
+    if (type === 'media') return mediaForget(id) > 0
+    const forget = (): number => {
       const there = type === 'capture' ? db.prepare("select 1 from captures where id = ? and status = 'discarded'").get(id)
         : type === 'task' ? db.prepare("select 1 from tasks where id = ? and status = 'dropped'").get(id)
           : db.prepare('select 1 from nuggets where id = ? and binned_at is not null').get(id)
@@ -2962,8 +2962,33 @@ export function registerHaligtree(): void {
       db.prepare('delete from task_links where item_id = ?').run(id)
       db.prepare('delete from nuggets where id = ?').run(id)
       return 1
-    })
-    return write(gone > 0)
+    }
+    return forget() > 0
+  }
+  handle('bin:forget', (type: string, id: string) => write(atomically(() => forgetBinned(type, id))))
+  // Many at once: one write for the lot. How many went.
+  handle('bin:forget-many', (list: { type: string; id: string }[]) => write(atomically(() => list.filter((one) => forgetBinned(one.type, one.id)).length)))
+  // How long each of these is, by "type:id": what a person would miss most is shown first before it is deleted for good.
+  handle('bin:words', (list: { type: string; id: string }[]) => {
+    const of = { capture: db.prepare('select body from captures where id = ?'), task: db.prepare('select notes as body from tasks where id = ?'), other: db.prepare('select body from nuggets where id = ?') }
+    // The person's own words alone: never a picture's file name, or what the Mac read in it.
+    type Part = { type?: string; text?: string; content?: Part[] }
+    const said = (node: Part): string => node.text ?? (node.content ?? []).map(said).join(node.type === 'paragraph' || node.type === 'heading' ? '' : ' ')
+    const long = (body: unknown): number => {
+      let text = String(body ?? '')
+      try {
+        const doc = JSON.parse(text || 'null') as Part | string | null
+        text = typeof doc === 'string' ? doc : doc && typeof doc === 'object' ? said(doc) : ''
+      } catch {
+        // Plain words, as they are.
+      }
+      return text.match(/\S+/g)?.length ?? 0
+    }
+    return Object.fromEntries(list.flatMap(({ type, id }) => {
+      if (['media', 'event', 'calendar', 'practice'].includes(type)) return []
+      const row = of[type === 'capture' || type === 'task' ? type : 'other'].get(id) as { body: unknown } | undefined
+      return row ? [[`${type}:${id}`, long(row.body)]] : []
+    }))
   })
   handle('bin:empty', () => {
     const gone = atomically(() => {

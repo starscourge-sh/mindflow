@@ -21,6 +21,7 @@ import { runAt } from '@/lib/picked-run'
 import { TABLE_CURSOR, TABLE_LEAD, TABLE_NAME, TABLE_ROW, TABLE_WHEN } from './table-look'
 import { Example } from './example'
 import { exampleDiscarded } from '@/lib/examples'
+import { DeleteAsk } from './delete-ask'
 import { HoldButton } from './hold-button'
 import { CAPTURE_TYPES, byKind, kindOf } from '../capture-kinds/capture-kind-picker'
 import { Display, FilterChips, arrange, useView, type Facet } from './display'
@@ -37,7 +38,7 @@ import { menuOpen } from '@/lib/menu-keys'
  * a task closed without doing, a gem, a piece of writing, a question or a
  * goal. Each comes back with Restore; “Hold to empty” deletes them all for
  * good. Rows pick as every list's do: click, ⇧-click, ⌘-click, X, ⌘A; ⌫ asks
- * before deleting what is picked for good.
+ * before deleting what is picked for good (delete-ask.tsx).
  *
  * What is inside one shows before you decide, as in Finder's Trash: a click
  * shows it read only beside the list, Space shows it large over the page
@@ -75,9 +76,6 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
   const chosen = picked.filter((key) => shown.some((one) => keyOf(one) === key))
   // The rows being asked about: “Delete for good?” until a yes or a no.
   const [asking, setAsking] = useState<string[] | null>(null)
-  // The question's hold button takes the focus as it is drawn, so Space or Return held right after ⌫ goes through too. A
-  // menu's line runs once the menu has given the focus back (row-menu.tsx), so asked from there it is the last to take it.
-  useEffect(() => void (asking && document.querySelector<HTMLButtonElement>('[data-bin-ask] button')?.focus({ preventScroll: true })), [asking])
   // Come from a "Moved to the Bin" toast: what went is picked, the keys on the first of it, in view.
   const landed = useRef<string | null>(null)
   useEffect(() => {
@@ -120,17 +118,20 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
     chime('tap')
     setPicked(chosen.length === 1 && chosen[0] === key ? [] : [key])
   }
+  const keep = (): void => (chime('off'), setAsking(null))
   const now = useRef({ chosen, asking, shown, cursor, looking })
   now.current = { chosen, asking, shown, cursor, looking }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here() || typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       if (menuOpen()) return
+      // The question has the keys while it is up; only Escape is heard from here.
+      if (now.current.asking && event.key !== 'Escape') return
       // Escape says no to the question first, then puts the preview away and lets the picked rows go, together.
       if (event.key === 'Escape' && (now.current.asking || now.current.looking || now.current.chosen.length)) {
         event.preventDefault()
         event.stopPropagation()
-        if (now.current.asking) return void (chime('off'), setAsking(null))
+        if (now.current.asking) return void keep()
         setLooking(false)
         return clear()
       }
@@ -173,8 +174,7 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
   const forget = (keys: string[]): void => {
     const list = binned.filter((one) => keys.includes(keyOf(one)))
     setAsking(null)
-    void Promise.all(list.map((one) => haligtree.forgetBinned(one.type, one.id))).then((done) => {
-      const n = done.filter(Boolean).length
+    void haligtree.forgetManyBinned(list).then((n) => {
       if (!n) return
       chime('away')
       setPicked([])
@@ -185,9 +185,6 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
     void haligtree.emptyBin().then((n) => (chime('away'), toast(`${plural(n, 'thing')} deleted for good`, undefined, 'info')))
   }
   const pickedRows = shown.filter((one) => chosen.includes(keyOf(one)))
-  // Several asked about, or one while the preview narrows the list (no room in its row): the question over the list.
-  const many = asking && (asking.length > 1 || !!looked)
-  const single = asking?.length === 1
   return (
     <>
     {/* Drawn with what is in it (lib/reads-in.tsx): before, the line over it came a beat late, with "Restore all" and "Hold to empty", and pushed the words down. */}
@@ -222,18 +219,10 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
       </span> : null
     }>
       <div data-bin className="w-full pb-16">
-        {/* Several asked about at once: the question over the list, with the count, until a yes or a no. */}
-        {many && (
-          <div data-bin-ask className="list-edge mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2">
-            <span className="mr-auto text-control font-semibold text-foreground">{single ? 'Delete it for good? It cannot come back.' : `Delete ${num(asking.length)} for good? They cannot come back.`}</span>
-            <HoldButton variant="destructive" done="Deleting…" onHold={() => forget(asking)}>{single ? 'Hold to delete' : `Hold to delete ${num(asking.length)}`}</HoldButton>
-            <Button size="sm" variant="ghost" onClick={() => (chime('off'), setAsking(null))}>{single ? 'Keep it' : 'Keep them'}</Button>
-          </div>
-        )}
         <div data-kind-chips className="list-edge mb-3 empty:hidden"><FilterChips view={live} onChange={setView} facets={facets} wrap /></div>
         {shown.length ? (
-          <div className="list-edge"><Rows list={shown} narrow={!!looked} cursor={cursor} chosen={chosen} looked={looked ? keyOf(looked) : null} onLook={look} asking={many ? null : asking?.[0] ?? null} onClick={click} onAsk={ask} onKeep={() => (chime('off'), setAsking(null))}
-            onRestore={restore} onForget={(one) => forget([keyOf(one)])}
+          <div className="list-edge"><Rows list={shown} narrow={!!looked} cursor={cursor} chosen={chosen} looked={looked ? keyOf(looked) : null} onLook={look} onClick={click} onAsk={ask}
+            onRestore={restore}
             // One menu for one row and for several picked (`binMenu`): right-clicked among several picked, it speaks for all of them.
             menuFor={(one) => {
               const on = actsOn(keyOf(one), chosen)
@@ -265,6 +254,9 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
         </div>
       </div>
     )}
+    <AnimatePresence>
+      {asking && <DeleteAsk key="ask" list={binned.filter((one) => asking.includes(keyOf(one)))} nameOf={nameOf} kindOf={kindSaid} iconOf={(one) => kindLook(one).icon} onKeep={keep} onForget={(list) => forget(list.map(keyOf))} />}
+    </AnimatePresence>
     {quickOne && <QuickLook one={quickOne} at={shown.indexOf(quickOne)} total={shown.length} onStep={setCursor} onClose={() => (chime('unlook'), setQuick(false))}
       onRestore={() => restore(quickOne)} onForget={() => forget([keyOf(quickOne)])} />}
     </>
@@ -451,7 +443,7 @@ const binMenu = (picked: Binned | Binned[], { restore, look, ask, pick }: { rest
   ]
 }
 
-function Rows({ list, narrow = false, onRestore, onForget, cursor = -1, chosen = [], looked = null, asking = null, onClick, onLook, onAsk, onKeep, menuFor, onToggle, onSelectAll }: {
+function Rows({ list, narrow = false, onRestore, cursor = -1, chosen = [], looked = null, onClick, onLook, onAsk, menuFor, onToggle, onSelectAll }: {
   list: Binned[]
   /**
    * The list narrowed beside the preview: the name keeps the room. The kind is said by its sign alone and the row's own
@@ -463,14 +455,10 @@ function Rows({ list, narrow = false, onRestore, onForget, cursor = -1, chosen =
   /** Quick Look on this row. */
   onLook?: (one: Binned) => void
   onRestore: (one: Binned) => void
-  onForget?: (one: Binned) => void
   cursor?: number
   chosen?: string[]
-  /** The one row asked about, in its place. */
-  asking?: string | null
   onClick?: (one: Binned, event: React.MouseEvent) => void
   onAsk?: (keys: string[]) => void
-  onKeep?: () => void
   menuFor?: (one: Binned) => MenuItem[] | null
   onToggle?: (key: string) => void
   /** Every row picked, while some are not: the row menu's "Select all", as every list has. */
@@ -487,7 +475,7 @@ function Rows({ list, narrow = false, onRestore, onForget, cursor = -1, chosen =
         <RowMenu key={key} items={() => menuFor?.(one) ?? binMenu(one, {
           restore: (rows) => onRestore(rows[0]),
           look: onLook,
-          ask: onForget && (() => onAsk?.([key])),
+          ask: onAsk && (() => onAsk([key])),
           pick: onToggle && { picked, all: !onSelectAll, toggle: () => onToggle(key), selectAll: onSelectAll ?? (() => undefined), clear: () => undefined }
         })}>
         <motion.li key={key} data-row data-id={one.id} data-bin-row={one.type} data-private={one.private ? '' : undefined} data-picked={picked || undefined} data-run={runAt(list, index, (each) => chosen.includes(keyOf(each)))} data-cursor={index === cursor || undefined}
@@ -515,13 +503,7 @@ function Rows({ list, narrow = false, onRestore, onForget, cursor = -1, chosen =
           </span>
           <Tags tags={taskName(one.title).tags} />
           <span data-table-when className={TABLE_WHEN}>{whenInLine(one.at)}</span>
-          {asking === key && onForget ? (
-            <span data-bin-ask className="flex shrink-0 items-center gap-1">
-              <span className="text-control font-medium text-foreground">Delete for good? It cannot come back.</span>
-              <HoldButton variant="destructive" done="Deleting…" onHold={() => onForget(one)}>Hold to delete</HoldButton>
-              <Button size="sm" variant="ghost" onClick={() => onKeep?.()}>Keep it</Button>
-            </span>
-          ) : narrow ? null : (
+          {narrow ? null : (
             // On the row under the pointer, the keys or the selection only, as the Archive's "Bring back": printed on every
             // one of 197 rows it was a column of one word. Its room is kept, so the dates never shift as it shows.
             <Button size="sm" variant="ghost" data-bin-restore onClick={() => onRestore(one)}

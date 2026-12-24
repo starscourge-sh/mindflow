@@ -783,6 +783,8 @@ export const haligtree = {
   restoreMany: (list: { type: string; id: string }[]) => call('bin:restore-many', list),
   /** One thing in the Bin let go for good. */
   forgetBinned: (type: string, id: string) => call<boolean>('bin:forget', type, id),
+  forgetManyBinned: (list: { type: string; id: string }[]) => call<number>('bin:forget-many', list.map(({ type, id }) => ({ type, id }))),
+  binWords: (list: { type: string; id: string }[]) => call<Record<string, number>>('bin:words', list.map(({ type, id }) => ({ type, id }))),
   emptyBin: () => call<number>('bin:empty'),
   /** The unfinished symphony: where to pick up next time, kept on the session's task; null clears it. */
   pickUp: (sessionId: string, text: string) => call<boolean>('session:pickup', sessionId, text),
