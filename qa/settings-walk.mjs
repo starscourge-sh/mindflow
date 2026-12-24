@@ -184,7 +184,11 @@ try {
     await h.keyboard.press('Escape'); await wait(500)
     return rows
   }
+  // “Relative” is there only while its row is on: numbers on for these two, then off again as the person left them.
+  const flip = async () => { await search.click(); await h.keyboard.type('line num', { delay: 40 }); await wait(700); await switchOf('Line numbers').click(); await wait(500); await search.click(); await h.keyboard.press('Escape'); await wait(500) }
+  await flip()
   const [alone, together] = [await hung('count away'), await hung('line num')]
+  await flip()
   check('Settings search: a choice hangs from its own row, and from no other', alone.some((row) => /relative/i.test(row.title)) && !alone.some((row) => row.under && row.first) && !alone.some((row) => /relative/i.test(row.title) && row.under && !alone.some((one) => one.title === 'Line numbers')) && together.some((row) => /relative/i.test(row.title) && row.under), JSON.stringify({ alone, together }).slice(0, 600))
   await search.click()
   await h.keyboard.type('Dim all but', { delay: 40 }); await wait(900)
@@ -844,7 +848,7 @@ try {
       const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 40))))
       const grids = [...document.querySelectorAll('[data-choices], [data-theme-tiles]')].filter((one) => one.getBoundingClientRect().height > 0)
       // Held still: a sample stopped mid-way still slides to its end (the Dino to its flag, 0.7 s), then draws its last part.
-      const moving = () => grids.some((grid) => grid.getAnimations({ subtree: true }).some((one) => one.playState === 'running' && one.effect?.getComputedTiming().endTime !== Infinity))
+      const moving = () => grids.some((grid) => !!grid.querySelector('.pb-dino:not([data-seated])') || grid.getAnimations({ subtree: true }).some((one) => one.playState === 'running' && one.effect?.getComputedTiming().endTime !== Infinity))
       for (let quiet = 0, tries = 0; quiet < 3 && tries < 40; tries++) { quiet = moving() ? 0 : quiet + 1; await frame() }
       const off = []
       const alone = []
