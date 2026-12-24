@@ -81,12 +81,14 @@ try {
   await w.waitForSelector('[data-nudge-said]')
   check('“No more reminders about these” ends them all', rows(ids).every((one) => one.at === null))
 
+  // One more comes due while that answer is still said: a card of its own, and the fourteen stay answered.
   const [one] = await due(['Return the good umbrella'])
   await w.waitForSelector('[data-nudge-time]', { timeout: 8000 })
+  check('one more due as the last are answered is alone on its card', await w.locator('[data-nudge-tasks]').count() === 0)
   await wait(500)
   await shot(w, 'one')
   await w.click('[data-nudge-done]')
-  await w.waitForSelector('[data-nudge-said]')
+  await w.locator('[data-nudge-said]', { hasText: 'good umbrella' }).waitFor()
   check('one alone, ticked, is done', rows([one])[0].status === 'done')
   await w.click('[data-nudge-undo]')
   await wait(500)

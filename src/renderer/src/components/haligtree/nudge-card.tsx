@@ -33,14 +33,20 @@ import '@/lib/stock'
 const STAYS: Record<Nudge['kind'], number> = { practice: ANSWER, review: ANSWER, task: ANSWER, away: ANSWER_AWAY, sticky: TAKE_BACK, blocked: READ, left: READ, failed: READ }
 /** The room round the cards for their shadow (the window is 360 wide, a card 332). */
 const ROOM = 14
-/** A card as it stands here. `times`: the same failure, that many times over. */
-type Up = Nudge & { times?: number }
+/** A card as it stands here. `no`: its own number, for as long as it is up. `times`: the same failure, that many times over. */
+type Up = Nudge & { no: number; times?: number }
+let cardNo = 0
 const keyOf = (nudge: Nudge): string => (nudge.kind === 'review' || nudge.kind === 'task' ? nudge.kind : nudge.kind === 'failed' ? `failed:${nudge.text}` : `${nudge.kind}:${nudge.id}`)
-/** Comes to the ones up: the tasks due join the one card of them, the same failure again is counted, any other takes its own card's place. */
-const joined = (all: Up[], nudge: Nudge): Up[] => {
-  const was = all.find((card) => keyOf(card) === keyOf(nudge))
-  const now: Up = nudge.kind === 'task' && was?.kind === 'task' ? { kind: 'task', tasks: [...nudge.tasks, ...was.tasks.filter((one) => !nudge.tasks.some((task) => task.id === one.id))] }
-    : nudge.kind === 'failed' ? { ...nudge, times: (was?.times ?? 0) + 1 } : nudge
+/**
+ * Comes to the ones up: the tasks due join the one card of them, the same failure again is counted, any other takes its
+ * own card's place. Never a card already answered: one task due as the last ones were being answered brought all of
+ * them back with it, and took their Undo (25 Dec).
+ */
+const joined = (all: Up[], nudge: Nudge, answered: Set<number>): Up[] => {
+  const was = all.find((card) => keyOf(card) === keyOf(nudge) && !(card.kind === 'task' && answered.has(card.no)))
+  const no = was?.no ?? ++cardNo
+  const now: Up = nudge.kind === 'task' && was?.kind === 'task' ? { kind: 'task', no, tasks: [...nudge.tasks, ...was.tasks.filter((one) => !nudge.tasks.some((task) => task.id === one.id))] }
+    : nudge.kind === 'failed' ? { ...nudge, no, times: (was?.times ?? 0) + 1 } : { ...nudge, no }
   return [now, ...all.filter((card) => card !== was)]
 }
 
@@ -61,13 +67,15 @@ type Of<K extends Nudge['kind']> = { nudge: Extract<Up, { kind: K }>; onDone: ()
 export function NudgeCards(): React.JSX.Element {
   useAppearance()
   const [cards, setCards] = useState<Up[]>([])
+  // The cards that say what an answer did, and ask nothing more.
+  const answered = useRef(new Set<number>())
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     document.documentElement.style.background = 'transparent'
     document.body.style.background = 'transparent'
     return window.api.onNudge((one) => {
       const nudge = one as Nudge
-      setCards((all) => joined(all, nudge))
+      setCards((all) => joined(all, nudge, answered.current))
       // A sticky just hidden made its own sound as it went: the card says so quietly.
       // A site sent away is a soft “not now”, never a bell.
       if (nudge.kind === 'blocked') chime('nope')
@@ -82,8 +90,8 @@ export function NudgeCards(): React.JSX.Element {
     watch.observe(box.current)
     return () => watch.disconnect()
   }, [cards.length])
-  const drop = (nudge: Nudge): void => {
-    setCards((all) => all.filter((card) => keyOf(card) !== keyOf(nudge)))
+  const drop = (nudge: Up): void => {
+    setCards((all) => all.filter((card) => card.no !== nudge.no))
     // A practice's card gone from the corner: Home's “Now” card has the offer from here, if it is still open.
     if (nudge.kind === 'practice') window.api.practiceCardGone?.(nudge.id)
   }
@@ -98,7 +106,7 @@ export function NudgeCards(): React.JSX.Element {
         <AnimatePresence initial onExitComplete={() => setCards((all) => (all.length ? all : (window.api.nudgeSize(0), all)))}>
           {cards.map((nudge) => (
             <motion.div
-              key={keyOf(nudge)}
+              key={nudge.no}
               // By position only, so a card's words never stretch as the others come and go.
               layout={calm ? false : 'position'}
               data-nudge={nudge.kind}
@@ -108,7 +116,7 @@ export function NudgeCards(): React.JSX.Element {
               exit={calm ? { opacity: 0, transition: { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } } : { opacity: 0, x: 8, transition: { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const } }}
               transition={calm ? { duration: 0.18, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }}
             >
-              <Card nudge={nudge} onDone={() => drop(nudge)} />
+              <Card nudge={nudge} onDone={() => drop(nudge)} onAnswered={(yes) => void (yes ? answered.current.add(nudge.no) : answered.current.delete(nudge.no))} />
             </motion.div>
           ))}
         </AnimatePresence>
@@ -118,14 +126,14 @@ export function NudgeCards(): React.JSX.Element {
   )
 }
 
-function Card({ nudge, onDone }: { nudge: Up; onDone: () => void }): React.JSX.Element {
+function Card({ nudge, onDone, onAnswered }: { nudge: Up; onDone: () => void; onAnswered: (yes: boolean) => void }): React.JSX.Element {
   const [said, setSaid] = useState<SaidOf | null>(null)
   // Kept while an answer is said in the card's place: taken back, those ticked before it are still ticked.
   const ticks = useState<Ticks>(new Map())
   // Asked again (an Undo brings an offer back): the card asks, rather than still saying the answer.
   useEffect(() => setSaid(null), [nudge])
-  if (said) return <Said said={said} onDone={onDone} onAsk={() => setSaid(null)} />
-  const to = { onDone, onSaid: setSaid }
+  if (said) return <Said said={said} onDone={onDone} onAsk={() => (setSaid(null), onAnswered(false))} />
+  const to = { onDone, onSaid: (words: SaidOf) => (setSaid(words), onAnswered(true)) }
   switch (nudge.kind) {
     case 'task': return nudge.tasks.length === 1 ? <TaskDue key={nudge.tasks[0].id} nudge={nudge} {...to} /> : <TasksDue nudge={nudge} ticks={ticks} {...to} />
     case 'practice': return nudge.offer.suggest ? <PracticeMove nudge={nudge} {...to} /> : <PracticeOffer nudge={nudge} {...to} />
