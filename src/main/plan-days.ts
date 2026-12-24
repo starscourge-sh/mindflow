@@ -58,6 +58,9 @@ export type PlanGoal = { id: string; goalAt: string | null; goalFrom: string | n
 
 const at = (day: string): Dayjs => dayjs(day).hour(12)
 const keyOf = (date: Dayjs): string => date.format('YYYY-MM-DD')
+/** How long a goal or a checkpoint ticked can still be taken back, in ms: its notice's “Undo” stays this long, and what celebrates it waits for it. */
+export const CHEER_WAIT = 4000
+
 export const plusDays = (day: string, n: number): string => keyOf(at(day).add(n, 'day'))
 /** The Monday of a day's week. */
 export const mondayOf = (day: string): string => plusDays(day, -((at(day).day() + 6) % 7))

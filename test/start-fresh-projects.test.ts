@@ -15,7 +15,7 @@ test('Start fresh on a book with projects: every open task stays in its project,
   db.exec(`create table note_groups (id text primary key, list text, name text, parent_id text, folder integer, starred integer, created_at text, archived_at text);
     create table note_order (list text, id text, position real, primary key (list, id));
     create table fresh_away (kind text not null, id text not null, was text not null, at text not null, back_at text, primary key (kind, id));
-    create table tasks (id text primary key, status text, project_id text, task_group text, held_at text, step_of text, due_at text, priority integer default 0, recurrence text, deadline_at text, plan_for text)`)
+    create table tasks (id text primary key, status text, project_id text, task_group text, held_at text, step_of text, checkpoint_id text, due_at text, priority integer default 0, recurrence text, deadline_at text, plan_for text)`)
   const project = db.prepare("insert into note_groups (id, list, name, folder, created_at) values (?, 'projects', ?, 1, '2026-11-30T08:00:00Z')")
   project.run('work', 'work')
   project.run('agentic', 'agentic-work')

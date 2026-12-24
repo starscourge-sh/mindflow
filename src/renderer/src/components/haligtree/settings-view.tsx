@@ -2193,13 +2193,15 @@ const MOMENT_NAMES: [MomentKind, string][] = [
   ['goal30', 'A goal 30 days away'],
   ['goal7', 'A goal a week away'],
   ['goalDay', "A goal's day"],
+  ['checkpoint', 'A checkpoint reached'],
+  ['goalMade', 'A goal reached'],
   ['started', 'Getting started, all done']
 ]
 /** What a moment's Giphy search starts with, before you type your own words. */
 const MOMENT_WORDS: Record<MomentKind, string> = {
   taskDone: 'nailed it', stickyDone: 'all done', tasks: 'done for the day', inbox: 'clean sweep', kept: 'celebrate',
   streak: 'on fire', year: 'throwback', answered: 'eureka', goalHalf: 'halfway there', goal30: 'countdown',
-  goal7: 'almost there', goalDay: 'its time', started: 'lets go'
+  goal7: 'almost there', goalDay: 'its time', checkpoint: 'level up', goalMade: 'champion', started: 'lets go'
 }
 type Picks = Partial<Record<MomentKind, string[]>>
 type Pins = Settings['giphyPins']

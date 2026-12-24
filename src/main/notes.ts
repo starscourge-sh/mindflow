@@ -34,6 +34,7 @@ import { KEPT_SQL, foldOwnNames, ownName } from './property-words'
 import { PLACES, placeOf, saveWords, stillThere, versionKey } from './saved-words'
 import { readKept, type SavedWords } from './kept-words'
 import { PICTURE_END } from './media-words'
+import { RESTING } from './goal-plan'
 import { isKey } from './key-press'
 
 /**
@@ -562,7 +563,7 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
       // Tasks dated for the day, by when they were meant for or due by: the day's time log puts them at that hour. Never
       // one in Maybe (held, as Start fresh holds the old book's): it has no day until brought back, as on the Calendar.
       dated: db.prepare(`select 'task' as type, id, title, status, private, coalesce(case when ${on('due_at')} then due_at end, deadline_at) as at, all_day as allDay from tasks
-        where status != 'dropped' and held_at is null and (${on('due_at')} or ${on('deadline_at')}) order by at`).all(day, day, day)
+        where status != 'dropped' and held_at is null and not ${RESTING} and (${on('due_at')} or ${on('deadline_at')}) order by at`).all(day, day, day)
     }
   })
   // The page exists once something is written in it (or it is ticked), and

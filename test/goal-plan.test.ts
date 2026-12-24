@@ -14,11 +14,11 @@ const weekday = (day: string): number => noon(day).day()
 
 const book = () => {
   const db = new DatabaseSync(':memory:')
-  db.exec(`create table nuggets (id text primary key, tier text, title text, private integer not null default 0, goal_at text, goal_from text, closed_at text, closed_how text, updated_at text);
+  db.exec(`create table nuggets (id text primary key, tier text, title text, private integer not null default 0, goal_at text, goal_from text, closed_at text, closed_how text, binned_at text, archived_at text, updated_at text);
     create table tasks (id text primary key, number integer, title text, status text not null default 'open', due_at text, all_day integer not null default 0, recurrence text, repeat_until text, repeat_day integer, created_at text, completed_at text,
-      private integer not null default 0, held_at text, goal_id text, goal_linked_at text, step_of text, span_end text, notified_at text, priority integer not null default 0, deadline_at text, plan_for text, project_id text);
+      private integer not null default 0, held_at text, goal_id text, goal_linked_at text, step_of text, span_end text, notified_at text, priority integer not null default 0, deadline_at text, plan_for text, project_id text, binned_was text);
     create table task_done (task_id text, done_at text, session_id text);
-    create table glosses (id text primary key, item_id text, body text, created_at text);
+    create table glosses (id text primary key, item_id text, body text, created_at text, doc text);
     create table sessions (id text primary key, task_id text, started_at text, ended_at text, paused_ms integer, abandoned_at text, practice_id text, over_ms integer, over_state text);
     create table practices (id text primary key, name text, created_at text, task_id text, target_min integer, off integer not null default 0, binned_at text);
     create table milestones (id text primary key, day text, title text, note text, created_at text);

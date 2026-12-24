@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
+import { noteBeforeBin } from './before-bin.ts'
 import { sessionMs } from './counts.ts'
 import { dayKey, noon } from './dates.ts'
 import { firstPicture } from './first-pictures.ts'
@@ -102,7 +103,7 @@ export function plansOf(db: DatabaseSync, goal?: string): Record<string, GoalPla
   const points = db.prepare(`select id, goal_id as goal, name, day, reached_at as reached from checkpoints ${goal ? 'where goal_id = ?' : ''} order by place, created_at`)
   const said = new Map((db.prepare(`select about, ${LOG}, max(created_at) from glosses where about is not null${goal ? ' and item_id = ?' : ''} group by about`).all(...(goal ? [goal] : [])) as (LogRow & { about: string })[]).map((one) => [one.about, logOf(one)]))
   const known = new Set<string>()
-  for (const { goal: mine, reached, ...one } of (goal ? points.all(goal) : points.all()) as (Checkpoint & { goal: string })[]) {
+  for (const { goal: mine, reached, ...one } of (goal ? points.all(goal) : points.all()) as unknown as (Checkpoint & { goal: string })[]) {
     known.add(one.id)
     of(mine).checkpoints.push({ ...one, reached: reached && dayKey(reached), ...(said.has(one.id) ? { log: said.get(one.id) } : {}) })
   }
@@ -255,6 +256,10 @@ export const planActs = (db: DatabaseSync, tools: Tools) => {
     const last = (db.prepare('select max(step_place) as n from tasks where goal_id = ?').get(goal) as { n: number | null }).n ?? 0
     db.prepare('update tasks set goal_id = ?, goal_linked_at = ?, step_place = ?, private = max(private, ?) where id = ?').run(goal, now(), last + 1, hidden ?? 0, id)
   }
+  const bin = (id: string): void => {
+    noteBeforeBin(db, 'task', id)
+    db.prepare("update tasks set status = 'dropped' where id = ?").run(id)
+  }
   const place = (goal: string, id: string): void => {
     const points = plansOf(db, goal)[goal]?.checkpoints ?? []
     const one = points.find((point) => point.id === id)
@@ -282,7 +287,7 @@ export const planActs = (db: DatabaseSync, tools: Tools) => {
     },
     /** Taken off: its open steps go to the Bin, one ticked stays the goal's own finished task. */
     dropCheckpoint: (_goal: string, id: string): void => {
-      db.prepare("update tasks set status = 'dropped' where checkpoint_id = ? and status = 'open'").run(id)
+      for (const one of db.prepare("select id from tasks where checkpoint_id = ? and status = 'open'").all(id) as { id: string }[]) bin(one.id)
       db.prepare('delete from checkpoints where id = ?').run(id)
     },
     /** A step under a checkpoint, or a task of the goal's own. */
@@ -353,7 +358,7 @@ export const planActs = (db: DatabaseSync, tools: Tools) => {
     stopPractice: (_goal: string, id: string): void => {
       const today = dayKey()
       db.prepare('update practices set stopped_on = ? where task_id = ?').run(doneOn(db, id, today) ? today : plusDays(today, -1), id)
-      db.prepare("update tasks set status = 'dropped', completed_at = null where id = ?").run(id)
+      bin(id)
     },
     /** A practice's day ticked, or not after all: today through its task, a day gone by as done that day. */
     did: (_goal: string, id: string, day: string, on: boolean): void => {

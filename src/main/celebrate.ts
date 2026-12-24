@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain, webContents, type WebContents } from 'electron'
+import { BrowserWindow, app, dialog, ipcMain, webContents, type WebContents } from 'electron'
 import { createHash } from 'crypto'
 import { readdir, realpath, stat } from 'fs/promises'
 import { basename, extname, isAbsolute, join } from 'path'
@@ -9,6 +9,8 @@ import { readKept, textOf, type Kept } from './kept-words'
 import { dayjs, dayKey, num, startOfDay } from './dates'
 import { celebrationPrefs, gate, openGoals } from './haligtree'
 import { daysBetween, daysLeft, wayThrough } from './goal-days'
+import { CHEER_WAIT } from './plan-days'
+import { RESTING } from './goal-plan'
 import { isSprite } from './sprite'
 import { sourceOf } from './moment-source'
 import { daysInARow } from './study'
@@ -28,7 +30,7 @@ import { unreached } from './outside'
  */
 
 /** The kinds of milestone, each of which can have files of its own to play. */
-export const MOMENTS = ['kept', 'streak', 'inbox', 'tasks', 'year', 'answered', 'goalHalf', 'goal30', 'goal7', 'goalDay', 'stickyDone', 'started', 'taskDone'] as const
+export const MOMENTS = ['kept', 'streak', 'inbox', 'tasks', 'year', 'answered', 'goalHalf', 'goal30', 'goal7', 'goalDay', 'checkpoint', 'goalMade', 'stickyDone', 'started', 'taskDone'] as const
 export type MomentKind = (typeof MOMENTS)[number]
 /** A milestone, as the window shows it. `rank` decides between two at once. */
 export type Moment = { id: string; kind: MomentKind; rank: number; headline: string; line?: string; mark: string; tint: string
@@ -231,7 +233,7 @@ function emptied(): Moment | null {
 function finished(): Moment | null {
   const id = `tasks:${dayKey()}`
   const end = new Date(startOfDay(1)).toISOString()
-  if (fired(id) || count("select count(*) as n from tasks where status = 'open' and held_at is null and due_at is not null and due_at < ?", end)) return null
+  if (fired(id) || count(`select count(*) as n from tasks where status = 'open' and held_at is null and not ${RESTING} and due_at is not null and due_at < ?`, end)) return null
   const done = count("select count(distinct task_id) as n from task_done where done_at >= ? and task_id not in (select id from tasks where status = 'dropped')", today())
   // Only a day that had something due counts, not a quiet one with odd jobs done.
   const due = count('select count(*) as n from tasks where due_at >= ? and due_at < ?', today(), end) +
@@ -345,7 +347,7 @@ const WATCH: Record<string, (args: unknown[], result: unknown) => (Moment | null
   'question:new': () => [emptied()],
   'capture:toWriting': () => [emptied()],
   'task:done': () => [finished(), goalSteps()],
-  // A goal reached is not here: its one celebration is the confetti over the screen (index.ts), never a card as well.
+  // A goal reached is not here, nor a checkpoint: each has its own choice, and waits until it can no longer be a slip (cheerSoon).
   'session:end': () => [finished()],
   'question:close': (args) => (args[1] === 'answered' && !args[2] ? [answered(args[0])] : []),
   'review:grade': (args) => [longAgo(args[0])]
@@ -386,6 +388,45 @@ export function celebrateAfter(channel: string, sender: WebContents, args: unkno
   } catch {
     // A milestone is never worth a failed save.
   }
+}
+
+/** What is being waited for: one goal's or checkpoint's each. */
+const soon = new Map<string, ReturnType<typeof setTimeout>>()
+/**
+ * A goal reached, or a checkpoint of one: celebrated once its notice's “Undo” has gone, and only if it is still reached
+ * then, so a slip of the finger plays nothing (the owner, 24 Dec: "with a graceperiod if the completion was a misclick").
+ * What plays is chosen under Goals' Display and in Settings: confetti over the screen, a card, or nothing. It waits for
+ * no other card's ten minutes: nothing else says these.
+ */
+export function cheerSoon(what: 'goal' | 'checkpoint', id: string, sender: WebContents | null): void {
+  clearTimeout(soon.get(id))
+  soon.set(id, setTimeout(() => {
+    soon.delete(id)
+    try {
+      cheer(what, id, sender)
+    } catch {
+      // A celebration is never worth an error.
+    }
+  }, CHEER_WAIT))
+}
+function cheer(what: 'goal' | 'checkpoint', id: string, sender: WebContents | null): void {
+  const { on, goalCheer, checkpointCheer } = celebrationPrefs()
+  const plays = what === 'goal' ? goalCheer : checkpointCheer
+  if (!on || plays === 'none' || gate().blackout || gate().meeting || hushed()) return
+  const row = database().prepare(what === 'goal'
+    ? "select title as name, title, private from nuggets where id = ? and closed_how = 'made it' and binned_at is null"
+    // The last checkpoint and its goal ticked in one breath: the goal's is the one that plays.
+    : `select c.name, g.title, g.private from checkpoints c join nuggets g on g.id = c.goal_id
+        where c.id = ? and c.reached_at is not null and g.closed_at is null and g.binned_at is null`).get(id) as { name: string; title: string; private: number } | undefined
+  if (!row) return
+  if (plays === 'confetti') return void app.emit('haligtree:goal-made')
+  const open = [...hosts].map((one) => webContents.fromId(one)).filter((one) => one && !one.isDestroyed())
+  const host = open.find((one) => one === sender) ?? open.find((one) => one?.isFocused()) ?? open[0]
+  // A card says the checkpoint and whose it is; a private goal is not named, as on every card.
+  const hidden = row.private || gate().hidePrivate
+  host?.send('celebrate', what === 'goal'
+    ? { id: `made:${id}`, kind: 'goalMade', rank: 0, headline: 'You made it', line: hidden ? undefined : row.title, mark: '✓', tint: TINT.purple }
+    : { id: `reached:${id}`, kind: 'checkpoint', rank: 0, headline: hidden ? 'Checkpoint reached' : row.name, line: hidden ? undefined : `A checkpoint of ${row.title}`, mark: '✓', tint: TINT.green })
 }
 
 /** Two tasks ticked in a breath get one card, not two. */

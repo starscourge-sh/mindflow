@@ -10,7 +10,8 @@ const iso = (ms: number): string => new Date(ms).toISOString()
 
 function tasks(): DatabaseSync {
   const db = new DatabaseSync(':memory:')
-  db.exec(`create table tasks (id text, title text, status text, due_at text, all_day integer default 0, deadline_at text, deadline_timed integer default 0, notified_at text, notify text, held_at text, private integer default 0)`)
+  db.exec(`create table tasks (id text, title text, status text, due_at text, all_day integer default 0, deadline_at text, deadline_timed integer default 0, notified_at text, notify text, held_at text, private integer default 0, goal_id text, recurrence text);
+    create table nuggets (id text, closed_at text, binned_at text, archived_at text); create table practices (task_id text, off integer default 0, goes integer default 0, binned_at text)`)
   const add = db.prepare("insert into tasks (id, title, status, due_at, notify) values (?, ?, ?, ?, 'alerts')")
   add.run('late-night', 'Due at 23:00, in quiet hours', 'open', iso(at - 8 * HOUR))
   add.run('done', 'Done before quiet hours ended', 'done', iso(at - 6 * HOUR))
@@ -19,6 +20,9 @@ function tasks(): DatabaseSync {
   // On hold (Maybe, or "From before" after Start fresh): never alerts, its time come or not.
   add.run('held', 'Held in From before', 'open', iso(at - 5 * 60000))
   db.prepare("update tasks set held_at = ? where id = 'held'").run(iso(at - 2 * HOUR))
+  // A practice of a goal put on ice: it is not asked for until the goal is taken off.
+  add.run('iced', 'Long run, its goal on ice', 'open', iso(at - 5 * 60000))
+  db.exec("update tasks set goal_id = 'g', recurrence = 'weekly:6' where id = 'iced'; insert into nuggets (id, closed_at) values ('g', '2026-12-01'); insert into practices (task_id) values ('iced')")
   return db
 }
 const ids = (db: DatabaseSync, heldSince: number | null): string[] => dueAlerts(db, at, 'quiet', heldSince).map((one) => one.id).sort()
@@ -54,7 +58,8 @@ test('every Mac notification follows the Sounds setting', () => {
 
 test('an alert left unanswered is asked once more when its time comes, and never for a done task', () => {
   const db = new DatabaseSync(':memory:')
-  db.exec('create table tasks (id text, title text, status text, alert_again_at text, notify text, held_at text, private integer default 0)')
+  db.exec(`create table tasks (id text, title text, status text, alert_again_at text, notify text, held_at text, private integer default 0, goal_id text, recurrence text);
+    create table nuggets (id text, closed_at text, binned_at text, archived_at text); create table practices (task_id text, off integer default 0, goes integer default 0, binned_at text)`)
   const add = db.prepare("insert into tasks (id, title, status, alert_again_at, notify) values (?, ?, ?, ?, 'alerts')")
   add.run('due-again', 'Asked again now', 'open', iso(at - 60000))
   add.run('later', 'Snoozed for later', 'open', iso(at + 5 * 60000))
