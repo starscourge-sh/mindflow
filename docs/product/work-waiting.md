@@ -12,7 +12,7 @@ like a.i generated first drafts / we've done good work with the new session pill
 new interface for having desktop stickies and tasks and goals, but im starting to think there are other hidden interfaces that still
 look ugly and have not gotten the swame love, case in point: the practice notification / would you be able to hunt them down and create
 an artifact of the before and proposed 'after' designs for each?"
-- **The before and after page**: **working** (the lead). Every notice on the desktop, the recorder, the import sheets, the questions the
+- **The before and after page**: **done 24 Dec**, 29 screens: https://claude.ai/artifact/XKWrcCbW3NkRcW4o7ezLJW. Every notice on the desktop, the recorder, the import sheets, the questions the
   app asks, the sorting sheets, marking a day, what fits, closing the week, a word's meaning, the tour, blocked sites, a stopped window.
 - **Building them into the app**: **needs your OK**. Nothing is built until the owner has said yes to the page.
 
