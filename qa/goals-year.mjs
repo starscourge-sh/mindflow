@@ -107,8 +107,9 @@ export async function goalsYear({ h, check, s }) {
   await h.waitForFunction(async ([goal, id, day]) => (await window.api.haligtree('goals:plan'))[goal].checkpoints.find((one) => one.id === id).day === day, [made.goal, made.first, on(five)])
   await pull(600)
   await h.mouse.up()
-  await said('is on')
-  check('dragged past the next checkpoint, it stops the day before it', await dayOf(made.first) === on(ten - 1))
+  // Asked of the plan itself: the notice of the week later may still be fading, with the same words.
+  const stopped = await h.waitForFunction(async ([goal, id, day]) => (await window.api.haligtree('goals:plan'))[goal].checkpoints.find((one) => one.id === id).day === day, [made.goal, made.first, on(ten - 1)], { timeout: 4000 }).then(() => true, () => false)
+  check('dragged past the next checkpoint, it stops the day before it', stopped, `${await dayOf(made.first)}, not ${on(ten - 1)}`)
   await undo()
   // The hours you have: never filled in by the app; typed, the weeks that ask too much are said.
   const had = await h.evaluate(async () => (await window.api.haligtree('settings')).goalHours)
