@@ -191,6 +191,8 @@ export function ImportDoneCard(): React.JSX.Element {
   const [out, setOut] = useState(false)
   // Its last count, which “Go on” carries on from.
   const last = useRef<Progress | null>(null)
+  // How many are in already as it goes on: main reads the vault from its top again, and the ticket never goes back up for it.
+  const had = useRef(0)
   const card = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let soon = 0
@@ -205,8 +207,9 @@ export function ImportDoneCard(): React.JSX.Element {
       }
       // A deck being opened asks how it comes in (apkg-ask.tsx): never a ticket under its sheet.
       if (!TICKETED.has(at.what)) return void (ticket.up && ticket.set(false))
-      setRun(at)
-      last.current = at
+      const now = { ...at, done: Math.max(at.done, had.current) }
+      setRun(now)
+      last.current = now
       // Carried on from its own ticket: it is out already.
       if (ticket.up) return
       // Once an import: put away, it stays away until its line is pressed.
@@ -214,6 +217,7 @@ export function ImportDoneCard(): React.JSX.Element {
     })
     const onDone = (event: Event): void => {
       const detail = (event as CustomEvent<ImportDone>).detail
+      had.current = 0
       if (detail.none) return void toast('There is no import to undo', undefined, 'warning')
       clearTimeout(gone)
       clearTimeout(soon)
@@ -371,7 +375,7 @@ export function ImportDoneCard(): React.JSX.Element {
                 </>
               ) : done.goOn ? (
                 <>
-                  <SheetKey look="main" data-autofocus="" data-import-go-on="" onClick={() => (chime('send'), setRun(last.current), ticket.set(!!last.current), setDone(null), void window.api.haligtree('notes-import:go-on'))}>Go on</SheetKey>
+                  <SheetKey look="main" data-autofocus="" data-import-go-on="" onClick={() => (chime('send'), had.current = done.made, setRun(last.current), ticket.set(!!last.current), setDone(null), void window.api.haligtree('notes-import:go-on'))}>Go on</SheetKey>
                   <SheetKey data-import-keep="" onClick={() => (chime('tap'), setDone({ ...done, goOn: false }))}>Keep what came in</SheetKey>
                 </>
               ) : (
