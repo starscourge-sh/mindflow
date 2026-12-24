@@ -4539,12 +4539,20 @@ function ThreeBand({ three }: { three: string[] }): React.JSX.Element {
       // Where each row is laid out, never where its glide has it this frame: read from the boxes on screen, a band
       // measured just after a drop caught the rows mid-glide and stayed there, over a heading or half a row (the user,
       // 25 Nov, "more bugs"). The band glides to the new place with them (its own transition, below).
-      const laid = (row: HTMLElement): { top: number; bottom: number; left: number; right: number } => {
+      const stands = (one: HTMLElement): { top: number; left: number } => {
         let top = 0
         let left = 0
-        for (let el: HTMLElement | null = row; el && el !== list; el = el.offsetParent as HTMLElement | null) (top += el.offsetTop, left += el.offsetLeft)
+        for (let el: HTMLElement | null = one; el && el !== list; el = el.offsetParent as HTMLElement | null) (top += el.offsetTop, left += el.offsetLeft)
+        return { top, left }
+      }
+      const laid = (row: HTMLElement): { top: number; bottom: number; left: number; right: number } => {
         // As much of it as its place shows: a place folding open or shut (lib/row-folds.ts) clips the row inside it.
-        return { top, bottom: top + Math.min(row.offsetHeight, placeOf(row.closest<HTMLElement>('[data-index] > *') ?? row).offsetHeight), left, right: left + row.offsetWidth }
+        // Its sides are the place's, the whole column: a subtask is set in, and scrolled on until only subtasks of the
+        // three were drawn, the paper drew in to them (24 Dec, seen on a sheet).
+        const place = placeOf(row.closest<HTMLElement>('[data-index] > *') ?? row)
+        const { top } = stands(row)
+        const { left } = stands(place)
+        return { top, bottom: top + Math.min(row.offsetHeight, place.offsetHeight), left, right: left + place.offsetWidth }
       }
       const box = { top: 0, left: 0 }
       // Round the rows themselves, a hair outside them, never past the list's edges (the user, 23 Nov). Three split by a

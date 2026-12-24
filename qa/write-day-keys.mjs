@@ -35,6 +35,14 @@ try {
   await h.keyboard.press('Enter'); await wait(900)
   const list = await order()
   check('↵ after ⌥↑ ⌥↑ makes the task two places up, above "Kappa one"', at(list, 'Kappa three') >= 0 && at(list, 'Kappa three') < at(list, 'Kappa one') && at(list, 'Kappa one') < at(list, 'Kappa two'), list.filter((one) => one.includes('Kappa')).join(' | '))
+  // Scrolled down to the lines just written, with only the last subtasks of the day's three still drawn above them: the
+  // three's paper keeps the column's sides, never drawn in to a subtask's (24 Dec). Only a long day has it in view.
+  const one = (await v('tasks')).find((task) => task.title === 'Kappa one')
+  const paper = await h.evaluate((id) => {
+    const row = document.querySelector(`[data-task-row][data-id="${id}"]`)?.getBoundingClientRect()
+    return [...document.querySelectorAll('[data-three-band]')].map((band) => band.getBoundingClientRect()).filter((band) => row && band.height && band.bottom > 0).map((band) => [Math.round(band.left - row.left), Math.round(band.right - row.right)])
+  }, one?.id)
+  check("scrolled past the day's three, their paper keeps the column's sides", (paper.length > 0 || !process.env.OWNER_SETUP) && paper.every(([left, right]) => Math.abs(left) <= 4 && Math.abs(right) <= 4), `left and right of a task's row: ${JSON.stringify(paper)}`)
   // Out of the line: with Vim on (the owner's setup) the first Esc is Vim's, to normal mode, and the second leaves.
   for (let n = 0; n < 2 && await h.locator('[data-line-key="write"]').count(); n++) (await h.keyboard.press('Escape'), await wait(300))
   // Then a run picked on the keys (the owner, 19 Dec: "would be cool if shift+j or k selected too ... from notes to tasks"):
