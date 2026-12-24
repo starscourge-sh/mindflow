@@ -3982,7 +3982,7 @@ const watchView = (el: Element): (() => void) => {
  * window: then it simply takes its new value. A change in the middle of a
  * roll starts a fresh one from the value it was heading for.
  */
-export function Rolling({ text, className = '', by = 'character', eager = false, up: said, quiet = false, ...rest }: {
+export function Rolling({ text, className = '', by = 'character', eager = false, up: said, quiet = false, arrives, ...rest }: {
   text: string | number
   className?: string
   by?: 'character' | 'word'
@@ -3993,6 +3993,8 @@ export function Rolling({ text, className = '', by = 'character', eager = false,
   eager?: boolean
   /** Which way it rolls, for words that count up or down (a time dragged earlier rolls down). */
   up?: boolean
+  /** A number that comes in with the thing it is printed on (a ticket's): it rolls in from nothing once that is on show, `after` so many ms. Its room is kept while it waits, so nothing round it moves. */
+  arrives?: { on: boolean; after: number }
 }): React.JSX.Element {
   // A number arriving with its page is not a change you saw: in its first
   // second it simply takes its value (lib/motion.ts, rule 3).
@@ -4004,7 +4006,7 @@ export function Rolling({ text, className = '', by = 'character', eager = false,
   if (seen && born === Infinity) setBorn(performance.now())
   const el = useRef<HTMLSpanElement>(null)
   const words = typeof text === 'number' ? num(text) : text
-  const [roll, setRoll] = useState<{ now: string; was: string | null; up: boolean; n: number; last: string | number }>(() => ({ now: words, was: null, up: true, n: 0, last: text }))
+  const [roll, setRoll] = useState<{ now: string; was: string | null; up: boolean; n: number; last: string | number }>(() => ({ now: words, was: arrives && !still() ? '' : null, up: true, n: 0, last: text }))
   if (roll.now !== words) {
     const span = el.current
     // Nothing shown before is an arrival, not a change: it simply takes its value.
@@ -4019,7 +4021,7 @@ export function Rolling({ text, className = '', by = 'character', eager = false,
     if ((event.target as HTMLElement).hasAttribute('data-roll-last')) setRoll((at) => (at.n === n ? { ...at, was: null } : at))
   }
   return (
-    <span role="img" ref={el} data-roll="" {...rest} data-rolling={was === null ? undefined : ''} className={cn('mf-roll', className)} aria-label={now} onAnimationEnd={was === null ? undefined : settled}>
+    <span role="img" ref={el} data-roll="" {...rest} data-rolling={was === null ? undefined : ''} data-waits={was === '' && arrives && !arrives.on ? '' : undefined} className={cn('mf-roll', className)} style={arrives && ({ '--mf-roll-after': `${arrives.after}ms` } as React.CSSProperties)} aria-label={now} onAnimationEnd={was === null ? undefined : settled}>
       {was === null ? now : by === 'word' ? wordCells(was, now, up, n) : charCells(was, now, up, n)}
     </span>
   )
@@ -4091,7 +4093,7 @@ function charCells(was: string, now: string, up: boolean, n: number): React.Reac
     if (!moving[i]) return <span key={right ? i - b.length : i} aria-hidden>{one}</span>
     return (
       <span key={`${n}:${i}`} aria-hidden className="mf-roll-cell">
-        <span className="mf-roll-col" data-up={up || undefined} data-roll-last={order[i] === final || undefined} style={{ animationDelay: `${steps.get(i)! * 35}ms` }}>
+        <span className="mf-roll-col" data-up={up || undefined} data-roll-last={order[i] === final || undefined} style={{ animationDelay: `calc(var(--mf-roll-after, 0ms) + ${steps.get(i)! * 35}ms)` }}>
           {one}
           <span className="mf-roll-old">{old(i)}</span>
         </span>

@@ -2439,6 +2439,9 @@ html[data-card-focus] [data-cursor] {
 .mf-roll-col[data-up] { animation-name: mf-roll-up; }
 .mf-roll-old { position: absolute; left: 0; top: 100%; }
 .mf-roll-col[data-up] > .mf-roll-old { top: -100%; }
+/* One that comes in with the thing it is printed on: before that is on show its room is kept, with nothing in it. In a picture of it, it is there. */
+.mf-roll[data-waits] .mf-roll-col { animation: none; transform: translateY(100%); }
+[data-picture-shell] .mf-roll[data-waits] .mf-roll-col { transform: none; }
 @keyframes mf-roll-up { from { transform: translateY(100%); } }
 @keyframes mf-roll-down { from { transform: translateY(-100%); } }
 .mf-roll-word { display: inline-block; position: relative; }
