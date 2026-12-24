@@ -149,7 +149,7 @@ export function Choices({ options, on, pick, label, min = '7.5rem', tall = false
  */
 /** How long the pointer rests on a theme's tile before the window tries it on. */
 const REST_MS = 220
-export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element {
+export function ThemeTiles({ preview, few }: { preview: boolean; /** Only these, without how long each was worn: the welcome's five, in a book where none has been worn yet. */ few?: Theme[] }): React.JSX.Element {
   const [kept, setKept] = useState<Theme>(currentTheme)
   // A theme loaded from a file or taken away: the tiles are read again.
   const [, setLoaded] = useState(0)
@@ -241,8 +241,9 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
       restore()
     }
   }, [preview])
-  const themes = allThemes()
-  const columns = useEvenColumns(grid, themes.length, '6.25rem')
+  const themes = few ?? allThemes()
+  // The welcome's five sit in one row of its narrower column.
+  const columns = useEvenColumns(grid, themes.length, few ? '5rem' : '6.25rem')
   const wornTimes = useThemesWorn()
   return (
     <div ref={grid} data-theme-tiles className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
@@ -272,7 +273,7 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
             <span className={`truncate px-0.5 text-center text-control ${chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}><Weighted on={chosen}>{themeName(theme)}</Weighted></span>
             {/* How long it has been worn in this book: the rarely worn are what is looked for, so “never worn” is
                 in the page's ink and the rest quieter (the owner, 16 Dec). */}
-            <span data-theme-worn className={`truncate px-0.5 text-center text-meta ${wornTimes[theme] ? 'text-muted-foreground' : 'text-foreground'}`}>{wornFor(wornTimes[theme])}</span>
+            {!few && <span data-theme-worn className={`truncate px-0.5 text-center text-meta ${wornTimes[theme] ? 'text-muted-foreground' : 'text-foreground'}`}>{wornFor(wornTimes[theme])}</span>}
           </button>
         )
       })}
