@@ -21,7 +21,7 @@ import { NodeSelection } from '@tiptap/pm/state'
 import { flushSync } from 'react-dom'
 import { showIn } from '@/lib/same-words'
 
-import { CAPTURE_TYPES, KINDS, kindOf, signOf } from './capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, KINDS, kindOf, signOf } from '@/lib/kinds'
 import { opensWith, whereFrom } from '@/lib/note-facts'
 import { HaligtreeEditor } from './haligtree'
 import { openingCaret } from './haligtree/haligtree-editor'

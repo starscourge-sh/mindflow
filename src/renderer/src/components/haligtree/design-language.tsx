@@ -331,7 +331,7 @@ export function DesignLanguage(): React.JSX.Element {
           <div className="px-4 py-3 text-body text-muted-foreground"><Typed text="A hint sentence types in, a beat after the page appears, paced like someone writing it." /></div>
         </Part>
 
-        <Part name="Printed things" file="components/haligtree/print.css, print.tsx, card-face.tsx, day-done.tsx, lib/stock.ts">
+        <Part name="Printed things" file="components/haligtree/print.css, print.tsx, card-face.tsx, day-done.tsx, digest-ticket.tsx, lib/stock.ts">
           <div className="grid gap-5 px-4 py-4 @[44rem]/page:grid-cols-2">
             {[false, true].map((paper) => (
               <div key={`${paper}`} className="mf-card-room">
@@ -349,6 +349,10 @@ export function DesignLanguage(): React.JSX.Element {
             <div className="flex flex-wrap content-center items-center gap-3">
               {(['blue', 'orange', 'green', 'purple', 'red', 'yellow'] as const).map((stock, n) => <MiniStamp key={stock} stock={stock} of={{ name: stock }} mark={num(n + 1)} />)}
               <span className="mf-worn text-[4rem] leading-none text-foreground">39</span>
+            </div>
+            <div data-design-ticket className="mf-stockpaper bg-(--st) px-5 py-4 text-[#1a1715]" style={{ '--st': '#f8f2e6' } as React.CSSProperties}>
+              <p className="mf-printed text-[2.6rem] leading-none">Week fifty one</p>
+              <p className="mf-clear mt-2 text-meta">Small print stands over the flecks, whole</p>
             </div>
           </div>
           <Row label="When" note="Cut paper you look at: study cards, stamps, tickets. Never a menu, a panel, a list or a note" />

@@ -1,10 +1,14 @@
-/* The report's tickets (digest-ticket.tsx). One warm paper, one ink, the same margin all round (1.84), the same serif for
+/* The report's tickets (digest-ticket.tsx). One warm paper, one ink, the same margin all round (1.84), the same bold worn letters for
    what is large and the same small print for the rest, the painting's label on the painting, the numbers ruled apart.
    Every size is a share of the ticket's own width, so a size here is the same size on all three, small or large. */
 .dt { container: dt / inline-size; }
 .dt-stock { --faint: #675f52; --thin: 0.11cqw solid #b7ab95; container-type: inline-size; isolation: isolate; position: relative; width: 100%; overflow: hidden; border-radius: 0; background: #f8f2e6; color: #1a1715;
   box-shadow: 0 1px 2px rgb(20 14 6 / 0.16), 0 8px 18px -12px rgb(20 14 6 / 0.4); font-family: -apple-system, BlinkMacSystemFont, system-ui, 'Helvetica Neue', sans-serif; cursor: default; user-select: none; }
 .dt-stock p { margin: 0; }
+.dt-stock.mf-stockpaper { --st: #f8f2e6; }
+/* The flecks keep their size beside the letters, on a small ticket as on a large one. */
+.dt-stock.mf-stockpaper::before { mask-size: 46cqw; }
+.dt-stock > :is(.dt-art, .dt-bars, .dt-when) { z-index: 2; }
 .dt-waves { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #a08355; stroke-width: 0.42; opacity: 0.24; }
 .dt-tooth { position: absolute; inset: 0; pointer-events: none; background-size: 170px, 320px; opacity: 0.17; mix-blend-mode: multiply; }
 
@@ -17,13 +21,13 @@
 .dt-stock:hover .dt-save, .dt-save:focus-visible, .dt-save:not([data-ticket-save='idle']) { opacity: 1; }
 
 .dt-title { position: absolute; display: flex; align-items: center; gap: var(--by, 0.7cqw); }
-.dt-title, .dt-name { font-family: 'Fraunces Variable', Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 0, 'WONK' 0; font-weight: 400; white-space: nowrap; }
-.dt-title > span { writing-mode: vertical-rl; rotate: 180deg; font-size: var(--turned); line-height: 0.86; letter-spacing: 0.03em; }
-.dt-title > b { font-size: var(--large); font-weight: 400; line-height: var(--row, 0.72); letter-spacing: -0.03em; font-variant-numeric: lining-nums; }
+.dt-title, .dt-name { white-space: nowrap; }
+.dt-title > span { writing-mode: vertical-rl; rotate: 180deg; font-size: var(--turned); line-height: 0.86; font-weight: 560; letter-spacing: 0.06em; }
+.dt-title > b { font-size: var(--large); line-height: var(--row, 0.72); font-variant-numeric: lining-nums; }
 .dt-held { position: absolute; display: grid; row-gap: 1.5cqw; }
 /* Said on the words themselves: the app lets every paragraph wrap (main.css), and “Cards you answered” went onto two lines. */
 .dt-held p { text-wrap: nowrap; font-size: 1.3cqw; line-height: 1.3; color: var(--faint); }
-.dt-held b { display: block; font-size: 2.8cqw; line-height: 1.16; font-weight: 500; letter-spacing: -0.02em; }
+.dt-held b { display: block; font-size: 2.8cqw; line-height: 1.16; letter-spacing: -0.045em; }
 .dt-bars { position: absolute; right: 1.84cqw; display: flex; flex-direction: column; gap: 0.55cqw; font-size: 1.3cqw; line-height: 1; text-align: center; letter-spacing: 0.16em; font-variant-numeric: tabular-nums; }
 .dt-bars > svg { flex: 1; min-width: 0; min-height: 0; width: 100%; fill: currentColor; }
 .dt-bars > span { text-indent: 0.16em; white-space: nowrap; }
@@ -39,9 +43,9 @@
   /* The week, after the owner's Louvre tickets. */
   [data-digest-ticket='week'] {
     > .dt-art { left: 1.84cqw; right: 1.84cqw; bottom: auto; height: 19.7cqw; }
-    > .dt-title { left: 1.84cqw; top: 23.4cqw; --large: 7.9cqw; --turned: 1.5cqw; --by: 0.9cqw; }
+    > .dt-title { left: 1.84cqw; top: 23.4cqw; --large: 6.1cqw; --turned: 1.34cqw; --by: 0.8cqw; }
     > .dt-when { position: absolute; left: 23cqw; top: 23.75cqw; padding: 0.25cqw 0 0.25cqw 1cqw; border-left: var(--thin); font-size: 1.5cqw; line-height: 1.6; color: var(--faint); }
-    > .dt-name { position: absolute; left: 33.4cqw; top: 23.4cqw; font-size: min(7.9cqw, 104cqw / var(--len)); line-height: 0.72; letter-spacing: -0.035em; }
+    > .dt-name { position: absolute; left: 33.4cqw; top: 24cqw; font-size: min(6.1cqw, 88cqw / var(--len)); line-height: 0.72; }
     > .dt-bars { top: 23.6cqw; bottom: 1.84cqw; width: 16.6cqw; }
     > .dt-held { left: 1.84cqw; width: 77.6cqw; bottom: 1.6cqw; grid-auto-flow: column; grid-auto-columns: 1fr; }
     &:is([data-held='0'], [data-held='1'], [data-held='2']) {
@@ -54,17 +58,18 @@
       > .dt-held > [data-starts] { padding-left: 1cqw; border-left: var(--thin); }
     }
   }
+  [data-digest-ticket='week'][data-held='6'] > .dt-held p { font-size: 1.22cqw; }
   /* The month, after the Rijksmuseum's. */
   [data-digest-ticket='month'] {
     > .dt-art { left: 43.4cqw; width: 44cqw; }
-    > .dt-title { left: 1.84cqw; top: 1.4cqw; --large: 7.9cqw; --row: 0.95; --turned: 3.1cqw; --by: 1cqw; }
+    > .dt-title { left: 1.84cqw; top: 1.4cqw; --large: 7cqw; --row: 0.95; --turned: 2.9cqw; --by: 1cqw; }
     > .dt-held { left: 1.84cqw; width: 39.6cqw; bottom: 1.6cqw; }
-    &:is([data-held='0'], [data-held='1'], [data-held='2'], [data-held='3']) > .dt-title { --large: 8.8cqw; --turned: 3.3cqw; }
+    &:is([data-held='0'], [data-held='1'], [data-held='2'], [data-held='3']) > .dt-title { --large: 7.6cqw; --turned: 3.1cqw; }
   }
   /* The year, after the Louvre's and Altento's. */
   [data-digest-ticket='year'] {
     > .dt-art { left: 1.84cqw; width: 34.8cqw; }
-    > .dt-title { left: 38.8cqw; top: 2.2cqw; --large: 21.4cqw; --row: 0.7; --turned: 3.42cqw; --by: 1.1cqw; }
+    > .dt-title { left: 38.8cqw; top: 2.6cqw; --large: 18cqw; --row: 0.7; --turned: 3.1cqw; --by: 1.1cqw; }
     > .dt-held { left: 38.8cqw; width: 47cqw; bottom: 1.6cqw; }
   }
   /* Their numbers fill the width, each as wide as digest-ticket.tsx places it. */
@@ -85,9 +90,9 @@
   .dt-art > p { left: 12px; top: 10px; right: 12px; font-size: 12.8px; }
   .dt-title { --large: 15cqw; --turned: 5.9cqw; --row: 0.95; --by: 2cqw; }
   [data-digest-ticket='week'] > .dt-title { --large: 16cqw; --turned: 3.05cqw; --row: 0.72; grid-column: 1; }
-  [data-digest-ticket='year'] > .dt-title { --large: 44cqw; --turned: 7cqw; --row: 0.7; }
+  [data-digest-ticket='year'] > .dt-title { --large: 33cqw; --turned: 5.6cqw; --row: 0.7; }
   .dt-when { align-self: center; padding-left: 8px; border-left: 1px solid #b7ab95; font-size: 12.8px; line-height: 1.4; color: var(--faint); }
-  .dt-name { grid-column: 1 / -1; font-size: min(13cqw, 190cqw / var(--len)); line-height: 0.8; letter-spacing: -0.035em; }
+  .dt-name { grid-column: 1 / -1; font-size: min(13cqw, 190cqw / var(--len)); line-height: 0.8; }
   .dt-name br { display: none; }
   .dt-held { grid-template-columns: repeat(3, auto); gap: 10px 12px; }
   .dt-held p { font-size: 11.7px; }

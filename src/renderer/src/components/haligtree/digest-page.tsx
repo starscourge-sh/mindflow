@@ -6,7 +6,7 @@ import { ArrowLeft, Check, Download } from 'lucide-react'
 import './digest-page.css'
 import { Button } from '@/components/ui/button'
 import { X } from '@/components/ui/icons'
-import { haligtree, NO_TASKS, useLive, warmLive } from '@/lib/haligtree'
+import { haligtree, useLive, warmLive } from '@/lib/haligtree'
 import { keySaid } from '@/lib/keys'
 import { arrivesOn } from '@/lib/letters'
 import { EASE, glideWay, still } from '@/lib/motion'
@@ -14,7 +14,6 @@ import { besideOf, madeSays, summaryOf, thenOf, titleOf } from '@/lib/report-wor
 import { chime } from '@/lib/sound'
 import { css, inks, useWorn, type Worn } from '@/lib/worn'
 import { dayjs, dayKey } from '../../../../main/dates'
-import type { Digests } from '../../../../main/kept-reports'
 import type { Report } from '../../../../main/report-shape'
 import { spanOf, type Period } from '../../../../main/span-before'
 import { Laps } from './digest-charts'
@@ -24,7 +23,7 @@ import { Box, Marks, Note, Row } from './digest-rows'
 import { DigestTicket } from './digest-ticket'
 import { Orb } from './orb'
 import { PageContents } from './page-contents'
-import { AllDigests, Earlier, earlierOf, nameOf } from './past-digests'
+import { AllDigests, Earlier, earlierOf, nameOf, useDigests } from './past-digests'
 import { TabChips } from './tab-chips'
 import { BackToTop, refuse, SectionHead, Tip, whyFailed } from './ui'
 
@@ -127,7 +126,8 @@ export function DigestPage({ id, onClose, onSeen }: { /** A digest, or ALL. */ i
   const listed = way.at(-1) === ALL
   const at = way.findLast((one) => one !== ALL) ?? null
   const report = useLive<Report | null>(() => (at ? haligtree.report(at) : Promise.resolve(null)), null, [at], undefined, 'report')
-  const past = useLive(() => haligtree.digests(), null as Digests | null, [report?.made], NO_TASKS, 'digests')
+  // The few before it, made as it opens where they were not yet.
+  const past = useDigests(({ kept, left }) => left > 0 && !!at && !earlierOf(at, kept)?.whole, at ?? '')
   const [paint, setPaint] = useState(paintNow)
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   const [page, setPage] = useState<HTMLDivElement | null>(null)
@@ -220,7 +220,7 @@ export function DigestPage({ id, onClose, onSeen }: { /** A digest, or ALL. */ i
           </>}
         </div>
       </div>
-      <PageContents page={shown && whole === shown ? page : null} scroller={scroller} label="Parts on this page" />
+      <PageContents page={!listed && shown && whole === shown ? page : null} scroller={scroller} label="Parts on this page" />
       <BackToTop target={scroller} />
       <Tip label="Close  Esc">
         <button type="button" aria-label="Close" data-digest-close onClick={onClose} className="mf-dg-close"><X aria-hidden className="size-4" /></button>

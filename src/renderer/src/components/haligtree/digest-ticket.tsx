@@ -15,6 +15,7 @@ import { figuresOf, type Report } from '../../../../main/report-shape'
 import { FIBRE, inWords, labelled, paintingFor, TOOTH } from './digest-prints'
 import { RowMenu } from './row-menu'
 import { refuse, Rolling, toast, whyFailed } from './ui'
+import './print.css'
 import './digest-ticket.css'
 
 /**
@@ -70,7 +71,7 @@ const place = (i: number, held: number): { wide: number; starts: boolean } => {
   return { wide: 6 / (i < top ? top : held - top), starts: i === 0 || i === top }
 }
 /** What the ticket is for, in the largest type, with REPORT turned up its left side. */
-const Title = ({ children }: { children: ReactNode }): React.JSX.Element => <div aria-hidden className="dt-title"><span>REPORT</span><b>{children}</b></div>
+const Title = ({ children }: { children: ReactNode }): React.JSX.Element => <div aria-hidden className="dt-title mf-printed"><span className="mf-clear">REPORT</span><b>{children}</b></div>
 
 function Ticket({ report, art }: { report: Report; art: (shown: { painting: ReactNode; numbers: ReactNode }) => ReactNode }): React.JSX.Element {
   const figures = figuresOf(report)
@@ -119,7 +120,7 @@ function Ticket({ report, art }: { report: Report; art: (shown: { painting: Reac
   }
   return (
     <RowMenu items={[{ label: 'Save picture', run: () => void save() }, { label: 'Copy picture', run: () => void copy() }]}>
-      <div ref={stock} role="group" data-digest-ticket={report.period} data-held={figures.length} className="dt-stock" style={{ '--high': high } as CSSProperties} {...lamp}
+      <div ref={stock} role="group" data-digest-ticket={report.period} data-held={figures.length} className="dt-stock mf-stockpaper" style={{ '--high': high } as CSSProperties} {...lamp}
         aria-label={`A ticket for ${name}${days && `, ${days}`}, with ${title} on it${figures.map(({ what, n }) => `. ${NAMES[what]}: ${num(n)}`).join('')}`}>
         <svg aria-hidden className="dt-waves" viewBox={`0 0 800 ${high}`} preserveAspectRatio="none"><path d={waves(high)} /></svg>
         {art({
@@ -134,7 +135,7 @@ function Ticket({ report, art }: { report: Report; art: (shown: { painting: Reac
           ),
           numbers: (
             <div aria-hidden className="dt-held">
-              {figures.map(({ what, n }, i) => <div key={what} data-starts={(report.period === 'week' ? i === 0 : place(i, figures.length).starts) ? '' : undefined} style={{ '--wide': place(i, figures.length).wide } as CSSProperties}><p>{NAMES[what]}</p><b><Rolling text={n} arrives={{ on, after: 260 + i * 130 }} /></b></div>)}
+              {figures.map(({ what, n }, i) => <div key={what} data-starts={(report.period === 'week' ? i === 0 : place(i, figures.length).starts) ? '' : undefined} style={{ '--wide': place(i, figures.length).wide } as CSSProperties}><p className="mf-clear">{NAMES[what]}</p><b className="mf-printed"><Rolling text={n} arrives={{ on, after: 260 + i * 130 }} /></b></div>)}
             </div>
           )
         })}
@@ -155,7 +156,7 @@ function WeekTicket({ report }: { report: Report }): React.JSX.Element {
         {painting}
         <Title>{a.format('D')}–{b.format('D')}</Title>
         <p aria-hidden className="dt-when">{a.isSame(b, 'month') ? a.format('MMMM') : `${a.format('MMM')} to ${b.format('MMM')}`}<br />{b.format('YYYY')}</p>
-        <p aria-hidden className="dt-name" style={{ '--len': said.length + 5 } as CSSProperties}>Week {figuresOf(report).length < 3 && <br />}{said}</p>
+        <p aria-hidden className="dt-name mf-printed" style={{ '--len': said.length + 5 } as CSSProperties}>Week {figuresOf(report).length < 3 && <br />}{said}</p>
         {numbers}
         <Code value={`${a.add(3, 'day').format('YYYY')}-W${String(no).padStart(2, '0')}`} />
       </>

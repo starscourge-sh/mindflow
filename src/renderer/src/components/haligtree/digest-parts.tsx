@@ -387,7 +387,7 @@ function Goals({ r }: { r: Report }): React.JSX.Element {
               <div key={one.id} className="mf-dg-row mf-dg-goal" data-quiet-goal={one.id}>
                 {Marks.goal}
                 <span className="mf-dg-name"><Opens type="goal" id={one.id}><span className="private-text">{one.name ?? 'A private goal'}</span></Opens><small><Fades>{stands === 'open' ? nothingSince(one.touched) : stands === 'kept' ? 'Kept: still under way.' : 'Given up: kept under “Ended” in Goals.'}</Fades></small></span>
-                <span className="flex shrink-0 gap-1.5 transition-opacity duration-200 ease-(--mf-ease)" inert={stands !== 'open'} style={stands === 'open' ? undefined : { opacity: 0 }}>
+                <span data-print-off className="flex shrink-0 gap-1.5 transition-opacity duration-200 ease-(--mf-ease)" inert={stands !== 'open'} style={stands === 'open' ? undefined : { opacity: 0 }}>
                   <Button variant="outline" size="sm" data-goal-keep onClick={() => quiet.keep(one.id)}>Keep it</Button>
                   <HoldButton variant="ghost" done={GIVE_UP.done} onHold={() => quiet.giveUp(one)}>{GIVE_UP.say}</HoldButton>
                 </span>

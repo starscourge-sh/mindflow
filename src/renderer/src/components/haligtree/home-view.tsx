@@ -6,7 +6,7 @@ import { useBeforePaint } from '@/lib/before-paint'
 import { TimeGone } from './time-gone'
 import { Children, Fragment, isValidElement, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import { kindOf as kindById, signOf } from '@/components/capture-kinds/capture-kind-picker'
+import { kindOf as kindById, signOf } from '@/lib/kinds'
 import { inInboxWindow, useCaptures } from '@/components/capture-list'
 import { textOf } from '@/components/rot-cards'
 import { chime } from '@/lib/sound'

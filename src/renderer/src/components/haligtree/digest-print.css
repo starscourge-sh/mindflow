@@ -6,8 +6,13 @@
   .dt { margin-top: 0; }
   .dt-stock { box-shadow: none; }
   .mf-dg-part { margin-top: 2.4rem; }
+  /* A PDF repeats no tile of a mask: the ticket's wear is one flat picture, made as the page is drawn (windows/digest.tsx). */
+  .dt-stock.mf-stockpaper::before { mask: none; background: var(--wear-flat) 0 0 / 100% 100% no-repeat; }
+  /* A box is a flat tint and a hairline: grain and shadow turn each one into a picture, half a megabyte apiece. */
+  .mf-island { background: #f6f5f3; border: 1px solid #e2e0dc; box-shadow: none; filter: none; }
   :is(.mf-dg-box, .mf-dg-row, .mf-dg-count, .mf-dg-chart, .mf-dg-land, .mf-week, .mf-dg-table tr, .dt) { break-inside: avoid; }
   .mf-dg-box:has(> :last-child > :nth-child(9)) { break-inside: auto; }
+  [data-section-head], [data-section-head] > * { break-inside: avoid; break-after: avoid; }
   :is([data-section-head], .mf-dg-say, .mf-dg-box > :first-child) { break-after: avoid; }
   /* Paper cannot be pressed: no switch, no key, no word about pressing. */
   :is([data-slot='button'], [data-chips], [data-print-off]) { display: none; }

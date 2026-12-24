@@ -84,6 +84,11 @@
   mix-blend-mode: overlay;
   opacity: 0.55;
 }
+/* THE SAME SHEET ON ANYTHING ELSE CUT FROM PAPER (a ticket): give it its paper as --st. What stays whole takes .mf-clear. */
+.mf-stockpaper { position: relative; isolation: isolate; }
+.mf-stockpaper::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: var(--st); mix-blend-mode: var(--wear, lighten); mask: url('../../assets/print/flecks.webp?inline') 0 0 / 420px; }
+/* THE LETTERING OF EVERYTHING PRINTED, large: a ticket's days, a card's figure. The plain font, bold and tight, never a serif. */
+.mf-printed, .mf-printed b { font-family: var(--mf-print-font); font-weight: 760; font-style: normal; letter-spacing: -0.055em; }
 /* The same worn ink off a card: a large figure standing on the page. */
 .mf-worn { font-family: var(--mf-print-font); font-weight: 750; letter-spacing: -0.06em; mask: url('../../assets/print/worn.webp?inline') 0 0 / 420px; }
 

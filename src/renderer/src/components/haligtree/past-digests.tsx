@@ -10,6 +10,7 @@ import { issueOf } from '@/lib/share-card'
 import { paintingFor } from './digest-prints'
 import { Orb } from './orb'
 import { TabChips } from './tab-chips'
+import './print.css'
 import './past-digests.css'
 
 /**
@@ -39,12 +40,12 @@ export function PastTicket({ id, figures, said, onOpen }: { id: string; figures:
   const told = [...figures].sort((x, y) => Number(y.what === 'notes') - Number(x.what === 'notes')).slice(0, period === 'year' ? 3 : 1).map(figureSaid).join(' · ')
   const days = `${a.format(a.isSame(b, 'month') ? 'D' : 'D MMMM')} to ${b.format('D MMMM YYYY')}`
   return (
-    <button type="button" data-past-digest={id} className="pd-ticket" data-period={period} aria-label={`${nameOf(id)}${period === 'week' ? `, ${days}` : ''}. ${told}`} onClick={() => (chime('open'), onOpen(id))}>
-      <span aria-hidden className="pd-art"><img src={smallOf(period, from)} alt="" loading="lazy" decoding="async" draggable={false} /></span>
+    <button type="button" data-past-digest={id} className="pd-ticket mf-stockpaper" data-period={period} aria-label={`${nameOf(id)}${period === 'week' ? `, ${days}` : ''}. ${told}`} onClick={() => (chime('open'), onOpen(id))}>
+      <span aria-hidden className="pd-art mf-clear"><img src={smallOf(period, from)} alt="" loading="lazy" decoding="async" draggable={false} /></span>
       {period === 'week' ? (
-        <span aria-hidden className="pd-days"><b>{a.format('D')}–{b.format('D')}</b><small>{a.isSame(b, 'month') ? a.format('MMMM') : `${a.format('MMM')} to ${b.format('MMM')}`}<br />{b.format('YYYY')}</small></span>
-      ) : <b aria-hidden>{period === 'month' ? <>{a.format('MMMM')}<br />{a.format('YYYY')}</> : a.format('YYYY')}</b>}
-      <span aria-hidden className="pd-told">{said && <em>{said}</em>}{period === 'week' ? `Week ${issueOf('week', from)} · ${told}` : told}</span>
+        <span aria-hidden className="pd-days"><b className="mf-printed">{a.format('D')}–{b.format('D')}</b><small className="mf-clear">{a.isSame(b, 'month') ? a.format('MMMM') : `${a.format('MMM')} to ${b.format('MMM')}`}<br />{b.format('YYYY')}</small></span>
+      ) : <b aria-hidden className="mf-printed">{period === 'month' ? <>{a.format('MMMM')}<br />{a.format('YYYY')}</> : a.format('YYYY')}</b>}
+      <span aria-hidden className="pd-told mf-clear">{said && <em>{said}</em>}{period === 'week' ? `Week ${issueOf('week', from)} · ${told}` : told}</span>
     </button>
   )
 }

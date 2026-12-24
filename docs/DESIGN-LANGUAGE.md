@@ -255,8 +255,8 @@ screen in the app, use its parts, and add the new part here in the same change.
 ### Printed things (`components/haligtree/print.css` and `print.tsx`; their colours, `lib/stock.ts`)
 
 What the app prints on cut paper: worn ink, real paper, the bordered card and the stamp (the owner, 23 Dec: "add to design
-language, especially textured text and paper and bordered cards like this"). One style each, shared: study cards wear them
-now, and tickets, the digest and the daily gem take them from here.
+language, especially textured text and paper and bordered cards like this"; 24 Dec, of the tickets: "lets keep the textured
+version/worn"). One style each, shared: study cards, stamps and tickets wear them. Anything new that is printed starts here.
 
 - **When.** Cut paper you look at: a card, a stamp, a ticket. Never a menu, a panel, a list, a button or a note.
 - **The bordered card** (`.mf-cut`, `data-stock` = one of the theme's nine colours, or `plain`). Corners 0. One ink a card:
@@ -265,6 +265,9 @@ now, and tickets, the digest and the daily gem take them from here.
   by itself (`--foreground`, `--border`, `--primary`, the note editor's words), so never colour a thing on a card.
 - **Its colours** are worked out from the theme, one style sheet a theme: the stock is the hue at OKLCH lightness 0.69 with
   dark ink (0.2), or, for a cold or dark hue, at 0.43 to 0.53 with pale ink (0.97). Never a hex, never a colour of your own.
+- **Which class.** Worn words on cut paper: `mf-stockpaper` on the paper (its colour as `--st`), `mf-printed` on the large words,
+  `mf-clear` on what must stay whole (small print, a painting, a barcode). A coloured, bordered card: `mf-cut`, which has all
+  of it. A large figure on the bare page: `mf-worn`. Nothing else is needed, and never a second fleck picture.
 - **Worn ink**: the stock shows through the ink in small flecks. One picture (`assets/print/flecks.webp`, 420px across) laid
   over the whole card at 0.7, so words, figures, engraving and border wear alike. Small print (under about 1rem) and a
   painting in its own colours lie over it (`.mf-clear`), whole. Off a card, a large figure takes `.mf-worn`: weight 750,
@@ -332,11 +335,24 @@ A print lies flat and still: no drawn thickness, no lit edge, no tilt under the 
 most a faint film over its picture. Its paper is square. A painting's credit stands once, on the print. Nothing on it is said
 again beside it (the owner, 23 Dec). A run of pages is one move, slow at both ends (2.3s for a week); a plane flies in one arc
 into its pin, growing small over its last 1.15s, and is never seen to stop.
-- **The ticket**: one design each for a week, a month and a year, plainly one family: the same cream stock, ink and
-  strip of figures, whatever the theme. “Save picture” keeps it.
+- **The ticket**: one design each for a week, a month and a year, plainly one family: the same cream stock, ink, worn
+  bold letters (`mf-stockpaper`, `mf-printed`; never the serif) and strip of figures, whatever the theme. The small ones of before too. “Save picture” keeps it.
 - **The postcard to yourself** wears the theme's paper, ink and colours. Sent, it folds into a plane, and the ring
   calendar that comes up in its place turns to the day it lands. A real object there may answer the pointer: its pins lean away.
 - **The stamp** that says a digest is out (`wrap-stamp.tsx`): one of the ticket's own figures and what it counts.
+
+### The digest: a plain report, and what stands in it (`digest-page.tsx`, `digest-page.css`)
+
+- **It is a page of facts**: rows with their numbers, each with one line that says what counts. A graph is added beside a
+  row and never replaces it. The plain font, one ink.
+- **A digest is a ticket** (`digest-ticket.tsx`): one design each for a week, a month and a year, one family: the same
+  warm paper, worn ink, a painting of its own, the facts ruled apart in the same order. Sizes are shares of its own width,
+  so the small one in a list is the large one, smaller. It lies flat, corners 0, and never changes once its span is over.
+- **The words used most are a landscape** (`digest-land.tsx`, `lib/words-land-draw.ts`): thin lines round each hill as on a
+  map, the taller the hill the more often the word. Turned by dragging, a hill pressed comes close, its list always beside
+  it. It draws only while something moves.
+- **On paper** (`digest-print.css`): white, one size, all of it there; a PDF repeats no tile of a mask and turns shadows
+  into pictures, so textures there are one flat picture or gone.
 
 ### Charts and reports
 - What is measured is settled first, in plain words, as a table: the number's name, what counts, what doesn't, and whether

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CircleDashed, Ellipsis, Flag, Layers, Lock, type LucideIcon } from 'lucide-react'
 
-import { kindOf } from '@/components/capture-kinds/capture-kind-picker'
+import { kindOf } from '@/lib/kinds'
 import { Gem, ListTodo, Quill } from '@/components/ui/icons'
 import { useBeforePaint } from '@/lib/before-paint'
 import { watchInView } from '@/lib/in-view'

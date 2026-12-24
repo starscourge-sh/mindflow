@@ -76,7 +76,8 @@ export function PageContents({ page, scroller, label }: { page: HTMLElement | nu
   // read a frame later, a section that came in was drawn on the page first
   // and in the list a frame after, pushing the list's lines down.
   useLayoutEffect(() => {
-    if (!page || !scroller) return
+    // No page any more (a list of digests in its place): its lines go with it.
+    if (!page || !scroller) return setEntries((had) => (had.length ? [] : had))
     let frame = 0
     // How much this has added to the column's right padding (scan, below).
     let own = 0

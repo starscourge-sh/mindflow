@@ -1,5 +1,6 @@
 import { clamp, ground, lerp, lineStep, linePhase, soft, triangles, type Land } from './words-land'
 import { landFor } from './words-land-start'
+import { watchInView } from './in-view'
 import { isKey } from './keys'
 import { still } from './motion'
 import { mix, type Rgb } from './worn'
@@ -42,7 +43,7 @@ let gone: (() => void) | null = null
 function start(): Pen | null {
   if (pen) return pen
   const canvas = document.createElement('canvas')
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'low-power' })
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'low-power', preserveDrawingBuffer: document.documentElement.hasAttribute('data-print') })
   if (!gl) return null
   canvas.setAttribute('aria-hidden', 'true')
   // Made off the page's own thread where the browser can: asked for its result at once, it would hold the page until it had one.
@@ -309,7 +310,9 @@ export function wordsLand(stage: HTMLElement, { tall, ties, labels, onPick, onVi
       if (k === 1) wearing = null
       busy = true
     }
-    if (draw(dt) || busy) go()
+    const more = draw(dt) || busy
+    if (more) go()
+    else if (ready) stage.dataset.drawn = ''
   }
   const go = (): void => {
     if (frame || stopped) return
@@ -507,14 +510,12 @@ export function wordsLand(stage: HTMLElement, { tall, ties, labels, onPick, onVi
   })
   sized.observe(stage)
   // It rises once a third of it is in view.
-  const met = new IntersectionObserver((all) => {
-    if (!all[all.length - 1].isIntersecting) return
-    met.disconnect()
+  const met = watchInView(stage, (inView) => {
+    if (!inView || seen) return
     seen = true
     if (ready) goal.grow = 1
     go()
-  }, { threshold: 0.35 })
-  met.observe(stage)
+  }, { part: 0.35 })
 
   return {
     wear: (to) => {
@@ -529,7 +530,7 @@ export function wordsLand(stage: HTMLElement, { tall, ties, labels, onPick, onVi
       cancelAnimationFrame(frame)
       heard.abort()
       sized.disconnect()
-      met.disconnect()
+      met()
       if (gone === onGone) gone = null
       if (canvas.parentElement === stage) canvas.remove()
     }
