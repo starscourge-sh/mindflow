@@ -463,13 +463,24 @@ try {
     const asked = (await text('[data-learn-mode] h2')).trim()
     learnt.card ||= await has('[data-learn-mode] [data-card-face="front"] h2')
     if (await has('[data-choices]')) {
-      if (!shotLearn) (await shot('learn-mode'), (shotLearn = true))
+      if (!shotLearn) {
+        await shot('learn-mode')
+        shotLearn = true
+        // All four in sight at once, clear of the switch at the foot.
+        learnt.under = await h.evaluate(() => {
+          const last = [...document.querySelectorAll('[data-choices] button')].at(-1)?.getBoundingClientRect()
+          const foot = document.querySelector('[data-chips="review"]')?.getBoundingClientRect()
+          return last && foot ? Math.round(last.bottom - foot.top) : null
+        })
+      }
       // The wrong answers are of the same subject: other cards of its deck, where it has any (a Matrix question was offered Leonardo's words).
       const decks = everyCard.find((one) => one.prompt === asked)?.tags ?? []
       const others = everyCard.filter((one) => one.prompt !== asked && one.answer && one.tags.some((tag) => decks.includes(tag)))
       if (others.length >= 3) {
         const offered = (await h.evaluate(() => [...document.querySelectorAll('[data-choices] button')].map((one) => one.textContent?.replace(/^\d/, '').trim()))).filter((one) => one !== answers[asked])
-        const same = (a, b) => a.replace(/\W+/g, '').slice(0, 24) === b.replace(/\W+/g, '').slice(0, 24)
+        // The list keeps a card's tag after its answer; a choice has the answer alone.
+        const bare = (words) => words.replace(/\W+/g, '').slice(0, 24)
+        const same = (whole, said) => !!bare(said) && bare(whole).startsWith(bare(said))
         learnt.beside = (learnt.beside ?? []).concat(offered.filter((one) => !others.some((card) => same(card.answer, one))))
       }
       // One miss on purpose, to see it come round again.
@@ -486,6 +497,7 @@ try {
     await h.keyboard.press('Enter')
     await wait(250)
   }
+  check('learn mode shows every answer to pick from, clear of the switch at the foot', learnt.under !== undefined && learnt.under !== null && learnt.under <= 0, `${learnt.under} px under it`)
   check('learn mode draws its wrong answers from the card\'s own deck', !!learnt.beside && !learnt.beside.length, JSON.stringify(learnt.beside ?? 'no deck with four cards came up'))
   check('learn mode shows the card itself, and turns it to its answer once yours is written', learnt.card && learnt.answer, JSON.stringify(learnt))
   check('learn mode ends with each new card learnt', await has('[data-learn-done]'), await text('[data-learn-mode]'))
