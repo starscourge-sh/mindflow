@@ -889,7 +889,7 @@ try {
   // calendar turned, a note written, taken off, put back, changed, and a second one written.
   if (ONLY.includes('pieces')) {
     const folder = mkdtempSync(join(tmpdir(), 'ticket-'))
-    await s.app.evaluate((_, folder) => { globalThis.nativeDialog.showSaveDialog = async (_owner, options) => { const asked = options ?? _owner; globalThis.qaSaved = asked.defaultPath; return { canceled: false, filePath: `${folder}/ticket.png` } } }, folder)
+    await s.electron.evaluate((_, folder) => { globalThis.nativeDialog.showSaveDialog = async (_owner, options) => { const asked = options ?? _owner; globalThis.qaSaved = asked.defaultPath; return { canceled: false, filePath: `${folder}/ticket.png` } } }, folder)
     await h.keyboard.press('Meta+k'); await wait(600)
     await h.keyboard.type('Your week’s digest'); await wait(900)
     await h.locator('div[aria-label="Search"] button', { hasText: 'Your week’s digest' }).first().click()
@@ -905,7 +905,7 @@ try {
     await h.waitForSelector('[data-ticket-save="saved"]', { timeout: 15000 })
     const png = readFileSync(join(folder, 'ticket.png'))
     if (SHOTS) writeFileSync(join(SHOTS, 'pieces-ticket-saved.png'), png)
-    check('“Save picture” keeps the whole ticket, 2,160 across, named for its week', png.readUInt32BE(16) === 2160 && png.readUInt32BE(20) === 820 && png.length > 200_000 && /^Week \d+, \d{4}\.png$/.test(await s.app.evaluate(() => globalThis.qaSaved)), `${png.readUInt32BE(16)} by ${png.readUInt32BE(20)}, ${png.length} bytes`)
+    check('“Save picture” keeps the whole ticket, 2,160 across, named for its week', png.readUInt32BE(16) === 2160 && png.readUInt32BE(20) === 820 && png.length > 200_000 && /^Week \d+, \d{4}\.png$/.test(await s.electron.evaluate(() => globalThis.qaSaved)), `${png.readUInt32BE(16)} by ${png.readUInt32BE(20)}, ${png.length} bytes`)
 
     const post = h.locator('[data-note-to-next]')
     const line = () => h.locator('[data-letter-line]')
@@ -923,13 +923,13 @@ try {
     await wait(2600); await shot('pieces-flying', post)
     await landed(); await wait(1600)
     await shot('pieces-sent', post)
-    const day = await h.locator('[data-ring-calendar]').first().evaluate((one) => ({ stands: one.dataset.calendar, lands: one.dataset.ringCalendar }))
+    const day = await post.locator('[data-ring-calendar]').evaluate((one) => ({ stands: one.dataset.calendar, lands: one.dataset.ringCalendar }))
     check('sent, the plane is gone into one pin, the calendar stands at the day it lands, and the note is listed', (await pins().count()) === 1 && (await line().count()) === 1 && day.stands === day.lands && !(await h.locator('[data-plane-flying]').count()), JSON.stringify(day))
     console.log(`the longest frame of the flight: ${await held} ms`)
-    await h.locator('[data-calendar-turn]').first().click(); await wait(500)
-    const turning = await h.locator('[data-ring-calendar]').first().getAttribute('data-calendar')
+    await post.locator('[data-calendar-turn]').click(); await wait(500)
+    const turning = await post.locator('[data-ring-calendar]').getAttribute('data-calendar')
     await wait(2800)
-    const again = await h.locator('[data-ring-calendar]').first().getAttribute('data-calendar')
+    const again = await post.locator('[data-ring-calendar]').getAttribute('data-calendar')
     check('pressed, the calendar’s pages go over from today to that day again', turning !== day.lands && again === day.lands, `${turning}, then ${again}`)
 
     await line().getByRole('button', { name: 'Remove' }).click(); await wait(900)
