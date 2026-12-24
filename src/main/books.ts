@@ -14,10 +14,9 @@ import { atomically, changed, database } from './captures'
 import { deleteNoteForGood, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
 import { LIFTED_NOTE, isLifted, passagesFolder } from './kept-things'
 import { dayKey } from './dates'
-import { BOOK, SANDBOX, bookRoot, dataRoot, isBookId, readShelf, realRoot, relaunch, sandboxRoot, writeShelf } from './sandbox'
+import { BOOK, SANDBOX, bookRoot, dataRoot, endHere, isBookId, readShelf, realRoot, relaunch, sandboxRoot, writeShelf } from './sandbox'
 import { cut } from './clip'
 import { NOTES_IN_BOOK } from './counts'
-import { allRunning, onTop, type Running } from './running'
 
 /**
  * Books, as the app uses them: the list, a new one, a name changed, one
@@ -103,6 +102,7 @@ async function switchTo(id: BookId, carry: unknown, then?: unknown): Promise<boo
   const root = then && typeof then === 'object' && typeof (then as { root?: unknown }).root === 'string' ? (then as { root: string }).root : undefined
   if (then === 'vault' || then === 'files' || root) await writeFile(join(folder, NEXT), JSON.stringify({ import: root ? 'vault' : then, root }))
   await flushWindows()
+  endHere()
   writeShelf({ ...readShelf(), last: id })
   setTimeout(() => relaunch({ book: id }), 60)
   return true
@@ -616,29 +616,11 @@ export function registerBooks(backupBase: () => string, onChange: () => void): v
   handle('switch', (id: unknown, carry: unknown, then: unknown) => switchTo(String(id), carry, then))
   // A vault or export folder chosen before its test book is made (vault-picker.tsx): the path, or null.
   handle('pick-vault', async () => (await dialog.showOpenDialog({ title: 'Try a vault in a test book of its own: an Obsidian vault or a Notion export (unzipped)', properties: ['openDirectory'] })).filePaths[0] ?? null)
-  // “Keep it running”, asked as you switch: this book's session goes on in its own database, and the next book's pill names it.
-  handle('keep', () => void (SANDBOX || writeShelf({ ...readShelf(), kept: here() })))
-  // The session left running in another book, read from that book's database
-  // and never written: its book's name, for the pill, and the way back to it.
-  // Back in that book, or with the session over, it is forgotten.
-  handle('elsewhere', () => {
-    const kept = readShelf().kept
-    if (!kept) return null
-    const forget = (): null => (writeShelf({ ...readShelf(), kept: undefined }), null)
-    if (kept === here()) return forget()
-    const folder = folderOf(kept)
-    const file = folder && join(folder, 'haligtree.db')
-    if (!file || !existsSync(file)) return forget()
-    let other: DatabaseSync | null = null
-    try {
-      other = peek(file)
-      const row = onTop(other.prepare(allRunning()).all() as Running[], Date.now())
-      return row ? { ...row, book: kept, bookName: nameOf(kept), color: books().find((one) => one.id === kept)?.color ?? null } : forget()
-    } catch {
-      return null
-    } finally {
-      other?.close()
-    }
+  // What was running in the book just left, ended with it: said once, by the window that asks.
+  handle('ended-note', () => {
+    const { ended, ...shelf } = readShelf()
+    if (ended) writeShelf(shelf)
+    return ended ? { ...ended, book: nameOf(ended.book) } : null
   })
   // The bars a book draws, read from its file without opening it here: the moment of going there wears them. Null: not set out yet, so it will wear yours.
   handle('bars', (id: unknown) => {

@@ -10,6 +10,7 @@ import { retireKinds } from './kinds'
 import { readTheDays } from './day-moods'
 import { dayKey, dayjs, startOfDay } from './dates'
 import { plain } from './haligtree'
+import { endRunning, type LeftRunning } from './overrun'
 import { PDF_PAGES, readUpTo } from './pdf-highlights'
 import { addWords, journaled, wordsOf } from './word-count'
 import { refuseRun } from './real-folder'
@@ -47,9 +48,9 @@ export const sandboxRoot = (): string => join(realRoot(), 'sandbox')
  * `<your data>/books.json`, read here before the app is ready.
  */
 /** A book's colour, Arc's way with its spaces: one of the theme's hues for its accent and sidebar, or none for the theme's own. */
-/** `kept`: the book a focus session was left running in by a switch, for the pill elsewhere to name. */
+/** `ended`: what was running in the book just left and ended with it, for the book now open to say once. */
 /** `opened`: when each book was last opened ("default" for My book), so every list of books puts the one you were just in first among the others. */
-export type Shelf = { defaultName?: string; defaultColor?: string; /** My book was deleted: it is on no list and never opened. */ defaultGone?: boolean; /** The book being deleted once this run has left it (it was open when asked), and when it was asked: the next run deletes it, if the ask is fresh. */ deleting?: { id: string; at: number } | string; /** The books in the order the person dragged them into (ids, My book as "default"); unset until they first do. */ order?: string[]; last?: string; kept?: string; keptSlept?: { book: string; at: number }[]; opened?: Record<string, number>; books: { id: string; name: string; createdAt: string; color?: string }[] }
+export type Shelf = { defaultName?: string; defaultColor?: string; /** My book was deleted: it is on no list and never opened. */ defaultGone?: boolean; /** The book being deleted once this run has left it (it was open when asked), and when it was asked: the next run deletes it, if the ask is fresh. */ deleting?: { id: string; at: number } | string; /** The books in the order the person dragged them into (ids, My book as "default"); unset until they first do. */ order?: string[]; last?: string; ended?: LeftRunning & { book: string }; opened?: Record<string, number>; books: { id: string; name: string; createdAt: string; color?: string }[] }
 const SHELF = 'books.json'
 export const isBookId = (id: unknown): id is string => typeof id === 'string' && /^b-[a-z0-9]{6,24}$/.test(id)
 export const bookRoot = (id: string): string => join(realRoot(), 'books', id)
@@ -67,6 +68,11 @@ export function writeShelf(shelf: Shelf): void {
   const temp = join(realRoot(), `${SHELF}.${process.pid}.tmp`)
   writeFileSync(temp, JSON.stringify(shelf, null, 2))
   renameSync(temp, join(realRoot(), SHELF))
+}
+/** Leaving this book for another (or the sandbox, or back from it): what runs here ends here, and the next one says so. */
+export function endHere(): void {
+  const ended = endRunning(database())
+  writeShelf({ ...readShelf(), ended: ended ? { ...ended, book: SANDBOX ? 'sandbox' : (BOOK ?? 'default') } : undefined })
 }
 /** The book this run opens: the one asked for by the restart, or the one last open. Null is My book. */
 function pickBook(): string | null {
@@ -435,6 +441,7 @@ export function registerSandbox(): void {
     if (SANDBOX) return false
     await mkdir(sandboxRoot(), { recursive: true })
     if (carry && typeof carry === 'object') await writeFile(join(sandboxRoot(), CARRY), JSON.stringify(carry))
+    endHere()
     setTimeout(() => relaunch('sandbox'), 60)
     return true
   })
@@ -456,6 +463,7 @@ export function registerSandbox(): void {
       await writeFile(join(realRoot(), OUT), JSON.stringify(all))
     }
     await lookBack()
+    endHere()
     setTimeout(() => relaunch('real'), 60)
     return mine.length
   })

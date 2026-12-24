@@ -2,7 +2,7 @@ import { ipcMain, powerMonitor } from 'electron'
 import type { DatabaseSync } from 'node:sqlite'
 
 import { changed, database } from './captures'
-import { dueAt } from './running'
+import { allRunning, dueAt, type Running } from './running'
 
 /**
  * Time's up, and you kept working (owner, 3 Dec: "timer ended, but i kept
@@ -45,6 +45,27 @@ export function settleOver(db: DatabaseSync, id: string, at: number): string | n
   const kept = (row.over_ms ?? 0) >= KEPT
   db.prepare('update sessions set over_state = ?, over_ms = ? where id = ?').run(kept ? 'draft' : null, kept ? row.over_ms : 0, id)
   return new Date(due).toISOString()
+}
+
+/** What was running in a book as another was opened, for that one to say: `share` of its planned time gone, whole with none. */
+export type LeftRunning = { goal: string; what: 'session' | 'timer' | 'break'; minutes: number; share: number }
+/**
+ * Another book opened: whatever runs in this one ends there and then, its minutes kept here (the owner, 24 Dec: "it
+ * should end there if that happens"). A plain timer, rounds or a break keep nothing, so they go. Null with nothing running.
+ */
+export function endRunning(db: DatabaseSync): LeftRunning | null {
+  const at = Date.now()
+  const ended = (db.prepare(allRunning()).all() as (Running & { id: string; taskId: string; goal: string; kind: string | null })[]).map((row) => {
+    const session = row.taskId !== '' || row.kind === 'focus'
+    const paused = row.pausedMs + (row.pausedAt ? Math.max(0, at - Date.parse(row.pausedAt)) : 0)
+    const end = (session && settleOver(db, row.id, at)) || new Date(at).toISOString()
+    if (session) db.prepare('update sessions set ended_at = ?, paused_ms = ?, paused_at = null where id = ?').run(end, Math.round(paused), row.id)
+    else db.prepare('delete from sessions where id = ?').run(row.id)
+    const ran = Date.parse(end) - Date.parse(row.startedAt) - paused
+    return { goal: row.goal, what: session ? 'session' as const : row.kind === 'break' ? 'break' as const : 'timer' as const, minutes: Math.round(ran / 60_000), share: row.plannedMs ? Math.min(1, ran / row.plannedMs) : 1 }
+  })
+  // One is said: the session, where a timer ran beside it.
+  return ended.find((one) => one.what === 'session') ?? ended[0] ?? null
 }
 
 /**

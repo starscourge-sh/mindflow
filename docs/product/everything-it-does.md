@@ -1183,7 +1183,7 @@ Ways in: Settings > Import and backups “Import”; File > Import; menu bar Imp
 - “Delete…” (a full copy kept first; never your only book). (books.tsx:114, main/books.ts)
 - “Show in Settings”. (books.tsx:111)
 - Copy a note into another book. (main/books.ts)
-- A focus session left running in another book: “End it” or “Keep it running”. (books.tsx:200)
+- A focus session running as you open another book ends there, its minutes kept in its own book; the book opened says “Your session ended after 16 minutes”. (main/overrun.ts)
 
 ### Sandbox (6)
 - “Open the sandbox”: someone else's example book, a second data folder. (Settings Help, ⌘K, menu bar, welcome “Try it in someone else’s book first” welcome.tsx:2481; main/sandbox.ts)
@@ -2418,7 +2418,7 @@ Paths are under `src/renderer/src/components/` (`haligtree/…` or `pdf/…`). "
 - “Practise it” switch on a routine. haligtree/practise-it.tsx:41
 - What opens: “Just the time”, “A tag”, “A book or source”, “Reading queue”, “A problem list”. :13
 - Length chips “N min”; “Start now”. :57, :61
-- Offer toast/card “Start” (S), “Not today”; “Review now” (R). haligtree/practice-now.tsx:63, :88, :93
+- Offer card, on the desktop and on Home: “Start”, “Try 5 min” (at 5 it asks “Keep going” or “Stop here”), “In 30 min”, ✕ “Not today”; the window's notice “Start” (S); “Review now” (R). haligtree/practice-now.tsx, nudge-card.tsx
 - Practice pill meter “Practice so far”. haligtree/practice-pill.tsx:54
 - “What stuck?” field at the end (Enter, Esc), “Skip”, “Undo”. :156, :163, :171
 - Practices page “Practices”, “Open Routines”. haligtree/practices-view.tsx:29, :125
@@ -2580,7 +2580,6 @@ Paths are under `src/renderer/src/components/` (`haligtree/…` or `pdf/…`). "
 - “Your books” switcher; ← to move. haligtree/books.tsx:470, :511
 - New book “Name the new book”. :53
 - Book menu “Rename…”, “Show in Settings”, “Delete…” (not the only book). :109
-- Switching with a focus session running: “End it” / “Keep it running” (Esc). :195
 - Book box cover art. haligtree/book-box.tsx
 - Book reader badge. haligtree/reader-card.tsx
 

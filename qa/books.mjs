@@ -10,6 +10,7 @@ import { createHash } from 'crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import { DatabaseSync } from 'node:sqlite'
 import { sandbox } from './sandbox-lib.mjs'
 
 process.setMaxListeners(40)
@@ -189,6 +190,8 @@ await wait(1200)
   await c.v('onboarding:set', { welcomed: new Date().toISOString(), newsSeen: true, welcoming: false, pageHints: false })
   await c.h.reload(); await c.h.waitForTimeout(1500)
   await stub(c)
+  // A focus session still running as the other book is opened: nothing is asked, it ends here with its minutes kept.
+  await c.v('focus:start', 25 * 60_000, 'Read the Odyssey, book 9')
   await c.h.click('[data-foot-book]')
   await c.h.waitForSelector('[data-slot="dropdown-menu-content"] [data-book="default"]', { timeout: 4000 })
   check('the menu under the book’s name lists every book, and no Sandbox among them', (await c.h.$$('[data-slot="dropdown-menu-content"] [data-book]')).length === 2 && !(await c.h.$('[data-slot="dropdown-menu-content"] [data-book="sandbox"]')))
@@ -209,6 +212,15 @@ let second
   const c = await launch('')
   const now = await shelf(c)
   check('My book again', now.current === 'default')
+  let said = ''
+  for (let i = 0; i < 60 && !said; i++, await c.h.waitForTimeout(100)) {
+    const corner = c.electron.windows().find((one) => /view=nudge$/.test(one.url()))
+    said = (await corner?.locator('[data-nudge="left"]').innerText({ timeout: 500 }).catch(() => '')) ?? ''
+  }
+  const left = new DatabaseSync(join(root, 'books', book, 'haligtree.db'), { readOnly: true })
+  const kept = left.prepare("select goal, ended_at as ended from sessions where goal = 'Read the Odyssey, book 9'").all()
+  left.close()
+  check('the session running in the book just left ended there, and this book says so once', /Your session ended/.test(said) && /Less than a minute is kept in “Scratch”/.test(said) && kept.length === 1 && !!kept[0].ended && !(await c.v('focus:now')) && !(await c.v('books:ended-note')), JSON.stringify({ said, kept }))
   const list = await labels(c)
   check('everything in My book is still there, nothing from the book', list.includes('My real thought: renew the passport') && list.includes('Wall map of Rome') && list.length === 3 && !list.includes('Scratch thought'), JSON.stringify(list))
   const draft = await c.page.evaluate(() => localStorage.getItem('capture-draft') ?? '')
