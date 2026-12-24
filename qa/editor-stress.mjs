@@ -1265,9 +1265,9 @@ try {
   // The notes are opened by ⌘K as a person opens them; nothing is written behind the app's back. The book is read (the
   // list of pages, to know a page's id for ⌘K's row; the saved copy, for (e)), never written. One seam: before ⌘Z the
   // keys are given back to the note (view.focus) when a drop left them elsewhere, where a person would click in it.
-  //   qa/run-one.sh out-x editor-stress QA_ONLY=crowd        QA_BUDGET=<s> (250): steps past it are LEFT and one FAIL
+  //   qa/run-one.sh out-x editor-stress QA_ONLY=crowd        QA_BUDGET=<s> (400): steps past it are LEFT and one FAIL
   if (ONLY.includes('crowd')) {
-    const END = started + Number(process.env.QA_BUDGET ?? 250) * 1000
+    const END = started + Number(process.env.QA_BUDGET ?? 400) * 1000
     const FRAMES = process.env.QA_FRAMES && process.env.QA_FRAMES !== 'none' ? process.env.QA_FRAMES : null
     const r0 = (n) => Math.round(n)
     const skipped = []

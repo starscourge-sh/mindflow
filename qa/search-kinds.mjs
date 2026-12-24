@@ -169,7 +169,7 @@ try {
     // the book that is a first-timer's made-up example (24 Dec, the owner's copy).
     if (what === 'goal') {
       await h.waitForTimeout(700)
-      const beside = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] [aria-pressed="true"]')].filter((one) => one.checkVisibility()).map((one) => one.getAttribute('aria-label')).join(', '))
+      const beside = await h.evaluate(() => [...document.querySelectorAll('[data-chips="goals"] [aria-selected="true"]')].filter((one) => one.checkVisibility()).map((one) => one.getAttribute('aria-label')).join(', '))
       check('the someday goal opened from ⌘K, put away with Esc: its own list, Someday, is on show', /Someday/.test(beside), beside || 'no tab lit')
     }
   }

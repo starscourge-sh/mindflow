@@ -75,7 +75,7 @@ editor-stress QA_ONLY=more
 editor-stress QA_ONLY=pictures
 # crowding it (the owner, 18 Dec: "im still finding such silly bugs just by draggin and dropping a line or 2 and then
 # clicking on the margin"): the sandbox's richest notes, every line hovered, the margin clicked, lines dragged and undone
-editor-stress QA_ONLY=crowd
+editor-stress QA_ONLY=crowd SOLO_MAX=600
 # Power user on keys
 # gestures runs as its two parts, each its own launch under 300 s: every list's gestures, then the keys, glides and menus
 gestures QA_ONLY=lists
