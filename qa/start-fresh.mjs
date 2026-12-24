@@ -552,7 +552,7 @@ try {
     const tops = {}
     const turned = await toggle.getAttribute('aria-checked')
     const off = await folder()
-    // Its pictures may still be coming in between the two reads ("2 pictures, more on the way"): never fewer, never none.
+    // Its small copies may still be being made ("40 pictures, 2 ready"): it says what it holds from the first, never none.
     const held = (said) => Number(/· ([1-9]\d*) picture/.exec(said)?.[1] ?? 0)
     await check('with Scenery off, its folder still says how many pictures it holds, never that it is empty', held(full) > 0 && held(off) >= held(full), JSON.stringify({ full, off }))
     for (const id of ['goals', 'queue', 'sources', 'discarded']) { await c.go(id); await wait(900); tops[id] = (await topGap(h))?.gap }

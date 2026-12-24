@@ -23,9 +23,10 @@ import type { PDFDocumentProxy } from "pdfjs-dist"
 import { chime } from "@/lib/sound"
 import { useEditable } from "@/lib/editable"
 import { isNodeSelected } from "@/extensions/selected-nodes"
-import { hasWords, heardOf, isTranscribing, onTranscribing, stopTranscribing, transcribe } from "@/lib/transcribe"
+import { hasWords, heardOf, isTranscribing, onTranscribing, stopTranscribing, transcribe, whyNoWords } from "@/lib/transcribe"
 import { Orb } from "@/components/haligtree/orb"
-import { SoundPlayer, VideoPlayer, soundTitle } from "@/components/haligtree/sound-player"
+import { renameRecording, soundName, useRecording } from "@/lib/sound-names"
+import { SoundPlayer, VideoPlayer } from "@/components/haligtree/sound-player"
 import { FileText as File, FileText } from "@/components/ui/icons"
 import { plural } from '../../../../main/dates'
 import { sizeOf } from "@/components/pdf/book-head"
@@ -276,12 +277,12 @@ function AudioBlock(props: NodeViewProps): React.JSX.Element {
   const [playing, setPlaying] = useState(false)
   const listening = useSyncExternalStore(onTranscribing, () => isTranscribing(src))
   const editable = useEditable(props.editor)
-  // Kept with "Transcribe voice notes as you record them" on: its words start as it first shows, once.
+  useRecording(props.editor, src, String(name ?? ""))
+  // Kept with "Transcribe voice notes as you record them" on: its words start as it shows, and `transcribe` stays on the
+  // recording until they are in (lib/transcribe.ts), so one closed before then starts again as it next shows.
   useEffect(() => {
-    if (!props.node.attrs.transcribe || !editable) return
-    props.updateAttributes({ transcribe: false })
-    void transcribe(props.editor, src)
-  }, [props.node.attrs.transcribe, editable]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (props.node.attrs.transcribe && editable) void transcribe(props.editor, src, false)
+  }, [props.node.attrs.transcribe, editable, src]) // eslint-disable-line react-hooks/exhaustive-deps
   // ⌘K's "Transcribe the voice notes": each recording on show without its words.
   useEffect(() => {
     const run = (): void => void (props.editor.isEditable && !hasWords(props.editor, src) && transcribe(props.editor, src))
@@ -289,9 +290,10 @@ function AudioBlock(props: NodeViewProps): React.JSX.Element {
     return () => window.removeEventListener("haligtree:transcribe-page", run)
   }, [src]) // eslint-disable-line react-hooks/exhaustive-deps
   const worded = hasWords(props.editor, src)
+  const why = useSyncExternalStore(onTranscribing, () => whyNoWords(src))
   const noWords = !listening && !worded && editable ? (
     <>
-      <span>No transcript</span>
+      <span data-why={why ? "" : undefined} title={why?.long}>{why?.short ?? "No transcript"}</span>
       <span aria-hidden>·</span>
       <button type="button" data-transcribe title="Its words under it, by Apple’s speech recognition" onMouseDown={(event) => event.preventDefault()} onClick={() => void transcribe(props.editor, src)}
         className="cursor-pointer rounded-sm font-medium text-(--mf-muted-strong) underline-offset-2 transition-colors hover:text-foreground hover:underline active:scale-[0.97]">
@@ -304,7 +306,7 @@ function AudioBlock(props: NodeViewProps): React.JSX.Element {
   return (
     <NodeViewWrapper className={`tiptap-attachment is-audio${selected ? " is-selected" : ""}${playing ? " is-playing" : ""}`} data-words={worded ? "" : undefined}>
       <div className="tiptap-attachment-card">
-        <SoundPlayer src={src} name={soundTitle(name, null)} length={length} onLength={learn} onPlaying={setPlaying}
+        <SoundPlayer src={src} name={soundName(name)} onRename={editable ? (at) => void renameRecording(src, name, at, props.editor) : undefined} length={length} onLength={learn} onPlaying={setPlaying}
           status={status && <span data-no-words className="flex min-w-0 items-center gap-1.5">{status}</span>} />
       </div>
     </NodeViewWrapper>

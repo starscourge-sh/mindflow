@@ -86,7 +86,7 @@ export function CoverChoice({ settings, set, three = false }: { settings: Settin
         <div data-cover-folder className="flex flex-wrap items-center gap-2 px-1 text-control">
           {folder ? (
             <span className="flex min-w-0 flex-1 items-center gap-2 rounded-md border py-1 pr-1 pl-2.5">
-              <span className="min-w-0 flex-1 truncate" title={folder}><span className="text-foreground">{folder.split('/').pop()}</span><span className="text-muted-foreground"> · <Rolling text={mine.length} /> {mine.length === 1 ? 'picture' : 'pictures'}{own?.scanning ? ', more on the way' : ''}</span></span>
+              <span className="min-w-0 flex-1 truncate" title={folder}><span className="text-foreground">{folder.split('/').pop()}</span><Holds all={own?.holds[folder] ?? 0} ready={mine.length} scanning={!!own?.scanning} /></span>
               {own?.scanning && <StopButton stop={stopCopies} />}
               <InFinder folder={folder} />
               <button type="button" aria-label="Use the bundled gradients again" className="relative rounded-full p-0.5 text-muted-foreground after:absolute after:-inset-1 hover:bg-accent hover:text-foreground" onClick={() => {
@@ -111,11 +111,19 @@ export function CoverChoice({ settings, set, three = false }: { settings: Settin
   )
 }
 
+/** How many pictures a folder holds, and how many can be shown while its small copies are still being made. A folder not
+ * looked through yet says no number: “0 pictures” was said of a full one (24 Dec). */
+function Holds({ all, ready, scanning }: { all: number; ready: number; scanning: boolean }): React.JSX.Element | null {
+  const n = Math.max(all, ready)
+  if (scanning && !n) return null
+  return <span className="text-muted-foreground"> · <Rolling text={n} /> {n === 1 ? 'picture' : 'pictures'}{ready && ready < n ? <>, <Rolling text={ready} /> ready</> : ''}</span>
+}
+
 /** A strip of a few of a folder's pictures, from Haligtree's small copies, each in its first frame (FolderStrips comes in whole). */
-function Strip({ scenes, scanning }: { scenes: Scene[]; scanning: boolean }): React.JSX.Element {
+function Strip({ scenes, scanning, all }: { scenes: Scene[]; scanning: boolean; all: number }): React.JSX.Element {
   // None yet: said in words, never a row of grey tiles, which read as a list that failed to load (one loader: the
   // orb beside "Add a folder…" says a scan is running).
-  if (!scenes.length) return <span data-scene-strip="" className="text-meta text-muted-foreground">{scanning ? 'Its pictures are being read.' : 'No pictures in it yet: pictures added to the folder show here.'}</span>
+  if (!scenes.length) return <span data-scene-strip="" className="text-meta text-muted-foreground">{scanning ? 'Its pictures are being read.' : all ? 'None of its pictures are ready to show yet.' : 'No pictures in it yet: pictures added to the folder show here.'}</span>
   return (
     <span data-scene-strip="" className="flex gap-1">
       {/* Each a sixth of the row, however many there are: a folder of two shows two, not two grey gaps after them. */}
@@ -147,7 +155,7 @@ const stopCopies = (): void => {
  * `scenes` null while the folders are first read: the strips come in whole once they are, each count and picture in
  * its first frame (drawn at once, they showed "0 pictures" and empty squares, then the pictures a moment later).
  */
-export function FolderStrips({ folders, scenes: read, scanning, onSave }: { folders: string[]; scenes: Scene[] | null; scanning: boolean; onSave: (folders: string[]) => void }): React.JSX.Element | null {
+export function FolderStrips({ folders, scenes: read, holds, scanning, onSave }: { folders: string[]; scenes: Scene[] | null; /** How many pictures are in each folder. */ holds?: Record<string, number>; scanning: boolean; onSave: (folders: string[]) => void }): React.JSX.Element | null {
   if (!folders.length) return null
   const scenes = read ?? []
   return (
@@ -155,13 +163,15 @@ export function FolderStrips({ folders, scenes: read, scanning, onSave }: { fold
       {folders.map((folder) => {
         // Main reads any copy of Haligtree's paintings from this book's own pack (scenery.ts, isPack), so its pictures come
         // back under that folder's path: a setting naming an older copy (a test seed, a moved sandbox) showed 0 beside them.
-        const own = scenes.filter((one) => one.root === folder || (isBuiltInScenery(folder) && !!one.root && isBuiltInScenery(one.root)))
+        const its = (from?: string): boolean => from === folder || (isBuiltInScenery(folder) && !!from && isBuiltInScenery(from))
+        const own = scenes.filter((one) => its(one.root))
+        const all = Object.entries(holds ?? {}).reduce((sum, [from, n]) => sum + (its(from) ? n : 0), 0)
         return (
           <div key={folder} data-scenery-folder className="flex flex-col gap-2 rounded-lg border p-2 pl-2.5 text-control">
             <span className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate" title={folder}>
                 <span className="text-foreground">{folderName(folder)}</span>
-                <span className="text-muted-foreground"> · <Rolling text={own.length} /> {own.length === 1 ? 'picture' : 'pictures'}{scanning ? ', more on the way' : ''}</span>
+                <Holds all={all} ready={own.length} scanning={scanning} />
               </span>
               {scanning && <StopButton stop={stopCopies} />}
               <InFinder folder={folder} />
@@ -174,7 +184,7 @@ export function FolderStrips({ folders, scenes: read, scanning, onSave }: { fold
                 <X className="size-3" />
               </button>
             </span>
-            <Strip scenes={own} scanning={scanning} />
+            <Strip scenes={own} scanning={scanning} all={all} />
           </div>
         )
       })}

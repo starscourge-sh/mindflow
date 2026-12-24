@@ -737,50 +737,33 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
         <div className="mt-6 list-out"><YearMarks key={year} year={year} onOpenDay={onDay} months={{ said, onOpen: (month) => (chime('season'), month === monthOf() && !said[month]?.season && (nameAsked = month), onMonth(month)) }} /></div>
         {/* This year in figures, once Stats' "Your year" (cut list #68): only for the year you are in, as they count it. */}
         {current && <SpanFigures span="year" />}
-        {/* The yearly look back: forty questions, ten at a time, answered on the year's own page. */}
+        {/* The yearly look back: five questions, answered on the year's own page. */}
         <YearQuestions key={year} year={year} />
       </div>
     </Page>
   )
 }
 
-/** Forty questions to look back on a year by, in four parts of ten: what happened, what you thought, how the days went, what comes next. */
-export const YEAR_QUESTIONS: { part: 'back' | 'mind' | 'days' | 'ahead'; label: string; asks: string[] }[] = [
-  { part: 'back', label: 'Looking back', asks: ['What was the best thing that happened this year?', 'What was the hardest?', 'What did you do for the first time?', 'Where did you go, and which place stayed with you?', 'Who did you grow closer to?', 'Who did you drift from?', 'What did you make that you are proud of?', 'What did you finish?', 'What did you give up on, and was it right?', 'What surprised you?'] },
-  { part: 'mind', label: 'What you thought', asks: ['Which book, film or song mattered most?', 'What idea changed how you see something?', 'What did you learn that you use every week?', 'What did you change your mind about?', 'What did you keep noting down?', 'Which note would you keep if you lost the rest?', 'What question did you carry all year?', 'What did you stop believing?', 'What were you curious about and never followed?', 'What did you read that you want to read again?'] },
-  { part: 'days', label: 'How the days went', asks: ['Which routine helped most?', 'Which routine did you drop?', 'How did you rest?', 'What took too much of your time?', 'What got too little of it?', 'When did you feel most like yourself?', 'What drained you?', 'What gave you energy?', 'What did you buy that was worth it?', 'How was your health, in a sentence?'] },
-  { part: 'ahead', label: 'What comes next', asks: ['What one word sums up this year?', 'What would you tell yourself on the first of January?', 'What are you grateful for?', 'What do you want more of next year?', 'What do you want less of?', 'What will you start?', 'What will you stop?', 'Who do you want to see more?', 'What do you want to learn?', 'What one word do you want next year to be?'] }
-]
+/** What a year is looked back on by, each with the field its answer is kept in (they were forty, four parts of ten, until the owner asked "who is answering 40 questions?", 24 Dec; an answer to one of the others stays in the book). */
+const YEAR_QUESTIONS = [['q1', 'What was the best thing that happened?'], ['q2', 'What was the hardest?'], ['q13', 'What did you learn?'], ['q37', 'What will you stop doing?'], ['q40', 'What is next year for?']] as const
 
 function YearQuestions({ year }: { year: string }): React.JSX.Element | null {
   const key = `year:${year}`
   const page = usePeriod(key)
-  const [part, setPart] = useState<(typeof YEAR_QUESTIONS)[number]['part']>('back')
   if (!page) return null
   const fields = page.fields ?? {}
-  const answered = YEAR_QUESTIONS.flatMap((one, at) => one.asks.map((_, index) => `q${at * 10 + index + 1}`)).filter((one) => fields[one]?.trim()).length
-  const shown = YEAR_QUESTIONS.findIndex((one) => one.part === part)
   return (
     <section data-year-questions className="mt-10">
-      {/* The Year's one part with a head: the chip's word alone, no number (ui.tsx SectionHead). */}
-      <SectionHead chip="Look back" numbered={false} title="The year in forty questions" className="mb-3"
-        extra={<span data-year-answered className="shrink-0 text-meta text-muted-foreground tabular-nums">{answered ? `${num(answered)} of 40 answered` : 'none answered yet'}</span>} />
-      <div className="mb-3 flex">
-        <TabChips name="Part of the year's questions" tabs={YEAR_QUESTIONS.map((one) => ({ value: one.part, label: one.label }))} value={part} onChange={setPart} />
-      </div>
-      {/* One box for the part's ten, a line each, not ten boxes: forty boxes read as a form, every empty one looking
-          answered (the owner, 18 Dec). A question is its own line; your words come under it as you write. */}
-      <div key={part} data-year-box className={`list-out flex flex-col divide-y divide-border/60 ${WRITE_BOX.replace(' px-5 pt-3 pb-2', '')}`}>
-        {YEAR_QUESTIONS[shown].asks.map((ask, index) => {
-          const field = `q${shown * 10 + index + 1}`
-          const label = `${shown * 10 + index + 1}. ${ask}`
-          return (
-            <div key={field} data-write-box data-field={label} className="flex cursor-text flex-col px-5 pt-2.5 pb-1.5" onMouseDown={writeHere}>
-              <span className={`${WRITE_LABEL} mb-0`}>{label}</span>
-              <PlainField journal value={fields[field] ?? ''} placeholder="A line or two" label={label} line={false} onSave={(text) => text !== (fields[field] ?? '') && saveField(key, field, text)} writes={{ table: 'period', id: key }} className="text-foreground" />
-            </div>
-          )
-        })}
+      <h2 className="mb-2.5 text-heading font-semibold text-foreground">Looking back on {year}</h2>
+      {/* One box, a line each: a box each read as a form, every empty one looking answered (the owner, 18 Dec). A question
+          is its own line; your words come under it as you write. */}
+      <div data-year-box className={`list-out flex flex-col divide-y divide-border/60 ${WRITE_BOX.replace(' px-5 pt-3 pb-2', '')}`}>
+        {YEAR_QUESTIONS.map(([field, ask]) => (
+          <div key={field} data-write-box data-field={ask} className="flex cursor-text flex-col px-5 pt-2.5 pb-1.5" onMouseDown={writeHere}>
+            <span className={`${WRITE_LABEL} mb-0`}>{ask}</span>
+            <PlainField journal value={fields[field] ?? ''} placeholder="A line or two" label={ask} line={false} onSave={(text) => text !== (fields[field] ?? '') && saveField(key, field, text)} writes={{ table: 'period', id: key }} className="text-foreground" />
+          </div>
+        ))}
       </div>
     </section>
   )

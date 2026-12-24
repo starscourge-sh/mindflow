@@ -5,6 +5,17 @@ This file is the source of truth: keep it current (see AGENTS.md, "Keep the hand
 Status words: **done** (date, commit) · **working** (who) · **queued** · **ask first** (plan with the owner before any
 work) · **needs your OK** · **on ice**.
 
+## 24 Dec: the hidden small screens (branch `helpers-23dec`)
+
+The owner, with a picture of the practice notice: "we've done a lot of work to improve the ui of bland components like these that look
+like a.i generated first drafts / we've done good work with the new session pill ui (approved from the artifact), the daily gems, the
+new interface for having desktop stickies and tasks and goals, but im starting to think there are other hidden interfaces that still
+look ugly and have not gotten the swame love, case in point: the practice notification / would you be able to hunt them down and create
+an artifact of the before and proposed 'after' designs for each?"
+- **The before and after page**: **done 24 Dec**, 29 screens: https://claude.ai/artifact/XKWrcCbW3NkRcW4o7ezLJW. Every notice on the desktop, the recorder, the import sheets, the questions the
+  app asks, the sorting sheets, marking a day, what fits, closing the week, a word's meaning, the tour, blocked sites, a stopped window.
+- **Building them into the app**: **needs your OK**. Nothing is built until the owner has said yes to the page.
+
 ## 20 Dec: queued until the owner has more tokens ("add all of this to the work queue, you work on it when i get more tokens")
 
 Main is 6abd4e55c + defeeeab8. Nothing below is in flight; the drag helper was stopped mid-way (its unfinished carry rule is in
@@ -638,9 +649,13 @@ After 09:06:
 49. "from above should be the default" (15:06): the year of study opens from above, “In 3D” one press away and remembered, its box lower from above. **Done in the drawing 23 Dec**; in 34.
 50. "should be savable" (15:08): “Save picture” on the week's, month's and year's ticket gives the whole ticket, 2,160 pixels across. **Done in the drawing 23 Dec**; in the app `savePicture`, and in the ticket's right-click menu too.
 51. **The goals page, into the app** (24 Dec, 12:14: "implement", over my thirteen answers of 09:50). Drawn whole in Planning 2027 (https://claude.ai/artifact/WL7rxsBntB4wWasjh9Lk9r, 12:46). First list every part of it and of "Goals, final screens" (a redesign keeps every part), then build on a branch. With it, in the owner's words: "can we have fancier looking monochrome diamonds"; "remember my icon next to text rule"; "will milestones trigger celebrations? and will i be able to control the celebration"; "will there be confetti when a goal is reached (with a graceperiod if the completion was a misclick)?" (a checkpoint a card, a goal confetti, both only once "Undo" has gone, each switched in Settings, Celebrations); "i dont see why i should not also be able to collapse and see checkpoints and steps here too" (Countdown); "give the same texture you used on the new review cards" (the big numbers); "maybe show it like a ticked items in tasks" and "also waisitng space and causing '...'" (Reached); "i like how in this version you show the total hours"; "what the items under every week would become a pratise. how would that work exaclty? dont practices need a time?" (the time is optional: none = it waits in Today); "a place/area to see tasks connected to this goal as well as quick actions for putting on ice or giving it up? perhaps giving it up should ask for an optional reason"; "i also like the cycling placeholder examples too, bring them in". A step belongs to one weekly practice, has a day of its own, or is a plain tick ("yes", 12:14).
-52. The year's forty questions (24 Dec, 12:21: "who is answering 40 questions?"). My view: five, and what was already written stays. Waits for the owner's yes.
+52. The year's forty questions (24 Dec, 12:21: "who is answering 40 questions?"). Yes, 24 Dec 18:09: done on `helpers-23dec`. Five (the best thing, the hardest, what you learned, what to stop, what next year is for); an answer to one of the others stays in the book.
 53. Digests kept (24 Dec, 12:40: "should we be able to save it some how, or have a place to view the last one or all previoew versions or something? what do you suggest, what would our people want?"). An opinion asked for: build nothing until agreed. My view: kept as it was the day it was made, all of them in one list, and "Save as PDF".
-54. The daily gem: how it picks (24 Dec, 12:14: "when will gems show and when will review questions show"). Explained; waits with item 41.
+54. The daily gem: how it picks (24 Dec, 12:14: "when will gems show and when will review questions show"). Explained; built with item 41.
+55. The goal page's tasks beside its log (24 Dec, 18:08, over a picture of the two one under the other: "do you think we can afford to put tasks to the right of logs?"). An opinion asked for: my view is yes, they fit (log 477, tasks 264 in a page of 909; log 390 in a window of 900), and then each practice is named once with its next day, not once a day. Waits for their word.
+55. **24 Dec, 19:20: five drawings approved** ("i approve of: ... take the wheel and implement"): the daily gem (41), Files' folders, the plain report with every digest kept (53), the Review cards (34), the goals page (38). Each is built to the end; this line wins over every "waits for the owner's yes" above.
+56. Recordings (24 Dec, 19:20): "does apple intelligence transcribe audio and auto generate the name of the audio? as well as let you update it manually? if not ... add that". A call or a lecture was already transcribed and named; a voice note was not named and could not be renamed. **Being built** (voice-24dec).
+57. The report's tickets (24 Dec, 19:23): "can we try a version of the tickets that use the textured text instead" (6854, 6855: the Review cards' worn lettering). **“Worn” picked** (24 Dec, 19:33: "yes, lets keep the textured version/worn"): the app's tickets wear it on digest-24dec, large and small; the lettering is in the design language and, ready to copy, in the playbook (`tools/print/`).
 
 ## 22 Dec, afternoon: two things worth taking from Woday's roadmap
 

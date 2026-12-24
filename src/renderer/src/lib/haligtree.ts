@@ -9,6 +9,7 @@ import { chime, installTicks, setPack, setVolume, soundOn } from './sound'
 import { useEditorSetup } from './editor-setup'
 import { watchBands } from './video-bands'
 import type { Bucket } from '../../../main/study'
+import type { Stopped } from '../../../main/kept-things'
 import type { KeptFlow, KeptSpan, KeptWords, WeekHours } from '../../../main/book-charts'
 import type { Counts, SpanName } from '../../../main/counts'
 import { dayKey } from '../../../main/dates'
@@ -454,7 +455,7 @@ export const haligtree = {
   bringDeleted: (folder: string) => call<string | { failed: string } | null>('deleted-books:bring', folder),
   dropDeleted: (folder: string) => call<boolean>('deleted-books:drop', folder),
   /** The scenes in these folders so far; copies of new pictures are made in the background. */
-  scenery: (folders: string[], use: 'scenery' | 'covers' = 'scenery') => call<{ scenes: Scene[]; scanning: boolean }>('scenery', folders, use),
+  scenery: (folders: string[], use: 'scenery' | 'covers' = 'scenery') => call<{ scenes: Scene[]; scanning: boolean; /** How many pictures are in each folder, small copies made or not. */ holds: Record<string, number> }>('scenery', folders, use),
   /** A folder of pictures, picked in the system's own chooser. */
   sceneryFolder: () => call<string | null>('scenery:folder'),
   /** What a celebration can play: the chosen folder's, or the one named. */
@@ -489,6 +490,8 @@ export const haligtree = {
   promote: (id: string, words?: string, bare = false) => call<string | null>('promote', id, words, bare),
   /** `forgetWho`: the source was asked for while promoting, so it goes too. */
   tryConfetti: () => call<void>('confetti:try'),
+  /** “Stop remembering”: what the mark was, to put back with a second call; null for a note not marked. */
+  forget: (id: string, was?: Stopped) => call<Stopped | null>('forget', id, was),
   unpromote: (captureId: string, gemId: string, forgetWho = false) => call<boolean>('promote:undo', captureId, gemId, forgetWho),
   /** What it came from, what it became, and what links to it. */
   mentions: (id: string) => call<Record<'linked' | 'unlinked' | 'out' | 'named', { type: string; id: string; title: string; snippet: string; private?: number; /** On a named note: the words that name it in this one. */ words?: string }[]> & { me: string }>('mentions', id),
@@ -542,7 +545,7 @@ export const haligtree = {
   recallFutureNote: (id: string) => call('future:recall', id),
   newGoal: (title: string, target: string | null, from?: string | null, why?: string | null) => call<string | null>('goal:new', title, target, from, why),
   goalDates: (id: string, dates: { target?: string | null; from?: string }) => call<boolean | null>('goal:dates', id, dates),
-  closeGoal: (id: string, how: 'made it' | 'missed' | 'let go' | 'on ice', at?: string | null, /** Given up: why, if it was said. */ why?: string | null) => call<boolean | null>('goal:close', id, how, at, why),
+  closeGoal: (id: string, how: 'made it' | 'missed' | 'let go' | 'on ice', at?: string | null, /** Given up: why, if it was said. */ why?: string | null, /** Its “Undo” has already had its time. */ spent?: boolean) => call<boolean | null>('goal:close', id, how, at, why, spent),
   thawGoal: (id: string) => call<{ days: number; was: string | null; iced: string; /** Its checkpoints and practices as they were on ice, for Undo (goal-plan.ts `putBack`). */ plan: Was } | null>('goal:thaw', id),
   reopenGoal: (id: string) => call<boolean>('goal:reopen', id),
   dropGoal: (id: string) => call<boolean>('goal:drop', id),
@@ -875,7 +878,7 @@ function readOnce<T>(by: unknown, key: string | null, read: () => Promise<T>): P
   if (was) return was as Promise<{ next: T; json: string }>
   const now = ask()
   mine.set(key, now)
-  // Forgotten after this moment, its read too, so a view's own arrow is never held on to.
+  // Stopped after this moment, its read too, so a view's own arrow is never held on to.
   setTimeout(() => (mine.delete(key), mine.size || asking.delete(by)), 0)
   return now
 }

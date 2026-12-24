@@ -1,3 +1,4 @@
+import { READ, SAID, TAKE_BACK } from '../../../../main/waits'
 import { Children, cloneElement, createContext, Fragment, isValidElement, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { faceOf } from '@/lib/face-of'
 import { afterLayout } from '@/lib/after-layout'
@@ -1367,9 +1368,9 @@ export type Made = { type: string; id: string; title?: string; /** Where in it t
  */
 const undone = (): void => void window.dispatchEvent(new CustomEvent('haligtree:undone'))
 
-export const toast = (text: string, undo?: () => void, tone: ToastTone = 'success', action?: ToastAction, made?: Made, /** How long it stays, unpressed, when not the usual. */ ms?: number): void => {
+export const toast = (text: string, undo?: () => void, tone: ToastTone = 'success', action?: ToastAction, made?: Made): void => {
   beam(tone)
-  window.dispatchEvent(new CustomEvent('haligtree:toast', { detail: { text, undo, tone, action, made, ms } }))
+  window.dispatchEvent(new CustomEvent('haligtree:toast', { detail: { text, undo, tone, action, made } }))
 }
 
 /**
@@ -1778,9 +1779,11 @@ function RenameHere(): React.JSX.Element | null {
       const words = host && host.getBoundingClientRect().height <= 280 ? wordsIn(host, title) : null
       const box = words?.getBoundingClientRect()
       const room = host?.getBoundingClientRect()
+      // Up to whatever is pressed beside the name in its row (a recording's player), never over it.
+      const beside = box && host ? [...host.querySelectorAll('button, a, [role="button"]')].map((one) => one.getBoundingClientRect()).filter((one) => one.width && one.left >= box.right && one.top < box.bottom && one.bottom > box.top).map((one) => one.left - 8) : []
       // Over the name where it is; with no name on show to stand over (asked by keys), under the window's top, as ⌘K sits.
       const place: React.CSSProperties = box && room
-        ? { left: box.left - 4, top: box.top + box.height / 2 - 14, width: Math.min(window.innerWidth - box.left - 8, Math.max(180, room.right - box.left)) }
+        ? { left: box.left - 4, top: box.top + box.height / 2 - 14, width: Math.min(window.innerWidth - box.left - 8, Math.max(180, Math.min(room.right, ...beside) - box.left)) }
         : { left: window.innerWidth / 2 - 170, top: Math.round(window.innerHeight * 0.18), width: 340 }
       chime('open')
       setNow({ title, label, answer, place, font: words ? faceOf(words) : '' })
@@ -2306,9 +2309,8 @@ export function Toaster({ page }: {
       const before = shownNow.current
       if (before?.undo && before.undo !== detail.undo) window.dispatchEvent(new CustomEvent('haligtree:undoable', { detail: { undo: before.undo, at: before.key } }))
       setShown({ ...detail, key: Date.now() })
-      // Longer when it can be taken back, so the undo is there to reach.
-      // A problem stays as long, so what to do about it can be read.
-      at.left = detail.ms ?? (detail.undo || detail.action || detail.tone === 'error' || detail.tone === 'warning' ? 6000 : 3200)
+      // By what it asks of you: main/waits.ts.
+      at.left = detail.undo ? TAKE_BACK : detail.action || detail.tone === 'error' || detail.tone === 'warning' ? READ : SAID
       at.since = Date.now()
       // A new toast is not under the pointer yet, whatever the old one was, nor its menu open.
       at.held.delete('pointer')
@@ -4189,7 +4191,7 @@ export function useBarName(id: string | undefined, nameOf: (line: string | null)
 
 /**
  * A section's head, the one style for a page's parts (Home, the Feed, Review's end, What Haligtree can do, the Journal's
- * Week, Month and Year): a small letterspaced chip with the section's number in an ink dot, then the heading in the book's
+ * Week and Month): a small letterspaced chip with the section's number in an ink dot, then the heading in the book's
  * italic serif, as Dia's tours set theirs. The chip's word names the kind of part, never the heading again. The number comes from the page (a CSS counter on `.mf-sections`), so a part left out never leaves a gap;
  * `n` sets it outright. `onAll` puts Show all at its end; `extra` sits after that.
  */

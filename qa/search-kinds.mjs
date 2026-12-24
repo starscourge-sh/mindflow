@@ -177,22 +177,26 @@ try {
   // A term's meaning is one of its Properties, not in its words: found by it, the row says so and the preview shows it.
   for (const one of made) await viaPalette(one.what, one.body, `${one.type}:${one.id}`, one.what === 'passage' ? one.body : one.name, one.what === 'capture (word)' ? one.body : undefined)
   // An event before the hours the Calendar opens on, in another week: opened from ⌘K, its own hour is on the screen, not
-  // only its card beside a page scrolled to now (24 Dec).
+  // only its card beside a page scrolled to now (24 Dec). A person who keeps the Calendar on Month (as the owner does) has
+  // no hours to look at: there it is on its own day, in its own month.
   {
     const dawn = new Date(); dawn.setDate(dawn.getDate() + 9); dawn.setHours(3, 20, 0, 0)
     const early = await v('event:add', { title: 'Zephyrdawnferry', start: dawn.toISOString(), end: new Date(+dawn + 2700000).toISOString(), notes: 'Quillondawnbody' })
     await viaPalette('event at dawn', 'Quillondawnbody', `event:${early.key}`, 'Zephyrdawnferry')
     const seen = () => h.evaluate((key) => {
-      const box = [...document.querySelectorAll('[data-cal-event]')].find((one) => one.getAttribute('data-cal-event') === key && one.checkVisibility())
+      const mode = document.querySelector('[data-cal-mode]')?.getAttribute('data-cal-mode')
+      const box = [...document.querySelectorAll('[data-cal-event], [data-cal-event-chip]')].find((one) => (one.getAttribute('data-cal-event') ?? one.getAttribute('data-cal-event-chip')) === key && one.checkVisibility())
       let over = box?.parentElement
       while (over && !(over.scrollHeight > over.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(over).overflowY))) over = over.parentElement
-      if (!box || !over) return { box: !!box, over: !!over }
+      // A month that fits its page does not scroll: the page is then its room.
+      if (mode === 'month') over ??= box?.closest('[data-cal-mode]')
+      if (!box || !over) return { mode, box: !!box, over: !!over }
       const at = box.getBoundingClientRect(), room = over.getBoundingClientRect()
-      return { inside: at.top >= room.top && at.bottom <= room.bottom, top: Math.round(at.top - room.top), room: Math.round(room.height) }
+      return { mode, inside: at.top >= room.top && at.bottom <= room.bottom, top: Math.round(at.top - room.top), room: Math.round(room.height) }
     }, early.key)
     let now = await seen()
     for (let i = 0; i < 12 && !now.inside; i++) { await h.waitForTimeout(250); now = await seen() }
-    check('an event opened from ⌘K brings its own hour into sight on the Calendar', !!now.inside, JSON.stringify(now))
+    check('an event opened from ⌘K brings its own hour into sight on the Calendar (in Month, its own day)', !!now.inside, JSON.stringify(now))
     await v('event:drop', early.key).catch(() => {})
   }
   await viaPalette('journal day', 'Quillonjournalbody', `day:${day}`, 'Quillondaybody', 'What went well today?')

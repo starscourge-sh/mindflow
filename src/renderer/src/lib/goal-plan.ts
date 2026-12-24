@@ -4,7 +4,7 @@ import { call, useLive } from './haligtree'
 import type { PlanActs, Was } from '../../../main/goal-plan'
 import { dayKey, dayMonth, dayjs, howLong, noon, plural, weekdayName } from '../../../main/dates'
 import { readTask } from '../../../main/task-words'
-import { CHEER_WAIT, doneKey, mondayOf, plusDays, ruleOn, type Did, type GoalPlan, type Practice } from '../../../main/plan-days'
+import { doneKey, mondayOf, plusDays, ruleOn, type Did, type GoalPlan, type Practice } from '../../../main/plan-days'
 
 /**
  * A goal's plan in the windows: read once for every page that shows it, changed through `plan`, each change with its
@@ -49,7 +49,7 @@ export function reach(goal: string, point: { id: string; name: string }, on: boo
   const saving = call<{ was: Was } | null>('goal:plan', goal, 'reach', point.id, on)
   chime(on ? 'done' : 'undo')
   toast(on ? (last ? 'Every checkpoint is reached' : `“${point.name}” is reached`) : `“${point.name}” is not reached`,
-    () => void saving.then((done) => putBack(done?.was)), 'success', undefined, undefined, on ? CHEER_WAIT : undefined)
+    () => void saving.then((done) => putBack(done?.was)), 'success')
 }
 
 /* --- How a plan is said. ------------------------------------------------------------------------------------------- */

@@ -284,7 +284,7 @@ async function prepare(path: string, folder: string): Promise<Entry | null> {
  * other folders hold is kept as it is.
  */
 async function scan(folders: string[], found: Promise<Found>, whole: boolean): Promise<void> {
-  // “Stop” beside “more on the way” (main/jobs.ts): the copies made so far are whole and kept, the rest made next time.
+  // “Stop” beside a folder's count (main/jobs.ts): the copies made so far are whole and kept, the rest made next time.
   const signal = begin('scenery')
   try {
     await copyAll(folders, await found, whole, signal)
@@ -398,7 +398,7 @@ function watchFolders(folders: string[]): void {
 }
 
 /** The scenes in the folders, as far as they are known now; a scan starts if the folders changed. */
-async function list(folders: string[], use = 'scenery'): Promise<{ scenes: Scene[]; scanning: boolean }> {
+async function list(folders: string[], use = 'scenery'): Promise<{ scenes: Scene[]; scanning: boolean; holds: Record<string, number> }> {
   // An empty list is an answer too: that use wants nothing now, so its folders stop being copied.
   uses.set(use, folders)
   const wanted = everyFolder()
@@ -419,13 +419,16 @@ async function list(folders: string[], use = 'scenery'): Promise<{ scenes: Scene
   // `root`: which of the chosen folders it came from, so Settings can show each folder's own pictures.
   const rootOf = (one: Entry): string | undefined => folders.find((folder) => madeFrom(one, folder))
   const scenes: Scene[] = [...known.values()].filter((one) => rootOf(one)).map((one) => ({ id: one.id, url: one.url, mood: one.mood, width: one.width, height: one.height, pixel: one.pixel, color: one.color, light: one.light, name: basename(one.path, extname(one.path)), folder: basename(dirname(one.path)), root: rootOf(one), small: one.small, blur: one.blur, frame: one.frame }))
-  if (!scanning) return { scenes, scanning: false }
-  if (scenes.length) return { scenes, scanning: true }
+  // “Still looking” with nothing to show is told as it ends (`scan`).
+  if (scanning && !scenes.length) toldLooking = true
+  // How many pictures each folder holds, known before the first small copy of one is made: Settings said “0 pictures” of a
+  // full folder until then (24 Dec).
+  const all = await finding
+  const holds = Object.fromEntries(folders.map((folder) => [folder, all.filter(([, from]) => from === folder).length]))
+  if (!scanning || scenes.length) return { scenes, scanning: !!scanning, holds }
   // Nothing to show yet: "still looking" only where there is a picture to come. Said of an empty folder too, the first
   // empty page opened kept a painting's room and then jumped up over it.
-  toldLooking = true
-  const coming = (await finding).some(([, folder]) => folders.includes(folder))
-  return { scenes, scanning: coming && !!scanning }
+  return { scenes, scanning: Object.values(holds).some(Boolean), holds }
 }
 
 export function registerScenery(): void {

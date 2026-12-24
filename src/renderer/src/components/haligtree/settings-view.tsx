@@ -1,4 +1,4 @@
-import { lacks, meets, useCaps } from '@/lib/needs'
+import { capsNow, lacks, meets, useCaps } from '@/lib/needs'
 import { useMinute } from '@/lib/clock'
 import { TopCountChips } from './tab-chips'
 import { topCount, topName } from '@/lib/tasks'
@@ -103,6 +103,7 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
+import { DailyGemSample } from './daily-gem'
 import { AccentSwatches, barChoices, BlurSample, boxHintChoices, boxPlaceChoices, boxScreenChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, FoldSample, handChoices, LineJumpSample, LineNumbersSample, ListPictureSample, LockSample, meaningChoices, MotionSample, OffersSample, paperChoices, pictureSizeChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, timerMarkChoices, timerShowsChoices, TimeGoneSample, TempusSample, TitleTopSample, TranscribeSample, TypePauseSample, TypewriterSample, widthChoices, Win, Words, WritingViewChoice } from './settings-show'
 import { markOf } from './timer-mark'
 import { useDeskAway } from '@/lib/desk-away'
@@ -1114,6 +1115,11 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Private ones too" note="Your private notes and gems come back in the Feed too, each with its lock mark." more="Off to start. A private one is never shared, made a picture or used in the Feed's cards from Hal AI, and stays out during quiet hours. The Feed has the same switch at its top." keywords="feed private locked gems notes include come back">
             <Switch checked={settings.feedPrivate === true} onCheckedChange={(feedPrivate) => set({ feedPrivate })} />
           </Setting>
+          {/* Its own stamp shows what it is: up in the corner of a small screen while on, gone the way it goes when off. */}
+          <Setting title="A gem a day" note="The first time you open your Mac each day, one thing you kept comes up in the corner of the screen, printed as a stamp." more="Press it to open it, “−” to have it wait at the screen’s edge until midnight, or “×” to close it for the day. About every other day it is a question of yours, its answer covered. It never comes in a meeting, in quiet hours or over a full-screen app, and a private one never comes at all." keywords="daily gem stamp corner morning day remember resurface question notice desktop today's gem">
+            <DailyGemSample on={settings.dailyGem !== false} />
+            <Switch checked={settings.dailyGem !== false} onCheckedChange={(dailyGem) => set({ dailyGem })} aria-label="A gem a day" />
+          </Setting>
           <Setting title="“Start here” on Home" note="The card at the top of Home: the day's one thing, your Inbox and today's Feed." more="Its × hides it until tomorrow; this turns it off until you turn it back on." keywords="home start here today card sticker inbox feed morning hide">
             <Switch checked={settings.homeStartHere !== false} onCheckedChange={(homeStartHere) => set({ homeStartHere })} aria-label="“Start here” on Home" />
           </Setting>
@@ -1384,9 +1390,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         </Group>
 
         <Group section="Writing" title="Voice notes">
-          <Setting title="Transcribe voice notes as you record them" note="A recording's words are written under it as soon as you keep it, as plain paragraphs, a new one at each long pause." more="Made on this Mac by its own speech recognition; nothing is sent anywhere. “Show with times” in the note's menu puts when each paragraph was said beside it. Off, “Transcribe” on a recording (its cc button, its right-click menu, or ⌘K) does it when you ask." keywords="voice note recording audio transcribe transcript words speech dictation dictate speech to text speech recognition captions"
-            below={<TranscribeSample on={settings.transcribeAsYouRecord === true} />}>
-            <Switch checked={settings.transcribeAsYouRecord === true} onCheckedChange={(transcribeAsYouRecord) => set({ transcribeAsYouRecord })} />
+          <Setting title="Transcribe voice notes as you record them" note="A recording's words are written under it as soon as you keep it, and with Hal AI on it is named by what was said." more="Made on this Mac by its own speech recognition, never sent anywhere; macOS asks once before the first. A name you give is never changed: click it on the recording, or right-click and choose “Rename…”. Older recordings: “Transcribe” in Files, under Audio. “Show with times” in the note's menu puts when each paragraph was said beside it. Off, “Transcribe” on a recording (under it, in its right-click menu, or ⌘K) does it when you ask." keywords="voice note recording audio transcribe transcript words name rename speech dictation dictate speech to text speech recognition captions"
+            below={<TranscribeSample on={settings.transcribeAsYouRecord !== false} named={settings.aiStudy !== false && meets(capsNow(), 'ai')} />}>
+            <Switch checked={settings.transcribeAsYouRecord !== false} onCheckedChange={(transcribeAsYouRecord) => set({ transcribeAsYouRecord })} />
           </Setting>
           <Setting title="Keep the recording with the words" note="When you speak on a Journal day, the sound is kept too, as one quiet line after what you said." more="Off, only your words are kept: what you said is written on the page and the sound is let go. On, “Recording · 2:14” follows the words and plays them back when clicked." keywords="speak journal recording audio keep voice sound dictation spoken entry"
             below={<p data-keep-recording-sample className="mt-2 text-sm text-muted-foreground">{settings.keepSpokenRecording === true ? 'Recording · 2:14' : 'Only the words'}</p>}>
@@ -2071,7 +2077,7 @@ function SceneryFolders({ folders, onSave }: { folders: string[]; onSave: (folde
       title="Folders"
       note="Where the pictures come from; new ones you add show up on their own." more="The pictures stay where they are; small copies are kept to show them quickly. One you take out of the folder goes from here too."
       keywords="scenery folder pictures images add remove choose"
-      below={<FolderStrips folders={folders} scenes={found?.scenes ?? null} scanning={!!found?.scanning} onSave={onSave} />}
+      below={<FolderStrips folders={folders} scenes={found?.scenes ?? null} holds={found?.holds} scanning={!!found?.scanning} onSave={onSave} />}
     >
       {/* The first look through a folder makes its small copies: a real wait,
           said by the bare orb beside the button. */}

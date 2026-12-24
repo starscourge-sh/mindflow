@@ -256,6 +256,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Lists', keys: 'P', does: 'On a note in Writing: remember it. It shows on Gems and stays where it is', where: 'Lists' },
   { group: 'Lists', keys: '⌫', does: 'Move it to the Bin (D on a capture too); in Queue, take it out of the queue', where: 'Lists' },
   { group: 'Lists', keys: ';', does: 'Add a dated thought on the row, card or page in front of you; on a task it is kept with its logs', where: 'Lists' },
+  { group: 'Lists', keys: 'Esc', does: 'Close today’s gem for the day (⌘Z brings it back while its line is up)', where: 'Today’s gem' },
   { group: 'Lists', keys: 'Esc', does: 'After a focus session, on its timer: skip “How did it go?” (↵ keeps it as the recap)', where: 'The session timer' },
   { group: 'Lists', keys: '↵', does: 'Asked whether to keep going: carry on (S stops)', where: 'The session timer' },
   { group: 'Lists', keys: '⌘;', does: 'Add a thought while a field has the keys: the hint card, or the highlighted search result', where: 'Both windows' },

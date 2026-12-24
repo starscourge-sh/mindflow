@@ -3,6 +3,8 @@ import { transcriptLines, type MeetingLine } from './meeting-doc'
 import { emojiReady } from './lazy/emoji'
 import { fileNamed, firstLine } from './import'
 import { clip } from './clip'
+import { AUDIO_END } from './media-words'
+import { soundName } from './sound-words'
 import { startOf } from './kept-words'
 import { tagLine } from './tags-off-name'
 import { unfinished } from './card-words'
@@ -121,6 +123,8 @@ export function bookFunctions(db: DatabaseSync, pictureWords: (src: unknown) => 
     node.text,
     // A picture's own words, read by the Mac (picture-words.ts): a screenshot or a notebook page is found by what it says.
     node.type === 'image' ? pictureWords(node.attrs?.src) : '',
+    // A recording is found by the name it was given.
+    node.type === 'attachment' && AUDIO_END.test(String(node.attrs?.name ?? '')) ? soundName(String(node.attrs?.name)) : '',
     ...[node, ...(node.marks ?? [])].flatMap((one) => SAID.map((key) => one.attrs?.[key]).filter((value) => typeof value === 'string')),
     (node.content ?? []).map(wordsIn).join(node.type === 'paragraph' || node.type === 'heading' ? '' : '\n')
   ].filter(Boolean).join(' ')

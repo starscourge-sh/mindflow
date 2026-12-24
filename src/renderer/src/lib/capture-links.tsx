@@ -293,13 +293,13 @@ async function remembering<T>(work: () => Promise<T>): Promise<T> {
 
 /**
  * Remembering taken off a note, wherever it is (“Stop remembering”, or P on one already marked): it is a note as it
- * was before, its card with no history gone with the mark. Undo marks it again.
+ * was before, with every thought under it. Undo puts the mark back as it stood.
  */
 export async function forget(id: string, onUndo?: () => void): Promise<boolean> {
-  const done = await unpromote(id, id)
-  if (!done) return (refuse('That note is not marked to remember, so nothing changed'), false)
+  const was = await haligtree.forget(id)
+  if (!was) return (refuse('That note is not marked to remember, so nothing changed'), false)
   chime('off')
-  toast('No longer remembered: it stays where it is', () => void haligtree.promote(id, '', true).then(() => (chime('undo'), onUndo?.())))
+  toast('No longer remembered: it stays where it is', () => void haligtree.forget(id, was).then(() => (chime('undo'), onUndo?.())))
   return true
 }
 

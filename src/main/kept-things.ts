@@ -655,3 +655,25 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
     versionTriggers(db)
   }
 }
+
+/** A gem's mark as it was, to put back: its moment, its mode, and a term's card where it was never reviewed. */
+export type Stopped = { at: string; mode: string | null; card: Record<string, string | number | null> | null }
+/**
+ * “Stop remembering”, wherever it is pressed: the mark comes off, and a term's card never reviewed, which the app made,
+ * goes with it. Nothing you wrote is touched: the thoughts under it and the questions you asked of it stay (24 Dec: every
+ * thought added since it was marked was deleted, and its Undo brought none back). What it was is given back, and put back exactly: made again by “Remember”, it would be a new gem of today.
+ */
+export function stopGem(db: DatabaseSync, id: string): Stopped | null {
+  const was = db.prepare('select remembered_at as at, mode, kind from captures where id = ? and remembered_at is not null').get(id) as { at: string; mode: string | null; kind: string } | undefined
+  if (!was) return null
+  const card = was.kind !== 'word' ? undefined : db.prepare("select * from nuggets where tier = 'card' and capture_id = ? and line_of is null and state is null limit 1").get(id) as Stopped['card'] | undefined
+  if (card) db.prepare('delete from nuggets where id = ?').run(card.id)
+  db.prepare('update captures set remembered_at = null, mode = null where id = ?').run(id)
+  return { at: was.at, mode: was.mode, card: card ?? null }
+}
+export function unstopGem(db: DatabaseSync, id: string, was: Stopped): void {
+  db.prepare('update captures set remembered_at = ?, mode = ? where id = ? and remembered_at is null').run(was.at, was.mode, id)
+  if (!was.card) return
+  const names = Object.keys(was.card)
+  db.prepare(`insert or ignore into nuggets (${names.join(', ')}) values (${names.map(() => '?').join(', ')})`).run(...Object.values(was.card))
+}

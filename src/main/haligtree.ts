@@ -10,6 +10,7 @@ import { mediaForget, mediaFromBin, mediaInBin, mediaPeek } from './media'
 import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './meeting-doc'
 import { awayDays } from './away'
 import { keepShown, makeShownDays } from './shown-days'
+import { makeDailyGems } from './daily-gem'
 import { ADDED_NOTE, NOTES_IN_BOOK, countSpan, freshSince, sessionMs, sinceFresh, spanBounds, type SpanName } from './counts'
 import { overIntoWorked, settleOver } from './overrun'
 import { BrowserWindow, Notification, app, dialog, ipcMain, session } from 'electron'
@@ -67,7 +68,7 @@ import { hintedTimes } from './study-ai'
 import { LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
 import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, readKept, textOf, wordsOf, type SavedWords } from './kept-words'
-import { GEM_NOTE, LIFTED_NOTE, OWN_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
+import { GEM_NOTE, LIFTED_NOTE, OWN_NOTE, QUESTION_NOTE, stopGem, termCard, termOf, unstopGem, type Stopped } from './kept-things'
 import { askIt, unaskIt } from './questions-apart'
 import { PLACES, saveWords } from './saved-words'
 import { busy } from './busy'
@@ -552,6 +553,8 @@ const DEFAULTS = {
   monthCaptures: false,
   // A goal with no log for a week says so in the box, more plainly as it goes on.
   goalNudges: true,
+  // One thing you kept, back in the screen's corner the first time you open the Mac each day (daily-gem.ts).
+  dailyGem: true,
   // Every bar that fills: the plain line (the Goals page's, to start), a
   // plain bar, a lightsaber, or a dinosaur running along it.
   progressBars: 'line' as 'line' | 'plain' | 'saber' | 'dino',
@@ -563,8 +566,9 @@ const DEFAULTS = {
   // The five-second rule: a session counts 5, 4, 3, 2, 1 with a tick before its clock starts.
   // On to start; anyone who turned it off keeps their own saved choice.
   countIn: true,
-  // A voice note turned into words on this Mac as soon as it is kept (main/transcribe.ts). Off to start.
-  transcribeAsYouRecord: false,
+  // A voice note turned into words on this Mac as soon as it is kept, then named by them (main/transcribe.ts, long-names.ts).
+  // On to start (the owner, 24 Dec); anyone who turned it off keeps their own saved choice.
+  transcribeAsYouRecord: true,
   // The Journal's "Speak" keeps its recording after the words, as one quiet line (spoken-entry.tsx). Off to start: the words are what is kept.
   keepSpokenRecording: false,
   // Talk to type: hold a key in any text field and what you say is typed at the caret (main/dictation.ts).
@@ -938,6 +942,8 @@ export const celebrationPrefs = (): { on: boolean; folder: string; picks: Picks;
 
 /** The Motion setting, for the window's own arrival. */
 export const motionOn = (): boolean => settings().motion
+/** The daily gem comes up (Settings, “A gem a day”). */
+export const dailyGemOn = (): boolean => settings().dailyGem !== false
 /** The app's small sounds, and the welcome's music, are on. */
 export const soundsOn = (): boolean => settings().sounds !== false
 export const appIcon = (): 'bronze' | 'gold' => settings().appIcon
@@ -2040,6 +2046,8 @@ export function registerHaligtree(): void {
     if ('appIcon' in patch) iconTold()
     // The Dock's number counts something else, or nothing: worn at once (index.ts wearBadge).
     if ('dockBadge' in patch) app.emit('haligtree:dock-badge')
+    // The daily gem turned off: one that is up, or waiting in the strip, goes at once (index.ts gemDesk).
+    if ('dailyGem' in patch) app.emit('haligtree:daily-gem')
     // The lock turned on or off: private notes are shut again, to be checked afresh (private-lock.ts).
     if ('privateLock' in patch) app.emit('haligtree:private-lock')
     // Celebrations turned on, or Giphy asked for other words: a few fetched now, so the next card has one ready.
@@ -2308,11 +2316,12 @@ export function registerHaligtree(): void {
       if (!meaningOf(id) && !line?.trim()) return 'needs-meaning'
       if (!meaningOf(id)) meaningInto(id, line!.trim())
     }
-    db.prepare("update captures set remembered_at = ?, mode = coalesce(mode, 'encounter') where id = ?").run(now(), id)
+    const at = now()
+    db.prepare("update captures set remembered_at = ?, mode = coalesce(mode, 'encounter') where id = ?").run(at, id)
     // A term is asked: its card, asking the term and answering with its meaning, kept in step with its words.
     if (capture.kind === 'word') termCard(db, id)
-    // Anything else's line is its first thought.
-    else if (line?.trim()) db.prepare('insert into glosses (id, item_id, body, created_at) values (?, ?, ?, ?)').run(randomUUID(), id, line.trim(), now())
+    // Anything else's line is its first thought, of the mark's own moment: by that the mark's Undo knows it.
+    else if (line?.trim()) db.prepare('insert into glosses (id, item_id, body, created_at) values (?, ?, ?, ?)').run(randomUUID(), id, line.trim(), at)
     return write(id, { kind: 'capture', id })
   }
   handle('promote', promote)
@@ -2340,13 +2349,12 @@ export function registerHaligtree(): void {
     termCard(db, id)
     return write(true, { kind: 'capture', id })
   })
-  // Remembering taken back: the mark comes off (with the thought it was given and a term's card), as if never marked.
+  // The Undo of a mark just made: it comes off with the thought it was given, as if never marked. Thoughts added since stay.
   // A source asked for only to remember it (`forgetWho`) goes too: it had none before.
   handle('promote:undo', (captureId: string, gemId: string, forgetWho = false) => {
     if (gemId === captureId) {
-      db.prepare('delete from glosses where item_id = ? and created_at >= (select remembered_at from captures where id = ?)').run(captureId, captureId)
-      db.prepare("delete from nuggets where tier = 'card' and capture_id = ? and line_of is null and state is null").run(captureId)
-      db.prepare('update captures set remembered_at = null, mode = null where id = ?').run(captureId)
+      db.prepare('delete from glosses where item_id = ? and created_at = (select remembered_at from captures where id = ?)').run(captureId, captureId)
+      stopGem(db, captureId)
     } else {
       // A goal made from it: the goal goes, and the note is in the Inbox again.
       db.prepare('delete from glosses where item_id = ?').run(gemId)
@@ -2356,6 +2364,8 @@ export function registerHaligtree(): void {
     if (forgetWho) db.prepare('update captures set attribution = null where id = ?').run(captureId)
     return write(true)
   })
+  // “Stop remembering”, and with `was` its Undo: the mark is put back as it stood.
+  handle('forget', (id: string, was?: Stopped) => write(was ? (unstopGem(db, id, was), was) : stopGem(db, id), { kind: 'capture', id }))
   // A note's synced lines: for each of its lines shown live in other notes ("Copy as synced", a `noteEmbed` with a
   // `block`), the notes it is shown in, so the line can say where else it lives. Asked once as the note opens.
   handle('synced:in', (id: string) => {
@@ -2567,6 +2577,7 @@ export function registerHaligtree(): void {
   // Kept quietly (captures.ts): no list, search or kept answer reads it, and moving the book's stamp for it read every
   // list again after each hint (a big book's Inbox, files and focus totals, on every page).
   makeShownDays(db)
+  makeDailyGems(db)
   const shown = (ids: string[], rests: boolean): void => quietly(() => {
     keepShown(db, dayKey(), ids)
     if (rests) for (const id of ids) db.prepare('update captures set surfaced_at = ? where id = ?').run(now(), id)
@@ -3685,7 +3696,7 @@ export function registerHaligtree(): void {
   // every open list (the strip, the stickies, the nudges) leaves it out.
   // `why`: given up with a reason, if the person wants to say one. It is its log's last line too, so it is read where the
   // rest of its story is.
-  handle('goal:close', (id: string, how: 'made it' | 'missed' | 'let go' | 'on ice', at?: string | null, why?: string | null) => {
+  handle('goal:close', (id: string, how: 'made it' | 'missed' | 'let go' | 'on ice', at?: string | null, why?: string | null, spent?: boolean) => {
     if (!['made it', 'missed', 'let go', 'on ice'].includes(how)) return null
     const said = cut(String(why ?? '').replace(/\s+/g, ' ').trim(), 300)
     const done = db.prepare("update nuggets set closed_at = ?, closed_how = ?, closed_why = ? where id = ? and tier = 'goal'").run(at || now(), how, said || null, id).changes > 0
@@ -3693,7 +3704,7 @@ export function registerHaligtree(): void {
     goalsTold()
     // Reached, from any way in (its page, its card on the desktop, a menu): what plays is Settings' to say, once the
     // notice's Undo has gone (celebrate.ts); never for an undo putting back how it was settled (`at`).
-    if (done && how === 'made it' && !at) cheerSoon('goal', id, null)
+    if (done && how === 'made it' && !at) cheerSoon('goal', id, null, spent)
     return write(done, undefined, true)
   })
   // Off ice: open again, its day moved out by the days it was on ice, so the

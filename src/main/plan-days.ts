@@ -61,8 +61,6 @@ export type PlanGoal = { id: string; goalAt: string | null; goalFrom: string | n
 const at = (day: string): number => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)))
 /** Which day of the week, 0 for Sunday. */
 const weekday = (day: string): number => new Date(at(day)).getUTCDay()
-/** How long a goal or a checkpoint ticked can still be taken back, in ms: its notice's “Undo” stays this long, and what celebrates it waits for it. */
-export const CHEER_WAIT = 4000
 
 export const plusDays = (day: string, n: number): string => new Date(at(day) + n * 86_400_000).toISOString().slice(0, 10)
 /** The Monday of a day's week. */

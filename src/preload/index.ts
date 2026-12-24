@@ -1,3 +1,5 @@
+import type { GemAsk } from '../main/daily-gem'
+import type { Stopped } from '../main/kept-things'
 import type { NotchState, RingWords } from '../main/goal-glance'
 import type { TimerPlace } from '../main/timer-place'
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
@@ -424,6 +426,21 @@ const api = {
     heard.on('practice:offered', relay)
     return () => heard.off('practice:offered', relay)
   },
+  /** In the daily gem's own window: each thing main asks of it, the first told once it listens. */
+  onGem: (listen: (what: GemAsk) => void): (() => void) => {
+    const relay = (_event: unknown, what: GemAsk): void => listen(what)
+    heard.on('gem', relay)
+    void ipcRenderer.invoke('gem:ready')
+    return () => heard.off('gem', relay)
+  },
+  /** Where the gem is now; `landed`: in the strip; `rest`: nothing of it is drawn, so its window can go. */
+  gemAt: (at: 'none' | 'corner' | 'open' | 'kept' | 'landed' | 'rest'): void => ipcRenderer.send('gem:at', at),
+  /** Room made for it in the strip, and where that is in its window; null when it cannot fly there. */
+  gemToStrip: (): Promise<{ x: number; y: number } | null> => ipcRenderer.invoke('gem:strip'),
+  gemNote: (id: string): void => ipcRenderer.send('gem:note', id),
+  /** Its mark taken off, giving back what it was; with that, put back as it was. */
+  gemStop: (id: string, was?: Stopped): Promise<Stopped | null> => ipcRenderer.invoke('gem:stop', id, was),
+  gemMenu: (x: number, y: number): void => ipcRenderer.send('gem:menu', x, y),
   /** The nudge card's height as its cards change; 0 hides it. */
   nudgeSize: (height: number): void => ipcRenderer.send('nudge:size', height),
   /** An answer that can be taken back on something floating on its own, told to the main window so its ⌘Z can (and asked back from it). */

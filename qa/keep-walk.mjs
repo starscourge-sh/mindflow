@@ -64,12 +64,13 @@ const letGoWatched = async (act = () => h.mouse.up()) => {
   await wait(800)
   await c.holdFrames(false)
   // Each slow frame says where its time went: the task before drawing (`work`, of it `inScripts` in scripts the frame
-  // names) and the drawing (`render`, of it `style` for style and layout); the drop's own handler is timed apart (`letGo`).
+  // names) and the drawing (`render`, of it `style` for style and layout); the drop's own handler is timed apart (`letGo`),
+  // and with what React drew straight after it (`drawn`).
   return h.evaluate(() => {
     const drop = window.__drop; drop?.watch?.disconnect(); drop?.turn?.disconnect(); window.__drop = null
     const frames = drop?.frames ?? [], opened = drop?.opened ?? null
-    const own = performance.getEntriesByType('measure').filter((one) => one.name === 'carry: let go' && one.startTime >= (drop?.from ?? 0)).map((one) => Math.round(one.duration))
-    const all = frames.map((one, at) => (at ? one : { ...one, letGo: own }))
+    const timed = (name) => performance.getEntriesByType('measure').filter((one) => one.name === name && one.startTime >= (drop?.from ?? 0)).map((one) => Math.round(one.duration))
+    const all = frames.map((one, at) => (at ? one : { ...one, letGo: timed('carry: let go'), drawn: timed('carry: let go, drawn') }))
     return { opened, own: all.filter((one) => opened === null || one.at + one.ms < opened), opening: opened === null ? [] : all.filter((one) => one.at + one.ms >= opened) }
   })
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { chime } from '@/lib/sound'
+import { ANSWER, TAKE_BACK } from '../../../../main/waits'
 import { offerUndo, takeBack } from '@/lib/float-undo'
 import { Check, X } from '@/components/ui/icons'
 import { IDLE_PAUSE_SEC, START_MIN, type Fill } from '../../../../main/practice-rules'
@@ -84,7 +85,7 @@ export function WhatStuck({ id, ended, onDone }: { id: string; ended: Ended | nu
   const [kept, setKept] = useState<string | null>(null)
   // Kept, ⌘Z takes it back as its Undo does, here or in the main window.
   useEffect(() => (kept === null ? undefined : offerUndo('Kept as a gem', () => practices.unstuck(kept, id), onDone)), [kept]) // eslint-disable-line react-hooks/exhaustive-deps
-  const wait = usePatience(kept === null ? 60_000 : 4_000, onDone, !(words && kept === null))
+  const wait = usePatience(kept === null ? ANSWER : TAKE_BACK, onDone, !(words && kept === null))
   const skip = (): void => (chime('fold'), onDone())
   const keep = (): void => {
     if (!words.trim()) return skip()

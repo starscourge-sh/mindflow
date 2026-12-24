@@ -1,3 +1,4 @@
+import type { DailyGem } from './daily-gem.ts'
 import dayjs from 'dayjs'
 import { daysBetween, daysLeft, leftSaid, wayThrough } from './goal-days.ts'
 import { num } from './dates.ts'
@@ -105,6 +106,6 @@ export type RingWords = {
   seenAs?: string
 }
 /** One ring in the notch: its card's key and words; `more`: how many cards the last one stands for, past the notch's six. */
-export type NotchRing = { key: string; words: RingWords; more?: number }
+export type NotchRing = { key: string; words: RingWords; more?: number; /** Today's gem, waiting: its tiny stamp in place of a ring. `coming`: still on its way here, its room made. */ gem?: DailyGem; coming?: boolean }
 /** What main tells the notch's page: its edge, its rings in order, the goal open in it, the screen's ends, whether an app fills the screen, and the session timer: on it, or carried over it now and room made for it. */
 export type NotchState = { side: 'left' | 'right'; rings: NotchRing[]; open: string | null; room: [number, number]; fills: boolean; timer: 'here' | 'near' | null }

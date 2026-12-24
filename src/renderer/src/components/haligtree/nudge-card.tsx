@@ -31,17 +31,11 @@ import { OFFER_LENGTH, answerOffer, offerLead, offerSaid, practices, startPracti
 import CheckIcon from '@/components/ui/checked-icon'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
+import { ANSWER, ANSWER_AWAY, READ, TAKE_BACK } from '../../../../main/waits'
 import { siteSaid } from '../../../../main/site-hosts'
 
-/** How long a card waits unanswered before it slides away (the task or review is still asked once more later). */
-const LINGER = 2 * 60_000
-const LINGER_AWAY = 10 * 60_000
-/** A sticky hidden: long enough to change your mind, then out of the way. */
-const LINGER_STICKY = 12_000
-/** A site sent away: long enough to read it and choose “Allow 5 min”. */
-const LINGER_BLOCKED = 10_000
-/** A save that failed: long enough to read what to do about it. */
-const LINGER_FAILED = 12_000
+/** How long each card waits, by what it asks (main/waits.ts); unanswered, a task or review is still asked once more later. */
+const STAYS: Record<Nudge['kind'], number> = { practice: ANSWER, review: ANSWER, task: ANSWER, away: ANSWER_AWAY, sticky: TAKE_BACK, blocked: READ, failed: READ }
 /** Cards shown at once; more wait behind “+N more”. */
 const SHOWN = 3
 const keyOf = (nudge: Nudge): string => (nudge.kind === 'review' ? 'review' : `${nudge.kind}:${nudge.id}`)
@@ -51,8 +45,6 @@ const keyOf = (nudge: Nudge): string => (nudge.kind === 'review' ? 'review' : `$
 const PRIMARY = 'flex h-7 shrink-0 cursor-pointer items-center rounded-md bg-primary px-3 text-control font-medium text-primary-foreground transition-colors hover:bg-primary/85 active:scale-[0.97]'
 /** Every card's sheet: the app's popover (FLOAT's corner, ring and fill), opaque, with a lift small enough for the window's 10px margin. */
 const SHEET = 'relative overflow-hidden rounded-float bg-[var(--mf-float)] ring-1 ring-foreground/10 shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_6px_18px_-4px_color-mix(in_oklab,var(--mf-shadow-ink)_18%,transparent)]'
-/** How long an answer with Undo stays up before the card goes. */
-const LINGER_SAID = 6_000
 const WORD = 'flex h-7 shrink-0 cursor-pointer items-center rounded-md px-2.5 text-control font-medium text-(--mf-muted-strong) transition-colors hover:bg-accent hover:text-foreground active:scale-[0.97]'
 
 /**
@@ -132,7 +124,7 @@ export function NudgeCards(): React.JSX.Element {
 
 function Card({ nudge, onDone }: { nudge: Nudge; onDone: () => void }): React.JSX.Element {
   // Left alone it slides away, but never from under the pointer, nor while its window is hidden.
-  const wait = usePatience(nudge.kind === 'away' ? LINGER_AWAY : nudge.kind === 'sticky' ? LINGER_STICKY : nudge.kind === 'blocked' ? LINGER_BLOCKED : nudge.kind === 'failed' ? LINGER_FAILED : LINGER, onDone, true, nudge)
+  const wait = usePatience(STAYS[nudge.kind], onDone, true, nudge)
   // What went wrong, said on the card: another session running, or a save that failed.
   const [failed, setFailed] = useState<string | null>(null)
   // Answered with something that can be taken back (Done, Not today, In 30 min): the card says so, with Undo, then goes.
@@ -416,7 +408,7 @@ function PracticeOffer({ nudge, wait, onDone, onSaid }: { nudge: Extract<Nudge, 
 
 /** An answer that can be taken back: what was done, and Undo, for a few seconds. */
 function Said({ said, onDone }: { said: { words: string; undo: () => Promise<unknown> }; onDone: () => void }): React.JSX.Element {
-  const wait = usePatience(LINGER_SAID, onDone, true, said)
+  const wait = usePatience(TAKE_BACK, onDone, true, said)
   // ⌘Z in the main window takes it back too (this window never takes the keys from what you are typing in).
   useEffect(() => offerUndo(said.words, said.undo, onDone), [said])
   return (

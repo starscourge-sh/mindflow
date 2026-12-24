@@ -66,6 +66,7 @@ const STATS: { table: string; what: [string, string]; where?: string; /** What m
   { table: 'task_done', what: ['task finished, as counted', 'tasks finished, as counted'] },
   { table: 'feed_days', what: ['day of the Feed', 'days of the Feed'] },
   { table: 'shown_days', what: ['day a note was shown to you', 'days notes were shown to you'], each: 'distinct day' },
+  { table: 'daily_gems', what: ['day a gem came up', 'days gems came up'] },
   { table: 'feed_reacts', what: ['like in the Feed', 'likes in the Feed'] },
   { table: 'feed_reads', what: ['post read in the Feed', 'posts read in the Feed'] },
   { table: 'feed_polls', what: ['poll answered', 'polls answered'] },

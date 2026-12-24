@@ -378,7 +378,9 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
         named.current ??= await (mine.name ??= nameFor(`${long}\n${text}`))
         if (named.current && named.current.length < long.length && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current, shorter: { id, meaning: long, first: !item || isNote(item) } })
       }
-      if (naming && canName.current && !titled && unnamed(editor) && !gone.has(`${own}|name`)) {
+      // A quote or a passage goes by its own words and who said them: a name on top would be the app's words in theirs.
+      const theirs = !!item && isNote(item) && ['quote', 'passage'].includes(item.kind)
+      if (naming && canName.current && !titled && !theirs && unnamed(editor) && !gone.has(`${own}|name`)) {
         named.current ??= await (mine.name ??= nameFor(text))
         if (named.current && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current })
       }

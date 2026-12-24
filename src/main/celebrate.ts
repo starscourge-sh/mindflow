@@ -9,7 +9,7 @@ import { readKept, textOf, type Kept } from './kept-words'
 import { dayjs, dayKey, num, startOfDay } from './dates'
 import { celebrationPrefs, gate, openGoals } from './haligtree'
 import { daysBetween, daysLeft, wayThrough } from './goal-days'
-import { CHEER_WAIT } from './plan-days'
+import { TAKE_BACK } from './waits'
 import { RESTING } from './goal-plan'
 import { isSprite } from './sprite'
 import { sourceOf } from './moment-source'
@@ -398,7 +398,7 @@ const soon = new Map<string, ReturnType<typeof setTimeout>>()
  * What plays is chosen under Goals' Display and in Settings: confetti over the screen, a card, or nothing. It waits for
  * no other card's ten minutes: nothing else says these.
  */
-export function cheerSoon(what: 'goal' | 'checkpoint', id: string, sender: WebContents | null): void {
+export function cheerSoon(what: 'goal' | 'checkpoint', id: string, sender: WebContents | null, /** Its “Undo” has already had its time, on the goal's own card. */ spent = false): void {
   clearTimeout(soon.get(id))
   soon.set(id, setTimeout(() => {
     soon.delete(id)
@@ -407,7 +407,7 @@ export function cheerSoon(what: 'goal' | 'checkpoint', id: string, sender: WebCo
     } catch {
       // A celebration is never worth an error.
     }
-  }, CHEER_WAIT))
+  }, spent ? 0 : TAKE_BACK))
 }
 function cheer(what: 'goal' | 'checkpoint', id: string, sender: WebContents | null): void {
   const { on, goalCheer, checkpointCheer } = celebrationPrefs()

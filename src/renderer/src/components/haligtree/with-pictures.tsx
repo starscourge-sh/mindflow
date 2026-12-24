@@ -4,7 +4,8 @@ import katex from '@/lib/shims/katex'
 import { typedAsGaps } from '@/lib/blanks'
 import 'katex/dist/katex.min.css'
 import { LooseWord } from './loose-word'
-import { SoundPlayer, soundTitle } from './sound-player'
+import { SoundPlayer } from './sound-player'
+import { soundName } from '../../../../main/sound-words'
 import { AUDIO_ENDS, anyOf } from '../../../../main/media-words'
 
 /** A `$...$` formula in a line, by the editor's own rule (extensions/math.ts): "$20 and $500" stays money. */
@@ -56,7 +57,7 @@ function WithSounds({ text, small }: { text: string; small: boolean }): React.JS
     <>
       {parts.map((part, at) => {
         if (at % 3 === 1) return null
-        if (at % 3 === 2) return small ? <span key={at} className="text-muted-foreground">{soundTitle(parts[at - 1], null)}</span> : <SoundPlayer key={at} src={part} name={soundTitle(parts[at - 1], null)} className="my-2 text-left" />
+        if (at % 3 === 2) return small ? <span key={at} className="text-muted-foreground">{soundName(parts[at - 1])}</span> : <SoundPlayer key={at} src={part} name={soundName(parts[at - 1])} className="my-2 text-left" />
         return part.trim() && <WithFormulas key={at} text={part.trim()} />
       })}
     </>

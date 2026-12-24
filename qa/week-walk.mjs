@@ -746,7 +746,7 @@ try {
     const run = await s.v('task:add', 'Strip the hall wallpaper', undefined, false)
     const daysOff = (n) => { const one = new Date(); one.setHours(12, 0, 0, 0); one.setDate(one.getDate() + n); return one }
     const ends = daysOff(8)
-    await s.v('task:save', run.id, { dueAt: daysOff(-8).toISOString(), spanEnd: `${ends.getFullYear()}-${String(ends.getMonth() + 1).padStart(2, '0')}-${String(ends.getDate()).padStart(2, '0')}` })
+    await s.v('task:save', run.id, { due: daysOff(-8).toISOString(), spanEnd: `${ends.getFullYear()}-${String(ends.getMonth() + 1).padStart(2, '0')}-${String(ends.getDate()).padStart(2, '0')}` })
     await cmdk("Week's page", "Week's page"); await wait(900)
     const named = await h.evaluate((id) => document.querySelectorAll(`[data-week-tasks] [data-task-row][data-id="${id}"]`).length, run.id)
     check("Week's page: a task over days that began before the week and runs through it is named once", named === 1, `${named} rows`)
@@ -910,9 +910,9 @@ try {
       const line = all.find((one) => one.checkVisibility({ visibilityProperty: true }))
       const first = line?.querySelector('[data-unfaded]')
       const shown = first && [...first.children].find((one) => one.checkVisibility())
-      return { first: shown ? shown.scrollWidth <= shown.clientWidth + 1 && first.scrollWidth <= first.clientWidth + 1 : false, line: !!line?.querySelector('[data-week-said]'), said: shown?.textContent ?? '', copies: all.length, window: innerWidth, days: line?.closest('[data-page]')?.querySelector('[data-cal-level]')?.parentElement?.clientWidth ?? null }
+      return { shows: line?.closest('[data-cal-days]')?.getAttribute('data-cal-days'), first: shown ? shown.scrollWidth <= shown.clientWidth + 1 && first.scrollWidth <= first.clientWidth + 1 : false, line: !!line?.querySelector('[data-week-said]'), said: shown?.textContent ?? '', copies: all.length, window: innerWidth, days: line?.closest('[data-page]')?.querySelector('[data-cal-level]')?.parentElement?.clientWidth ?? null }
     })
-    check('Calendar › Week, narrow: three days, no one week’s line over them, the days said whole', narrow.first && !narrow.line && /3 days/.test(narrow.said), JSON.stringify(narrow))
+    check('Calendar › Week, narrow: three days, no one week’s line over them, which three said whole', narrow.first && !narrow.line && narrow.shows === '3' && /\d.* – .*\d/.test(narrow.said), JSON.stringify(narrow))
     if (shots) for (const look of ['light', 'dark']) (await s.look(look), await h.screenshot({ path: `${shots}/calendar-week-narrow-${look}.png` }))
     await s.look('light')
     // Back to the walk's width before going on: at 820 the bar is narrow and its tabs are said by their letters (M, W, D,
@@ -1037,7 +1037,7 @@ try {
       return { needs: name.scrollWidth, has: name.clientWidth, inRow: n.left >= r.left - 1 && n.right <= r.right + 1, left: Math.round(n.left - r.left), right: Math.round(r.right - n.right) }
     })
     check("Journal › Year: the month's name under the strokes is whole, not cut, and inside the row", !!nameCut && nameCut.needs <= nameCut.has && nameCut.inRow, JSON.stringify(nameCut))
-    // The forty questions under the fold: the round ↓ shows, clear of the switch; pressed, the page goes down a screenful
+    // The year's questions under the fold: the round ↓ shows, clear of the switch; pressed, the page goes down a screenful
     // at a time, and at the foot it goes.
     const yearCue = await pageCue()
     check('Journal › Year: more under the fold, the round ↓ shows, over the Day/Week/Month/Year switch and clear of “New”', yearCue.left > 8 && yearCue.shown && !!yearCue.pill && !yearCue.onPill && !yearCue.onNew && yearCue.at.bottom <= yearCue.pill.top, JSON.stringify(yearCue))
@@ -1047,9 +1047,9 @@ try {
     check('Journal › Year: pressed, the ↓ takes the page down a screenful at a time, and at its foot the ↓ is gone', steps.length > 1 && steps.every((top, at) => top > (steps[at - 1] ?? yearCue.top)) && yearEnd.left <= 8 && !yearEnd.shown, JSON.stringify({ steps, yearEnd }))
     // A year's question asks for "A line or two": Return starts the second line, never leaves the box (the owner, 16 Dec:
     // "a line or two, yet 'enter' leaves the input").
-    const ask = h.locator('[data-page] [data-field^="1. "] [contenteditable="true"]').first()
+    const ask = h.locator('[data-page] [data-field="What was the best thing that happened?"] [contenteditable="true"]').first()
     await ask.scrollIntoViewIfNeeded(); await ask.click(); await h.keyboard.type('First line'); await h.keyboard.press('Enter'); await h.keyboard.type('second line'); await wait(300)
-    const asked2 = await h.evaluate(() => { const box = document.querySelector('[data-page] [data-field^="1. "]'); return { lines: box?.querySelectorAll('.ProseMirror > p').length ?? 0, still: !!box?.contains(document.activeElement) } })
+    const asked2 = await h.evaluate(() => { const box = document.querySelector('[data-page] [data-field="What was the best thing that happened?"]'); return { lines: box?.querySelectorAll('.ProseMirror > p').length ?? 0, still: !!box?.contains(document.activeElement) } })
     check('Journal › Year: a question\'s box takes a second line on Return and keeps the caret', asked2.lines === 2 && asked2.still, JSON.stringify(asked2))
     await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.mouse.click(4, 300); await wait(600)
     await h.locator('[data-year-marks] button[aria-current="date"]').click(); await wait(1300)
@@ -1253,7 +1253,7 @@ try {
     // Read at rest: nothing focused and the pointer away, so no box wears its hover or writing edge.
     const boxLook = async () => (await h.mouse.move(5, 5), await h.evaluate(() => document.activeElement?.blur?.()), await wait(400), h.evaluate(() => {
       const page = document.querySelector('[data-page]')
-      // The Year's questions are one box per part, a row each: the box is the part's, the padding and words its rows'.
+      // The Year's questions are one box, a row each: the box is theirs, the padding and words its rows'.
       const box = page?.querySelector('[data-write-box]:not([data-year-box] > *)') ?? page?.querySelector('[data-year-box]')
       if (!box) return { box: false, ruled: page?.querySelectorAll('.mf-ruled').length ?? 0 }
       const row = box.matches('[data-year-box]') ? box.querySelector('[data-write-box]') : box
@@ -1302,8 +1302,9 @@ try {
     })
     const same = (one) => !!one?.ref && one.parts.length > 0 && one.parts.every(([left, width]) => Math.abs(left - one.ref[0]) <= 1 && Math.abs(width - one.ref[1]) <= 1)
     check('Journal › Month: its figures share the column of its fields, one left edge and one width', same(monthEdges), JSON.stringify(monthEdges))
-    check('Journal › Year: its figures and its forty questions share the column of the year\'s strokes, one left edge and one width', same(yearEdges), JSON.stringify(yearEdges))
-    // The questions read as a list, not a form: one box for the part's ten, a line each, and an empty one's example
+    check('Journal › Year: its figures and its five questions share the column of the year\'s strokes, one left edge and one width', same(yearEdges), JSON.stringify(yearEdges))
+    // The questions are five (forty until the owner asked "who is answering 40 questions?", 24 Dec) and read as a list,
+    // not a form: one box for them all, a line each, and an empty one's example
     // fainter than words (the owner, 18 Dec: forty boxes all saying "A line or two" read as already answered).
     const asked = await h.evaluate(() => {
       const part = document.querySelector('[data-year-questions]')
@@ -1313,7 +1314,7 @@ try {
       const alpha = empty ? getComputedStyle(empty, '::before').color : null
       return { boxes, rows, example: alpha }
     })
-    check('Journal › Year: a part\'s ten questions are one box, a line each, their example fainter than words', asked.boxes === 1 && asked.rows === 10 && /rgba?\(.*,\s*0?\.\d+\)|color-mix|\/\s*0?\.\d+\)$/.test(asked.example ?? ''), JSON.stringify(asked))
+    check('Journal › Year: five questions in one box, a line each, their example fainter than words', asked.boxes === 1 && asked.rows === 5 && /rgba?\(.*,\s*0?\.\d+\)|color-mix|\/\s*0?\.\d+\)$/.test(asked.example ?? ''), JSON.stringify(asked))
     const keys = ['radius', 'fill', 'edge', 'pad', 'label', 'words']
     // What differs from the Day's, page by page: the whole of each look ran past the log's line.
     const differs = Object.fromEntries(['week', 'month', 'year'].map((one) => [one, Object.fromEntries([...keys, 'box', 'ruled', 'italic'].filter((key) => key === 'box' ? !looks[one].box : key === 'ruled' ? looks[one].ruled > 0 : key === 'italic' ? looks[one].italic : looks[one][key] !== day[key]).map((key) => [key, looks[one][key]]))]).filter(([, one]) => Object.keys(one).length))
@@ -1530,8 +1531,9 @@ try {
     for (let i = 0; i < 3 && (await h.evaluate(() => document.documentElement.hasAttribute('data-writer-shown'))); i++) { await h.keyboard.press('Escape'); await wait(500) }
     await s.holdFrames(false)
     const settled = (move) => move.sizes.every((one) => one === pageSize || one === roomSize)
-    const smooth = (move) => move.frames >= 6 && move.longest < 34 && move.over20 <= 3 && move.seen !== null && move.seen <= 250
-    check('Journal › Day: into the quiet room and out, at 1890 by 1050, each move seen within 250 ms of the press, every frame of it drawn in time (none held 34 ms, at most 3 over 20 ms), and the words only ever at the page\'s size or the room\'s',
+    // One frame missed is 33.3 ms, read as 33 or as 34 by the clock's luck: both are one frame missed.
+    const smooth = (move) => move.frames >= 6 && move.longest <= 34 && move.over20 <= 3 && move.seen !== null && move.seen <= 250
+    check('Journal › Day: into the quiet room and out, at 1890 by 1050, each move seen within 250 ms of the press, every frame of it drawn in time (none over 34 ms, at most 3 over 20 ms), and the words only ever at the page\'s size or the room\'s',
       goneIn.room && !goneOut.room && smooth(goneIn) && smooth(goneOut) && settled(goneIn) && settled(goneOut), JSON.stringify({ pageSize, roomSize, goneIn, goneOut }))
     check('Journal › Day: into writing mode a few words in and out by Esc, at 1890 by 1050, each step seen within 250 ms, every frame of it drawn in time, and the words only ever at the page\'s size or the larger one',
       wentWriting.writing && !leftWriting.writing && smooth(wentWriting) && smooth(leftWriting) && settled(wentWriting) && settled(leftWriting) && wentWriting.sizes.includes(roomSize), JSON.stringify({ pageSize, roomSize, wentWriting, leftWriting }))

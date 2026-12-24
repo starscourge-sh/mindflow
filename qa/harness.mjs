@@ -9,7 +9,7 @@
  *   npm run build && node qa/harness.mjs
  */
 import { existsSync, mkdtempSync, readFileSync } from 'fs'
-import { execFile } from 'child_process'
+import { execFile, execFileSync } from 'child_process'
 import { homedir, tmpdir } from 'os'
 import { join, resolve } from 'path'
 import { createRequire } from 'module'
@@ -89,6 +89,9 @@ const killedAtEnd = (child) => {
   process.on('unhandledRejection', (error) => { console.error(error); endAll(); process.exit(1) })
 }
 
+/** Whether the Mac's screen is locked: a window then dies or stands still for reasons that are not the app's. */
+const screenLocked = () => { try { return String(execFileSync('ioreg', ['-n', 'Root', '-d1', '-a'], { timeout: 2000 })).includes('CGSSessionScreenIsLocked') } catch { return false } }
+
 /**
  * The app, started for this probe, and the helpers below. Under qa/batch.mjs (several probes in one launch) the
  * batch hands over its running app instead, put back as it started between two probes.
@@ -143,8 +146,17 @@ export async function launch({ timing = false } = {}) {
   // lost its window at 179 s on 20 Dec and the log could not say why. The probe's own app.close() is not told.
   const close = app.close.bind(app)
   let closing = false
-  app.close = () => ((closing = true), close())
-  child.once('exit', (code, signal) => { if (!ending && !closing) console.log(`APP EXITED by itself: code ${code}, signal ${signal}${signal === 'SIGKILL' ? ' (from outside this run: macOS ends an app this way under memory pressure)' : ''}; the last it wrote:\n${said.join('\n')}`) })
+  // Its windows are gone a moment before its end is told, and the walk had thrown and closed by then, so the end was never
+  // said (search-kinds, 24 Dec, as the Mac's lid was shut): with no window left, the end is waited for first.
+  app.close = async () => {
+    if (!closing && app.windows().every((one) => one.isClosed())) await Promise.race([exited, new Promise((done) => setTimeout(done, 2000))])
+    closing = true
+    return close()
+  }
+  const exited = new Promise((done) => child.once('exit', (code, signal) => {
+    if (!ending && !closing) console.log(`APP EXITED by itself: code ${code}, signal ${signal}${signal === 'SIGKILL' ? ' (from outside this run: macOS ends an app this way under memory pressure)' : ''}${screenLocked() ? '; the Mac\'s screen is locked, its lid shut or left alone: run it once more' : ''}; the last it wrote:\n${said.join('\n')}`)
+    done()
+  }))
   // A window's page that crashes leaves the app running and the probe reading only "Target page ... has been closed".
   const crashWatch = (page) => page.on('crash', () => console.log(`WINDOW CRASHED: ${page.url()}; the app's last words:\n${said.join('\n')}`))
   app.windows().forEach(crashWatch)

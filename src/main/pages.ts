@@ -8,7 +8,8 @@ const VIEWS = new Map([
   ['look', 'look.html'],
   ['sticky', 'sticky.html'],
   ['notch', 'notch.html'],
-  ['menu', 'menu.html']
+  ['menu', 'menu.html'],
+  ['gem', 'gem.html']
 ])
 
 /**

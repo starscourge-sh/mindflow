@@ -183,6 +183,17 @@ try {
     await h.keyboard.press('Escape')
     await wait(250)
   }
+  // The same menu from the sidebar's top (the owner, 24 Dec: "should open on right click of here too"): on Search, and on the
+  // bare strip above it, which also moves the window.
+  for (const [where, spot] of [['Search', 'aside [data-tour="search"]'], ['the strip above Search', 'aside [data-side-top] > [data-drag-strip]']]) {
+    const top = await h.locator(spot).first().boundingBox()
+    if (top) await h.mouse.click(top.x + top.width / 2, top.y + top.height / 2, { button: 'right' })
+    await wait(300)
+    const given = await h.locator('[data-slot="context-menu-content"]').first().textContent({ timeout: 1000 }).catch(() => '')
+    check(`a right-click on ${where} gives the sidebar's own menu`, /New note/.test(given ?? '') && /Customize sidebar/.test(given ?? ''), given?.slice(0, 80))
+    await h.keyboard.press('Escape')
+    await wait(250)
+  }
   // Back to the sidebar's top, by the wheel, for Writing's rows below.
   if (sideBox) {
     await h.mouse.move(sideBox.x + sideBox.width / 2, sideBox.y + sideBox.height / 2)
@@ -743,7 +754,7 @@ try {
   await h.locator('[data-pane]:visible .ProseMirror h2, [data-pane]:visible .ProseMirror h3', { hasText: 'Done' }).last().click()
   await h.keyboard.press('End'); await h.keyboard.press('Enter'); await h.keyboard.type('Only the finished ones, by month', { delay: 15 }); await wait(700)
   await h.keyboard.press('Meta+Alt+KeyB'); await wait(700)
-  const others = await h.evaluate(() => [...document.querySelectorAll('[data-board] [data-lane]')].map((lane) => `${lane.querySelector('[data-lane-name]')?.textContent.trim()}: ${lane.querySelector('[data-in-note]')?.textContent.trim() ?? ''}`))
+  const others = await h.evaluate(() => [...document.querySelectorAll('[data-board] [data-lane]')].map((lane) => `${lane.querySelector('[data-lane-name]')?.textContent.trim()}: ${lane.querySelector('[data-in-note]')?.textContent.trim() ?? ''}`.trim()))
   await h.locator('[data-board] [data-in-note]').first().click().catch(() => {}); await wait(900)
   const shownThere = await h.evaluate(() => ({ board: !!document.querySelector('[data-board]'), on: getSelection().anchorNode?.parentElement?.closest('p')?.textContent ?? '' }))
   check('a board says what in the note is on no card, and a press goes to it in the note', others.join(' | ') === 'To do: | Doing: | Done: 1 other thing in the note' && !shownThere.board && shownThere.on === 'Only the finished ones, by month', JSON.stringify({ others, shownThere }))

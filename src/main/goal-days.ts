@@ -14,6 +14,7 @@ const dayKey = (date?: ConfigType): string => dayjs(date).format('YYYY-MM-DD')
 const noon = (day: string): Dayjs => dayjs(day).hour(12)
 const num = (n: number): string => n.toLocaleString('en')
 
+
 /** Whole calendar days from one day to another: 1 from today to tomorrow. */
 export const daysBetween = (from: string, to: string): number => Math.round(noon(to).diff(noon(from), 'hour') / 24)
 

@@ -1,3 +1,4 @@
+import { SAID, TAKE_BACK } from '../../../../main/waits'
 import { fieldOf } from '../capture-list'
 import { Tape } from './tape'
 import { Grabber } from './grabber'
@@ -261,7 +262,7 @@ export const PAPER: CSSProperties = SOLID_PAPER
 export const CARD = 'mf-card group relative flex h-full rotate-(--tilt) flex-col rounded-lg border border-(--mf-float-ring) text-control text-foreground shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_4px_10px_-2px_color-mix(in_oklab,var(--mf-shadow-ink)_16%,transparent)] transition-[rotate,scale,box-shadow] duration-240 ease-(--mf-ease) hover:scale-102 hover:rotate-0 hover:shadow-[0_2px_4px_color-mix(in_oklab,var(--mf-shadow-ink)_12%,transparent),0_10px_18px_-4px_color-mix(in_oklab,var(--mf-shadow-ink)_24%,transparent)] data-held:scale-103! data-held:rotate-0! data-held:shadow-[0_4px_8px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_18px_30px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_30%,transparent)]! motion-reduce:transition-none'
 
 /** How long a list stays all ticked before it is celebrated, so an untick straight after takes it back unseen. */
-export const GRACE = 2500
+export const GRACE = TAKE_BACK
 
 /** A sticky's small controls: the theme's ink washed over its own paper on hover, never a grey patch of another material. */
 export const STICKY_BUTTON = 'flex h-6 min-w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/8 hover:text-foreground'
@@ -504,11 +505,11 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   // Its note put in the Bin (or deleted for good) since it was stuck: the card
-  // greys over 300ms and says so, with the way back while it can be had; four
-  // seconds on, it peels off the desktop. Brought back in time, it stays.
+  // greys over 300ms and says so, with the way back while it can be had; then
+  // it peels off the desktop. Brought back in time, it stays.
   const gone = note === null ? 'deleted' : note?.binned ? 'bin' : note?.done ? 'done' : null
   // The peel waits while the pointer rests on the card or it is hidden, so “Bring it back” is still there to reach.
-  const peel = usePatience(gone === 'bin' || gone === 'done' ? 4000 : 2500, () => window.api.stick(type, id, false), !!gone)
+  const peel = usePatience(gone === 'bin' || gone === 'done' ? TAKE_BACK : SAID, () => window.api.stick(type, id, false), !!gone)
   const card = useRef<HTMLDivElement>(null)
   const tilt = tiltOf(id, Number(new URLSearchParams(location.search).get('nth')) || 0)
   useStickyMotion(card, tilt)

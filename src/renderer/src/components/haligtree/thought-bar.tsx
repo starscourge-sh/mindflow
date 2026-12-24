@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn'
 import { useLive, haligtree, when, whenInLine, type Gloss } from '@/lib/haligtree'
 import { Kbd, Pressed, Rolling, Tip, guarded, quietly, toast } from './ui'
 import { ShowMore, useShowMore } from './show-more'
-import { keepGloss, putBack, useGlossKey } from './gloss-line'
+import { glossAsked, keepGloss, openGloss, putBack, useGlossKey } from './gloss-line'
 import { PlainField, type PlainHandle } from './presets'
 import { tellTyped } from '@/lib/same-words'
 import { ArrowUp, X as Cancel, History } from '@/components/ui/icons'
@@ -70,6 +70,7 @@ export function ThoughtBar({ id, clue = false, className }: {
       field.current?.focus()
     }
     window.addEventListener('haligtree:gloss', onOpen)
+    if (glossAsked(id)) openGloss(id)
     return () => window.removeEventListener('haligtree:gloss', onOpen)
   }, [id])
   // Opened, the newest is in view at the foot, as a chat opens.

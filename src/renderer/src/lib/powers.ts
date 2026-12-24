@@ -64,7 +64,7 @@ const ROW = '[data-row]'
 export const FOCUS_POWERS = new Set(['timer', 'rounds', 'focus', 'pickup', 'countin', 'notch'])
 
 /** Files opened on one shelf: on All its kinds sit in folders, and the tiles Try it points at are drawn on their own shelf. */
-const shelf = (kind: 'picture') => async (): Promise<undefined> => void (await import('@/components/haligtree/media-view')).showMediaKind(kind)
+const shelf = (kind: 'picture' | 'audio') => async (): Promise<undefined> => void (await import('@/components/haligtree/media-view')).showMediaKind(kind)
 
 export const POWERS: Power[] = [
   // Writing
@@ -124,6 +124,8 @@ export const POWERS: Power[] = [
     show: { view: 'inbox', at: ROW, text: 'What you share lands at the top of the Inbox, with the exact page it came from.' } },
   { id: 'calls', group: 'Catching', name: 'Record a call or lecture', needs: 'every', tryIt: 'Press ⌃⌥⌘M, or press ⌘K and choose “Record a call or lecture”.', line: 'Your microphone and your Mac’s sound kept as a page, each voice told apart, with nothing sent off this Mac.', keys: ['⌃⌥⌘M'],
     show: { view: 'inbox', at: ROW, text: 'A recording lands in the Inbox as a page of its own.' } },
+  { id: 'voicenote', group: 'Catching', name: 'A voice note that writes itself down', needs: 'every', tryIt: 'Press ⌘K, choose “Record a voice note”, and say what is on your mind.', line: 'Your Mac writes what you said under the recording and, with Hal AI on, names it by that. Click its name to change it.', keys: ['⌘K'],
+    show: { view: 'media', focus: shelf('audio'), at: '[data-media="audio"]', text: 'Right-click a recording: “Rename…”. “Transcribe” gives an older one its words.' } },
   { id: 'letter', group: 'Catching', name: 'Letters to future you', line: 'Add @1y, @6m or @2w to a note and it stays out of sight until then, then comes back on Home.', keys: ['⌘.'],
     show: { box: true, text: 'Type Will I still want the farm? @1y and press ⌘↵.' } },
   { id: 'credit', group: 'Catching', name: 'Who said it, read from the words', tryIt: 'In quick capture, type “So it goes.” - Kurt Vonnegut, Slaughterhouse-Five.', line: 'End a quote with a dash and a name, then where it is from, and both are filled in for you.', keys: ['⌘.'],
@@ -168,6 +170,8 @@ export const POWERS: Power[] = [
   // Remembering
   { id: 'review', group: 'Remembering', name: 'Gems come back to you', line: 'Give a gem a question and it returns as you start to forget it, and waits longer each time you remember it.',
     show: { view: 'review', text: 'Answer from memory, then say how well it came back.' }, used: (s) => s.steps.review },
+  { id: 'dailygem', group: 'Remembering', name: 'A gem a day', tryIt: 'Open your Mac tomorrow morning and press the stamp in the corner of the screen.', line: 'The first time you open your Mac each day, one thing you kept comes up in the corner, printed as a stamp. Press it to open it and again for its note; a question keeps its answer covered until you press. “−” has it wait at the screen’s edge until midnight, and “Today’s gem” in the menu bar brings it back.', keys: ['Esc', '⌘Z'],
+    show: { view: 'settings', settings: 'What comes back to you', find: 'A gem a day', at: '[data-setting]', text: 'On, unless you turn it off here.' } },
   { id: 'camefrom', group: 'Remembering', name: 'Where your gems came from', tryIt: 'Open Gems and press a part of the ring at the top, then a book in it.', line: 'Over your gems, a ring shows what you made them from: PDFs, books, web pages, people. Press a part and it opens, down to one book and the gems you made from it.',
     show: { view: 'nuggets', at: '[data-kept-ring]', text: 'Press a part to open it, and the words over the ring to go back.' } },
   { id: 'gempicks', group: 'Remembering', name: 'Lines that could be gems', tryIt: 'Open a folder in Writing: when lines in it could be gems, its head offers to show them.', line: 'A folder offers the lines in it worth keeping, and ↵ keeps one as a gem while ⌫ lets it go.', keys: ['↵', '⌫'],

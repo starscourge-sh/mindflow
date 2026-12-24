@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useBeforePaint } from '@/lib/before-paint'
 import { useGridPinch } from './grid-pinch'
 import { detent } from '@/lib/haptics'
@@ -27,6 +27,10 @@ import { GRACE } from '@/components/pdf/pdf-peek'
 import { canSplit, openAside } from '@/lib/split'
 import { chime } from '@/lib/sound'
 import { pictureLines } from '@/lib/picture-actions'
+import { renameRecording } from '@/lib/sound-names'
+import { batchNow, onTranscribing, stopBatch, transcribeAll } from '@/lib/transcribe'
+import { isMac } from '@/lib/tiptap-utils'
+import { Orb } from './orb'
 import { FoldItem, Kbd, MenuRows, NewButton, Page, refuse, toast, typing, useListKeys, VirtualList } from './ui'
 import { Example } from './example'
 import { EXAMPLE } from '@/lib/examples'
@@ -403,7 +407,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   // Asked for from there, the decks' pictures come with their one chip, lit, which is the way back.
   const kinds = inFolders ? decks && (
     <div data-media-kinds className="flex flex-wrap gap-1 pb-3 text-xs"><span data-media-decks="" className="contents"><Chip on onClick={() => (chime('off'), setDecks(false))} mark={<X className="size-3.5" />}>Deck pictures</Chip></span></div>
-  ) : held.length + (anyDeck ? 1 : 0) + (unlinkedCount || unlinkedOnly ? 1 : 0) < 2 ? null : (
+  ) : held.length + (anyDeck ? 1 : 0) + (unlinkedCount || unlinkedOnly ? 1 : 0) < 2 ? kind === 'audio' && <div className="flex pb-3"><TranscribeAll files={shown} /></div> : (
     <div data-media-kinds className="flex flex-wrap gap-1 pb-3 text-xs">
       {/* "All" is lit only when nothing narrows the view: on Unlinked, "All" and "Unlinked" lit together read as two choices at once. */}
       <Chip on={kind === 'all' && !unlinkedOnly} onClick={() => (kind !== 'all' || unlinkedOnly) && (chime('tap'), setKind('all'), setUnlinkedOnly(false))} mark={<LayoutGrid className="size-3.5" />}>All</Chip>
@@ -430,11 +434,12 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
         <span data-media-like="" className="contents"><Chip on onClick={() => (chime('off'), setLike(null))} mark={<X className="size-3.5" />}>Like {quoted(like.title, 40)}</Chip></span>
       )}
       {kind === 'picture' && copiesOnly && spare > 0 && (
-        <Button variant="ghost" size="sm" data-media-bin-near className="ml-auto h-7 cursor-pointer px-2.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => void binFiles(near.flatMap((group) => newestFirst(group).slice(1)))}>Keep the newest of each, move {num(spare)} to the Bin</Button>
+        <Button variant="ghost" size="sm" data-media-bin-near className="-my-0.5 ml-auto h-7 cursor-pointer px-2.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => void binFiles(near.flatMap((group) => newestFirst(group).slice(1)))}>Keep the newest of each, move {num(spare)} to the Bin</Button>
       )}
+      {kind === 'audio' && !unlinkedOnly && <TranscribeAll files={shown} />}
       {/* What acts on the view sits at the end of the row, on its own: only on Unlinked, and only with something to move. */}
       {unlinkedOnly && unlinkedCount > 0 && (
-        <Button variant="ghost" size="sm" data-media-bin-unlinked className="ml-auto h-7 cursor-pointer px-2.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => void binUnlinked()}>Move all to the Bin</Button>
+        <Button variant="ghost" size="sm" data-media-bin-unlinked className="-my-0.5 ml-auto h-7 cursor-pointer px-2.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => void binUnlinked()}>Move all to the Bin</Button>
       )}
     </div>
   )
@@ -561,6 +566,22 @@ function openUse(use: MediaUse, src: string, onOpen: (type: string, id: string) 
   headingIn(use.type, use.id, src)
 }
 
+/**
+ * “Transcribe 12 recordings”, at the end of Audio's row: every recording a note holds that has no words yet, one at a
+ * time on this Mac, its place taken by how far it is and “Stop”. Nothing old is ever started but by this press.
+ */
+function TranscribeAll({ files }: { files: Media[] }): React.JSX.Element | null {
+  const now = useSyncExternalStore(onTranscribing, batchNow)
+  const waiting = files.filter((one) => one.wordless && !one.gone).map((one) => one.src)
+  if (now) return <span data-transcribe-run className="-my-0.5 ml-auto flex h-7 items-center text-xs"><Orb state="listening" label={now.of === 1 ? 'Transcribing…' : `Transcribing ${num(now.at)} of ${num(now.of)}…`} stop={stopBatch} /></span>
+  if (!waiting.length || !isMac()) return null
+  return (
+    <Button variant="ghost" size="sm" data-transcribe-all className="-my-0.5 ml-auto h-7 cursor-pointer px-2.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => (chime('tap'), void transcribeAll(waiting))}>
+      Transcribe {plural(waiting.length, 'recording')}
+    </Button>
+  )
+}
+
 /** An attachment no note holds any more: Unlinked, in Files' own words. */
 const isUnlinked = (one: Media): boolean => !one.deck && !one.uses.length && one.how === 'attachment'
 
@@ -610,6 +631,8 @@ export function mediaMenu(these: Media[], { open: onOpen, put: onPut, bin: onBin
       alone && picture && moreLike && { label: 'More like this', hint: 'The pictures that look most like it', run: moreLike }
     ] },
     { island: 'Use it', rows: [
+      alone && one.kind === 'audio' && !one.gone && { label: 'Rename…', hint: 'In its note and here', run: () => void renameRecording(one.src, one.name, document.querySelector(`[data-src="${CSS.escape(one.src)}"] :is([data-media-name], [data-table-name])`)) },
+      alone && one.kind === 'audio' && !one.gone && one.wordless && { label: 'Transcribe', hint: 'Its words under it, in its note', run: () => void transcribeAll([one.src]) },
       { label: alone ? 'Put in a note…' : `Put ${num(n)} in a note…`, run: onPut },
       keepable.length > 0 && { label: keepable.length === 1 ? 'Keep in Files' : `Keep ${num(keepable.length)} in Files`, hint: allKept ? 'On: stays here without a note' : 'Off: waits under Unlinked without a note', trail: allKept ? <Check className="size-3.5" /> : undefined, run: () => void keepInFiles(keepable.map((each) => each.src), !allKept) }
     ] },

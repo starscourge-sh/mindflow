@@ -8,6 +8,7 @@ import { wornStyle } from '@/lib/theme'
 import { carryWindow } from '@/lib/carry'
 import { useAppearance } from '@/lib/haligtree'
 import { Rolling, Toaster } from './ui'
+import { StampPicture } from './daily-gem'
 import { GoalCard, GoalsCard } from './goal-beacon'
 import { useToday } from './goals-view'
 import { TODAY_TALL, TodayCard } from './today-card'
@@ -187,12 +188,12 @@ export function Notch(): React.JSX.Element | null {
             name={ring.more ? `${ring.more} more` : ring.words.words} said={ring.more ? undefined : ring.words.said}
             label={ring.more ? `${ring.more} more on the desk` : `${ring.words.words}${ring.words.said ? `, ${ring.words.said}` : ''}. Click to ${ring.key === open ? 'fold' : 'open'}`}
             onClick={(event) => {
-              chime(ring.more ? 'tap' : ring.key === open ? 'fold' : 'pin')
+              if (!ring.gem) chime(ring.more ? 'tap' : ring.key === open ? 'fold' : 'pin')
               const at = event.currentTarget.getBoundingClientRect()
               window.api.notchPress(ring.key, right ? at.left : at.right, at.bottom)
             }}
             onContextMenu={(event) => (event.preventDefault(), window.api.notchMenu(ring.key, event.clientX, event.clientY))}>
-            {ring.more ? <Count text={`+${ring.more}`} /> : <Mark words={ring.words} gold={ring.key === open} />}
+            {ring.gem ? <span data-gem-kept className={`transition-[opacity,scale] duration-200 ease-(--mf-ease) group-hover/gem:scale-[1.08] ${ring.coming ? 'opacity-0' : ''}`}><StampPicture gem={ring.gem} /></span> : ring.more ? <Count text={`+${ring.more}`} /> : <Mark words={ring.words} gold={ring.key === open} />}
           </Ring>
         ))}
         <Ring key="plus" edge={edge} top={first + rings.length * STEP} name="New note" label="New sticky note" onClick={() => (chime('pin'), window.api.newStickyNote())}>
@@ -245,7 +246,7 @@ function Ring({ edge, top, name, said, label, ring, open = false, onClick, onCon
       onClick={(event) => (setPressed(!ring), onClick(event))} onPointerLeave={() => setPressed(false)} onFocus={() => setPressed(false)} onContextMenu={onContextMenu}
       initial={{ opacity: 0, y: top }} animate={{ opacity: 1, y: top }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={still() ? { duration: 0 } : GLIDE}
       style={{ [edge]: RING_IN, width: NOTCH.ring, height: NOTCH.ring }}
-      className="pointer-events-auto absolute top-0 cursor-pointer rounded-full text-foreground outline-none">
+      className="group/gem pointer-events-auto absolute top-0 cursor-pointer rounded-full text-foreground outline-none">
       <span className="grid size-full place-items-center">{children}</span>
       <span data-notch-pill aria-hidden style={{ [edge]: PILL_IN }} className="pointer-events-none absolute top-0 flex h-[40px] items-center gap-[9px] rounded-[20px] px-[17px] whitespace-nowrap">
         <span ref={words} data-notch-name className="private-text flex flex-col items-start text-[15px] leading-[17px] font-medium">{lines.map((line, at) => <span key={at}>{line}</span>)}</span>
