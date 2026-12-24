@@ -99,6 +99,8 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
       tags: (_gone: Gone, stamp: number) => tags.tags(stamp),
       tag: (_gone: Gone, stamp: number, name: string) => tags.tag(stamp, name),
       'tag:read': (_gone: Gone, stamp: number, name: string) => tags.read(stamp, name),
+      /** The tags most notes carry, and how many of those are out of the Inbox (Stats). */
+      'tags:sorted': (_gone: Gone, stamp: number) => tags.sorted(stamp),
       /** One note's own #tags. */
       'note:tags': (_gone: Gone, table: 'captures' | 'nuggets', id: string) => tags.ofNote(table, id),
       /** Every capture as the lists show it (captures.ts `captures:list`), for the book's stamp `_stamp` (so two asks of one stamp are one): its name is worked out of its words, so a big book's list is read here, never on main. */

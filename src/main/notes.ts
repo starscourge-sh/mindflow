@@ -10,6 +10,7 @@ import { versionTriggers } from './version-rule'
 import { celebrateAfter, watches } from './celebrate'
 import { assetsDir, known, smallCopy } from './pictures'
 import { gate, markdown, tellGoals } from './haligtree'
+import { ADDED_NOTE } from './counts'
 import { writeMarkdown } from './backup'
 import { syncLineCards } from './line-cards'
 import { wroteDay } from './day-sky'
@@ -554,8 +555,9 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
       exists: !!page,
       body: parse(page?.body),
       reviewed: !!page?.reviewed,
-      // Everything caught that day stays listed, let go or not: the page shows it struck through.
-      captured: db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, status, private, captured_at as at from captures where archived_at is null and ${on('captured_at')} order by captured_at`).all(day),
+      // Everything caught that day stays listed, let go or not: the page shows it struck through. `added`: one of the
+      // notes you added, as every count of them has it (counts.ts).
+      captured: db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, status, private, captured_at as at, ${ADDED_NOTE} as added from captures where archived_at is null and ${on('captured_at')} order by captured_at`).all(day),
       resolved: db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, status, private, exited_at as at from captures where status != 'open' and archived_at is null and ${on('exited_at')} order by exited_at`).all(day),
       studied: db.prepare(`select n.tier as type, n.id, gem_name(n.title, n.body) as title, n.kind, n.private, min(r.reviewed_at) as at from review_log r join nuggets n on n.id = r.item_id where n.archived_at is null and n.tier not in ('card', 'deck') and ${on('r.reviewed_at')} group by n.id order by at`).all(day),
       done: db.prepare(`select 'task' as type, t.id, t.title, t.private, max(d.done_at) as at from task_done d join tasks t on t.id = d.task_id where ${on('d.done_at')} and t.status != 'dropped' group by t.id order by at`).all(day),

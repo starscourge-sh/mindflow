@@ -3,7 +3,7 @@ import { useReading } from '@/lib/reads-in'
 import { ActivityHeatmap } from './activity-heatmap'
 import { DotRule } from './time-dots'
 import { Fact, Later, Section } from './stats-view'
-import { num, plural } from '../../../../main/dates'
+import { dated, num, plural } from '../../../../main/dates'
 
 type Written = {
   today: number
@@ -11,6 +11,8 @@ type Written = {
   lastWeek: number
   total: number
   daysWritten: number
+  /** The first day counted. */
+  since: string
   days: { day: string; words: number }[]
   notes: { id: string; type: string; title: string; private: boolean; words: number }[]
 }
@@ -38,7 +40,7 @@ export function WritingSection({ onOpen }: { onOpen?: (type: string, id: string)
       {/* Figures first, each a row of its own: the week against last week, then all of it (a sentence buried them). */}
       <div data-words-week><Fact label="This week" value={plural(words.week, 'word', 'words')}
         note={change === null ? (words.week ? 'Nothing on the same days last week to set it against' : undefined) : change === 0 ? 'The same as by this day last week' : `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)}% on the same days last week`} /></div>
-      <Fact label="In all" value={plural(words.total, 'word', 'words')} note={`On ${plural(words.daysWritten, 'day', 'days')}`} />
+      <Fact label="In all" value={plural(words.total, 'word', 'words')} note={`On ${plural(words.daysWritten, 'day', 'days')}, counted since ${dated(words.since)}`} />
       {words.notes.length > 0 && (
         <ul data-words-notes className="flex flex-col gap-1">
           {words.notes.map((one) => (

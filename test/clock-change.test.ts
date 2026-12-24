@@ -46,9 +46,9 @@ if (!city) {
   const { studyReadInParts } = await import('../src/main/book-cards.ts')
   const { offerWords } = await import('../src/main/meeting-left.ts')
   const db = new DatabaseSync(':memory:')
-  db.exec(`create table nuggets (id text, prompt text, body text, state text, deck text, medium text, due_at text, created_at text, suspended integer default 0, superseded_by text, archived_at text, binned_at text);
+  db.exec(`create table nuggets (id text, title text, private integer default 0, prompt text, body text, state text, deck text, medium text, due_at text, created_at text, suspended integer default 0, superseded_by text, archived_at text, binned_at text);
     create table review_log (item_id text, reviewed_at text, grade integer, first integer default 0, ms integer);
-    create table captures (id text, status text, archived_at text, captured_at text, remembered_at text); create table settings (key text, value text)`)
+    create table captures (id text, status text, kind text, source text, imported_at text, archived_at text, captured_at text, remembered_at text); create table tasks (id text, origin_capture_id text); create table settings (key text, value text)`)
   // One card due just after midnight on each of the next ten days, and one late last night.
   for (const days of [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
     db.prepare('insert into nuggets (id, prompt, body, due_at, created_at) values (?, ?, ?, ?, ?)').run(`card${days}`, 'Which year?', '1066', at(days - 2, days < 0 ? 23 : 0, 20).toISOString(), at(-30, 9).toISOString())

@@ -72,7 +72,7 @@ const useArrived = (): boolean => {
 const INK = 'var(--foreground)'
 export const TONES = [1, 0.85, 0.7]
 /** The faintest a mark that is data may be: below it, a mark fails 3:1 on the paper. */
-export const INK_FLOOR = TONES[2]
+const INK_FLOOR = TONES[2]
 
 /** A small round chip beside the big number: "5 of 7 days", "12 weeks". */
 export function Chip({ children }: { children: ReactNode }): React.JSX.Element {

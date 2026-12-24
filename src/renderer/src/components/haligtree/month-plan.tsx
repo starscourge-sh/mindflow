@@ -1034,7 +1034,7 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
         </button>
         {/* The dots say what the day held: a click opens the day's page, where it is. */}
         {(count > 0 || caught !== undefined) && (
-          <Tip label={`${[count ? `Opened ${APP_NAME}${count > 1 ? ` ${num(count)} times` : ''}` : '', caught ? `${plural(caught, 'note')} caught` : caught === 0 ? 'No note caught' : ''].filter(Boolean).join(', ')}. Click to open the day`}>
+          <Tip label={`${[count ? `Opened ${APP_NAME}${count > 1 ? ` ${num(count)} times` : ''}` : '', caught ? `${plural(caught, 'note')} added` : caught === 0 ? 'No notes added' : ''].filter(Boolean).join(', ')}. Click to open the day`}>
             <button type="button" data-day-dots tabIndex={-1} onClick={() => (chime('open'), onDay(key))} className="flex h-5 items-center rounded-sm px-1 transition-colors hover:bg-accent"><DayDots opened={count} caught={caught} /></button>
           </Tip>
         )}

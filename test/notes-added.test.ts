@@ -1,6 +1,6 @@
 // Run with: node --test test/notes-added.test.ts
 // An everyday user's day: notes they wrote, one they binned, a thought that became a task, a to-do, a meeting they
-// recorded, and a folder of old notes brought in that same day. “Notes caught” says only what they added themselves.
+// recorded, and a folder of old notes brought in that same day. “Notes you added” says only what they added themselves.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -9,7 +9,7 @@ import { countSpan } from '../src/main/counts.ts'
 import { GEM_NOTE } from '../src/main/kept-things.ts'
 import { addWords, makeWordDays } from '../src/main/word-count.ts'
 
-test('notes caught are the ones you added here: no import, no task, nothing in the Bin', () => {
+test('notes you added are the ones made here: no import, no task, nothing in the Bin', () => {
   const db = new DatabaseSync(':memory:')
   db.exec(`create table captures (id text primary key, kind text not null default 'note', status text not null default 'open', source text not null default '', body text, fields text,
       captured_at text not null default '2026-12-22T10:00:00.000Z', remembered_at text, imported_at text, archived_at text, origin_id text, superseded_by text,
@@ -26,11 +26,7 @@ test('notes caught are the ones you added here: no import, no task, nothing in t
     insert into captures (id, archived_at) values ('put away', '2026-12-22T12:00:00.000Z')`)
   const day = countSpan(db, '2026-12-22T00:00:00.000Z', '2026-12-22T23:59:59.999Z')
   assert.equal(day.captures, 5)
-  assert.deepEqual(Object.fromEntries(day.kinds.map((one) => [one.name, one.n])), { note: 4, quote: 1 })
-  assert.equal(day.hours.reduce((sum, n) => sum + n, 0), 5)
   assert.equal(day.pages, 1)
-  // Where everything went still says the Bin and the tasks, never the import.
-  assert.deepEqual(day.went, { open: 4, filed: 1, resolved: 2, discarded: 1 })
 })
 
 // The year looked back on: its charts read the same book as its figures, so an hour of the week or a part of the ring
@@ -75,7 +71,7 @@ test('the week by the hour and where notes went add up to the counts beside them
   const month = countSpan(db, new Date(2026, 10, 1).toISOString(), new Date(2026, 10, 30, 23, 59).toISOString())
   const charts = bookCharts(db, (body) => body)
   const { added, focus, opened, journal } = charts.week({ from: '2026-11-01', to: '2026-11-30' }, { from: '2026-10-01', to: '2026-10-31' })
-  assert.deepEqual([total(added.now), total(focus.now), total(opened.now)], [month.captures, month.focusMinutes, 1])
+  assert.deepEqual([total(added.now), total(focus.now), total(opened.now)], [month.captures, 100, 1])
   // 9:50 to 11:30 on a Wednesday: ten minutes of nine o'clock, all of ten, half of eleven.
   assert.deepEqual([9, 10, 11].map((hour) => Math.round(focus.now[2 * 24 + hour])), [10, 60, 30])
   // Tuesday's hour once, by when it was written and not the page's Sunday; Wednesday's once.
@@ -85,7 +81,8 @@ test('the week by the hour and where notes went add up to the counts beside them
   assert.equal(added.before, null)
 
   const { gems, notes } = charts.kept(1)
-  assert.equal(notes.reduce((sum, one) => sum + one.n[2], 0), Object.values(month.went).reduce((sum, n) => sum + n, 0))
+  // Every note is somewhere: the one in the Bin too, which the notes you added leave out.
+  assert.equal(notes.reduce((sum, one) => sum + one.n[2], 0), month.captures + 1)
   assert.deepEqual(gems.map((one) => [one.name, one.n[2]]), [['Books', 2], ['No source kept', 2], ['Your own words', 1]])
   // The ring over Gems says the number the page does: a saved word marked to remember is a gem there too.
   assert.equal(gems.reduce((sum, one) => sum + one.n[2], 0), (db.prepare(`select count(*) as n from captures where ${GEM_NOTE}`).get() as { n: number }).n)

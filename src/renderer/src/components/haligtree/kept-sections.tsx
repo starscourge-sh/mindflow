@@ -17,15 +17,15 @@ export function GemsCameFrom(): React.JSX.Element | null {
   )
 }
 
-/** Where everything caught is today, on the Year page. */
+/** Where every note of the year is today, on the Year page. */
 export function NotesWent(): React.JSX.Element | null {
   const flow = useLive(haligtree.kept, null as KeptFlow | null)
   useReading(!flow)
   if (!flow?.notes.some((one) => one.n[1])) return null
   return (
     <Section title="Where your notes went">
-      <KeptRing top={{ name: 'Everything caught', many: 'notes' }} parts={flow.notes} start="year" />
-      <p>Every note you caught counts once, under where it is today, the Bin and tasks too. A line you make into a task leaves its note where it was, so that note still counts under Writing.</p>
+      <KeptRing top={{ name: 'Every note', many: 'notes' }} parts={flow.notes} start="year" />
+      <p>Every note counts once, under where it is today. The ones in the Bin or made into tasks are here too, so there are more than the “Notes you added” in your year’s digest. A line you make into a task leaves its note where it was.</p>
     </Section>
   )
 }

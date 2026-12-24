@@ -712,9 +712,9 @@ What you keep comes back: as ${link(schwarzschild, 'a Review card')} that waits 
 
 ## Look back
 
-Once a month and once a year, ${APP_NAME} reads you back: the books you read and the lines you kept from each, the hour you think best, what you kept circling, how much you remembered. This copy has a year behind it: five books finished, from Meditations to Dorian Gray, and a question about Frankenstein settled.
+Once a week, a month and a year, ${APP_NAME} reads you back on one page, in your book’s own numbers: the words you wrote, the gems you made and where they came from, the books you read, how much you still knew, and the hours your ideas come. This copy has a year behind it: five books finished, from Meditations to Dorian Gray, and a question about Frankenstein settled.
 
-**Try it:** press ⌘K and choose “Your year’s digest”, then → to turn its pages.
+**Try it:** press ⌘K and choose “Your year’s digest”.
 
 ## Write out your day
 

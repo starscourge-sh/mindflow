@@ -7,7 +7,7 @@ import { useReading } from '@/lib/reads-in'
 import { FlagTriangleRight } from 'lucide-react'
 
 import { chime } from '@/lib/sound'
-import { NO_TASKS, call, unloaded, useLive, warmLive, haligtree, type Recent } from '@/lib/haligtree'
+import { NO_TASKS, call, unloaded, useLive, warmLive, haligtree } from '@/lib/haligtree'
 import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
@@ -298,19 +298,16 @@ function WeekNo({ week }: { week: { key: string; no: number } }): React.JSX.Elem
   return <span data-week-number={week.key} className="flex justify-center bg-background pt-1.5 text-control text-muted-foreground tabular-nums">{week.no}</span>
 }
 
-/** What each day gone by caught, for DayGrid's counts: the days it reads and the read, shared with `warmDayGrid`. */
-const madeDeps = (days: string[]): string[] => [days[0], days[days.length - 1] < dayKey() ? days[days.length - 1] : dayKey()]
-const readMade = (days: string[]) => (): Promise<Recent[]> => {
-  const [first, last] = madeDeps(days)
-  return first > dayKey() ? Promise.resolve([]) : haligtree.recent(daysBetween(first, last) + 1, noon(last).endOf('day').toISOString())
-}
+/** The notes added on each day (main/periods.ts, the one count of them), shared with `warmDayGrid`. */
+const NONE_ADDED: Awaited<ReturnType<typeof haligtree.dayCaptures>> = { first: null, counts: {} }
+const readAdded = (days: string[]) => () => haligtree.dayCaptures(days[0], days[days.length - 1])
 /**
  * The reads a grid of these days holds its page for, made ahead (the Day page warms its week's), so the page they are
  * on is drawn at once when opened: each kept by name, as DayGrid reads them (useLive). Not the Calendar's own marks.
  */
 export function warmDayGrid(days: string[]): void {
   warmLive(readMilestones(days[0], days[days.length - 1]), [days[0], days[days.length - 1]], 'milestones')
-  warmLive(readMade(days), madeDeps(days), 'day-grid:made')
+  warmLive(readAdded(days), [false, days[0], days[days.length - 1]], 'day-grid:added')
   warmLive(() => Promise.resolve({ pages: [] as string[], reviews: {} as Record<string, number> }), [false, days[0], days[days.length - 1]], 'day-grid:marks')
   warmLive(() => Promise.resolve([] as number[]), [false, days[days.length - 1] >= dayKey() ? daysBetween(dayKey(), days[days.length - 1]) + 1 : 0], 'day-grid:load')
 }
@@ -326,18 +323,15 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
     return { date: at.date(), monday: at.day() === 1, name: dayName(at), week: { key: dayKey(monday), no: weekNumber(monday) } }
   }), [days[0], days.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const lead = (noon(days[0]).day() + 6) % 7
-  // What you caught on each day gone by (captures and notes, not tasks), counted in its cell: "caught", the word the
-  // week's "Caught this week" and its earlier weeks' cards use for the same count (UI pass, 3 Dec), never "kept" beside them.
-  const made = useLive(readMade(days), [] as Recent[], madeDeps(days), ['capture', 'item'], 'day-grid:made')
-  const kept = new Map<string, number>()
-  for (const one of made) if (one.type !== 'task') kept.set(dayKey(one.at), (kept.get(dayKey(one.at)) ?? 0) + 1)
+  // The notes you added on each day gone by, a dot each in its cell: the number its week, its month and their digests add up.
+  const added = useLive(() => (calendar ? Promise.resolve(NONE_ADDED) : readAdded(days)()), NONE_ADDED, [calendar, days[0], days[days.length - 1]], ['capture', 'item'], 'day-grid:added')
   // The calendar's own marks: pages and reviews on the days gone, cards due on the days ahead.
   const marked = useLive(() => (calendar ? haligtree.dayMarks(days[0], days[days.length - 1]) : Promise.resolve({ pages: [] as string[], reviews: {} as Record<string, number> })),
     { pages: [] as string[], reviews: {} as Record<string, number> }, [calendar, days[0], days[days.length - 1]], undefined, 'day-grid:marks')
   const ahead = days[days.length - 1] >= today ? daysBetween(today, days[days.length - 1]) + 1 : 0
   const load = useLive(() => (calendar && ahead > 0 ? haligtree.reviewLoad(1) : Promise.resolve([] as number[])), [] as number[], [calendar, ahead], NO_TASKS, 'day-grid:load')
-  // Its page waits for these (lib/reads-in.tsx): before, each day's "6 kept" and its marks came a beat after the days.
-  useReading(unloaded(all) || unloaded(made) || unloaded(marked) || unloaded(load))
+  // Its page waits for these (lib/reads-in.tsx): before, each day's notes and its marks came a beat after the days.
+  useReading(unloaded(all) || unloaded(added) || unloaded(marked) || unloaded(load))
   const pages = new Set(marked.pages)
   const most = Math.max(1, ...Object.values(marked.reviews))
   // Each day's mood (main/day-moods.ts), a small dot by its date: the day's own cell, never a second strip of days.
@@ -385,9 +379,10 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                 ...(own.length ? { background: `color-mix(in oklab, ${inkOf(own[0])} 16%, var(--background))` } : {})
               }
             : here.length ? { background: `color-mix(in oklab, ${inkOf(here[0])} ${now ? 16 : 9}%, transparent)` } : undefined
+          const notes = added.counts[day] ?? 0
           const said = [
             here.length && here.map((one) => one.title).join(', '),
-            !calendar && kept.get(day) && `${kept.get(day)} caught`,
+            notes > 0 && `${plural(notes, 'note')} added`,
             page && 'a page written',
             reviews && `${plural(reviews, 'review')} done`,
             due && `${plural(due, 'card')} due`,
@@ -419,15 +414,15 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                       <span data-mood-dot={day} data-mood={mood.mood} className="size-[0.4118rem] shrink-0 self-center rounded-full" style={{ background: MOOD_INK[mood.mood - 1] }} />
                     </Tip>
                   )}
-                  {/* What was caught, as a dot each (a number past seven), small and tight: "6 caught" in tiny grey type in a
+                  {/* Its notes, as a dot each (a number past seven), small and tight: "6 caught" in tiny grey type in a
                       row of mostly empty cells read as a table, not a week (3 Dec pass). The words are in its label.
                       Past seven, one dot "×9": a bare "9" beside the date read as a second date ("8 •9  9 •9", 13 Dec).
                       In a narrow window they go under the date, never on over the next day's. */}
-                  {!calendar && !!kept.get(day) && (
+                  {notes > 0 && (
                     <span data-caught-dots aria-hidden className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-[0.1765rem] self-center">
-                      {kept.get(day)! > 7
-                        ? <><span className="size-[0.3529rem] rounded-full bg-[var(--tt-brand-color-400)]" /><span className="text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">×{num(kept.get(day)!)}</span></>
-                        : Array.from({ length: kept.get(day)! }, (_, n) => <span key={n} className="size-[0.3529rem] rounded-full bg-[var(--tt-brand-color-400)]" />)}
+                      {notes > 7
+                        ? <><span className="size-[0.3529rem] rounded-full bg-[var(--tt-brand-color-400)]" /><span className="text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">×{num(notes)}</span></>
+                        : Array.from({ length: notes }, (_, n) => <span key={n} className="size-[0.3529rem] rounded-full bg-[var(--tt-brand-color-400)]" />)}
                     </span>
                   )}
                   {due > 0 && <span data-due-count className="ml-auto shrink-0 text-[0.6875rem] text-foreground tabular-nums">{plural(due, 'card')}</span>}

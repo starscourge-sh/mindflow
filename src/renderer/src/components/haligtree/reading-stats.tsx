@@ -36,7 +36,7 @@ export function ReadingSections({ from }: { from?: string }): React.JSX.Element 
   const rule = <p data-read-rule className="text-meta text-(--mf-muted-strong)">A read counts as finished when you reached its end and spent at least half its reading time on it, counted while the reader was in front and you scrolled, typed or pointed in the last minute. Counted since {since}.</p>
   return (
     <>
-      <Section title="Finished or left part way" big={reads.rows.length ? { value: `${num(done.length)} of ${num(reads.rows.length)}`, label: 'articles finished' } : undefined}>
+      <Section title="Articles you finished, or left" big={reads.rows.length ? { value: `${num(done.length)} of ${num(reads.rows.length)}`, label: 'articles finished' } : undefined}>
         {reads.rows.length ? (
           <p data-read-said>You finished <N>{plural(done.length, 'article')}</N> of the <N>{num(reads.rows.length)}</N> you opened in the reader, and left <N>{num(left.length)}</N> part way.</p>
         ) : <p data-read-said>Nothing read in the reader since <N>{since}</N>, when this began to be counted. Reads from before then are not guessed at.</p>}
@@ -58,7 +58,7 @@ export function ReadingSections({ from }: { from?: string }): React.JSX.Element 
           </div>
         )}
       </Section>
-      <Section title="What reading turned into" big={kept.length ? { value: num(sum('gems')), label: sum('gems') === 1 ? 'gem from what you read' : 'gems from what you read' } : undefined}>
+      <Section title="What your reading turned into" big={kept.length ? { value: num(sum('gems')), label: sum('gems') === 1 ? 'gem from what you read' : 'gems from what you read' } : undefined}>
         {kept.length ? (
           <>
             <p data-turned-said>From <N>{plural(kept.length, 'article')}</N> you kept <N>{plural(sum('highlights'), 'highlight')}</N>, made <N>{plural(sum('gems'), 'gem')}</N>, and <N>{plural(sum('cards'), 'card')}</N> of them Review asks you.</p>

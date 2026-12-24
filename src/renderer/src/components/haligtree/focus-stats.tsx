@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useReading } from '@/lib/reads-in'
 
 import { call, unloaded, useLive, haligtree, when } from '@/lib/haligtree'
@@ -36,9 +36,9 @@ export const timeSaid = (minutes: number): string => (Math.round(minutes) < 1 ? 
  * Every focus chart in the one ink of the app's charts (mono-card): full, and two lighter tones that still pass 3:1
  * on the card, so a part reads by its tone and its name in the key, never by a colour alone.
  */
-const INK = 'var(--foreground)'
+export const INK = 'var(--foreground)'
 const INK_MID = `color-mix(in oklab, var(--foreground) ${TONES[1] * 100}%, transparent)`
-const INK_LOW = `color-mix(in oklab, var(--foreground) ${TONES[2] * 100}%, transparent)`
+export const INK_LOW = `color-mix(in oklab, var(--foreground) ${TONES[2] * 100}%, transparent)`
 /** What is not data (a day with none): faint. */
 const INK_NONE = 'color-mix(in oklab, var(--foreground) 10%, transparent)'
 const TINT: Record<Outcome, string> = { finished: INK, early: INK_MID, abandoned: INK_LOW }
@@ -200,8 +200,6 @@ function Tile({ value, label, note }: { value: ReactNode; label: string; note?: 
   )
 }
 
-/** An hour said as a person says it (main/dates.ts hourWords). */
-export const hourSaid = hourWords
 
 /**
  * Stats' focus sections: the time, a day or a week at a glance; how sessions
@@ -243,7 +241,7 @@ export function FocusSections(): React.JSX.Element | null {
 
   return (
     <>
-      {/* At the foot of the Month page: the four weeks its chart draws, never a week's figure over a month's page. */}
+      {/* The four weeks its chart draws, so the large figure and the chart are one span. */}
       <Section title="Focus" big={{ value: timeSaid(focus.days.reduce((sum, one) => sum + one.minutes, 0)), label: 'of focus in the last four weeks' }}>
         <div data-focus-chart>
           <div className="mb-2 flex items-center justify-between gap-3">
@@ -275,7 +273,7 @@ export function FocusSections(): React.JSX.Element | null {
       </Section>
 
       {ran > 0 && (
-        <Section title="How sessions end" big={{ value: `${finishedShare}%`, label: 'ran their full length' }}>
+        <Section title="How your focus sessions end" big={{ value: `${finishedShare}%`, label: 'ran their full length' }}>
           <div data-focus-ends data-chart="focus-ends" className="flex h-2.5 gap-[2px] overflow-hidden rounded-none">
             {(['finished', 'early', 'abandoned'] as const).filter((one) => focus.outcomes[one]).map((one) => (
               <div key={one} data-mark style={{ width: `${(focus.outcomes[one] / ran) * 100}%`, background: TINT[one] }} />
@@ -297,10 +295,10 @@ export function FocusSections(): React.JSX.Element | null {
       <SitesKeptOff />
 
       {focus.sessions >= 3 && focus.best && (
-        <Section title="When you focus" big={{ value: `Around ${hourSaid(focus.best.hour)}`, label: 'when most of your focus falls, the last 12 weeks' }}>
+        <Section title="When you focus" big={{ value: `Around ${hourWords(focus.best.hour)}`, label: 'when most of your focus falls, the last 12 weeks' }}>
           <div>
-            <Bars className="h-14" values={focus.hours} tips={focus.hours.map((n, hour) => `${hourSaid(hour)} · ${n ? timeSaid(n) : 'none'}`)} highlight={focus.hours.indexOf(peak)} peak={timeSaid} />
-            <div className="mt-1.5 flex justify-between text-xs">{/* The hours as "When you capture" names them, never a clock's 00 and 23. */}{[0, 6, 12, 18, 23].map((hour) => <span key={hour}>{hourSaid(hour)}</span>)}</div>
+            <Bars className="h-14" values={focus.hours} tips={focus.hours.map((n, hour) => `${hourWords(hour)} · ${n ? timeSaid(n) : 'none'}`)} highlight={focus.hours.indexOf(peak)} peak={timeSaid} />
+            <div className="mt-1.5 flex justify-between text-xs">{/* Said as a person says them, never a clock's 00 and 23. */}{[0, 6, 12, 18, 23].map((hour) => <span key={hour}>{hourWords(hour)}</span>)}</div>
           </div>
         </Section>
       )}
@@ -392,7 +390,7 @@ function SitesKeptOff(): React.JSX.Element | null {
   const label = (i: number): string => (i === count - 1 ? `This ${unit}` : weeks ? `Week of ${dated(periods[i])}` : periods[i].format('MMMM YYYY'))
   const most = Math.max(1, ...now.map((one) => one.count))
   return (
-    <Section title="Sites it kept you off" big={{ value: num(total), label: `${total === 1 ? 'time' : 'times'} a site was sent away ${name}` }}>
+    <Section title="Sites the app kept you away from" big={{ value: num(total), label: `${total === 1 ? 'time' : 'times'} a site was sent away ${name}` }}>
       <div data-sites-chart data-chart="sites">
         <div className="mb-2 flex items-center justify-between gap-3">
           <Fades className="text-sm text-foreground">{weeks ? 'Each week, the last eight' : 'Each month, the last six'}</Fades>
@@ -489,10 +487,10 @@ export function RoutineNumbers({ done, recurrence }: { done: { at: string }[]; r
   )
 }
 
-type KeptUp = { goals: { made: number; missed: number; letGo: number; open: number }; tags: { tag: string; dealt: number; waiting: number }[]; routines: number; doneWeek: number; best: { title: string; run: number } | null; read30: number; readAll: number }
+type KeptUp = { goals: { made: number; missed: number; letGo: number; open: number }; routines: number; doneWeek: number; best: { title: string; run: number } | null; read30: number; readAll: number }
 
 /**
- * Stats' "Kept up": what is done again and again besides focus, each led by
+ * Stats' "Routines and runs": what is done again and again besides focus, each led by
  * its number. Routines this week and the longest run going, reviews on days
  * in a row, and what was read from the queue. Shown once any of it has begun.
  */
@@ -503,7 +501,7 @@ export function KeptUpSection(): React.JSX.Element | null {
   useReading(!kept || !days)
   if (!kept || (!kept.routines && !kept.readAll && reviewRun < 2)) return null
   return (
-    <Section title="Kept up" big={kept.routines ? { value: kept.doneWeek, label: `${kept.doneWeek === 1 ? 'routine' : 'routines'} done in the last 7 days` } : undefined}>
+    <Section title="Routines and runs" big={kept.routines ? { value: kept.doneWeek, label: `${kept.doneWeek === 1 ? 'routine' : 'routines'} done in the last 7 days` } : undefined}>
       <p data-kept-up>
         {kept.routines ? (
           <>
@@ -511,14 +509,14 @@ export function KeptUpSection(): React.JSX.Element | null {
             {kept.best ? <>; {quoted(taskName(kept.best.title).text, 80)} is on a run of <N>{plural(kept.best.run, 'day', 'days')}</N>.</> : '.'}{' '}
           </>
         ) : ''}
-        {reviewRun >= 2 ? <>You have reviewed <N>{plural(reviewRun, 'day', 'days')}</N> in a row. </> : ''}
+        {reviewRun >= 2 ? <>You have answered cards <N>{plural(reviewRun, 'day', 'days')}</N> in a row. </> : ''}
         {kept.readAll ? <>From your reading queue you read <N>{plural(kept.read30, 'thing')}</N> in the last 30 days, <N>{num(kept.readAll)}</N> in all.</> : ''}
       </p>
     </Section>
   )
 }
 
-/** One read for the goal and tag sections both. */
+/** One read for the routines and the goals both. */
 const useKeptUp = (): KeptUp | null => useLive(() => call<KeptUp>('kept-up:stats'), null as KeptUp | null)
 
 /** How goals have ended: made it, missed, let go, with those still under way. */
@@ -535,7 +533,7 @@ export function GoalSection(): React.JSX.Element | null {
     { n: letGo, label: 'given up', tint: INK_LOW }
   ]
   return (
-    <Section title="Goals" big={ended ? { value: made, label: `made it, of ${plural(ended, 'goal', 'goals')} ended` } : { value: open, label: open === 1 ? 'goal under way' : 'goals under way' }}>
+    <Section title="How your goals ended" big={ended ? { value: made, label: `made it, of ${plural(ended, 'goal', 'goals')} ended` } : { value: open, label: open === 1 ? 'goal under way' : 'goals under way' }}>
       {ended > 0 && (
         <div data-goal-tally data-chart="goal-tally" className="flex h-2.5 gap-[2px] overflow-hidden rounded-none">
           {parts.filter((one) => one.n).map((one) => <div key={one.label} data-mark style={{ width: `${(one.n / ended) * 100}%`, background: one.tint }} />)}
@@ -546,34 +544,6 @@ export function GoalSection(): React.JSX.Element | null {
           <>{parts.filter((one) => one.n).map((one, index, all) => <span key={one.label}><N>{one.n}</N> {one.label}{index < all.length - 2 ? ', ' : index === all.length - 2 ? ' and ' : '. '}</span>)}</>
         ) : 'None has ended yet. '}
         {open ? <><N>{plural(open, 'goal is', 'goals are')}</N> still under way.</> : ''} Missing one says as much as making it: what you aim at, and how far.
-      </p>
-    </Section>
-  )
-}
-
-/** Each tag's captures: how many are dealt with, how many still wait in the Inbox. */
-export function TagSection(): React.JSX.Element | null {
-  const kept = useKeptUp()
-  if (!kept?.tags.length) return null
-  const top = Math.max(...kept.tags.map((one) => one.dealt + one.waiting))
-  const most = [...kept.tags].sort((a, b) => b.waiting - a.waiting)[0]
-  return (
-    <Section title="By tag" big={{ value: `#${kept.tags[0].tag}`, label: 'your most used tag' }}>
-      <div data-tag-split data-chart="tag-split" className="space-y-2.5">
-        {kept.tags.map((one) => (
-          <div key={one.tag} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm">
-            <span className="truncate font-medium text-foreground">#{one.tag}</span>
-            <span className="text-right text-foreground tabular-nums">{[one.dealt > 0 && <><strong key="d" className="font-semibold">{num(one.dealt)}</strong> dealt with</>, one.waiting > 0 && <><strong key="w" className="font-semibold">{num(one.waiting)}</strong> waiting</>].filter(Boolean).map((part, at) => <Fragment key={at}>{at > 0 && ' · '}{part}</Fragment>)}</span>
-            <span className="col-span-2 flex h-1.5 gap-[2px] overflow-hidden rounded-none" style={{ width: `${Math.max(4, ((one.dealt + one.waiting) / top) * 100)}%` }}>
-              {one.dealt > 0 && <span data-mark className="h-full" style={{ flex: one.dealt, background: INK }} />}
-              {one.waiting > 0 && <span data-mark className="h-full" style={{ flex: one.waiting, background: INK_LOW }} />}
-            </span>
-          </div>
-        ))}
-      </div>
-      <p>
-        Captures carrying each of your most used tags, dealt with (the full bar) or still waiting in your Inbox (the faint part).
-        {most.waiting ? <> Most are waiting under <N>#{most.tag}</N>.</> : ''}
       </p>
     </Section>
   )

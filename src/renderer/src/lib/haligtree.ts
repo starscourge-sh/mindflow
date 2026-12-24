@@ -11,7 +11,7 @@ import { watchBands } from './video-bands'
 import type { Bucket } from '../../../main/study'
 import type { Report } from '../../../main/report-shape'
 import type { KeptFlow, KeptSpan, KeptWords, WeekHours } from '../../../main/book-charts'
-import type { Counts, SpanName } from '../../../main/counts'
+import type { Counts } from '../../../main/counts'
 import { dayKey } from '../../../main/dates'
 import { nameWithoutTags, tagsIn as tagWords } from '../../../main/tag-words'
 // The main process's own shapes, read from where they are made: type only, no code of main's comes along.
@@ -310,25 +310,23 @@ export type Elsewhere = Focus & { book: string; bookName: string; color: string 
 
 /** A note (a gem and a question too), or a goal or a card, by its tier. */
 export type Pin = { id: string; type: 'capture' | 'goal' | 'card'; kind: string; title: string; pinnedAt: string; private: number }
-/** Stats (main/haligtree.ts `stats`): every count of a span from counts.ts, one way (work list 303). */
+/** Stats' own few figures (main/haligtree.ts `stats`): every count of a span from counts.ts, one way (work list 303). */
 export type Stats = {
-  spans: Record<SpanName, Counts>
+  today: Counts
+  week: Counts
+  /** Notes added by this day last week. */
   lastWeek: number
-  gemsHeld: number
-  recall: number
+  thoughts: number
+  gems: number
+  /** Gems with a question to be tested on. */
+  asked: number
+  /** The days you opened the app, of the last 84. */
   days: string[]
   hints: number
   stopped: number
   firstUse: number | null
-  tagsMonth: Record<string, number>
-  retention: number
-  estimates: { estimated: number | null; spent: number | null; n: number }
-  lead: { exits: number; glosses: number }
-  inboxWeekAgo: number
-  busiestMonth: string | null
-  leeches: string[]
 }
-export type { Counts, SpanName }
+export type { Counts }
 
 /**
  * Tasks named by a link, each page asked once with the app's link preview (main/index.ts lookUp; YouTube by oEmbed):

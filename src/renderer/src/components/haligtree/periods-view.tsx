@@ -1,5 +1,6 @@
 import { FloatingSwitch, TabChips } from './tab-chips'
-import { SpanFigures } from './stats-view'
+import { NotesWent } from './kept-sections'
+import { YearOfAnswers } from './journal'
 import { WeekAtlas, readAtlas, saveAtlas, type Atlas } from './week-atlas'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, still, useStill } from '@/lib/motion'
@@ -679,9 +680,6 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
         )}
         {page && <AboutYou scale="month" from={`${month}-01`} to={`${addMonths(month, 1)}-01`} />}
         {page && <KeepOrDrop scale="month" period={key} page={page} />}
-        {/* Once a month, this month's page: the gems never come back to, to keep or let go. */}
-        {/* This month in figures, once Stats' "Your month" (cut list #68): only for the month you are in, as they count it. */}
-        {current && <SpanFigures span="month" />}
         <EarlierPages scale="month" current={month} onPick={(start) => setMonth(start.slice(0, 7))} />
       </div>
     </Page>
@@ -736,8 +734,9 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
             again (the owner, 13 Dec: "mostly unjustified duplication"). */}
         {/* Its boxes on the page's box edge, pulled out of the sheet's word edge (list-out): they sat 8px further in than every other page's boxes. */}
         <div className="mt-6 list-out"><YearMarks key={year} year={year} onOpenDay={onDay} months={{ said, onOpen: (month) => (chime('season'), month === monthOf() && !said[month]?.season && (nameAsked = month), onMonth(month)) }} /></div>
-        {/* This year in figures, once Stats' "Your year" (cut list #68): only for the year you are in, as they count it. */}
-        {current && <SpanFigures span="year" />}
+        {/* The year's figures are its digest's to tell, a press away on the bar (the owner, 23 Dec: "display similar stats for
+            some reason"). Here is what no digest says: your nights' answers read back, and where your notes are now. */}
+        {current && <div data-year-kept className="list-out mt-10 empty:hidden"><ReadsIn className="contents"><YearOfAnswers /><NotesWent /></ReadsIn></div>}
         {/* The yearly look back: forty questions, ten at a time, answered on the year's own page. */}
         <YearQuestions key={year} year={year} />
       </div>

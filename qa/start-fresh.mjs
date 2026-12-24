@@ -300,11 +300,10 @@ try {
     }))
     await check('Month: “Keep or drop” asks about no goal, and “About you” says nothing of the old book', !month.keep.some((id) => iced.includes(id)) && month.about === null, JSON.stringify(month))
     await shot('fresh-month')
-    // Nothing has been caught since the fresh moment, so the year so far, its tags and this week count none.
-    const year = new Date().getFullYear()
+    // Nothing was added since the fresh moment, so the year has no notes to place and this week counts none.
     await c.go('yearpage'); await wait(1500)
-    const yearSays = await h.evaluate((y) => [`${y} so far`, 'Where captures go', 'By tag'].filter((title) => document.querySelector(`[data-span-figures="year"] [data-group="${title}"]`)), year)
-    await check('Year: no captures, “dealt with” share or tags from before', yearSays.length === 0, `still shown: ${yearSays.join(', ')}`)
+    const yearSays = await h.evaluate(() => [...document.querySelectorAll('[data-year-kept] [data-group]')].map((one) => one.dataset.group))
+    await check('Year: no notes from before under “Where your notes went”', yearSays.length === 0, `still shown: ${yearSays.join(', ')}`)
     await shot('fresh-year')
     await c.go('stats'); await wait(1500)
     const statsSays = await h.evaluate(() => ['Today', 'This week'].filter((title) => document.querySelector(`[data-page="stats"] [data-group="${title}"]`)))

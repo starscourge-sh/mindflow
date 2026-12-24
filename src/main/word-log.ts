@@ -78,6 +78,7 @@ export function registerWordLog(): void {
       lastWeek: sum(lastMonday, lastSame),
       total: (db.prepare('select coalesce(sum(words), 0) as n from word_days').get() as { n: number }).n,
       daysWritten: (db.prepare('select count(distinct day) as n from word_days where words > 0').get() as { n: number }).n,
+      since: (db.prepare('select min(day) as day from word_days where words > 0').get() as { day: string | null }).day,
       days,
       notes
     }

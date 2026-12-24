@@ -25,7 +25,7 @@ const SPANS: { value: KeptSpan; label: string; said: string }[] = [{ value: 'mon
 const MEANS: Partial<Record<FromKind | WentKind, string>> = {
   pdf: 'Passages from PDFs you read', book: 'Passages from books', own: 'Notes you marked to remember', web: 'Passages from pages you read online', person: 'Things somebody said', film: 'Quotes from them', none: 'Nothing says where they are from',
   gem: 'Notes and passages you made gems', writing: 'Filed there, not made a gem', question: 'Notes that ask something', word: 'Words with their meaning', task: 'The whole note, or each line of a list',
-  inbox: 'Caught, not sorted yet', done: 'Dealt with, and out of the Inbox', bin: 'Thrown away, and can come back'
+  inbox: 'Not sorted yet', done: 'Dealt with, and out of the Inbox', bin: 'Thrown away, and can come back'
 }
 /** Each kind's own icon, the one it has in the sidebar and on a link, in its part's colour (the owner, 22 Dec: "icons here too. e.g globe for website"). */
 export const ICONS: Record<FromKind | WentKind, React.ElementType> = {

@@ -3,7 +3,8 @@ import { motion } from 'motion/react'
 import { chime, binSound } from '@/lib/sound'
 import { isKey, keySaid } from '@/lib/keys'
 import { EASE, still as calm, useByKeys } from '@/lib/motion'
-import { useLive, haligtree, type PeriodPage, type Task } from '@/lib/haligtree'
+import { useLive, haligtree, type Counts, type PeriodPage, type Task } from '@/lib/haligtree'
+import { nonZero } from '@/lib/nonzero'
 import { Button } from '@/components/ui/button'
 import { CloseBeside, Kbd, Tags, listEnd, toast, WRITE_BOX, writeHere } from './ui'
 import { PlainField, type PlainHandle } from './presets'
@@ -16,10 +17,6 @@ import { PlannedVsDid } from './planned-did'
 import { dated, dayjs, dayKey, num } from '../../../../main/dates'
 import { SeasonPart } from './season'
 import { dueWraps, openWrap, worthWrapping } from './digest-out'
-
-export type Week = { caught: number; kept: number; reviewed: number; finished: number; /** Of those kept, the pages. */ pages?: number; /** Of those kept, the ones lifted out of notes in one go (main's digest): said apart. */ lifted?: { passages: number; notes: number } }
-/** What was lifted in one go is not a week of keeping: out of "kept", in Close the week, on the week card and in the week before. */
-export const keptApart = <T extends Week>(week: T | null): T | null => (week?.lifted?.passages ? { ...week, kept: week.kept - week.lifted.passages } : week)
 
 /**
  * Closing the week, Close the day's Sunday-evening sibling, in three short
@@ -75,7 +72,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   const monday = mondayNow()
   const nextMonday = dayKey(dayjs(monday).add(7, 'day'))
   const tasks = useLive(haligtree.tasks, [] as Task[])
-  const week = keptApart(useLive(() => window.api.haligtree<Week>('digest:week'), null as Week | null))
+  const week = useLive(() => window.api.haligtree<Counts>('digest:week'), null as Counts | null)
   const page = useLive(() => haligtree.period(`week:${monday}`), null as PeriodPage | null, [monday])
   const ahead = useLive(() => haligtree.period(`week:${nextMonday}`), null as PeriodPage | null, [nextMonday])
   // Monday is day 1: the days of this week gone by, today counted.
@@ -154,7 +151,10 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
 
   const heading = 'text-control font-semibold tracking-[0.01em] text-foreground'
   // A figure with nothing in it is left out, never a 0 (work list 311).
-  const parts: [string, number][] = week ? ([['caught', week.caught], ['kept', week.kept], ['reviewed', week.reviewed], ['finished', week.finished]] as [string, number][]).filter(([, n]) => n > 0) : []
+  const parts = week ? nonZero([
+    { n: week.captures, said: week.captures === 1 ? 'note added' : 'notes added' }, { n: week.gems, said: week.gems === 1 ? 'gem made' : 'gems made' },
+    { n: week.reviews, said: week.reviews === 1 ? 'card answered' : 'cards answered' }, { n: week.tasksDone, said: week.tasksDone === 1 ? 'task finished' : 'tasks finished' }
+  ]) : []
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[6vh]" onMouseDown={close}>
       <div
@@ -186,10 +186,10 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
             <h3 className={heading}>What went well</h3>
             {parts.length > 0 && (
               <p className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
-                {parts.map(([label, n]) => (
-                  <span key={label} className="flex items-baseline gap-1.5">
+                {parts.map(({ n, said }) => (
+                  <span key={said} data-week-count={n} className="flex items-baseline gap-1.5">
                     <span className="font-heading text-[1.375rem] leading-none font-semibold text-foreground tabular-nums">{num(n)}</span>
-                    <span className="text-control text-muted-foreground">{label}</span>
+                    <span className="text-control text-muted-foreground">{said}</span>
                   </span>
                 ))}
               </p>

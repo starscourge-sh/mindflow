@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type C
 import { animate } from 'motion/react'
 
 import { useBeforePaint } from '@/lib/before-paint'
+import { faceOf } from '@/lib/face-of'
 import { watchInView } from '@/lib/in-view'
 import { EASE, still } from '@/lib/motion'
 import { against, percent, shares } from '@/lib/report-words'
@@ -263,7 +264,7 @@ export function Slope({ items, heads, lead, change }: { items: Leaning[]; heads:
   if (on >= 0) last.current = on
   useBeforePaint(() => [box.current], () => {
     const pen = document.createElement('canvas').getContext('2d')!
-    pen.font = getComputedStyle(box.current!).font
+    pen.font = faceOf(box.current!)
     setSize([box.current!.clientWidth, Math.ceil(Math.max(...items.map((one) => pen.measureText(one.name).width)))])
   }, [items.map((one) => one.name).join('\n')])
   const H = Math.max(200, items.length * 44)

@@ -10,7 +10,7 @@ import { mediaForget, mediaFromBin, mediaInBin, mediaPeek } from './media'
 import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './meeting-doc'
 import { awayDays } from './away'
 import { keepShown, makeShownDays } from './shown-days'
-import { ADDED_NOTE, NOTES_IN_BOOK, countSpan, freshSince, sessionMs, sinceFresh, spanBounds, type SpanName } from './counts'
+import { NOTES_IN_BOOK, countSpan, freshSince, sessionMs, sinceFresh, spanBounds, type Counts, type SpanName } from './counts'
 import { overIntoWorked, settleOver } from './overrun'
 import { BrowserWindow, Notification, app, dialog, ipcMain, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
@@ -2642,23 +2642,14 @@ export function registerHaligtree(): void {
 
   // --- the weekly digest: the seven days to now, caught, kept, reviewed and finished. Nothing leaves the Mac.
   // The week as its digest reads it, Monday to now (dates.ts weekStart), so both count the same days.
-  // Counted by the one count of a span (counts.ts, work list 303), so Home's week card, Close the week, Stats and the
-  // digest say the same numbers: caught = captures, kept = gems and pages, reviewed = reviews, finished = tasks done.
-  type Week = { caught: number; kept: number; pages: number; reviewed: number; finished: number; lifted: { passages: number; notes: number }; from: string }
-  // A week's figures, Monday to Sunday, the whole week to its last moment, as Stats bounds "This week" (counts.ts
-  // spanBounds): ended at now, a stamp later in the week (a clock moved) counted in Stats and not in Close the week
-  // (week walk, 14 Dec: 15 closed against 11).
-  const weekOf = (monday = dayKey(dayjs().startOf('week'))): Week => {
+  // Counted by the one count of a span (counts.ts, work list 303), so Close the week, Stats and the digest say the same
+  // numbers. Monday to Sunday, the whole week to its last moment, as Stats bounds "This week" (counts.ts spanBounds):
+  // ended at now, a stamp later in the week (a clock moved) counted in Stats and not in Close the week (week walk,
+  // 14 Dec: 15 closed against 11).
+  handle('digest:week', (monday = dayKey(dayjs().startOf('week'))) => {
     const from = dayjs(monday).toISOString()
-    const to = dayjs(monday).add(1, 'week').subtract(1, 'millisecond').toISOString()
-    const counted = countSpan(db, from, to)
-    // Kept in one go, not over the week: ten or more gems lifted out of notes in the same minute (a pass over saved
-    // links, each quoted passage a gem), said apart as what it was, never as a week of keeping (the owner, 29 Nov).
-    const lifted = db.prepare(`select count(*) passages, count(distinct origin_id) notes from captures where remembered_at >= ? and remembered_at <= ? and ${LIFTED_NOTE} and status != 'discarded' and archived_at is null and origin_id is not null
-      and substr(remembered_at, 1, 16) in (select substr(remembered_at, 1, 16) from captures where remembered_at >= ? and remembered_at <= ? and ${LIFTED_NOTE} and origin_id is not null group by 1 having count(*) >= 10)`).get(from, to, from, to) as { passages: number; notes: number }
-    return { lifted, caught: counted.captures, kept: counted.gems + counted.pages, pages: counted.pages, reviewed: counted.reviews, finished: counted.tasksDone, from }
-  }
-  handle('digest:week', (monday?: string) => weekOf(monday))
+    return { ...countSpan(db, from, dayjs(monday).add(1, 'week').subtract(1, 'millisecond').toISOString()), from }
+  })
 
   // --- back after a long time away: when Haligtree was last opened before this
   // start, read once, so the quiet first session lasts until the next start.
@@ -5572,6 +5563,7 @@ export function registerHaligtree(): void {
   // --- tags, worked out from the words every time so they cannot go stale: read on the reading thread
   // (book-tags.ts), which reads every note's words for them. The book's stamp goes with each ask.
   handle('tags', () => askReader('tags', [bookStamp()]))
+  handle('stats:tags', () => askReader('tags:sorted', [bookStamp()]))
   // Each tag whose answers are read aloud, and in what language.
   handle('tag:speak', () => Object.fromEntries((db.prepare('select tag, speak from tag_meta where speak is not null').all() as { tag: string; speak: string }[]).map((row) => [row.tag, row.speak])))
   // How each tag's typed answers are checked, and the tags with their own new cards a day.
@@ -6055,56 +6047,32 @@ export function registerHaligtree(): void {
   setInterval(remindNow, 30_000)
 
   // --- the numbers: observations with a comparison, never a score to keep up. Every count of things in a span comes
-  // from counts.ts, so Stats, the digest and Home never disagree (work list 303). Each tab reads one span: At a glance
-  // today and this week (from Monday), Your month this calendar month, Your year this calendar year.
+  // from counts.ts, so Stats, the digest and Close the week never disagree (work list 303). A week, a month and a year gone
+  // by are the digest's to tell; Stats says what is now, and what the last weeks and days came to.
   // A year of opens, a count a day, for the marks on the month's days: asked for alone. The Calendar asked for every
   // figure Stats shows to have them, which held main 40 to 217 ms each time it opened (23 Dec).
   handle('opens', () => db.prepare("select date(opened_at, 'localtime') day, count(*) n from app_opens where opened_at >= ? group by day").all(ago(400)))
   handle('stats', () => {
     const one = <T>(sql: string, ...args: (string | number)[]): T => db.prepare(sql).get(...args) as T
-    const all = <T>(sql: string, ...args: (string | number)[]): T[] => db.prepare(sql).all(...args) as T[]
-    const span = (name: SpanName): ReturnType<typeof countSpan> => { const { from, to } = spanBounds(name); return countSpan(db, from, to) }
+    const span = (name: SpanName): Counts => { const { from, to } = spanBounds(name); return countSpan(db, from, to) }
     const monday = dayjs().startOf('week').toISOString()
-    // Each span from its start or from “Start fresh…”, whichever is later (counts.ts `sinceFresh`): nothing of the old book counts.
-    const month = sinceFresh(db, dayjs().startOf('month').toISOString())
-    const year = sinceFresh(db, dayjs().startOf('year').toISOString())
+    // The last 30 days, or from “Start fresh…”, whichever is later (counts.ts `sinceFresh`): nothing of the old book counts.
+    const lately = sinceFresh(db, ago(30))
+    const gems = `select count(*) n from captures where ${GEM_NOTE} and archived_at is null`
     return {
-      spans: { today: span('today'), week: span('week'), month: span('month'), year: span('year') },
+      today: span('today'), week: span('week'),
       // This week so far, set beside the same days of the week before.
       lastWeek: countSpan(db, dayjs(monday).subtract(1, 'week').toISOString(), dayjs().subtract(1, 'week').toISOString()).captures,
-      // Gems held (all time: what you keep, not what a span made), and those with a question to be tested on.
-      gemsHeld: one<{ n: number }>(`select count(*) n from captures where ${GEM_NOTE} and kind != 'word' and archived_at is null`).n,
-      recall: one<{ n: number }>(`select count(*) n from captures where ${GEM_NOTE} and kind != 'word' and archived_at is null and exists (select 1 from nuggets k where k.tier = 'card' and k.capture_id = captures.id and coalesce(k.prompt, '') != '')`).n,
-      days: all<{ day: string }>("select distinct date(opened_at, 'localtime') day from app_opens where opened_at >= ?", ago(84)).map((row) => row.day),
-      hints: one<{ shown: number }>('select count(*) shown from hint_events where shown_at >= ?', month).shown,
+      // The thoughts added to notes since Monday.
+      thoughts: one<{ n: number }>("select count(*) n from glosses where author = 'user' and created_at >= ?", sinceFresh(db, monday)).n,
+      // Every gem you have, as Gems counts them, and those with a question to be tested on.
+      gems: one<{ n: number }>(gems).n,
+      asked: one<{ n: number }>(`${gems} and exists (select 1 from nuggets k where k.tier = 'card' and k.capture_id = captures.id and coalesce(k.prompt, '') != '')`).n,
+      days: (db.prepare("select distinct date(opened_at, 'localtime') day from app_opens where opened_at >= ?").all(ago(84)) as { day: string }[]).map((row) => row.day),
+      hints: one<{ n: number }>('select count(*) n from hint_events where shown_at >= ?', lately).n,
       // A hint "stopped you" if you voted it up, or it stayed on screen four seconds or more.
-      stopped: one<{ n: number }>("select count(*) n from hint_events where shown_at >= ? and (reaction = 'up' or dwell_ms >= 4000)", month).n,
-      firstUse: one<{ days: number | null }>('select avg(julianday(first_used_at) - julianday(captured_at)) days from captures where first_used_at >= ? and archived_at is null', month).days,
-      // Private notes' tags are not counted: a tag can say as much as a title.
-      tagsMonth: (db.prepare(`select title, body, fields from captures where captured_at >= ? and private = 0 and ${ADDED_NOTE}`).all(month) as { title: string; body: string; fields: string | null }[])
-        .flatMap((row) => tagsBeside(tagsIn(`${row.title} ${plain(JSON.parse(row.body ?? 'null'))}`), row.fields))
-        .reduce<Record<string, number>>((counts, tag) => ({ ...counts, [tag]: (Object.hasOwn(counts, tag) ? counts[tag] : 0) + 1 }), {}),
-      retention: settings().retention,
-      // Estimates set beside the time spent, only for tasks done this month that were both estimated and worked on in
-      // a session: a task with no session took no measured time, and summing its estimate said "2 h 30 min took
-      // under a minute" (work list 303). A repeating task's length is for one time of it, its sessions all of them: left out.
-      estimates: one<{ estimated: number | null; spent: number | null; n: number }>(
-        `select count(*) n, sum(estimate) estimated, sum(spent) spent from (select t.estimate, (select sum(${sessionMs('s.')}) / 60000.0
-           from sessions s where s.task_id = t.id and s.ended_at is not null and s.abandoned_at is null) spent
-         from tasks t where t.estimate is not null and t.recurrence is null and t.status = 'done' and t.completed_at >= ?) where spent >= 1`, month),
-      // The doing, this week: what left the Inbox and the thoughts added to notes, since Monday.
-      lead: {
-        exits: one<{ n: number }>('select count(*) n from captures where exited_at >= ? and archived_at is null', sinceFresh(db, monday)).n,
-        glosses: one<{ n: number }>("select count(*) n from glosses where author = 'user' and created_at >= ?", sinceFresh(db, monday)).n
-      },
-      // What waited in the Inbox a week ago, by the Inbox's one definition (open, not put away).
-      inboxWeekAgo: one<{ n: number }>("select coalesce(sum(captured_at < ? and (status = 'open' or exited_at >= ?)), 0) n from captures where archived_at is null", ago(7), ago(7)).n,
-      busiestMonth: one<{ month: string | null } | undefined>(
-        `select strftime('%m', captured_at, 'localtime') month from captures where captured_at >= ? and ${ADDED_NOTE} group by month order by count(*) desc limit 1`, year)?.month ?? null,
-      // Leeches, named: a card forgotten four times wants rewriting, not hiding.
-      // Private cards never by name, and none at all in safe mode or quiet hours, as the recap.
-      leeches: gate().held ? [] : all<{ title: string }>(
-        "select title from nuggets where private = 0 and archived_at is null and (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) >= 4").map((row) => row.title)
+      stopped: one<{ n: number }>("select count(*) n from hint_events where shown_at >= ? and (reaction = 'up' or dwell_ms >= 4000)", lately).n,
+      firstUse: one<{ days: number | null }>('select avg(julianday(first_used_at) - julianday(captured_at)) days from captures where first_used_at >= ? and archived_at is null', lately).days
     }
   })
 

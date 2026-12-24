@@ -2173,22 +2173,16 @@ Not a page of its own since 15 Dec (cut list #121): Today or All tasks drawn as 
 
 ### 24. Stats (and more stats, writing stats) (15)
 
-`h/stats-view.tsx`
-1. Tabs: “At a glance”, “Your month”, “Your year” `:233`
-2. “Today” `:240`
-3. “This week” against the same days last week `:247-250`
-4. “The doing, this week” (Inbox waiting, cards forgotten four times or more) `:261-265`
-5. “Days you opened it” (of the last 84 days) `:272`
-6. “Remembering, this month” `:285-287`
-7. “The month, in the work” (Estimated / Took) `:295-301`
-8. “Is it working” `:319-328`
-9. “YEAR so far”, “Your busiest month” `:334-338`
-10. “When you capture” (busiest hour) `:343`
-11. “What you capture” `:364`
-12. “Where captures go” `:387`; “Where your notes went”, a ring that opens (the same ring over Gems says where your gems came from) `h/kept-ring.tsx`
-13. “People and sources” `:158`
-14. More stats: “Tasks, on time or late”, “Sorting the Inbox”, “Cards you keep forgetting”, “Pages left untouched”, “Steps toward your goals” `h/more-stats.tsx:24-146`
-15. Writing stats: words today, this week, in all `h/writing-stats.tsx:34-42`
+`h/stats-view.tsx`: one page, in this order. What a past week, month or year held is in its digest, never here twice (24 Dec).
+1. “Today”, “This week” against the same days last week
+2. “Writing”: words today, this week and in all `h/writing-stats.tsx`
+3. “Notes you added, and gems you made”, month by month `h/study-stats.tsx`
+4. “Notes you never went back to”, “Sorting the Inbox”, “The tags you use most” `h/more-stats.tsx`
+5. Your cards: answered each day, what comes due, how long you hold one `h/study-stats.tsx`; “Cards you keep forgetting” `h/more-stats.tsx`
+6. Reading: “Articles you finished, or left”, “What your reading turned into” `h/reading-stats.tsx`
+7. “Tasks, on time or late” (with the time you gave and the time it took), over the last 30 days `h/more-stats.tsx`
+8. Focus, routines, practices, “How your goals ended” `h/focus-stats.tsx`; “Steps toward your goals” `h/more-stats.tsx`
+9. “Days you opened Haligtree”, “Do your notes come back to you”
 
 ### 25. What Haligtree can do (Powers) (6)
 
@@ -2829,14 +2823,14 @@ Paths are under `src/renderer/src/components/` (`haligtree/…` or `pdf/…`). "
 - “Open Privacy settings” (screen permission). :1333
 - Finish: “Done”, “Finished it”, “Undo”, “Undo: keep going”, “I was still at it”, “Close”. :1715-1855
 - Sites sent away during sessions (from the task's let-through list). task-sites.tsx:47
-- Stats “Focus so far”, “Focus” (“Days”/“Weeks”). haligtree/focus-stats.tsx:157, :226
-- “How sessions end”. :277
+- Stats “Focus so far”, “Focus” (“Days”/“Weeks”). haligtree/focus-stats.tsx
+- “How your focus sessions end”.
 - “When you focus”. :299
 - “Where your focus went”. :308
 - “How long each task took”. :338
-- “Sites it kept you off” (“Weeks”/“Months”). :394
-- “Done so far”, “Kept up” (routines). :441, :480
-- “Goals” (made it, missed, given up), “By tag”. :512, :535
+- “Sites the app kept you away from” (“Weeks”/“Months”).
+- “Done so far”, “Routines and runs”.
+- “How your goals ended” (made it, missed, given up).
 - Pill's break button: “Break early” from halfway through, “Take a break” once time is up (its tip “Break for 5 minutes”); a break's own “End break”; rounds (“4x25”) show “Long break” on the long one and “Stop here: no more rounds for now” when a break ends. (h/focus-pill.tsx:1061, :1190, :1224, :1090) (added in review)
 - Pill's stop button says what it will do: “Stop: asks whether to count it”, “Stop: every minute counts” (a practice), “Finish the session” (past its end), “Stop the timer” / “End the break” (a bare timer). (h/focus-pill.tsx:1190) (added in review)
 - “The same rounds again” / “The same timer again, N min” after one ends; “Back to TASK” after a break. (h/focus-pill.tsx:1205, :1209) (added in review)

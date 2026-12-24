@@ -3,7 +3,6 @@ import { ipcMain } from 'electron'
 import { awayDays } from './away'
 import { database } from './captures'
 import { focusStats, streaks, taskFocus, type BreakRow, type FocusRow } from './focus-numbers'
-import { noteTags } from './book-tags'
 import { freshSince, overCounted } from './counts'
 
 /**
@@ -57,17 +56,8 @@ export function registerFocusStats(): void {
     const fresh = freshSince(db)
     const goals = db.prepare("select closed_how as how, count(*) n from nuggets where tier = 'goal' and archived_at is null and (closed_at is null or closed_at >= ?) group by closed_how").all(fresh) as { how: string | null; n: number }[]
     const how = (said: string | null): number => goals.find((one) => one.how === said)?.n ?? 0
-    // Each tag's captures, dealt with or still waiting in the Inbox. Private ones are left out: a tag can say as much as a title.
-    const byTag = new Map<string, { dealt: number; waiting: number }>()
-    for (const row of db.prepare('select title, body, fields, status from captures where private = 0 and captured_at >= ?').all(fresh) as { title: string | null; body: string | null; fields: string | null; status: string }[]) {
-      for (const tag of new Set(noteTags(row.title, row.body, row.fields))) {
-        const was = byTag.get(tag) ?? { dealt: 0, waiting: 0 }
-        byTag.set(tag, row.status === 'open' ? { ...was, waiting: was.waiting + 1 } : { ...was, dealt: was.dealt + 1 })
-      }
-    }
     return {
       goals: { made: how('made it'), missed: how('missed'), letGo: how('let go'), open: goals.filter((one) => one.how === null).reduce((sum, one) => sum + one.n, 0) },
-      tags: [...byTag].map(([tag, n]) => ({ tag, ...n })).sort((a, b) => b.dealt + b.waiting - (a.dealt + a.waiting)).slice(0, 6),
       routines: routines.length,
       doneWeek: done.filter((row) => row.at >= week).length,
       best,

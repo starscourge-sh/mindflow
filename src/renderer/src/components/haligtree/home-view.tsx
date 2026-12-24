@@ -771,7 +771,7 @@ export function WeekCaught({ onOpen }: { onOpen?: (type: string, id: string) => 
       // Opened from Home's Show all: brought into view once, as it first shows.
       if (box && sessionStorage.getItem(TO_CAUGHT)) (sessionStorage.removeItem(TO_CAUGHT), box.scrollIntoView({ block: 'start', behavior: glideWay() }))
     }}>
-      <Row chip="Captures" title="Caught this week">
+      <Row chip="Notes" title="Added this week">
         {week.map((card) => <RowCard key={`${card.type}:${card.id}`} card={card} actions={actions} />)}
       </Row>
     </div>
@@ -1157,7 +1157,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           ))}
 
           {week.length > 0 && (
-            <Row chip="Caught" title="From this week" onAll={() => (sessionStorage.setItem(TO_CAUGHT, '1'), onView('weekpage'))}>
+            <Row chip="Notes" title="Added this week" onAll={() => (sessionStorage.setItem(TO_CAUGHT, '1'), onView('weekpage'))}>
               {week.map((card) => <RowCard key={`${card.type}:${card.id}`} card={card} actions={actions} />)}
             </Row>
           )}

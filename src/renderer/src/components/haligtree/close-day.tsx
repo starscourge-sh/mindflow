@@ -152,15 +152,15 @@ const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(
 
 /**
  * The opening line, from the day's facts only: how many got done and the one that waited longest finally off the
- * list, what is still open, what was caught. Every figure is the page's own (one count, from one place); a zero is
+ * list, what is still open, the notes added. Every figure is the page's own (one count, from one place); a zero is
  * left out, never said.
  */
-function openingLine(done: { title: string; carried: number }[], open: number, caught: number): string {
+function openingLine(done: { title: string; carried: number }[], open: number, added: number): string {
   const star = [...done].sort((a, b) => b.carried - a.carried)[0]
   const parts = [
     done.length ? `${say(done.length)} done${star && star.carried > 1 ? `, ${quoted(taskName(star.title).text, 48)} finally off the list` : ''}` : '',
     open ? `${say(open)} still open` : '',
-    caught ? `${say(caught)} ${caught === 1 ? 'thing' : 'things'} caught` : ''
+    added ? `${say(added)} ${added === 1 ? 'note' : 'notes'} added` : ''
   ].filter(Boolean)
   return parts.length ? `${cap(parts.join('; '))}.` : 'A quiet day.'
 }
@@ -253,7 +253,8 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   const openIds = new Set(open.map((task) => task.id))
   const done = gotDone(day, tasks).filter((one) => !openIds.has(one.id))
   const ticked = useSheetRows(done.flatMap((one) => fresh.get(one.id) ?? []), tasks)
-  const caught = day?.captured ?? []
+  // The notes added, the number the day's square and its week count (counts.ts).
+  const added = (day?.captured ?? []).filter((one) => one.added)
   const painting = nightPainting(today)
   const credit = paintingCredit(painting.name)
 
@@ -417,7 +418,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
           </figure>
           <div className="mt-3 flex items-baseline justify-between gap-6">
             <p data-close-line-of-day className="m-0 text-[1.125rem] leading-snug italic text-foreground" style={SERIF}>
-              {day && pass.loaded ? openingLine(doneFacts, open.length, caught.length) : ' '}
+              {day && pass.loaded ? openingLine(doneFacts, open.length, added.length) : ' '}
             </p>
             {credit && <p data-close-credit className="m-0 max-w-[18rem] shrink-0 text-right font-mono text-[0.6875rem] leading-snug text-muted-foreground">{credit}</p>}
           </div>
@@ -524,7 +525,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
             ) : <Plain>Send a task to tomorrow above, then pick the one to start with.</Plain>}
           </Part>
 
-          {/* One line for today's page; what was caught today beside it, to write it from, only when there is any. */}
+          {/* One line for today's page; the notes added today beside it, to write it from, only when there is any. */}
           <Part name="Today in a line" mark="line">
             {lineKept ? (
               <p className="text-body text-foreground">{quoted(line.trim(), 80)} <span className="text-muted-foreground">is on today's page.</span></p>
@@ -537,12 +538,12 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
                 <Kbd>↵</Kbd>
               </div>
             )}
-            {caught.length > 0 && (
-              <div data-close-caught className="mt-5">
-                <p className="text-control text-muted-foreground">Caught today</p>
+            {added.length > 0 && (
+              <div data-close-added className="mt-5">
+                <p className="text-control text-muted-foreground">Notes you added today</p>
                 <ul className="mt-1.5 flex flex-col gap-1">
-                  {caught.slice(0, 5).map((one) => <li key={one.id} className="truncate text-control text-(--mf-muted-strong)">{one.private ? 'A private note' : one.title || 'Untitled'}</li>)}
-                  {caught.length > 5 && <li className="text-control text-muted-foreground">and {num(caught.length - 5)} more</li>}
+                  {added.slice(0, 5).map((one) => <li key={one.id} className="truncate text-control text-(--mf-muted-strong)">{one.private ? 'A private note' : one.title || 'Untitled'}</li>)}
+                  {added.length > 5 && <li className="text-control text-muted-foreground">and {num(added.length - 5)} more</li>}
                 </ul>
               </div>
             )}

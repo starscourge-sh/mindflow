@@ -44,9 +44,9 @@ try {
   const notes = await h.evaluate(() => window.api.captures.list())
   const captures = notes.length
   const inInbox = notes.filter((one) => one.status === 'open').length
-  const counts = `book: ${captures} notes, ${inInbox} in the Inbox; this week: ${week.caught} caught, ${week.kept} kept (${week.pages} pages), ${week.reviewed} reviewed, ${week.finished} finished`
+  const counts = `book: ${captures} notes, ${inInbox} in the Inbox; this week: ${week.captures} added (${week.pages} in Writing), ${week.gems} gems, ${week.reviews} answered, ${week.tasksDone} finished`
   console.log(counts)
-  check('the book is new: one note, kept in Writing, nothing in the Inbox, and the week says it was written and kept', captures === 1 && inInbox === 0 && week.caught === 1 && week.kept === 1 && week.pages === 1 && week.reviewed === 0 && week.finished === 0, counts)
+  check('the book is new: one note, kept in Writing, nothing in the Inbox, and the week says one note was added there', captures === 1 && inInbox === 0 && week.captures === 1 && week.pages === 1 && week.gems === 0 && week.reviews === 0 && week.tasksDone === 0, counts)
   // Review before a first card: the three ways in sit whole in their cards at a narrow and a wide window, and no year
   // of empty squares ("0 days, 0 cards, 0%") sits under them (the user, 22 Nov).
   // A brand-new book plays its intro and welcome over everything: skipped, as a person in a hurry would.

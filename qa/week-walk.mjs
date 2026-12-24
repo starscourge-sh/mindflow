@@ -405,6 +405,11 @@ try {
     await cmdk('Close the day', 'Close the day')
     const got = await h.locator('[data-close-done]').innerText().catch(() => '')
     check('Close the day: "What got done" names the task ticked today', got.includes('Return the library books'), got.slice(0, 200))
+    // One count of the notes you added: the night's list is the number the day's square and the week have (24 Dec: it held
+    // imported and binned ones too, under another word).
+    const listed = await h.evaluate(() => { const box = document.querySelector('[data-close-added]'); const rows = [...(box?.querySelectorAll('li') ?? [])].map((one) => one.innerText); const more = Number(/^and ([\d,]+) more$/.exec(rows.at(-1) ?? '')?.[1]?.replace(/,/g, '') ?? 0); return rows.length - (more ? 1 : 0) + more })
+    const today = await h.evaluate(async () => { const day = new Date().toLocaleDateString('en-CA'); return (await window.api.haligtree('days:captures', day, day)).counts[day] ?? 0 })
+    check('Close the day: the notes it lists as added today are the number the week has for the day', listed === today && today > 0, JSON.stringify({ listed, today }))
     // The night's painting is the page's full width, as wide as the parts under it, the date and hour set over its edges
     // (the owner, 18 Dec: "the image itself needs to be full width matching the bottom content").
     await wait(700)
@@ -546,7 +551,7 @@ try {
     const sheet = h.locator('[data-close-week]')
     const well = await h.locator('[data-close-well]').innerText().catch(() => '')
     check('Close the week: opens with "What went well" and its numbers', (await sheet.count()) === 1 && /What went well/.test(well), well.slice(0, 200))
-    const figures = await h.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-close-well] p span.flex')].map((one) => [one.children[1]?.textContent, Number(one.children[0]?.textContent.replace(/\D/g, ''))])))
+    const figures = await h.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-close-well] [data-week-count]')].map((one) => [one.children[1]?.textContent.split(' ')[0].replace(/s$/, ''), Number(one.dataset.weekCount)])))
     weekFigures = figures
     closeLooks.push(...(await boxLooks('[data-close-week] [data-close-field]')).map((one) => ({ ...one, sheet: 'week' })))
     await h.getByLabel('What went well').click(); await h.keyboard.press('Meta+a'); await h.keyboard.type('Started the move')
@@ -583,7 +588,7 @@ try {
     const finished = h.locator('[data-digest-page] [data-count="Tasks you finished"] [data-figure]').first()
     await finished.scrollIntoViewIfNeeded().catch(() => undefined); await wait(1200)
     const counted = await finished.innerText().then((one) => Number(one.replace(/\D/g, '')), () => null)
-    check('Close the week: the digest counts the tasks finished as the sheet did', counted === weekFigures.finished, JSON.stringify({ counted, weekFigures }))
+    check('Close the week: the digest counts the tasks finished as the sheet did', counted === weekFigures.task, JSON.stringify({ counted, weekFigures }))
     for (let i = 0; i < 4 && (await story.count()); i++) await (await h.keyboard.press('Escape'), wait(700))
     await cmdk("Week's page", "Week's page").catch(() => side('Journal'))
     check("Close the week: the week's page keeps the summary", (await pageText()).includes('Started the move'), (await pageText()).slice(0, 300))
@@ -751,6 +756,12 @@ try {
     // Six dots ran on over the next day's number here ("15 ••••16", 22 Dec sheets).
     const strayed = await h.evaluate(() => [...document.querySelectorAll('[data-page] [data-caught-dots]')].filter((one) => one.checkVisibility()).map((one) => ({ one: one.getBoundingClientRect(), cell: one.closest('[data-grid-day]').getBoundingClientRect() })).map(({ one, cell }) => one.right <= cell.right + 0.5 && one.left >= cell.left && one.bottom <= cell.bottom + 0.5))
     check("Week's page, narrow: each day's dots stay inside its own day", strayed.length > 3 && strayed.every(Boolean), JSON.stringify(strayed))
+    const squares = await h.evaluate(async () => {
+      const days = [...document.querySelectorAll('[data-page] [data-grid-day]')].filter((one) => one.checkVisibility())
+      const { counts } = await window.api.haligtree('days:captures', days[0].dataset.gridDay, days.at(-1).dataset.gridDay)
+      return days.map((one) => ({ day: one.dataset.gridDay, says: Number(/([\d,]+) notes? added/.exec(one.getAttribute('aria-label'))?.[1]?.replace(/,/g, '') ?? 0), has: counts[one.dataset.gridDay] ?? 0 }))
+    })
+    check("Week's page: each day's square says the notes you added that day, the number its month and digest add up", squares.length === 7 && squares.some((one) => one.has) && squares.every((one) => one.says === one.has), JSON.stringify(squares))
     await s.size(1300, 900); await s.look(had === 'paper' ? 'light' : had ?? 'dark'); await wait(1000)
     await field('People').scrollIntoViewIfNeeded(); await field('People').click(); await wait(400)
     check("Week's page: the summary changed, Hal AI's kept draft still not offered again", (await panel()) === 'none', await panel())
@@ -1016,15 +1027,13 @@ try {
   // ---- The year's strokes, as drawn: its own chapter, so a fault here never hides the Month's and Year's own steps.
   await chapter('The year\'s strokes', async () => {
     await cmdk("year's page", "year's page")
-    // Where captures go: its parts add up to the whole said under them. 39, 3, 4 and 122 of 177 left the 9 questions unsaid (22 Dec).
-    // The whole is a row of its own in the same section, and its figure rolls: its name for a screen reader is the number it stops on.
+    // Where your notes went: its parts add up to the whole in the ring's middle. 39, 3, 4 and 122 of 177 left the 9 questions unsaid (22 Dec).
     const split = await h.evaluate(() => {
-      const chart = document.querySelector('[data-chart="exits"]')
-      const whole = [...(chart?.closest('section')?.querySelectorAll('[data-fact]') ?? [])].find((one) => /Everything caught in/.test(one.textContent))?.querySelector('[data-roll]')
-      const number = (said) => Number((said ?? '').replace(/,/g, ''))
-      return { parts: [...(chart?.querySelectorAll('p strong') ?? [])].map((one) => number(one.textContent)), whole: number(whole?.getAttribute('aria-label')) }
+      const ring = document.querySelector('[data-year-kept] [data-kept-ring]')
+      const number = (one) => Number((one?.innerText ?? '').replace(/,/g, ''))
+      return { parts: [...(ring?.querySelectorAll('[data-kept-row] em') ?? [])].map(number), whole: number(ring?.querySelector('.mf-kept-mid b')) }
     })
-    check("Journal › Year: “Where captures go” adds up to every capture made in the year", split.parts.length > 2 && split.parts.reduce((sum, n) => sum + n, 0) === split.whole, JSON.stringify(split))
+    check("Journal › Year: “Where your notes went” adds up to every note of the year", split.parts.length > 2 && split.parts.reduce((sum, n) => sum + n, 0) === split.whole, JSON.stringify(split))
     check("Journal › Year strokes: the year's page is open", (await pageId()) === 'yearpage' && (await h.locator('[data-year-marks] svg[data-strokes] rect[data-stroke]').count()) > 300, await pageId())
     // The month's story now two lines: its name under the strokes is the first line only, never both run together over
     // the months before it ("The month of the move Boxes everywhere", 18 Dec frames).
@@ -1221,21 +1230,20 @@ try {
     await h.locator('[data-period-now]').first().click(); await wait(800)
     await cmdk("Week's page", "Week's page"); looks.week = await boxLook()
     await cmdk("Month's page", "Month's page"); looks.month = await boxLook()
-    // The Month's figures (its month in numbers) on the column its fields stand on: no narrower box under them.
-    const monthEdges = await h.evaluate(() => {
-      const ref = document.querySelector('[data-month-fields]')?.getBoundingClientRect()
-      const parts = [...document.querySelectorAll('[data-span-figures] section[data-group] > .mf-island, [data-span-figures] [data-island-head]')].map((one) => one.getBoundingClientRect())
-      return { ref: ref && [Math.round(ref.left), Math.round(ref.width)], parts: parts.map((one) => [Math.round(one.left), Math.round(one.width)]) }
-    })
+    // The Month holds what you write and plan; its figures are its digest's, a press away on its bar (the owner, 23 Dec:
+    // "display similar stats for some reason ... no contradictions or redundancies").
+    const monthSays = await h.evaluate(() => [...document.querySelectorAll('[data-page="monthpage"] [data-group] [data-fact], [data-page="monthpage"] [data-group] .mf-big-number, [data-page="monthpage"] [data-mono-card]')].map((one) => one.textContent.slice(0, 60)))
+    const monthDigest = await h.locator('[data-page="monthpage"] [data-period-actions] button').count()
+    check('Journal › Month: no figure of its own beside its digest\'s, and the digest a press away', monthSays.length === 0 && monthDigest > 0, JSON.stringify({ monthSays, monthDigest }))
     await cmdk("year's page", "year's page"); looks.year = await boxLook()
     const yearEdges = await h.evaluate(() => {
       const ref = document.querySelector('[data-year-marks]')?.getBoundingClientRect()
-      const parts = [...document.querySelectorAll('[data-span-figures] section[data-group] > .mf-island, [data-span-figures] [data-island-head], [data-year-questions] [data-year-box]')].map((one) => one.getBoundingClientRect())
-      return { ref: ref && [Math.round(ref.left), Math.round(ref.width)], parts: parts.map((one) => [Math.round(one.left), Math.round(one.width)]) }
+      const parts = [...document.querySelectorAll('[data-year-kept] section[data-group] > .mf-island, [data-year-kept] [data-island-head], [data-year-questions] [data-year-box]')].map((one) => one.getBoundingClientRect())
+      return { ref: ref && [Math.round(ref.left), Math.round(ref.width)], parts: parts.map((one) => [Math.round(one.left), Math.round(one.width)]), names: [...document.querySelectorAll('[data-page="yearpage"] [data-group]')].map((one) => one.dataset.group) }
     })
     const same = (one) => !!one?.ref && one.parts.length > 0 && one.parts.every(([left, width]) => Math.abs(left - one.ref[0]) <= 1 && Math.abs(width - one.ref[1]) <= 1)
-    check('Journal › Month: its figures share the column of its fields, one left edge and one width', same(monthEdges), JSON.stringify(monthEdges))
-    check('Journal › Year: its figures and its forty questions share the column of the year\'s strokes, one left edge and one width', same(yearEdges), JSON.stringify(yearEdges))
+    check('Journal › Year: where your notes went and its forty questions share the column of the year\'s strokes, one left edge and one width', same(yearEdges), JSON.stringify(yearEdges))
+    check('Journal › Year: it says only what no digest does: your own answers and where your notes are now', yearEdges.names.includes('Where your notes went') && yearEdges.names.every((name) => /^Where your notes went$|in your own words$/.test(name)), JSON.stringify(yearEdges.names))
     // The questions read as a list, not a form: one box for the part's ten, a line each, and an empty one's example
     // fainter than words (the owner, 18 Dec: forty boxes all saying "A line or two" read as already answered).
     const asked = await h.evaluate(() => {
@@ -1650,18 +1658,26 @@ try {
       emoji === '👍', JSON.stringify([...emoji].map((one) => one.codePointAt(0).toString(16))))
   })
 
-  // ---- Stats, at a glance (its month and year are on the Month and Year pages now, cut list #68): the day's ticks counted.
+  // ---- Stats: what is so now and what the last weeks came to, each thing said once, in the words and the numbers every
+  // other page has for it (the owner, 22 Dec: "agreement"; 23 Dec: "no contradictions or redundancies").
   await chapter('Stats', async () => {
     await cmdk('stats', 'Go to Stats')
-    const glance = await pageText()
-    // The same week, counted in two places: Close the week's "finished" and Stats' "Tasks closed" this week.
-    // Read inside "This week" only: Today's own "Tasks closed" row comes first on the page, and when tasks lead the
-    // week they are its big figure ("15 tasks closed since Monday"), not a row.
-    // The section itself, its name then its big figure: the contents rail at the top names "This week" too.
-    const week = glance.slice(Math.max(0, glance.search(/This week\s*\n\s*\d/)))
-    const m = week.match(/Tasks closed\s*(\d+)|(\d+)\s*tasks? closed since Monday/)
-    const closed = Number(m?.[1] ?? m?.[2] ?? NaN)
-    check('Stats › At a glance: "This week" counts the tasks closed as Close the week did', /This week/.test(glance) && closed === weekFigures.finished, JSON.stringify({ closed, weekFigures, week: week.slice(0, 400) }))
+    const read = await h.evaluate(() => {
+      const page = document.querySelector('[data-page="stats"]')
+      const week = page?.querySelector('[data-group="This week"]')
+      return {
+        names: [...(page?.querySelectorAll('[data-group]') ?? [])].map((one) => one.dataset.group),
+        cards: [...(page?.querySelectorAll('[data-mono-card]') ?? [])].map((one) => one.getAttribute('aria-label')),
+        week: week?.innerText.replace(/\s+/g, ' ').slice(0, 400) ?? '',
+        old: /caught|\bkept this|tasks closed|dealt with/i.exec(page?.innerText ?? '')?.[0] ?? null
+      }
+    })
+    // When tasks lead the week they are its big figure ("15 tasks you finished since Monday"), not a row.
+    const m = read.week.match(/Tasks you finished (\d+)|(\d+) tasks? you finished since Monday/)
+    const finished = Number(m?.[1] ?? m?.[2] ?? NaN)
+    check('Stats: “This week” counts the tasks you finished as Close the week and the week\'s digest did', finished === weekFigures.task, JSON.stringify({ finished, weekFigures, week: read.week }))
+    const all = [...read.names, ...read.cards]
+    check('Stats: every part once, each in the words the digest has for it', all.length > 8 && new Set(all).size === all.length && !read.old, JSON.stringify(read))
   })
 
   // ---- Recent and the history panel: what was opened this week, opened again.

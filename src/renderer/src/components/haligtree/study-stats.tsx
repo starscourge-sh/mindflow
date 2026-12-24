@@ -3,7 +3,7 @@ import { useReading } from '@/lib/reads-in'
 import { useState } from 'react'
 import { Ends, Funnel, MonoCard, PillBars, Spline, Switch, ToneBar, Chip, useHover } from './mono-card'
 import { inkShade } from '@/lib/heat-days'
-import { Later, N, Section } from './stats-view'
+import { Fact, Later, N, Section } from './stats-view'
 import { ActivityHeatmap } from './activity-heatmap'
 import { SQUARE } from './time-dots'
 import { YearField } from './year-field'
@@ -11,7 +11,14 @@ import { dayMonth, dayjs, num, plural, startOfDay } from '../../../../main/dates
 
 /** What `study:stats` hands back (haligtree.ts). */
 type Studied = { streak: { current: number; longest: number; /** Rest days in hand: one for each week in a row, three at most. */ banked?: number }; average: number; month: { day: string; reviews: number }[]; year: Record<string, number>; checked: number; recalled: number; due: number[]; known: number; cards: number; seconds: number | null; days: { reviewed: number; of: number }
-  minutes: number[]; stages: { new: number; learning: number; learnt: number }; sources: { name: string; n: number }[]; growth: { end: string; known: number; made: number }[]; kept: { month: string; notes: number; gems: number }[] }
+  minutes: number[]; stages: { new: number; learning: number; learnt: number }; sources: { name: string; n: number }[]; growth: { end: string; known: number; made: number }[]
+  /** Notes added and gems made in each of the last six months, and the notes of last month up to this same day. */
+  added: { months: { month: string; notes: number; gems: number }[]; before: number }
+  /** How long cards are held (days, the one in the middle), the ones answered “Again” most, and how many of all are “Struggling” in Review. */
+  again: { held: number; days: number | null; most: { id: string; name: string; private: number; misses: number }[]; struggling: number } }
+
+/** One read for every part of Stats that is about your cards. */
+export const useStudied = (): Studied | null => useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], NO_TASKS)
 
 /**
  * Remembering, as sentences first and then the charts behind them: how many
@@ -21,7 +28,7 @@ type Studied = { streak: { current: number; longest: number; /** Rest days in ha
  */
 /** Remembering, on the Stats page: the number, its sentence and every chart of your cards (Review has no "Stats" of its own: cut list #71). */
 export function StudySection(): React.JSX.Element | null {
-  const studied = useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], NO_TASKS)
+  const studied = useStudied()
   // Days reviewed of the last seven, today included: the week first, which one day off cannot break.
   const today = useLive(haligtree.reviewToday, null as Awaited<ReturnType<typeof haligtree.reviewToday>> | null, [], NO_TASKS)
   const week = today?.week ?? 0
@@ -33,13 +40,14 @@ export function StudySection(): React.JSX.Element | null {
   const retention = studied.checked ? Math.round((studied.recalled / studied.checked) * 100) : null
   return (
     <>
-    <Section title="Remembering" big={{ value: retention === null ? '–' : `${retention}%`, label: 'of cards remembered, last 30 days' }}>
+    <Section title="Remembering" big={{ value: retention === null ? '–' : `${retention}%`, label: 'of cards remembered in the last 30 days' }}>
       {/* One sentence under the number. The cards below say what is due, what is known and how long a card takes, so it
           says none of them again (it said each twice, the owner's "text vomit" kind, 13 Dec). */}
       <p data-study-said data-reviews={reviews}>
-        {retention === null ? 'Nothing to measure yet: every card you reviewed in the last 30 days was new.' : <>Remembered {num(studied.recalled)} of {num(studied.checked)} cards you had seen before.</>}
-        {week > 0 && <>{' '}<N>{`${num(week)} of the last 7 days`}</N> reviewed.</>}
+        {retention === null ? 'Nothing to measure yet: every card you answered in the last 30 days was new.' : <>You remembered {num(studied.recalled)} of {num(studied.checked)} cards you had seen before.</>}
+        {week > 0 && <>{' '}You answered cards on <N>{`${num(week)} of the last 7 days`}</N>.</>}
       </p>
+      {studied.again.days !== null && <Fact label="How long you hold a card" value={plural(Math.max(1, Math.round(studied.again.days)), 'day', 'days')} note="Half your cards for longer: the days until you would remember it 9 times in 10" />}
     </Section>
     {/* The cards on the page itself, under the sentences, never a box inside a box. */}
     <div className="mt-3"><StudyCards studied={studied} /></div>
@@ -108,7 +116,7 @@ function StudyCards({ studied }: { studied: Studied }): React.JSX.Element {
   const coming = studied.due.reduce((sum, one) => sum + one, 0)
   const last = studied.growth[studied.growth.length - 1]
   const firstKnown = studied.growth[0]?.known ?? 0
-  const reviewsSaid = (one: { day: string; n: number }): string => `${plural(one.n, 'review', 'reviews')}, ${dayWords(one.day)}`
+  const reviewsSaid = (one: { day: string; n: number }): string => `${plural(one.n, 'card', 'cards')}, ${dayWords(one.day)}`
   // Enough to draw: each chart shows once it has this much, and says its number and one sentence before then.
   const reviewDays = days.filter((one) => one.n).length
   const dueDays = studied.due.filter(Boolean).length
@@ -116,19 +124,19 @@ function StudyCards({ studied }: { studied: Studied }): React.JSX.Element {
   return (
     <div className="grid gap-3 @[40rem]/page:grid-cols-2">
       <div data-study-month className="@[40rem]/page:col-span-2" {...(span === 'year' ? { 'data-study-year': '' } : {})}>
-        <MonoCard name="reviews" title={span === 'month' ? 'Cards reviewed each day' : 'Days you reviewed'} value={span === 'month' ? reviews : yearTotal} unit={`${(span === 'month' ? reviews : yearTotal) === 1 ? 'review' : 'reviews'} in ${span === 'month' ? '30 days' : 'a year'}`}
+        <MonoCard name="reviews" title="Cards you answered each day" value={span === 'month' ? reviews : yearTotal} unit={`${(span === 'month' ? reviews : yearTotal) === 1 ? 'card' : 'cards'} in ${span === 'month' ? '30 days' : 'a year'}`}
           side={<Switch options={[{ id: 'month', label: '30 days' }, { id: 'year', label: 'Year' }]} value={span} pick={setSpan} />}
           hovered={onReviews} point="A square a day: the bolder, the more cards." enough={reviewDays >= DRAW_DAYS}
-          sparse={reviewDays ? `Reviewed on ${plural(reviewDays, 'day', 'days')} so far. Review on ${DRAW_DAYS} days to see each day here.` : `No reviews ${span === 'month' ? 'in 30 days' : 'this year'} yet: a review in Review shows here.`}>
+          sparse={reviewDays ? `Answered on ${plural(reviewDays, 'day', 'days')} so far. Review on ${DRAW_DAYS} days to see each day here.` : `None ${span === 'month' ? 'in 30 days' : 'in a year'} yet: a card you answer in Review shows here.`}>
           {span === 'month' ? <DayCells days={days} say={reviewsSaid} onHover={sayReviews} cell={SQUARE} left="30 days ago" right="today" />
-            : <ActivityHeatmap amount={Object.fromEntries(days.map((one) => [one.day, one.n]))} unit={['review', 'reviews']} label="Cards reviewed each day" />}
+            : <ActivityHeatmap amount={Object.fromEntries(days.map((one) => [one.day, one.n]))} unit={['card', 'cards']} label="Cards you answered each day" />}
         </MonoCard>
       </div>
       <MonoCard name="minutes" title="Minutes reviewing each day" value={Math.round(shownMinutes.reduce((sum, one) => sum + one.n, 0))} unit={`${Math.round(shownMinutes.reduce((sum, one) => sum + one.n, 0)) === 1 ? 'minute' : 'minutes'} in ${range === 'week' ? '7' : '30'} days`} chips={studiedDays ? <Chip>{`${num(studiedDays)} of ${range === 'week' ? '7' : '30'} days studied`}</Chip> : undefined}
         side={<Switch options={[{ id: 'week', label: '7 days' }, { id: 'month', label: '30 days' }]} value={range} pick={setRange} />}
         hovered={onMinutes} point={studied.seconds !== null ? `About ${plural(studied.seconds, 'second', 'seconds')} a card.` : 'Counted from your next review on.'} enough={studiedDays >= DRAW_DAYS}
         sparse={studiedDays ? `Time spent on ${plural(studiedDays, 'day', 'days')} so far. Review on ${DRAW_DAYS} days to see each day here.` : 'No time spent reviewing in these days yet.'}>
-        <PillBars values={shownMinutes.map((one) => one.n)} keys={shownMinutes.map((one) => one.day)} say={(at) => `${shownMinutes[at].n ? `${num(Math.round(shownMinutes[at].n))} min` : 'No reviews'}, ${dayWords(shownMinutes[at].day)}`} onHover={sayMinutes} className="h-16" unit="min" />
+        <PillBars values={shownMinutes.map((one) => one.n)} keys={shownMinutes.map((one) => one.day)} say={(at) => `${shownMinutes[at].n ? `${num(Math.round(shownMinutes[at].n))} min` : 'No cards'}, ${dayWords(shownMinutes[at].day)}`} onHover={sayMinutes} className="h-16" unit="min" />
         <Ends left={range === 'week' ? '7 days ago' : '30 days ago'} right="today" />
       </MonoCard>
       <MonoCard name="known" title="Cards you know" value={studied.known} unit={`of ${plural(studied.cards, 'card', 'cards')}`}
@@ -161,30 +169,30 @@ function StudyCards({ studied }: { studied: Studied }): React.JSX.Element {
 }
 
 /**
- * Notes and gems kept, month by month: writing, not remembering, so it lives
- * on the Stats page beside the writing, never in Review.
+ * The notes you added, month by month, and the gems you made: writing, not remembering, so it stands beside the writing,
+ * never in Review. A gem is a note too, so the two are never added up; this month so far is set beside the same days of the
+ * last one, never beside the whole of it.
  */
-export function KeptCard(): React.JSX.Element | null {
-  const studied = useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], NO_TASKS)
-  const [onKept, sayKept] = useHover()
-  // Stats waits for it: drawn late, it pushed Remembering and all under it down a card's height.
+export function AddedCard(): React.JSX.Element | null {
+  const studied = useStudied()
+  const [on, say] = useHover()
+  // Stats waits for it: drawn late, it pushed all under it down a card's height.
   useReading(!studied)
   if (!studied) return null
-  const keptNow = studied.kept[studied.kept.length - 1]
-  const keptMonths = studied.kept.filter((one) => one.notes + one.gems).length
-  const keptBefore = studied.kept[studied.kept.length - 2]
-  // This month against the last, said as shadcn's footer says it ("Up 12% on last month") with its arrow.
-  const keptAll = (one: { notes: number; gems: number } | undefined): number => (one ? one.notes + one.gems : 0)
-  const keptChange = keptBefore && keptAll(keptBefore) ? Math.round(((keptAll(keptNow) - keptAll(keptBefore)) / keptAll(keptBefore)) * 100) : null
-  const keptTrend = keptChange ? (keptChange > 0 ? 'up' : 'down') : undefined
+  const { months, before } = studied.added
+  const now = months[months.length - 1]
+  const drawn = months.filter((one) => one.notes + one.gems).length
+  if (!drawn) return null
+  const change = before ? Math.round(((now.notes - before) / before) * 100) : null
   return (
-    <div data-kept-card className="mt-8">
-      <MonoCard name="kept" title="Notes and gems kept" value={keptNow ? keptNow.notes + keptNow.gems : 0} unit="this month" chips={keptNow ? <><Chip>{plural(keptNow.notes, 'note', 'notes')}</Chip><Chip>{plural(keptNow.gems, 'gem', 'gems')}</Chip></> : undefined}
-        hovered={onKept} trend={keptTrend} point={keptChange ? `${keptChange > 0 ? 'Up' : 'Down'} ${Math.abs(keptChange)}% on last month` : keptChange === 0 ? 'The same as last month' : 'Notes and gems, month by month'} note="Full line: notes. Dashed: gems." enough={keptMonths >= 2}
-        sparse={keptMonths ? 'Only this month so far: the line starts with a second.' : 'Nothing kept in six months yet.'}>
-        <Spline lines={[{ name: 'notes', values: studied.kept.map((one) => one.notes) }, { name: 'gems', values: studied.kept.map((one) => one.gems), dashed: true }]}
-          say={(at) => `${dayjs(`${studied.kept[at].month}-01`).format('MMMM')}: ${plural(studied.kept[at].notes, 'note', 'notes')}, ${plural(studied.kept[at].gems, 'gem', 'gems')}`} onHover={sayKept} />
-        <Ends left="six months ago" right="this month" />
+    <div data-added-card className="mt-8">
+      <MonoCard name="added" title="Notes you added, and gems you made" value={now.notes} unit={`${now.notes === 1 ? 'note' : 'notes'} this month`} chips={<Chip>{plural(now.gems, 'gem', 'gems')}</Chip>}
+        hovered={on} trend={change ? (change > 0 ? 'up' : 'down') : undefined}
+        point={change === null ? 'Notes and gems, month by month' : change === 0 ? 'As many notes as by this day last month' : `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)}% on the same days last month`}
+        note="Full line: notes. Dashed: gems, some of them among those notes." enough={drawn >= 2} sparse="Only one month so far: the line starts with a second.">
+        <Spline lines={[{ name: 'notes', values: months.map((one) => one.notes) }, { name: 'gems', values: months.map((one) => one.gems), dashed: true }]}
+          say={(at) => `${plural(months[at].notes, 'note', 'notes')} and ${plural(months[at].gems, 'gem', 'gems')} in ${dayjs(`${months[at].month}-01`).format('MMMM')}`} onHover={say} />
+        <Ends left={dayjs(`${months[0].month}-01`).format('MMMM')} right="this month" />
       </MonoCard>
     </div>
   )
@@ -196,7 +204,7 @@ export function KeptCard(): React.JSX.Element | null {
  * studied. Under them a square a day (year-field.tsx), seen from above or in 3D.
  */
 export function StudyYear({ compact = false }: { /** Above the decks: the same year, its squares a little smaller. */ compact?: boolean }): React.JSX.Element {
-  const studied = useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], NO_TASKS)
+  const studied = useStudied()
   // Its numbers come with the page, never "0 days" a beat before the real count.
   useReading(!studied)
   const share = studied && studied.days.of ? Math.round((studied.days.reviewed / studied.days.of) * 100) : 0
