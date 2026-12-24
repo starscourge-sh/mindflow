@@ -880,6 +880,30 @@ const GoalsDemo: Demo = ({ live }) => {
   )
 }
 
+/** A week of a goal: Thursday's run carried to Friday, that week only. */
+const GoalTimeDemo: Demo = ({ live }) => {
+  const at = useSteps([1500, 700, 2200], live, 2)
+  return (
+    <Col>
+      <LayoutGroup>
+        <div className="grid grid-cols-4 gap-1 text-meta">
+          {['Tue', 'Wed', 'Thu', 'Fri'].map((day, i) => (
+            <div key={day} className="flex h-16 flex-col gap-1.5 border-t pt-1 text-muted-foreground">
+              {day}
+              {(i === 0 || i === (at === 2 ? 3 : 2)) && (
+                <motion.div layoutId={i === 0 ? 'goal-first' : 'goal-run'} transition={spring.slow} className={`rounded-md border bg-background px-1.5 py-1 text-foreground ${i && at === 1 ? 'shadow-[0_4px_10px_-3px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)]' : ''}`}>
+                  Easy run<span className="block text-muted-foreground">40 min</span>
+                </motion.div>
+              )}
+            </div>
+          ))}
+        </div>
+      </LayoutGroup>
+      <div className={`text-meta text-muted-foreground transition-opacity duration-200 ${at === 2 ? '' : 'opacity-0'}`}>Easy run is on Friday, this week only</div>
+    </Col>
+  )
+}
+
 const BOXES = [{ label: 'Do now', tint: 'red' }, { label: 'Plan', tint: 'blue' }, { label: 'Hand off or batch', tint: 'orange' }, { label: 'Drop or later', tint: 'gray' }]
 const MatrixDemo: Demo = ({ live }) => {
   const at = useSteps([1200, 1200, 1200, 1200], live, 1)
@@ -2855,7 +2879,7 @@ export const DEMOS: Record<string, Demo> = {
   box: BoxDemo, timer: TimerDemo, letter: LetterDemo, clue: ClueDemo, tagtask: TagTaskDemo, remind: RemindDemo, comingback: ComingBackDemo, onetask: OneTaskDemo, merge: MergeDemo,
   board: BoardDemo, versions: VersionsDemo, find: FindDemo, aliases: AliasesDemo, calc: CalcDemo, fold: FoldDemo, bit: BitDemo, glossary: GlossaryDemo,
   review: ReviewDemo, cloze: ClozeDemo, context: ContextDemo, queue: QueueDemo, wrong: WrongDemo, suspend: SuspendDemo, questions: QuestionsDemo,
-  checkback: CheckBackDemo, properties: PropertiesDemo, kinds: KindsDemo, practiseit: PractiseItDemo, goals: GoalsDemo, matrix: MatrixDemo, overdays: OverDaysDemo, routines: RoutinesDemo, focus: FocusDemo, later: LaterDemo,
+  checkback: CheckBackDemo, properties: PropertiesDemo, kinds: KindsDemo, practiseit: PractiseItDemo, goals: GoalsDemo, goaltime: GoalTimeDemo, matrix: MatrixDemo, overdays: OverDaysDemo, routines: RoutinesDemo, focus: FocusDemo, later: LaterDemo,
   camefrom: CameFromDemo,
   pages: PagesDemo, year: YearDemo, milestones: MilestonesDemo, book: BookDemo, wrapped: WrappedDemo, map: MapDemo,
   stickies: StickiesDemo, recordings: RecordingsDemo, window: WindowDemo, safe: SafeDemo, lock: LockDemo,
