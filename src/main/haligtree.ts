@@ -37,7 +37,7 @@ import { docList, tasksSaid } from './day-lines'
 import { advance, dateIn, leadingTag, lengthApart, readTask } from './task-words'
 import { linkTaskPeople } from './sources'
 import { linkName, linkOut, wordsLeft } from './task-links'
-import { clock, dayKey, dayjs, daysApart, daysFromToday, monthName, noon, num, startOfDay, plural } from './dates'
+import { clock, dayKey, dayjs, daysApart, daysFromToday, noon, num, startOfDay, plural } from './dates'
 import { backUpWatched, backupBase, backupDir, backupStatus, checkMarkdown, chooseFolder, why, writeMarkdown } from './backup'
 import { copyBook, here as hereBook, nameOf as nameOfBook } from './books'
 import { bookFolder, bookIn, clearOldCopy, keepFolder, kept as keptFolder, oldCopyFiles, writeBack } from './book-folder'
@@ -67,7 +67,7 @@ import { hintedTimes } from './study-ai'
 import { LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
 import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, readKept, textOf, wordsOf, type SavedWords } from './kept-words'
-import { GEM_NOTE, LIFTED_NOTE, OWN_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
+import { GEM_NOTE, LIFTED_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
 import { askIt, unaskIt } from './questions-apart'
 import { PLACES, saveWords } from './saved-words'
 import { busy } from './busy'
@@ -78,7 +78,7 @@ import { asHtml, deckPackage } from './anki-export'
 import { ALERT_AT, againAlerts, dueAlerts } from './task-alerts'
 import { eventFromBin, eventToBin, eventsInBin, forgetEvents } from './events'
 import { forgetPractices, practiceFromBin, practiceTables, practiceToBin, practicesInBin } from './practices'
-import { goalTouched, goalsInSpan, goalWork } from './goal-work'
+import { goalTouched, goalWork } from './goal-work'
 import type { Nudge } from './nudge'
 import { isTagWord, nameWithoutTags, tagWritten, tagsIn, withoutTags } from './tag-words'
 import { tagLine } from './tags-off-name'
@@ -94,7 +94,6 @@ import { APP_NAME, NOTE_KEY, OLDER_CAPTURES } from './name'
 import { grams, overlap } from './near'
 import { STORED_PICTURE } from './media-words'
 import { bookName } from './clean-title'
-import { bookNamer } from './find-files'
 import { broughtBack } from './start-fresh'
 import { LIGHT } from './light-subtask'
 import { gatherTagged } from './projects'
@@ -334,9 +333,6 @@ const DEFAULTS = {
   haptics: true,
   // How loud they are, from silent to full.
   volume: 1,
-  // The digest's music, its own switch (the speaker in the digest's foot, and Settings › Sound): the app's Sounds and
-  // Volume leave it alone.
-  wrapMusic: true,
   // Where the session timer sits: in the Mac's notch (where the Mac has one), at the top of the strip at the screen's
   // edge, or floating free where it is put. Dragged there, or switched in its own right-click menu.
   pillSits: 'notch' as TimerWhere,
@@ -433,7 +429,7 @@ const DEFAULTS = {
   noteFont: 'system' as string,
   // Headings in a font of their own, the way Dia sets a serif over plain text; 'same' follows the text.
   headingFont: 'default' as string,
-  // The pen's hand for whole lines of your words (Wrapped's lines, a note's thoughts): caveat, dancing, kalam, patrick, nanum or aurore.
+  // The pen's hand for whole lines of your words (a postcard to yourself, a note's thoughts): caveat, dancing, kalam, patrick, nanum or aurore.
   handFont: 'caveat' as 'caveat' | 'dancing' | 'kalam' | 'patrick' | 'nanum' | 'aurore',
   // The rail beside a note: standing open where there is room, or the line alone until pointed at; and whether its
   // head says how long is left (the owner, 9 Dec, from a note's "…" menu).
@@ -595,9 +591,6 @@ const DEFAULTS = {
   // fortnight) until it is seen; `wrapsSeen` holds the ones opened or put aside, newest last ("week:2026-11-23").
   wrapOffer: true,
   wrapsSeen: [] as string[],
-  // A week's digest (and a month's) carries Hal AI's read of a week whose summary was never kept, set apart as Hal AI's,
-  // with "Keep it" beside it (wrap-story.tsx DraftWeeks); only where Hal AI is on this Mac.
-  digestDrafts: true,
   // Arc's Today tabs, for the Inbox: at the start of a day, a capture left
   // untouched this many days moves to Archived on its own (0: never).
   autoArchive: 30 as number,
@@ -663,7 +656,7 @@ const DEFAULTS = {
   journalPlace: false,
   /** Today's weather asked of MET Norway for your time zone's city, or the place when that is on (main/day-sky.ts): on from the start. */
   journalWeather: true,
-  /** What the digest notices about you across your journal and tasks, counted on this Mac (main/about-you.ts): on until turned off. */
+  /** The words your journal keeps coming back to and this time last year, in the digest, counted on this Mac (span-words.ts `aboutYou`): on until turned off. */
   aboutYou: true,
   // What the Week page shows, from its ⋯ (the owner, 6 Dec: "i dont want to keep the eye sore for people who did not want
   // it at all"). The week's subject board is off until asked for, except in a book that already filled one in (settings()).
@@ -2648,26 +2641,22 @@ export function registerHaligtree(): void {
   }))
 
   // --- the weekly digest: the seven days to now, caught, kept, reviewed and finished. Nothing leaves the Mac.
-  // The week as Wrapped reads it, Monday to now (dates.ts weekStart), so its card and its wrap count the same days.
+  // The week as its digest reads it, Monday to now (dates.ts weekStart), so both count the same days.
   // Counted by the one count of a span (counts.ts, work list 303), so Home's week card, Close the week, Stats and the
   // digest say the same numbers: caught = captures, kept = gems and pages, reviewed = reviews, finished = tasks done.
   type Week = { caught: number; kept: number; pages: number; reviewed: number; finished: number; lifted: { passages: number; notes: number }; from: string }
-  // Bounded as Stats bounds "This week" (counts.ts spanBounds), so the two never count the same week differently: to now,
-  // a stamp later in the week (a clock moved, a test set to Sunday evening) was in Stats and not here (week walk, 14 Dec).
-  const digest = (from = spanBounds('week').from, to = spanBounds('week').to): Week => {
+  // A week's figures, Monday to Sunday, the whole week to its last moment, as Stats bounds "This week" (counts.ts
+  // spanBounds): ended at now, a stamp later in the week (a clock moved) counted in Stats and not in Close the week
+  // (week walk, 14 Dec: 15 closed against 11).
+  const weekOf = (monday = dayKey(dayjs().startOf('week'))): Week => {
+    const from = dayjs(monday).toISOString()
+    const to = dayjs(monday).add(1, 'week').subtract(1, 'millisecond').toISOString()
     const counted = countSpan(db, from, to)
     // Kept in one go, not over the week: ten or more gems lifted out of notes in the same minute (a pass over saved
     // links, each quoted passage a gem), said apart as what it was, never as a week of keeping (the owner, 29 Nov).
     const lifted = db.prepare(`select count(*) passages, count(distinct origin_id) notes from captures where remembered_at >= ? and remembered_at <= ? and ${LIFTED_NOTE} and status != 'discarded' and archived_at is null and origin_id is not null
       and substr(remembered_at, 1, 16) in (select substr(remembered_at, 1, 16) from captures where remembered_at >= ? and remembered_at <= ? and ${LIFTED_NOTE} and origin_id is not null group by 1 having count(*) >= 10)`).get(from, to, from, to) as { passages: number; notes: number }
     return { lifted, caught: counted.captures, kept: counted.gems + counted.pages, pages: counted.pages, reviewed: counted.reviews, finished: counted.tasksDone, from }
-  }
-  // A week's figures, Monday to Sunday: this week's to now, or a past one's whole.
-  const weekOf = (monday = dayKey(dayjs().startOf('week'))): Week => {
-    const end = dayjs(monday).add(1, 'week')
-    // The whole week to its last moment, as Stats bounds "This week" (counts.ts spanBounds): ended at now, a stamp later
-    // in the week (a clock moved) counted in Stats and not in Close the week (week walk, 14 Dec: 15 closed against 11).
-    return digest(dayjs(monday).toISOString(), end.subtract(1, 'millisecond').toISOString())
   }
   handle('digest:week', (monday?: string) => weekOf(monday))
 
@@ -2760,9 +2749,7 @@ export function registerHaligtree(): void {
     db.prepare('delete from put_away where at = ?').run(String(at))
     return back
   })))
-  // The same four for today alone, since midnight: Close the day's look back.
-  handle('digest:day', () => digest(dayjs().startOf('day').toISOString()))
-  // A digest out (wrap-story.tsx WrapCorner: its span has ended and there is enough in it to tell), said once in a
+  // A digest out (digest-out.tsx WrapCorner: its span has ended and there is enough in it to tell), said once in a
   // notification so it is known with the app in the background (the owner, 13 Dec: "digests should trigger a macos
   // notification so i know its ready even if i was not on the app"); clicked, the digest opens. Never in quiet hours or
   // a meeting (asked again later, so it comes once they end), never with "Your digest, on Home" off, and not shown over
@@ -3706,8 +3693,6 @@ export function registerHaligtree(): void {
   // step's Log and each focus session ended on one, newest first, every line named by its task. The goal's page lists
   // them in its log beside its own logs (the owner, 6 Dec: "task updates are also goal logs").
   handle('goal:trail', (id: string) => db.prepare(`select * from (${goalWork('?1')}) order by at desc`).all(String(id)))
-  // Each goal under way in a span (a digest's "Your goals this week"), with what it got in it (goal-work.ts).
-  handle('goals:attention', (from: string, to: string) => goalsInSpan(db, String(from), String(to)))
   handle('goal:steps', (id: string) => db.prepare("select id, title, status, due_at as dueAt, span_end as spanEnd from tasks where goal_id = ? and status != 'dropped' order by due_at is null, due_at, created_at").all(String(id)))
   // Its colour, one of GOAL_COLORS.
   handle('goal:color:set', (id: string, color: string) => {
@@ -5097,102 +5082,6 @@ export function registerHaligtree(): void {
     const journal = (db.prepare("select count(*) n from (select day from journal where answer != '' union select day from day_pages where body like '%\"text\":%')").get() as { n: number }).n
     const reviewed = !!db.prepare('select 1 from review_log limit 1').get()
     return { notes: notes.n, since: notes.first, linked, journal, reviewed }
-  })
-
-  // --- the recap, Wrapped's way: a month or a year in what you did here
-  // `from`: one week, month or year asked for by a day in it (a wrap offered for a month gone by, the Sunday digest's week).
-  // The month's study for "Your month": time and retention, new cards, each day's reviews, the card
-  // still known after the longest gap, the book read most and one line in your own words.
-  type StudyMonth = { seconds: number; checked: number; recalled: number; newCards: number; days: { day: string; n: number }[]; longest: { title: string; days: number } | null; book: { src: string; title: string } | null; line: string | null }
-  const studyIn = (since: string, until: string, start: dayjs.Dayjs): StudyMonth => {
-    const kept = db.prepare('select count(*) as n, coalesce(sum(grade > 1), 0) as recalled, coalesce(sum(min(coalesce(ms, 0), 60000)), 0) as ms from review_log where reviewed_at >= ? and reviewed_at < ?').get(since, until) as { n: number; recalled: number; ms: number }
-    const seen = db.prepare('select count(*) as n, coalesce(sum(grade > 1), 0) as recalled from review_log where first = 0 and reviewed_at >= ? and reviewed_at < ?').get(since, until) as { n: number; recalled: number }
-    const perDay = new Map((db.prepare("select date(reviewed_at, 'localtime') as day, count(*) n from review_log where reviewed_at >= ? and reviewed_at < ? group by day").all(since, until) as { day: string; n: number }[]).map((row) => [row.day, row.n]))
-    const days = Array.from({ length: start.daysInMonth() }, (_, at) => { const day = start.add(at, 'day').format('YYYY-MM-DD'); return { day, n: perDay.get(day) ?? 0 } })
-    const longest = db.prepare(`select gem_name(n.title, n.body) as title, g.gap from (select item_id, grade, reviewed_at, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log) g
-      join nuggets n on n.id = g.item_id where g.grade > 1 and g.gap is not null and g.reviewed_at >= ? and g.reviewed_at < ? and n.private = 0 and n.archived_at is null order by g.gap desc limit 1`).get(since, until) as { title: string; gap: number } | undefined
-    // Cards made in the month counted to its end, not to this moment: a card stamped a second ahead of
-    // the clock (as the sandbox lays its cards down) would otherwise come and go between two reads.
-    const newCards = (db.prepare("select count(*) n from nuggets where coalesce(prompt, '') != '' and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at < ?").get(since, start.add(1, 'month').toISOString()) as { n: number }).n
-    const read = db.prepare('select src from pdf_reading where read_at >= ? and read_at < ? order by page desc limit 1').get(since, until) as { src: string } | undefined
-    // Called as the shelf calls it (bookNamer): the name it came under, never a junk title written inside the file.
-    const book = read && { src: read.src, title: bookNamer(db)(read.src) }
-    // One line you wrote that month, the longest plain sentence of a note of your own (no quote or passage, no web clip, nothing
-    // private, and never from a note built round a picture, whose lines describe the picture: the 3 Dec run quoted a
-    // painting's caption as the person's own words).
-    const lines = (db.prepare(`select body from captures where ${OWN_NOTE} and kind != 'link' and coalesce(body, '') not like '%"type":"image"%' and private = 0 and status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?`).all(since, until) as { body: string | null }[])
-      .flatMap((row) => plain(JSON.parse(row.body ?? 'null')).split(/(?<=[.!?])\s+|\n+/)).map((one) => one.trim()).filter((one) => one.length >= 24 && one.length <= 160 && !/[#@[\]]/.test(one))
-    return {
-      seconds: Math.round(kept.ms / 1000), checked: seen.n, recalled: seen.recalled, newCards, days,
-      longest: longest ? { title: longest.title, days: Math.round(longest.gap) } : null,
-      book: book ?? null,
-      line: lines.sort((a, b) => b.length - a.length)[0] ?? null
-    }
-  }
-  handle('recap', (period: 'week' | 'month' | 'year', from?: string) => {
-    let start = dayjs(from && dayjs(from).isValid() ? from : undefined).startOf(period)
-    let end = from && start.add(1, period).isBefore(dayjs()) ? start.add(1, period) : dayjs()
-    let finished = !!from && !end.isBefore(start.add(1, period))
-    // Early in a month there is little to say yet: the month before, whole,
-    // if anything was caught in it; otherwise this month so far.
-    if (!from && period === 'month' && end.date() < 7) {
-      const before = start.subtract(1, 'month')
-      if ((db.prepare(`select count(*) n from captures where captured_at >= ? and captured_at < ? and ${ADDED_NOTE}`).get(sinceFresh(db, before.toISOString()), start.toISOString()) as { n: number }).n) {
-        end = start
-        start = before
-        finished = true
-      }
-    }
-    // From “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's captures, reviews and kinds count for nothing.
-    const [since, until] = [sinceFresh(db, start.toISOString()), end.toISOString()]
-    const rows = db.prepare(`select ${LABEL} as title, body, status, attribution, private, captured_at as at, fields from captures where captured_at >= ? and captured_at < ? and ${ADDED_NOTE}`).all(since, until) as { title: string; body: string; fields: string | null; status: string; attribution: string | null; private: number; at: string }[]
-    // Counted whole, but a private one never named: its tags and source stay out.
-    const open = rows.filter((row) => !row.private)
-    const top = (values: string[], limit = 5): { name: string; n: number }[] =>
-      [...values.reduce((counts, value) => counts.set(value, (counts.get(value) ?? 0) + 1), new Map<string, number>())]
-        .sort((a, b) => b[1] - a[1]).slice(0, limit).map(([name, n]) => ({ name, n }))
-    const busiestDay = top(rows.map((row) => dayKey(row.at)), 1)[0] ?? null
-    const busiestMonth = period === 'year' ? top(rows.map((row) => String(dayjs(row.at).month())), 1)[0] ?? null : null
-    const reviewed = db.prepare(`select gem_name(n.title, n.body) as title, count(*) n from review_log r join nuggets n on n.id = r.item_id
-      where r.reviewed_at >= ? and r.reviewed_at < ? and n.private = 0 and n.archived_at is null
-      group by r.item_id order by n desc limit 1`).get(since, until) as { title: string; n: number } | undefined
-    // The books begun in it, finished or still going, each with the lines kept
-    // from it: a quote whose where begins with the book's name. A book is
-    // anything tagged #book, named without its tags.
-    const lines = db.prepare(`select count(*) n from captures where kind = 'quote' and private = 0 and status != 'discarded' and archived_at is null
-      and captured_at >= ? and captured_at < ? and lower(coalesce(medium, '')) like lower(?) || '%'`)
-    const books = (db.prepare(`select ${LABEL} as title, title as own, body, attribution as by, json_extract(fields, '$.status') as state, fields from captures
-      where (body like '%#book%' or fields like '%book%') and private = 0 and status != 'discarded' and archived_at is null and coalesce(plain_tags, '') not like '%"book"%' and captured_at >= ? and captured_at < ? order by captured_at`).all(since, until) as { fields: string | null; title: string; own: string | null; body: string | null; by: string | null; state: string | null }[])
-      .filter((book) => hasTag(`${book.own ?? ''} ${book.body ?? ''}`, 'book') || tagsKept(book.fields).includes('book'))
-      .map((book) => ({ ...book, title: withoutTags(book.title).trim() }))
-      .filter((book) => book.title && (book.state === 'Finished' || book.state === 'Reading'))
-      .map((book) => ({ title: book.title, by: book.by, finished: book.state === 'Finished', lines: (lines.get(since, until, book.title) as { n: number }).n }))
-    // What was caught, by kind, and the same for the span before it, for the
-    // shape of it: counts only, so a private one counts here as everywhere.
-    const byKind = db.prepare(`select kind, count(*) n from captures where captured_at >= ? and captured_at < ? and ${ADDED_NOTE} group by kind order by n desc`)
-    const before = start.subtract(1, period)
-    const kindsBefore = byKind.all(sinceFresh(db, before.toISOString()), start.toISOString()) as { kind: string; n: number }[]
-    return {
-      label: start.format(period === 'year' ? 'YYYY' : period === 'week' ? '[the week of] D MMMM' : 'MMMM YYYY'),
-      // A month already over has no "yet" about it.
-      finished,
-      captures: rows.length,
-      busiestDay,
-      // Each hour of the day, its captures in the span (local time): when ideas tend to come, for Wrapped.
-      hours: rows.reduce((counts, row) => (counts[new Date(row.at).getHours()] += 1, counts), Array<number>(24).fill(0)),
-      busiestMonth: busiestMonth && { name: monthName(Number(busiestMonth.name)), n: busiestMonth.n },
-      tags: top(open.flatMap((row) => tagsBeside(tagsIn(`${row.title} ${plain(JSON.parse(row.body ?? 'null'))}`), row.fields))),
-      sources: top(open.map((row) => row.attribution ?? '').filter(Boolean)),
-      reviews: (db.prepare('select count(*) n from review_log where reviewed_at >= ? and reviewed_at < ?').get(since, until) as { n: number }).n,
-      mostReviewed: reviewed ?? null,
-      books,
-      kinds: byKind.all(since, until) as { kind: string; n: number }[],
-      before: kindsBefore.length ? { label: before.format(period === 'year' ? 'YYYY' : period === 'week' ? '[the week of] D MMMM' : 'MMMM YYYY'), kinds: kindsBefore } : null,
-      // The days anything was reviewed on: counted, never a streak to keep.
-      reviewDays: (db.prepare("select count(distinct date(reviewed_at, 'localtime')) n from review_log where reviewed_at >= ? and reviewed_at < ?").get(since, until) as { n: number }).n,
-      // For "Your month", card by card: the study side of the month.
-      study: period === 'month' ? studyIn(since, until, start) : null
-    }
   })
 
   // --- tasks
@@ -6682,7 +6571,7 @@ export function registerHome(): void {
   // Written at every note opened, and in no list or search: it leaves the book's stamp where it was (captures.ts),
   // or search read every note again after each one opened.
   // Which days each note was opened on and stayed open in front of you (lib/notes.ts STAYS), one row a day (note_opens
-  // keeps only the latest, at once): so a digest can say which note came back most (wrap-book.ts). Only from the day this table was made; nothing is read back from before.
+  // keeps only the latest, at once): so a digest can say which note came back most (report.ts). Only from the day this table was made; nothing is read back from before.
   db.exec('create table if not exists note_open_days (id text not null, day text not null, primary key (id, day))')
   // And when that day it first was (23 Dec), for the week by the hour (book-charts.ts); a day kept before then has none and is in none.
   try { db.exec('alter table note_open_days add column at text') } catch { /* Already there. */ }

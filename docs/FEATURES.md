@@ -55,7 +55,7 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-124 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 124 pass every code check; 0 are flagged in the last column.
+125 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 125 pass every code check; 0 are flagged in the last column.
 
 ### Writing (22)
 
@@ -208,7 +208,7 @@ Days add up to weeks, months and seasons.
 | An event in one line `eventwords` | Write a new event as you would say it, and the day, the hours, who is coming, the place after @ and every other friday are all read from it. | On the Calendar, make a new event and type Lunch with Sam fri 1-2pm @Cafe. |  |  | wired |
 | Mark a day `milestones` | Give a day a purpose, like Exam or Mum’s birthday, and count down to it from the Journal and the menu bar. | Right-click any day on the year, month or week, or type !milestone Exam on 3 Dec in quick capture. |  |  | wired |
 | Your year, month by month `year` | Write “The month's story” on each month’s page, and see the year as the story it was. | Write “The month's story” on a month’s page, and it shows here. |  |  | wired |
-| Your week, in a paragraph `weekparagraph` | Hal AI writes your week in a few sentences from its notes as you open its page. It goes in the summary only when you say; until then the digest and the Calendar show it, marked as Hal AI’s. | Open the Week page: it is written as the page opens. |  | Apple Intelligence (Apple silicon, macOS 26) | wired |
+| Your week, in a paragraph `weekparagraph` | Hal AI writes your week in a few sentences from its notes as you open its page. It goes in the summary only when you say; until then the Calendar shows it, marked as Hal AI’s. | Open the Week page: it is written as the page opens. |  | Apple Intelligence (Apple silicon, macOS 26) | wired |
 | Your Mac’s calendar `maccalendar` | Your calendar’s events in Today and the week, read only, once macOS has asked you. | In Settings, turn on “Your Mac's calendar”. |  |  | wired |
 | Close the day at sunset `sun` | Close the day and the scenery’s light follow the sun where you are, from your time zone, never your location. | In Settings, set “Close the day” to “At sunset”. |  |  | wired |
 | A weekly digest `digest` | On Sundays, your week’s digest arrives on Home and a notification says it is ready: what you wrote, added, read, remembered and finished. | On by default; turn it off here. |  |  | wired |
@@ -240,9 +240,8 @@ page do not say them. Adding a card needs a demo each (`power-demos.tsx`), so th
 
 | Feature | Where it is | Item |
 | --- | --- | --- |
-| Journal moods, placed on a five-step scale by the Mac's own model (Apple Intelligence Macs) | `src/main/day-moods.ts`, Wrapped's mood page | 58 |
+| Journal moods, placed on a five-step scale by the Mac's own model (Apple Intelligence Macs) | `src/main/day-moods.ts`, the digest's “How the days felt” | 58 |
 | A drawn sun, cloud, rain, storm or snow on each Calendar day and Journal day, and the day's weather under Today's name | `components/haligtree/sky.tsx`, `src/main/day-sky.ts` (MET Norway's forecast, free with credit under NLOD / CC BY 4.0) | 59 |
-| Wrapped's music dims on the page that asks for your one goal, and a round song button at the card's top right (hover for the name, click to mute) | `components/haligtree/wrap-music.ts`, `components/haligtree/wrap-song.tsx` | 60, 61 |
 | Where you wrote it: each Journal day keeps its town (Mac only, off to start) | Settings › "Where you wrote it", `native/where.swift` | 63 |
 | The Mac's Thesaurus, a "Like:" line of similar words under a word's meaning, offline (Mac only) | `native/thesaurus.swift`, `src/main/mac-thesaurus.ts` | 64 |
 | Lock private notes with Touch ID or your Mac's password (Mac only, off to start) | Settings › "Lock private notes", `private-gate.tsx`, `src/main/private-lock.ts` | 65 |

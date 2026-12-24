@@ -74,22 +74,3 @@ export async function nameFor(text: string): Promise<string | null> {
   // The title field the Mac's model filled (main/write.ts `titled`): a name alone, nothing to read out of it.
   return said && 'text' in said ? said.text.trim() || null : null
 }
-
-/** The last card of a week's Wrapped: the week in a paragraph, written on this Mac (kept from the Week page). */
-export function WrappedParagraph({ monday }: { monday: string }): React.JSX.Element | null {
-  const has = useHas('ai')
-  const [said, setSaid] = useState<string | null>(null)
-  useEffect(() => {
-    if (!has) return
-    let live = true
-    void window.api.haligtree<Written>('ai:week', monday).then((one) => live && 'text' in one && setSaid(one.text), () => undefined)
-    return () => void (live = false)
-  }, [has, monday])
-  if (!has || !said) return null
-  return (
-    <div data-mac-needs="ai" data-ai-wrapped className="space-y-1.5 pt-2">
-      <p className="text-body text-foreground text-pretty">{said}</p>
-      <p className="text-meta text-muted-foreground">Written on this Mac by Hal AI, from your notes. Keep it on the Week page.</p>
-    </div>
-  )
-}

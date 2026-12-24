@@ -2892,7 +2892,7 @@ input[type='number']::-webkit-outer-spin-button {
   src: url('./fonts/la-belle-aurore-latin-ext-400-normal.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
-/* The pen's hand for whole lines of the person's words (Wrapped's lines, a
+/* The pen's hand for whole lines of the person's words (a postcard's, a
    note's thoughts): Settings › Appearance › “Handwriting” picks one, worn as
    data-hand on the root and read through --mf-hand. All OFL, bundled, so
    nothing is fetched. A quote's signature keeps La Belle Aurore. */
@@ -4065,8 +4065,6 @@ html:not([data-light]) {
 }
 :root {
   --frame-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .35 0 0 0 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  /* Dark fibre for cream paper (Wrapped Files, reader desk on a light theme). Never swapped to light speckles. */
-  --wrap-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .45 0 0 0 -.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   /* Warm fibre baked into wrap paper slips (same family as Review paper finish). */
   --mf-wrap-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.27 0 0 0 0 0.16 0 0 0 0.18 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23f)'/%3E%3C/svg%3E");
 }
@@ -5161,23 +5159,6 @@ html[data-small] [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-l
 html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-dock] > .mf-blur-edge { display: none; }
 
 
-/* Wrapped (wrap-story.tsx), card in card: the slider (the span's moving light in a rounded card, over the frosted,
-   dimmed app) holds the paper page inset in it and the foot under the page. It is laid out at this size from its first
-   frame and arrives by a transform only (wrap-story.tsx launchFrom), so the light in it is never resized. On a small
-   window the slider is the whole window, as on a phone. */
-.wrap-slider { --wrap-w: 100vw; --wrap-h: 100vh; --wrap-r: 0px; position: absolute; left: calc((100vw - var(--wrap-w)) / 2); top: calc((100vh - var(--wrap-h)) / 2); width: var(--wrap-w); height: var(--wrap-h); overflow: hidden; border-radius: var(--wrap-r); box-shadow: 0 40px 120px -24px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06); }
-/* On a small window the page leaves a 28px band at its top, where the background's name is said (wrap-backdrop.tsx). */
-.wrap-card { position: absolute; inset: 28px 0 64px; border-radius: 0; }
-.wrap-foot { position: absolute; left: 12px; right: 12px; bottom: 8px; height: 48px; border-radius: 12px; }
-@media (min-width: 640px) and (min-height: 560px) {
-  .wrap-slider { --wrap-w: min(1040px, 92vw); --wrap-h: min(700px, 90vh); --wrap-r: 22px; }
-  .wrap-card { inset: 28px 28px 88px; border-radius: 12px; }
-  .wrap-foot { left: 28px; right: 28px; bottom: 20px; height: 52px; border-radius: 14px; }
-}
-/* Wrapped's mark (wrap-story.tsx): never on screen, only in a picture of the page, where the copy sits in its shells. */
-.wrap-card [data-wrap-mark] { display: none; }
-[data-picture-shell] .wrap-card [data-wrap-mark] { display: flex; }
-
 /* Where two notes were made one (extensions/joined-from.ts): a hairline either side of its words, in the quiet ink at
    the controls' size, never small grey type; the lines that came over lit a moment as the note opens on it (lib/join-notes.ts). */
 .tiptap.ProseMirror .mf-joined-from { display: flex; align-items: center; gap: 0.75rem; margin: 1.75rem 0 1rem; user-select: none; color: var(--mf-muted-strong); }
@@ -5482,50 +5463,6 @@ aside:has(> .mf-orbit) { isolation: isolate; }
    with less than a small print's height left there, the day shows none rather than a crumb or a picture over words. */
 [data-day-picture-room] { container-type: size; }
 @container (max-height: 2.5rem) { [data-day-picture] { display: none; } }
-
-/* The digest's moving paper (the owner, 1 Dec: "i like the moving paper look, its also very vox like"; asked again 3 Dec):
-   as in a Vox explainer or the owner's Klickpin films, every cut-out piece of paper on the page shudders on its own,
-   a stop-motion step a few times a second (steps, never a glide: a glide reads as floating, a step as paper handled),
-   a fraction of a degree and under a pixel, and the paper's grain shifts with it. Each piece keeps its own beat (its
-   own delay and length), so the page reads as made by hand, never as one thing wobbling. Individual translate and
-   rotate, so they add to whatever transform a piece already wears. None with Reduce motion or Motion off. */
-@keyframes paper-boil {
-  0% { translate: 0 0; rotate: 0deg; }
-  25% { translate: 0.8px -0.6px; rotate: 0.35deg; }
-  50% { translate: -0.6px 0.5px; rotate: -0.3deg; }
-  75% { translate: 0.5px 0.8px; rotate: 0.2deg; }
-  100% { translate: 0 0; rotate: 0deg; }
-}
-@keyframes grain-boil {
-  0% { background-position: 0 0; }
-  33% { background-position: 37px 61px; }
-  66% { background-position: 83px 19px; }
-  100% { background-position: 0 0; }
-}
-.wrap-card :is([data-wrap-drawing], [data-series-stamp], [data-series-spine], [data-series-turned], [data-series-figure],
-  [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art],
-  [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-wrap-line]) {
-  animation: paper-boil 0.72s steps(1, end) infinite;
-}
-/* Each kind on its own beat (never by place in a list: test/note-place.test.ts keeps place rules out of the page). */
-.wrap-card :is([data-series-stamp], [data-series-face]) { animation-duration: 0.84s; animation-delay: -0.31s; }
-.wrap-card :is([data-series-spine], [data-wrap-line]) { animation-duration: 0.66s; animation-delay: -0.47s; }
-.wrap-card :is([data-wrap-drawing], [data-wrap-lines-art]) { animation-duration: 0.9s; animation-delay: -0.2s; }
-.wrap-card [data-wrap-grain-layer] { animation: grain-boil 0.5s steps(1, end) infinite; }
-/* A painting on a digest page steps down with the page's words when they are made to fit its paper (wrap-story.tsx
-   useFitted): its picture is sized by its column's width, not by the words, so alone it stayed full size and ran past
-   the card's foot (the 13 Dec walk: the year's journal page). */
-.wrap-card [data-wrap-stage] [data-wrap-drawing='painting'] > span { width: calc(100% * var(--wrap-fit, 1)); }
-@media (prefers-reduced-motion: reduce) {
-  .wrap-card :is([data-wrap-drawing], [data-series-stamp], [data-series-spine], [data-series-turned], [data-series-figure],
-    [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art],
-    [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-wrap-line]),
-  .wrap-card [data-wrap-grain-layer] { animation: none; }
-}
-:root[data-motion='off'] .wrap-card :is([data-wrap-drawing], [data-series-stamp], [data-series-spine], [data-series-turned], [data-series-figure],
-  [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art],
-  [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-wrap-line]),
-:root[data-motion='off'] .wrap-card [data-wrap-grain-layer] { animation: none; }
 
 /* Today's three's numbers hang in the page's gutter (day-list.tsx ThreeMark); a pane too narrow to have one shows none,
    rather than a number cut off at its edge or pressed onto the three's band (the owner, 4 Dec). The band says "three". */

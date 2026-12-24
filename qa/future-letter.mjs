@@ -66,7 +66,7 @@ await h.keyboard.press('End')
 await wait(900)
 check('the digest ends on the postcard page', (await kind()) === 'letter')
 await wait(1200)
-// A month's digest: its next one is out from the second to last day of the month after (the digest's own window, wrap-story.tsx dueWraps).
+// A month's digest: its next one is out from the second to last day of the month after (the digest's own window, digest-out.tsx dueWraps).
 const arrives = await h.evaluate((to) => { const [y, m] = to.split('-').map(Number); const d = new Date(y, m + 1, 0); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }, to)
 const said = await h.evaluate(() => document.querySelector('[data-letter]')?.textContent ?? '')
 check(`its words say it goes to next month's you and lands at the top of Home (${said.slice(0, 120)})`, /next month’s you/.test(said) && /top of Home/.test(said) && new RegExp(String(Number(arrives.slice(8)))).test(said))

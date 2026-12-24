@@ -327,7 +327,7 @@ try {
   await send('view', 'home')
   const goingHome = await homeIn
   await h.waitForTimeout(400)
-  // A digest is out only on its days (a Sunday, a month's last two days, from 20 December on: wrap-story.tsx dueWraps),
+  // A digest is out only on its days (a Sunday, a month's last two days, from 20 December on: digest-out.tsx dueWraps),
   // and then Home's brief holds its ticket. On any other day the corner has no digest to carry, and the run says so
   // plainly instead of failing (14 Dec, a Monday: "card":0 on both ways).
   const digestOut = (await h.locator('[data-wrap-open]').count()) > 0

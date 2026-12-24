@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Framing } from '../../../main/scenery'
 import SHIPPED from '../assets/scenery-frames.json'
 import { still } from './motion'
-import { cutOf, facesIn, framedAt, type Framed } from './picture-for'
+import { cutOf, framedAt, type Framed } from './picture-for'
 
 /**
  * Every picture cut to a shape is cut by one rule (lib/picture-for.ts `cutOf`), whatever draws it: round the faces your
@@ -35,8 +35,6 @@ function framing(src: string): Promise<Framing | null> {
   if (!one) asked.set(name, (one = window.api.haligtree<Framing | null>('picture:frame', name).catch(() => null).then((found) => (read.set(name, found), found))))
   return one
 }
-/** Every picture's framing asked at once; resolves when all are known (a picture that cannot be framed counts as known). */
-export const framePictures = (srcs: string[]): Promise<void> => Promise.all(srcs.map(framing)).then(() => undefined)
 
 /** The part of a picture to draw in a box `aspect` wide, in its own pixels, for a canvas. */
 export const cutFor = (src: string, { width, height }: { width: number; height: number }, aspect: number): Promise<{ x: number; y: number; w: number; h: number }> =>
@@ -104,32 +102,16 @@ const now = (): void => document.querySelectorAll('img').forEach((img) => img.co
 if (document.readyState === 'complete') now()
 else window.addEventListener('load', now, { once: true })
 
-/* ------------------------------------------------------------------ For a page that waits for a picture's framing, or leans in on its faces */
-
-/** Reads `of` a picture's framing: at once when it is known, else as it comes in. */
-function useFraming<T>(src: string | undefined, of: (frame: Framing | null | undefined) => T): T {
+/** Whether `src`'s framing is known yet: a cut waits unseen until then and fades in already right. */
+export function useFramed(src: string | undefined): boolean {
   const [, again] = useState(0)
   const name = src ? nameOf(new URL(src, document.baseURI).href) : null
-  const frame = src ? (name ? known(name) : null) : undefined
+  const waits = !!src && !!name && known(name) === undefined
   useEffect(() => {
-    if (!src || frame !== undefined) return
+    if (!waits) return
     let live = true
     void framing(src).then(() => live && again((n) => n + 1))
     return () => void (live = false)
-  }, [src, frame])
-  return of(frame)
+  }, [src, waits])
+  return !waits
 }
-
-/** Whether `src`'s framing is known yet: a cut waits unseen until then and fades in already right. */
-export const useFramed = (src: string | undefined): boolean => useFraming(src, (frame) => !src || frame !== undefined)
-
-/**
- * For a detail (a picture shown much closer than whole): the point to lean in on and how far, so the faces are the
- * detail, never sliced by its edge. `null`: known to have no faces; undefined: not known yet.
- */
-export const useFaceDetail = (src: string | undefined): { focus: string; zoom: number } | null | undefined => useFraming(src, (frame) => {
-  if (!frame) return frame
-  const all = facesIn(frame)
-  // Leaned in only so far that the faces, with room round them, fill under two thirds of the box.
-  return all && { focus: `${((all.x + all.w / 2) * 100).toFixed(1)}% ${((all.y + all.h / 2) * 100).toFixed(1)}%`, zoom: Math.max(1, Math.min(2.1, 0.62 / Math.max(all.w, all.h * 1.4))) }
-})

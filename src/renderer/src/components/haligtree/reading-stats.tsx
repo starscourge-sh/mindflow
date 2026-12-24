@@ -20,7 +20,7 @@ const whyLeft = (one: Read): string => {
  * Articles read in the reader, told by what really happened (main/read-time.ts): a read is finished only when its
  * end was reached and at least half its reading time was spent on it, counted from the day the counting began
  * (never guessed for the reads before it); the rest are left part way, with a list to pick back up. Then what each
- * read turned into: its highlights, the gems made from it, and the cards among them. `from`: Wrapped's month or year.
+ * read turned into: its highlights, the gems made from it, and the cards among them. `from`: a month or a year of it.
  */
 export function ReadingSections({ from }: { from?: string }): React.JSX.Element | null {
   const reads = useLive(() => window.api.haligtree('read:stats', from) as Promise<Reads>, null as Reads | null, [from])

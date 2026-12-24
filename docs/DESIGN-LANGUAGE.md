@@ -324,24 +324,19 @@ window, and carrying it moves only that window: never give a ring or its card a 
   cards of their own beside it.
 - **An app filling the screen** sends it into the edge, 9px left showing, until the pointer is within 90px (0.34s).
 
-### The digest's printed things (`digest-tickets.tsx`, `digest-reel.tsx`, `digest-form.tsx`, `digest-planner.tsx`)
-One object to a page, as large as the page, made of one real material. Never a row of small ones.
+### The digest and its printed things (`digest-page.tsx`, `digest-ticket.tsx`, `digest-postcard.tsx`, `ring-calendar.tsx`, `wrap-stamp.tsx`)
+The digest is one page you read, laid over the app, its parts under each other in the app's own part headings
+(`digest-parts.tsx`). Every number on it comes from the report (`src/main/report.ts`) and nowhere else. Two things on it are
+printed: the ticket at its top and the postcard at its foot.
 A print lies flat and still: no drawn thickness, no lit edge, no tilt under the pointer, no tear line its reference lacks; at
-most a faint film over its picture. A painting's credit stands once, on the print. Nothing on it is said again beside it
-(the owner, 23 Dec). A run of pages is one move, slow at both ends (2.3s for a week); a plane flies in one arc into its pin,
-growing small over its last 1.15s, and is never seen to stop. Words drawn in SVG are pictures while they move
-(`lib/still-words.ts`).
-- **The keepsake** (the last page): a week's stamp, a month's tall ticket, a year's cassette lying on its inlay. It fills
-  its half of the page and the figures stand beside it, ruled as the cover's contents are. The year's label is printed
-  all over with a picture of its own, and the inlay's two sides list the months you wrote in, each by a line of yours,
-  and the works you kept lines from. “Share as picture” gives the thing itself, cut out on its own ground
-  (`data-wrap-object`), never the page round it; so for every page made round one thing.
-- **The picture reel** (a week's pictures, and who you met): one disc, up to seven windows, the one at the top named in
-  the list beside it. A person is their portrait, else a picture kept with them, else a small painting with their
-  initial. No circle ever lies over a face.
-- **The tear-off block** (the day a postcard lands): a roll at the top, the stubs of the days torn off, the pages
-  still under it, one large number.
-- **The planner's mark**: two strokes of crayon under a date for a glad day, a ring round it for a tired one.
+most a faint film over its picture. Its paper is square. A painting's credit stands once, on the print. Nothing on it is said
+again beside it (the owner, 23 Dec). A run of pages is one move, slow at both ends (2.3s for a week); a plane flies in one arc
+into its pin, growing small over its last 1.15s, and is never seen to stop.
+- **The ticket**: one design each for a week, a month and a year, plainly one family: the same cream stock, ink and
+  strip of figures, whatever the theme. “Save picture” keeps it.
+- **The postcard to yourself** wears the theme's paper, ink and colours. Sent, it folds into a plane, and the ring
+  calendar that comes up in its place turns to the day it lands. A real object there may answer the pointer: its pins lean away.
+- **The stamp** that says a digest is out (`wrap-stamp.tsx`): one of the ticket's own figures and what it counts.
 
 ### Charts and reports
 - What is measured is settled first, in plain words, as a table: the number's name, what counts, what doesn't, and whether

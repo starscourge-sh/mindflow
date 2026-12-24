@@ -162,7 +162,7 @@ function Added({ r, heads }: { r: Report; heads: string[] }): React.JSX.Element 
           <div>
             <Box title="The tags you used most" fact={`Out of ${plural(r.added.n, 'new note')}`}>
               {r.tags.top.map((one) => <Row key={one.name} icon={<TagIcon tag={one.name} className="mf-dg-icon" />} name={<span className="private-text">{one.name}</span>} value={num(one.n)} />)}
-              <Note>A note can have more than one tag. {r.tags.untagged ? `${num(r.tags.untagged)} ${r.tags.untagged === 1 ? 'has' : 'have'} none.` : 'Every one has a tag.'}</Note>
+              <Note>A note can have more than one tag. {r.tags.untagged ? `${plural(r.tags.untagged, 'has', 'have')} none.` : 'Every one has a tag.'}</Note>
             </Box>
             {r.tags.pair && (
               <Box title="Two tags that go together">

@@ -732,7 +732,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
   // Over the title: the site, and the minutes the article takes (its own words, see minutesOf, counted once a reading);
   // the site is said there, not again in the byline.
   const minutes = useMemo(() => (article ? minutesOf(article.html) : 0), [article])
-  // The time it is really read, told to main for Stats and Wrapped (lib/read-time.ts): finished or left part way.
+  // The time it is really read, told to main for Stats and the digest (lib/read-time.ts): finished or left part way.
   useReadTime(href, scroller, useMemo(() => (article ? wordsOf(article.html) : 0), [article]))
   const kicker = article ? `${siteSaid(article.site) || siteAt(href)} · ${minutes} min read` : ''
   const meta = [

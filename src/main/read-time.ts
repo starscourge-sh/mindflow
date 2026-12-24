@@ -35,7 +35,7 @@ export function registerReadTime(): void {
     return true
   })
 
-  // Stats and Wrapped: since when it counts, every read counted (finished or left part way), and what each turned into.
+  // Stats and the digest: since when it counts, every read counted (finished or left part way), and what each turned into.
   ipcMain.handle('haligtree:read:stats', (_event, from: unknown) => {
     const since = JSON.parse((db.prepare("select value from settings where key = 'readsCountedSince'").get() as { value: string }).value) as string
     const after = typeof from === 'string' ? from : since

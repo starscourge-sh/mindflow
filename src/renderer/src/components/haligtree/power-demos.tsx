@@ -3,6 +3,7 @@ import { LengthMark } from './length-mark'
 import { num, weekNumber } from '../../../../main/dates'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { Bell, BellOff, Check, ChevronRight, Eye, FileText, FlagTriangleRight, Folder, Link2, Lock, Pause, Repeat, ScanText, Share, Sparkles, Star, Unlock } from 'lucide-react'
+import { Gem, Quill } from '@/components/ui/icons'
 import { EASE, spring } from '@/lib/motion'
 import { useSurface } from '@/lib/use-alive'
 import { timerFrom } from '@/lib/timer'
@@ -12,6 +13,7 @@ import './timer.css'
 import { Flip } from './review-view'
 import { CardPanel, CardSide } from './card-face'
 import { LooseWord } from './loose-word'
+import { ticketFace } from './wrap-stamp'
 import { ProgressBar } from './progress-bar'
 import { Struck } from './marks'
 import { Tape } from './tape'
@@ -1091,31 +1093,26 @@ const BookDemo: Demo = ({ live }) => {
   )
 }
 
-const WRAPPED = [
-  { head: 'October', said: 'A month in notes', big: true },
-  { head: '“We read to know we are not alone.”', said: 'The line you kept most', big: false },
-  { head: '4 books', said: 'finished, Dune the longest', big: false },
-  { head: '21 days', said: 'written in the Journal', big: false }
+const DIGEST = [
+  { Icon: Quill, name: 'Words you wrote', now: 6240, was: 4980 },
+  { Icon: FileText, name: 'Notes you added', now: 44, was: 31 },
+  { Icon: Gem, name: 'Gems you made', now: 17, was: 12 }
 ]
-/** Wrapped as it is now: a book of pages, turned one at a time with ‹ ›. */
+/** The top of a digest's page (digest-page.tsx) in small: each count under its month, the month before beside it. */
 const WrappedDemo: Demo = ({ live }) => {
-  const at = useSteps([1500, 1700, 1500, 1700], live, 0)
-  const page = WRAPPED[at]
+  const at = useSteps([500, 3200], live, 1)
   return (
-    <div className="flex w-full max-w-[17rem] items-center gap-2">
-      <span className="text-control text-muted-foreground">‹</span>
-      <div className="relative h-28 flex-1 overflow-hidden rounded-[6px] border shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_10%,transparent)]" style={{ background: 'color-mix(in oklab, var(--tt-color-text-yellow) 6%, var(--popover))' }}>
-        <span aria-hidden className="absolute inset-y-0 left-0 w-2 bg-gradient-to-r from-foreground/10 to-transparent" />
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div key={at} initial={{ opacity: 0, transform: 'translateX(24px)' }} animate={{ opacity: 1, transform: 'translateX(0px)' }} exit={{ opacity: 0, transform: 'translateX(-16px)' }} transition={{ duration: 0.4, ease: EASE }}
-            className="absolute inset-0 flex flex-col justify-center px-4">
-            <div className={`font-heading leading-tight text-foreground ${page.big ? 'text-[1.5rem] font-semibold' : 'text-control'}`}>{page.head}</div>
-            <div className="mt-1 text-meta text-muted-foreground">{page.said}</div>
-          </motion.div>
-        </AnimatePresence>
-        <span className="absolute right-2 bottom-1.5 text-[0.625rem] text-muted-foreground tabular-nums">{at + 1}</span>
+    <div className="w-full max-w-[17rem] rounded-xl border bg-background px-3 pt-2.5 pb-1.5">
+      <div className="grid grid-cols-[1fr_3rem_3rem] items-baseline gap-x-2 text-right text-meta text-muted-foreground">
+        <span className="text-left text-control font-semibold text-foreground">October</span><span>Sept</span><span>Oct</span>
       </div>
-      <span className="text-control text-muted-foreground">›</span>
+      {DIGEST.map(({ Icon, name, now, was }) => (
+        <div key={name} className="grid grid-cols-[1fr_3rem_3rem] items-center gap-x-2 border-t py-1.5 text-right text-control tabular-nums first-of-type:mt-1.5">
+          <span className="flex items-center gap-1.5 text-left whitespace-nowrap text-foreground"><Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />{name}</span>
+          <span className="text-muted-foreground">{num(was)}</span>
+          <span className="font-semibold text-foreground"><Rolling text={at ? now : 0} /></span>
+        </div>
+      ))}
     </div>
   )
 }
@@ -1857,21 +1854,14 @@ const MacCalendarDemo: Demo = ({ live }) => {
   )
 }
 
-const WEEK = [{ label: 'caught', n: 42 }, { label: 'kept', n: 9 }, { label: 'reviewed', n: 118 }, { label: 'finished', n: 15 }]
+const WEEKS_STAMP = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(ticketFace('week:2026-10-12', 'Your week’s digest', '1,284 words written'))}`
+/** A week's digest as it comes to Home on its Sunday: its stamp set down, and what is in it (digest-out.tsx). */
 const DigestDemo: Demo = ({ live }) => {
-  const at = useSteps([600, 2800], live, 1)
+  const at = useSteps([500, 2600], live, 1)
   return (
-    <div className="w-full max-w-[17rem] rounded-xl border bg-background p-3">
-      {/* As the week's wrap arrives on Home on Sunday: its label, then the week's figures (wrap-story.tsx WrapArrival). */}
-      <p className="mb-2 text-[0.65rem] font-semibold tracking-[0.12em] text-muted-foreground uppercase">Your week’s digest</p>
-      <div className="grid grid-cols-4 gap-2">
-        {WEEK.map((part) => (
-          <p key={part.label} className="flex flex-col">
-            <span className="font-heading text-[1.25rem] leading-none font-semibold text-foreground tabular-nums"><Rolling text={at === 1 ? part.n : 0} /></span>
-            <span className="mt-1 text-meta text-muted-foreground">{part.label}</span>
-          </p>
-        ))}
-      </div>
+    <div className="flex w-full max-w-[17rem] items-center gap-3">
+      <motion.img src={WEEKS_STAMP} alt="" draggable={false} className="w-[8.5rem] shrink-0" initial={false} animate={at ? { opacity: 1, transform: 'translateY(0px) rotate(-2deg)' } : { opacity: 0, transform: 'translateY(-14px) rotate(4deg)' }} transition={{ duration: 0.4, ease: EASE }} />
+      <p className="text-meta text-pretty text-muted-foreground"><b className="mb-0.5 block text-control font-semibold text-foreground">Your week’s digest</b>What you wrote, the notes you added and your gems.</p>
     </div>
   )
 }

@@ -1,16 +1,15 @@
 import { open } from 'node:fs/promises'
 import { join } from 'node:path'
-import { ipcMain } from 'electron'
 import { database } from './captures'
 import { dayjs } from './dates'
 import { allMedia } from './media'
 import { assetsDir } from './pictures'
 import { labelsOf } from './picture-sight'
-import { pictures as words, readPicture, readSoon } from './picture-words'
+import { pictures as words, readSoon } from './picture-words'
 import { SHOT_WITHIN, isShot } from './webp-encode'
 
 /**
- * What you saw: the photographs and paintings of your own in a span's notes, for the digest (wrap-story.tsx). Never a
+ * What you saw: the photographs and paintings of your own in a span's notes, for the digest (report-ask.ts). Never a
  * screenshot, which can be private and is no picture of the month, nor a page of words, nor a website's own picture.
  *
  * A screenshot is told by the mark macOS (and an iPhone) writes inside each one it takes, never guessed at where it is
@@ -22,8 +21,6 @@ export type OwnPicture = { src: string; type: string; id: string; title: string;
 
 /** What Vision calls a picture of words, a page or a screen. */
 const WORDY = new Set(['document', 'screenshot', 'text', 'receipt', 'chart', 'diagram', 'table', 'spreadsheet', 'printed_page', 'handwriting', 'paper', 'letter', 'invoice', 'menu', 'whiteboard', 'blackboard', 'computer', 'monitor', 'screen', 'display', 'website', 'map', 'calendar', 'book', 'magazine', 'poster', 'sign', 'card', 'qr_code', 'barcode', 'logo', 'icon', 'symbol', 'emblem', 'trademark', 'brand', 'graphics', 'font', 'typography', 'web_page'])
-/** Read together, each a program of its own on the Mac: few, as nobody waits on them. */
-const AT_ONCE = 2
 
 const SHOTS = 'create table if not exists picture_shots (name text primary key)'
 /** Kept as a screenshot whose own mark is not in the stored copy (a WebP carries none), or that Haligtree took itself. */
@@ -49,11 +46,10 @@ const nameOf = (one: { src: string }): string => one.src.slice(one.src.lastIndex
 const anyWord = (text: string): boolean => /[\p{L}\d]/u.test(text)
 
 /**
- * The span's own pictures, oldest first, and how many (`left`) the Mac has still to look at. `whole`: every one is read
- * first, for a digest made ahead; else, for one being opened, it answers at once with what is known, never waiting on
- * the Mac's Vision, and the rest are read in the background.
+ * The span's own pictures, oldest first, and how many (`left`) the Mac has still to look at. It answers at once with what
+ * is known, never waiting on the Mac's Vision, and the rest are read in the background.
  */
-export async function ownPictures(from: string, to: string, whole: boolean): Promise<{ pictures: OwnPicture[]; left: number }> {
+export async function ownPictures(from: string, to: string): Promise<{ pictures: OwnPicture[]; left: number }> {
   const db = database()
   db.exec(SHOTS)
   const kept = new Set((db.prepare('select name from picture_shots').all() as { name: string }[]).map((row) => row.name))
@@ -67,20 +63,11 @@ export async function ownPictures(from: string, to: string, whole: boolean): Pro
   const known = words.known()
   const own = new Set(maybe.filter((one) => known.has(nameOf(one)) && !anyWord(known.get(nameOf(one))!)))
   const unread = maybe.filter((one) => !known.has(nameOf(one)))
-  let left = unread.length
-  for (let at = 0; whole && at < unread.length; at += AT_ONCE) {
-    const some = unread.slice(at, at + AT_ONCE)
-    const read = await Promise.all(some.map((one) => readPicture(nameOf(one))))
-    read.forEach((text, n) => text !== null && (left--, !anyWord(text) && own.add(some[n])))
-  }
+  const left = unread.length
   if (left) readSoon(unread.map(nameOf))
   return {
     pictures: maybe.filter((one) => own.has(one)).map(({ src, type, id, title, at }) => ({ src, type, id, title, at })),
     // Vision is the Mac's: elsewhere nothing is looking at them.
     left: process.platform === 'darwin' ? left : 0
   }
-}
-
-export function registerOwnPictures(): void {
-  ipcMain.handle('haligtree:pictures:own', (_event, from: unknown, to: unknown, whole: unknown) => ownPictures(String(from), String(to), whole === true))
 }

@@ -15,7 +15,7 @@ import { WeekFit } from './week-fit'
 import { PlannedVsDid } from './planned-did'
 import { dated, dayjs, dayKey, num } from '../../../../main/dates'
 import { SeasonPart } from './season'
-import { dueWraps, openWrap, worthWrapping } from './wrap-story'
+import { dueWraps, openWrap, worthWrapping } from './digest-out'
 
 export type Week = { caught: number; kept: number; reviewed: number; finished: number; /** Of those kept, the pages. */ pages?: number; /** Of those kept, the ones lifted out of notes in one go (main's digest): said apart. */ lifted?: { passages: number; notes: number } }
 /** What was lifted in one go is not a week of keeping: out of "kept", in Close the week, on the week card and in the week before. */

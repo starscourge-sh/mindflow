@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { Button } from '@/components/ui/button'
@@ -14,7 +14,7 @@ import { APP_NAME } from '../../../main/name'
 import { pictureName } from './picture-name'
 import { notePage, wholeNote } from './note-picture'
 import { linesIn } from '../../../main/blocks'
-import { dayjs, num, weekNumber } from '../../../main/dates'
+import { dayjs, weekNumber } from '../../../main/dates'
 import { STORED_PICTURE } from '../../../main/media-words'
 import { clip } from '../../../main/clip'
 
@@ -29,18 +29,7 @@ import { clip } from '../../../main/clip'
 export type CardQuote = { words: string; who?: string | null; from?: string | null; /** The note's name, for the spread's left page. */ title?: string | null; /** A stored picture in it (haligtree://assets/...), for the spread. */ picture?: string | null
   /** The note's page in this window ("capture-…" or "item-…"), when it is open: the sheet then offers the whole note as it reads, its drawings and graphs too. */
   document?: string
-  /**
-   * A digest's page, shared as it stands (the owner, 18 Dec, of a flat stamp drawn beside the digest's own pages: "why so
-   * ugly and out of place"): what you see is what you share. Asked for each shape, it lays the page's own parts out again
-   * in that box and hands back the picture; nothing else is drawn round it.
-   */
-  page?: (shape: Size) => Promise<Uint8Array | null>
-  /**
-   * "What I'm into" (work list 56): the themes of a digest, to pick from. The one rule of this card: only a theme's name and
-   * a count may leave the page, and only for the ones you tick. Never a word of any note or gem, and the counts are of
-   * notes and gems that are not private (main/wrap-book.ts), so nothing private is in it, not even as a number.
-   */
-  into?: { span: string; period: 'week' | 'month' | 'year'; themes: { name: string; n: number }[]; picked: string[] } }
+}
 
 export const SIZES = {
   spread: { label: 'Spread', width: 1600, height: 1100, type: 46 },
@@ -338,10 +327,6 @@ export async function drawCard(canvas: HTMLCanvasElement, quote: CardQuote, size
   canvas.width = width
   canvas.height = height
   const ink = canvas.getContext('2d')!
-  if (quote.into) {
-    await document.fonts.ready
-    return drawInto(ink, quote, size, fontOf('--mf-heading-font', '') || 'Fraunces, Georgia, serif', fontOf('--mf-font', '') || '-apple-system, system-ui, sans-serif')
-  }
   if (size === 'spread') {
     await document.fonts.ready
     return drawSpread(ink, quote, art.picture, art.colours, fontOf('--mf-heading-font', '') || 'Fraunces, Georgia, serif', fontOf('--mf-font', '') || '-apple-system, system-ui, sans-serif')
@@ -358,7 +343,7 @@ export async function drawCard(canvas: HTMLCanvasElement, quote: CardQuote, size
   const words = '#221d1a'
   const quiet = '#6f655a'
   const red = '#b5473a'
-  const cloth = SPAN_INK.month
+  const cloth = '#a23b2c'
   ink.fillStyle = desk
   ink.fillRect(0, 0, width, height)
   ink.fillStyle = 'rgba(60, 45, 30, 0.05)'
@@ -492,119 +477,12 @@ const passageFor = (words: string): string[] => {
   return out.length ? out : [words.trim()]
 }
 
-/** The span's cloth, as the digest's books are bound and its printed things inked: the week blue, the month red, the year purple. */
-export const SPAN_INK = { week: '#2f4f86', month: '#a23b2c', year: '#5b3b7a' } as const
-
 /** The issue's number within its year: the week's (No. 48), the month's (No. 11); a year is its own number. */
 export const issueOf = (period: 'week' | 'month' | 'year', from: string): number => {
   const d = dayjs(from)
   if (period === 'month') return d.month() + 1
   if (period === 'year') return d.year()
   return weekNumber(d)
-}
-/** A flat colour for a desk, its fine grain (the same every time) and the lamp's light across it. */
-function layDesk(ink: CanvasRenderingContext2D, width: number, height: number, colour: string): void {
-  ink.fillStyle = colour
-  ink.fillRect(0, 0, width, height)
-  // The desk's grain: a fine scatter of darker specks, the same every time (seeded by place).
-  ink.fillStyle = 'rgba(60, 45, 30, 0.05)'
-  for (let i = 0; i < 2400; i++) ink.fillRect((i * 7919) % width, (i * 104729) % height, 2, 2)
-  const lit = ink.createRadialGradient(width / 2, height * 0.4, Math.min(width, height) * 0.1, width / 2, height / 2, Math.max(width, height) * 0.75)
-  lit.addColorStop(0, 'rgba(255, 252, 244, 0.16)')
-  lit.addColorStop(1, 'rgba(20, 12, 6, 0.28)')
-  ink.fillStyle = lit
-  ink.fillRect(0, 0, width, height)
-}
-
-/**
- * "What I'm into" (work list 56): a sheet of the digest's squared paper lying on the span's desk, its red margin rule,
- * and the themes you ticked set as lines of a notebook, each with how many notes and gems carried it. Nothing else is
- * on it: no words of any note, no names of people, no dates but the span's (CardQuote.into).
- */
-function drawInto(ink: CanvasRenderingContext2D, quote: CardQuote, size: Size, heading: string, text: string): Promise<void> {
-  const { width, height } = SIZES[size]
-  const into = quote.into!
-  layDesk(ink, width, height, ({ week: '#c9472f', month: '#2e4a3f', year: '#d9a93c' } as const)[into.period])
-  const tall = size === 'story'
-  const sh = height * (tall ? 0.6 : 0.84)
-  const sw = Math.min(width * 0.86, sh * 0.82)
-  ink.save()
-  ink.translate(width / 2, height * (tall ? 0.46 : 0.5))
-  ink.rotate(-0.018)
-  ink.shadowColor = 'rgba(40, 25, 10, 0.3)'
-  ink.shadowBlur = 36
-  ink.shadowOffsetY = 14
-  ink.fillStyle = '#fbf7ee'
-  ink.fillRect(-sw / 2, -sh / 2, sw, sh)
-  ink.shadowColor = 'transparent'
-  // The squared paper, and the red rule down its margin.
-  ink.strokeStyle = 'rgba(60, 45, 30, 0.08)'
-  ink.lineWidth = 1.5
-  const grid = sw / 22
-  for (let x = -sw / 2 + grid; x < sw / 2; x += grid) (ink.beginPath(), ink.moveTo(x, -sh / 2), ink.lineTo(x, sh / 2), ink.stroke())
-  for (let y = -sh / 2 + grid; y < sh / 2; y += grid) (ink.beginPath(), ink.moveTo(-sw / 2, y), ink.lineTo(sw / 2, y), ink.stroke())
-  const margin = -sw / 2 + sw * 0.13
-  ink.strokeStyle = 'rgba(156, 58, 42, 0.6)'
-  ink.lineWidth = 2.5
-  ink.beginPath()
-  ink.moveTo(margin, -sh / 2)
-  ink.lineTo(margin, sh / 2)
-  ink.stroke()
-  const left = margin + sw * 0.05
-  const right = sw / 2 - sw * 0.07
-  ink.textBaseline = 'alphabetic'
-  ink.textAlign = 'left'
-  const caps = (line: string, x: number, y: number, px: number, colour: string, align: 'left' | 'right' = 'left'): void => {
-    ink.font = `600 ${Math.round(px)}px ${text}`
-    ink.fillStyle = colour
-    const word = line.toUpperCase()
-    const spaced = [...word].reduce((sum, letter) => sum + ink.measureText(letter).width + px * 0.14, 0)
-    let along = align === 'right' ? x - spaced : x
-    for (const letter of word) (ink.fillText(letter, along, y), (along += ink.measureText(letter).width + px * 0.14))
-  }
-  caps('What I’m into', left, -sh / 2 + sh * 0.1, sh * 0.026, '#9c3a2a')
-  caps(into.span, right, -sh / 2 + sh * 0.1, sh * 0.02, 'rgba(34, 29, 26, 0.55)', 'right')
-  // The ticked themes, most first, one to a line.
-  const picked = into.themes.filter((one) => into.picked.includes(one.name)).slice(0, 6)
-  const top = -sh / 2 + sh * 0.2
-  const step = Math.min(sh * 0.12, (sh * 0.62) / Math.max(1, picked.length))
-  picked.forEach((one, at) => {
-    const y = top + step * (at + 1)
-    const noun = one.n === 1 ? 'note or gem' : 'notes and gems'
-    const count = `${num(one.n)} ${noun}`.toUpperCase()
-    // The name gives way to its count: the count is measured as it will be drawn (letter by letter, spaced), and the name
-    // is shrunk until it ends well before it.
-    ink.font = `600 ${Math.round(sh * 0.02)}px ${text}`
-    const countWide = [...count].reduce((sum, letter) => sum + ink.measureText(letter).width + sh * 0.02 * 0.14, 0)
-    let px = step * 0.52
-    for (; px > 12; px -= 2) {
-      ink.font = `500 ${px}px ${heading}`
-      if (ink.measureText(`#${one.name}`).width <= right - left - countWide - sw * 0.04) break
-    }
-    ink.fillStyle = '#221d1a'
-    ink.fillText(`#${one.name}`, left, y)
-    caps(count, right, y, sh * 0.02, 'rgba(34, 29, 26, 0.55)', 'right')
-    ink.strokeStyle = 'rgba(34, 29, 26, 0.22)'
-    ink.lineWidth = 1.5
-    ink.beginPath()
-    ink.moveTo(left, y + step * 0.2)
-    ink.lineTo(right, y + step * 0.2)
-    ink.stroke()
-  })
-  if (!picked.length) {
-    ink.font = `italic 500 ${sh * 0.04}px ${heading}`
-    ink.fillStyle = 'rgba(34, 29, 26, 0.5)'
-    ink.fillText('Tick what goes on it', left, top + step)
-  }
-  ink.restore()
-  return sign(ink, 'rgba(247, 241, 227, 0.8)', width - 72, height - 64, 40, heading, text)
-}
-
-/** Bars of a barcode, the same for a seed every time: the digest's ticket (wrap-series.tsx, digest-tickets.tsx). */
-export const barsOf = (seed: string, n = 34): number[] => {
-  let h = 2166136261
-  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
-  return Array.from({ length: n }, (_, i) => 1 + ((h >>> (i % 29)) & 3) + (i % 7 === 0 ? 1 : 0))
 }
 
 /**
@@ -655,45 +533,38 @@ const pngOf = async(canvas: HTMLCanvasElement): Promise<Uint8Array> => {
 }
 
 /** Open the sheet: the spread first, then Square or Story, Copy or Save. */
-export function shareAsCard(quote: CardQuote): void {
+function shareAsCard(quote: CardQuote): void {
   if (!quote.words.trim()) return refuse('Nothing to put on a picture. Pick some words first')
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
   chime('open')
-  // A tree of its own, so it brings the tip's provider (lazy-root.ts `tipped`, as every such tree does): its shape switch has tips, and without one the sheet threw on
-  // opening and “Share…” on a digest did nothing (digests walk, 18 Dec).
+  // A tree of its own, so it brings the tip's provider (lazy-root.ts `tipped`, as every such tree does): its shape switch has tips, and without one the sheet threw on opening.
   root.render(tipped(() => <CardSheet quote={quote} onClose={() => (root.unmount(), host.remove())} />))
 }
 
-function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () => void }): React.JSX.Element {
-  // "What I'm into": the three strongest themes are ticked to begin with; what is ticked is all that goes on the card.
-  const [picked, setPicked] = useState<string[]>(() => asked.into?.themes.slice(0, 3).map((one) => one.name) ?? [])
-  const quote = useMemo(() => (asked.into ? { ...asked, into: { ...asked.into, picked } } : asked), [asked, picked])
+function CardSheet({ quote, onClose }: { quote: CardQuote; onClose: () => void }): React.JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState<Shape>('spread')
   // The whole note, drawn once it is asked for, as its page reads (note-picture.ts); offered only while its page is open.
   const [page] = useState(() => (quote.document ? notePage(quote.document) : null))
-  // A picture made elsewhere and shown as it is, once per shape: the whole note (as its page reads), or a digest's page
-  // laid out in the shape asked (quote.page). Never drawn again from the preview.
+  // The whole note's picture, made once and shown as it is: never drawn again from the preview.
   type Made = { png: Uint8Array; width: number; height: number } | 'drawing' | 'failed'
-  const [made, setMade] = useState<Partial<Record<Shape, Made>>>({})
-  const taken = size === 'note' || !!asked.page
-  const whole = taken ? made[size] ?? null : null
+  const [made, setMade] = useState<Made | null>(null)
+  const taken = size === 'note'
+  const whole = taken ? made : null
   // The made picture now on the canvas (drawing it in is a step of its own, after it is made).
   const [painted, setPainted] = useState<Made | null>(null)
   useEffect(() => {
-    if (!taken || made[size]) return
-    const make = size === 'note' ? (page ? () => wholeNote(page) : null) : asked.page ? () => asked.page!(size) : null
-    if (!make) return
-    setMade((was) => ({ ...was, [size]: 'drawing' }))
-    void make().then(async (png) => {
-      if (!png) return setMade((was) => ({ ...was, [size]: 'failed' }))
+    if (!taken || made || !page) return
+    setMade('drawing')
+    void wholeNote(page).then(async (png) => {
+      if (!png) return setMade('failed')
       const drawn = await createImageBitmap(new Blob([png as BlobPart], { type: 'image/png' }))
-      setMade((was) => ({ ...was, [size]: { png, width: drawn.width, height: drawn.height } }))
+      setMade({ png, width: drawn.width, height: drawn.height })
       drawn.close()
-    }, () => setMade((was) => ({ ...was, [size]: 'failed' })))
-  }, [size, made, page, taken, asked])
+    }, () => setMade('failed'))
+  }, [taken, made, page])
   // The note's picture and the colours read from it, once; until it is in (or with none), the plain desk.
   const [art, setArt] = useState<{ picture: ImageBitmap | null; colours: Colours } | null>(quote.picture ? null : { picture: null, colours: PLAIN })
   useEffect(() => {
@@ -727,7 +598,7 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
     const keys = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
       event.preventDefault()
-      // Every other key listener on the window too (the digest under it listens there as well): this Esc is the sheet's alone.
+      // Every other key listener on the window too: this Esc is the sheet's alone.
       event.stopImmediatePropagation()
       onClose()
     }
@@ -766,27 +637,11 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
           {taken && !drawn && (
             <span data-card-whole={whole === 'failed' ? 'failed' : 'drawing'} className="[grid-area:1/1] flex flex-col items-center gap-2 text-control text-muted-foreground">
               {whole === 'failed'
-                ? `The ${size === 'note' ? 'note' : 'picture'} could not be drawn. Pick another shape, or try again.`
-                : <Orb label={size === 'note' ? 'Drawing the whole note…' : `Drawing it as a ${SIZES[size].label.toLowerCase()}…`} />}
+                ? 'The note could not be drawn. Pick another shape.'
+                : <Orb label="Drawing the whole note…" />}
             </span>
           )}
         </div>
-        {asked.into && (
-          <Island title="What goes on it">
-            <div data-card-picks className="flex flex-wrap gap-1.5 px-4 py-3">
-              {asked.into.themes.map((one) => {
-                const on = picked.includes(one.name)
-                return (
-                  <button key={one.name} type="button" aria-pressed={on} data-card-pick={one.name}
-                    onClick={() => (chime('tap'), setPicked(on ? picked.filter((name) => name !== one.name) : picked.length < 6 ? [...picked, one.name] : picked))}
-                    className={`cursor-pointer rounded-md px-2.5 py-1 text-control transition-colors active:scale-[0.97] ${on ? 'bg-foreground text-background' : 'bg-accent/60 text-muted-foreground hover:text-foreground'}`}>
-                    #{one.name} <span className="tabular-nums text-muted-foreground">{num(one.n)}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </Island>
-        )}
         {/* The shape, in the app's own switch inside an island, as every other sheet sets its choices (the owner, 18 Dec). */}
         <Island>
           <IslandRow label="Shape">

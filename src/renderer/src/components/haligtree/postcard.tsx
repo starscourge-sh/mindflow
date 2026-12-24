@@ -6,10 +6,8 @@ import { small as smallCopy } from '@/lib/small-picture'
 import { readyWords, stillWords } from '@/lib/still-words'
 import { dayjs } from '../../../../main/dates'
 import { Postmark } from './memory-postcard'
-import { FIBRE, IssueStamp, STAIN, TOOTH, TYPED, type Issue } from './digest-prints'
+import { FIBRE, IssueStamp, paintingFor, STAIN, TOOTH, TYPED, type Issue } from './digest-prints'
 import { cutTo, stampEdge } from './stamp-edge'
-import { TYPE } from './wrap-look'
-import { paintingFor } from './wrap-series'
 
 /**
  * A postcard to future you (work list 71), drawn in our own code after the owner's reference (Aceternity's "Paper Plane
@@ -24,6 +22,8 @@ import { paintingFor } from './wrap-series'
  * Everything is in `em`, so one font-size on the parent sizes the whole card, and the card is W by H of them.
  */
 
+/** The person's own hand, from Settings › Appearance › “Handwriting” (main.css, --mf-hand). */
+const HAND = "var(--mf-hand, 'Caveat', Georgia, serif)"
 /** The card's size in em. */
 export const W = 33
 export const H = 23
@@ -75,7 +75,7 @@ export function PostcardFace({ day, lands, issue, children }: { day: string; /**
       <div aria-hidden className="absolute" style={{ right: '7.6em', top: '4.4em', width: '8.6em', transform: 'rotate(-6deg)' }}><Postmark at={day} color={ink} /></div>
       <div className="absolute" style={{ left: '18em', right: '2.4em', bottom: '2.2em' }}>
         {[WHOSE[issue.period], 'Top of Home', dayjs(lands).format('dddd D MMMM')].map((one) => (
-          <p key={one} className="m-0 border-b whitespace-nowrap" style={{ borderColor: rule, fontFamily: TYPE.hand, fontSize: '1.42em', lineHeight: 1.22, paddingLeft: '0.2em', color: paper.hand }}>{one}</p>
+          <p key={one} className="m-0 border-b whitespace-nowrap" style={{ borderColor: rule, fontFamily: HAND, fontSize: '1.42em', lineHeight: 1.22, paddingLeft: '0.2em', color: paper.hand }}>{one}</p>
         ))}
       </div>
     </div>
@@ -84,7 +84,7 @@ export function PostcardFace({ day, lands, issue, children }: { day: string; /**
 
 /** The card's other side, as a postcard's is: the issue's picture, whole, inside a thin border. Folded, it is the plane's wings. */
 function PostcardBack({ issue }: { issue: Issue }): React.JSX.Element {
-  const art = issue.picture ?? paintingFor(`issue:${issue.period}:${issue.from}`)
+  const art = issue.picture ?? paintingFor(issue.period, issue.from)
   const { rim } = usePrinted()
   return (
     <div className="absolute inset-0 overflow-hidden" style={{ background: rim, ...CUT }}>

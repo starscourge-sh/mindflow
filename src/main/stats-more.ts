@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
 import { database } from './captures'
-import { countSpan, sinceFresh, spanBounds, type SpanName } from './counts'
+import { sinceFresh } from './counts'
 import { goalWork } from './goal-work'
 import { dayjs } from './dates'
 import { OWN_NOTE } from './kept-things'
@@ -20,11 +20,6 @@ const median = (values: number[]): number | null => {
 
 export function registerStatsMore(): void {
   const db = database()
-  // The one count of a span (counts.ts): by name ('today', 'week', 'month', 'year') or between two times.
-  ipcMain.handle('haligtree:counts', (_event, span: SpanName | { from: string; to: string }) => {
-    const { from, to } = typeof span === 'string' ? spanBounds(span) : span
-    return countSpan(db, from, to)
-  })
   // Tasks done this calendar month (Your month's one span): on their day or before it, or after; how long done ones
   // waited from being made; and the open ones moved most.
   ipcMain.handle('haligtree:stats:tasks', () => {

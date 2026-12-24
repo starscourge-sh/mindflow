@@ -24,14 +24,14 @@ const fromDigest = (goal: Pick<Item, 'why'>): boolean => /^Set at the end of .*d
  * month's or year's digest come first, nearest day first, so a week's task finds its month's goal, and a month's goal its
  * year's, at the top: then the rest by their day, someday goals last.
  */
-export function goalsUnderWay(all: Item[]): Item[] {
+function goalsUnderWay(all: Item[]): Item[] {
   const by = (a: Item, b: Item): number => (a.goalAt ?? '9999').localeCompare(b.goalAt ?? '9999') || a.createdAt.localeCompare(b.createdAt)
   const open = all.filter((one) => !one.closedAt && !one.archivedAt)
   return [...open.filter(fromDigest).sort(by), ...open.filter((one) => !fromDigest(one)).sort(by)]
 }
 
 /** The goals under way, read live: for a picker drawn now. */
-export const useGoalsUnderWay = (): Item[] => goalsUnderWay(useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'], 'goals-under-way'))
+const useGoalsUnderWay = (): Item[] => goalsUnderWay(useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'], 'goals-under-way'))
 
 // The same, kept for a menu built outside React (taskMenu): read once on first use and again on every change to items.
 let known: Item[] = []
@@ -65,7 +65,7 @@ export function goalMenuItem(now: string | null | undefined, pick: (goal: Item |
  * The goals as a menu's list, in one labelled island, the current one ticked: drawn under any trigger (the task's Goal
  * row, the Week digest's "Part of:").
  */
-export function GoalMenu({ goals, value, onPick, children, className, align = 'start', tag }: { goals: Item[]; value: string | null; onPick: (goal: Item | null) => void; children: React.ReactElement; className?: string; align?: 'start' | 'end'; /** Its `data-` name, for the keys that must leave it be (the digest's). */ tag?: string }): React.JSX.Element {
+function GoalMenu({ goals, value, onPick, children, className, align = 'start', tag }: { goals: Item[]; value: string | null; onPick: (goal: Item | null) => void; children: React.ReactElement; className?: string; align?: 'start' | 'end'; /** Its `data-` name, for the keys that must leave it be (the digest's). */ tag?: string }): React.JSX.Element {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>

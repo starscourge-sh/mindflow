@@ -542,7 +542,7 @@ export function registerCaptures(): void {
   // The triggers that keep a note's cards with it are laid down at the end of the start (kept-things-start.ts): they
   // name the cards' columns, which later steps add.
   // A note's words written in as bytes rather than text (a script's write, 28 Nov) read back as bytes, and every page
-  // that reads them (Wrapped's recap) failed on them: kept as the text they are.
+  // that reads them (the digest) failed on them: kept as the text they are.
   db.exec("update captures set body = cast(body as text) where typeof(body) = 'blob'")
 
   // A copy on every start, and a check each hour so a window left open for

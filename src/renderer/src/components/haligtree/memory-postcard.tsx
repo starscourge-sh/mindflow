@@ -21,7 +21,7 @@ export const usePostcard = (memory: boolean): boolean => memory
  * wavy cancel lines trailing to the left, the ink uneven and sunk into the card. Drawn in the text's own ink, faint,
  * so it reads as stamped rather than printed.
  */
-export function Postmark({ at, className = '', color }: { at: string; className?: string; /** Another ink than the app's text (Wrapped's page). */ color?: string }): React.JSX.Element {
+export function Postmark({ at, className = '', color }: { at: string; className?: string; /** Another ink than the app's text. */ color?: string }): React.JSX.Element {
   const day = dayjs(at)
   return (
     <svg viewBox="0 0 168 64" aria-label={`Caught ${day.format('D MMMM YYYY')}`} role="img" className={`pointer-events-none overflow-visible ${color ? '' : 'text-foreground'} ${className}`} style={color ? { color } : undefined}>

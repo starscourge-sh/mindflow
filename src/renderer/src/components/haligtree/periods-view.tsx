@@ -28,7 +28,7 @@ import { exampleMonth } from '@/lib/examples'
 import { Example } from './example'
 import { useKept } from '@/lib/nav'
 import { DayBanner } from './scenery'
-import { WRAP_ROW, openWrap } from './wrap-story'
+import { WRAP_ROW, openWrap } from './digest-out'
 import { warmReport } from './digest-page'
 import { EarlierPages, SERIF, weekSpan } from './issue'
 import { FoldItem, Grows, MenuRows, Island, Page, PanelRow, POP_ISLANDS, Rolling, SectionHead, Tip, Typed, typing, WRITE_BOX, WRITE_LABEL, writeHere } from './ui'
@@ -523,7 +523,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
             {/* Hal AI's suggested summary, written as the page opens, kept only when asked (ai-offers.tsx). */}
             <Shown on={show.read} name="read"><WeekParagraph monday={monday} had={fields.summary ?? ''} onKeep={(text) => saveField(key, 'summary', text)} /></Shown>
             <div data-week-fields className={FIELDS}>
-              <Field page={key} label="Summary" long="short" hint="A line or two, shown in the digest and beside the week on the Calendar" value={fields.summary ?? ''} placeholder="What you would tell a friend about it" onSave={(text) => saveField(key, 'summary', text)} />
+              <Field page={key} label="Summary" long="short" hint="A line or two, shown beside the week on the Calendar" value={fields.summary ?? ''} placeholder="What you would tell a friend about it" onSave={(text) => saveField(key, 'summary', text)} />
               <Field page={key} label="People" value={fields.people ?? ''} placeholder="Who was in it" onSave={(text) => saveField(key, 'people', text)} />
               <Field page={key} label="Theme" value={fields.theme ?? ''} placeholder="What it was about, or what you were going for" onSave={(text) => saveField(key, 'theme', text)} />
               <Field page={key} label="Projects" value={fields.projects ?? ''} placeholder="What you worked on" onSave={(text) => saveField(key, 'projects', text)} />

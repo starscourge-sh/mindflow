@@ -33,7 +33,7 @@ const made = (period: Period, who: Who): Report => {
   const nowhere = { rows: [], rest: null }
   const hours: Report['field']['added'] = { now: [], before: null, since: null }
   return {
-    id, period, from, to, till: dayKey(), prior: { from, till: from, whole: false }, first, cols: [{ from, to }], wrote: { on: 1, of: 7 },
+    id, period, from, to, till: dayKey(), prior: { from, till: from, whole: false }, first, cols: [{ from, to }], wrote: { on: 1, of: 7, since: null },
     words, on: { rows: [], rest: null, gone: words.n }, used: { words: [], ties: [], since: null }, journal: null,
     added, kinds: REPORT_KINDS.map((kind) => ({ kind, ...count(kind === 'note' ? added.n : 0) })), came: { ...nowhere, sources: { n: 0, fresh: 0 } },
     tags: { top: [], untagged: added.n, pair: null }, people: { ...nowhere, unnamed: 0 }, pictures: null,

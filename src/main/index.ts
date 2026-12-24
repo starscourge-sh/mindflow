@@ -45,7 +45,7 @@ import { catchFreezes } from './freeze-catch'
 import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'fs/promises'
 import { convertOnMac, MAC_CONVERTS } from './mac-convert'
 import { inPage, isShot, smaller, TURNS } from './webp'
-import { keepShot, registerOwnPictures } from './own-pictures'
+import { keepShot } from './own-pictures'
 import { writeWhole, writeWholeSync } from './write-whole'
 import { basename, dirname, join, relative } from 'path'
 import { uptime } from 'os'
@@ -88,7 +88,7 @@ import { registerStartFresh } from './start-fresh'
 import { registerArchive } from './archive'
 import { registerFolderGems } from './folder-gems'
 import { registerPeriods } from './periods'
-import { registerWrapBook } from './wrap-book'
+import { registerReport } from './report-ask'
 import { nextMilestones, registerMilestones } from './milestones'
 import { peopleNow, registerEvents, whenEvents } from './events'
 import { followEvents, forgetAnyway, setSignal, showAnyway, shownAnyway, watchMac, whenMeeting } from './in-meeting'
@@ -1478,7 +1478,7 @@ const NUDGE_WIDTH = 360
 /** The screen locked: no card can be seen, so the Mac's own notification goes instead. */
 let screenLocked = false
 /**
- * Wrapped is being read (wrap-story.tsx): cards that come up wait, and those up step out of the way, so nothing sits
+ * A digest is being read (digest-page.tsx): cards that come up wait, and those up step out of the way, so nothing sits
  * over the book; all of them come back as it closes.
  */
 let reading: { cards: Nudge[]; hid: BrowserWindow[] } | null = null
@@ -5768,8 +5768,7 @@ function appMenu(): void {
     // macOS's About panel shows the app's icon, and Electron does not pass `iconPath` on to it on a Mac (only on Windows
     // and Linux): a run from source would show Electron's atom (the user, 13 Nov: "why isnt this using my logo?"). Put
     // Haligtree's own on just before it opens. A built app's bundle already carries it (build/icon.icns).
-    // The credit the digest's music asks for (assets/score/LICENCES.txt: CC BY 4.0), shown under the version.
-    about: () => (wearIcon(), app.setAboutPanelOptions({ credits: '“A Singular Perversion” by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 (creativecommons.org/licenses/by/4.0).' }), app.showAboutPanel()),
+    about: () => (wearIcon(), app.showAboutPanel()),
     name: APP_NAME,
     captureKey: chordFor('⌘.'),
     capture: () => void (prompt?.isFocused() || toggleWindow()),
@@ -6080,7 +6079,7 @@ app.whenReady().then(() => {
   registerFolderGems()
   registerNoteImports()
   registerPeriods()
-  registerWrapBook()
+  registerReport()
   // Words written, counted as you save, for Stats: once every page's table is there.
   registerWordLog()
   registerSite()
@@ -6146,7 +6145,6 @@ app.whenReady().then(() => {
     typeof name === 'string' && name.trim() && name.length <= 1024 ? bringLinked(name, typeof path === 'string' ? path : undefined) : { found: 'none', vault: false, unread: [] })
   registerPictures()
   registerPictureSight()
-  registerOwnPictures()
   registerContacts()
   registerPermissions()
   registerPeople()
@@ -6829,7 +6827,7 @@ app.whenReady().then(() => {
   })
   // A session ended while away, said by the pill when the pill itself is not on screen (the time kept in the note).
   ipcMain.on('nudge:show', (_event, nudge: Nudge) => nudge && typeof nudge === 'object' && showNudge(nudge))
-  // Wrapped opened or closed in the main window: the corner's cards wait while the book is read, then come back.
+  // A digest opened or closed in the main window: the corner's cards wait while it is read, then come back.
   ipcMain.on('wrap:reading', (_event, on: unknown) => {
     if (on === true && !reading) {
       reading = { cards: [], hid: [...nudgeWins.values()].map((one) => one.win).filter((win) => !win.isDestroyed() && win.isVisible()) }
@@ -7584,7 +7582,7 @@ app.whenReady().then(() => {
       // Its fonts and pictures in, and two frames painted, before it is taken: a face still loading drew in the fallback.
       await drawer.webContents.executeJavaScript(`${PICTURES_IN}.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(0)))))`)
       // Taken at the size asked: the hidden window also draws at the screen's own scale, so on a Retina screen a page
-      // asked at twice its size came out at four times (a digest page saved 4,488px wide, not 2,244; digests walk, 18 Dec).
+      // asked at twice its size came out at four times (a picture saved 4,488px wide, not 2,244; 18 Dec).
       const taken = await drawer.webContents.capturePage()
       const [w, h] = [Math.ceil(width as number), Math.ceil(height as number)]
       const image = taken.isEmpty() || taken.getSize().width === w ? taken : taken.resize({ width: w, height: h, quality: 'best' })

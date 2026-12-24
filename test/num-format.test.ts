@@ -43,7 +43,6 @@ const ALLOWED: [file: string, bit: string, why: string][] = [
   ['src/main/frost.ts', '${file.size}', 'a cache key from a file size'],
   ['src/main/index.ts', '"${stored.size}"', 'a byte count kept in a link title, read back by code'],
   ['src/renderer/src/components/haligtree/calendar-view.tsx', 'span ${days.length}', 'a CSS grid span'],
-  ['src/renderer/src/components/haligtree/digest-gathered.tsx', 'repeat(${weeks.length}', 'a CSS grid row count'],
   ['src/renderer/src/components/haligtree/study-stats.tsx', 'repeat(${days.length}', 'a CSS grid column count'],
   ['src/renderer/src/components/haligtree/media-view.tsx', 'data-size="${one.size}"', 'a byte count kept in an attribute, read back by code'],
   ['src/renderer/src/components/haligtree/note-extras.tsx', '${id}-${list.length}', 'a key'],

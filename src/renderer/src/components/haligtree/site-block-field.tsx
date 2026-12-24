@@ -385,7 +385,7 @@ export function SessionBlocked({ sessionId }: { sessionId: string }): React.JSX.
 /** A session's sites sent away, each with how often and when the session began (main's site-block:since). */
 export type SentAway = { site: string; count: number; at: string }
 export const sentAwaySince = (since: string): Promise<SentAway[]> => call<SentAway[]>('site-block:since', since)
-/** Added up by site for the sessions begun from `from` until `to`, most first: what Stats and Wrapped say. */
+/** Added up by site for the sessions begun from `from` until `to`, most first: what Stats and the digest say. */
 export function bySite(rows: SentAway[], from: string, to: string): { site: string; count: number }[] {
   const sum = new Map<string, number>()
   for (const row of rows) if (row.at >= from && row.at < to) sum.set(row.site, (sum.get(row.site) ?? 0) + row.count)

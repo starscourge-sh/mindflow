@@ -36,10 +36,6 @@ export function stampOf(id: string): { ink: (typeof INKS)[number]; art: string; 
   return { ink: INKS[n(INKS.length)], art: ART[n(ART.length)], layout: n(3) as Layout, tilt: (n(7) - 3) * 0.8, frank: n(3), shift: [(n(5) - 2) * 0.45, (n(5) - 2) * 0.45], seed: n(100000) }
 }
 
-
-
-/** The one word a stamp prints large, from what the span's figure counts: "CAUGHT", "KEPT", "WRITTEN". */
-const WORD: [RegExp, string][] = [[/caught/i, 'CAUGHT'], [/kept/i, 'KEPT'], [/wrote|written/i, 'WRITTEN'], [/read/i, 'READ'], [/focus/i, 'FOCUS']]
 /** The foil each span is struck with, by its draw: some stamps catch the light in glitter, some in a rainbow. */
 const FOILS = ['glitter', 'rainbow', 'shards', 'stars', 'swirl', 'cosmos'] as const
 const esc = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -51,11 +47,11 @@ const esc = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, 
  * span's shape struck over it in the key ink a hair out of register; one heavy word; the figure heavy with a dot; two
  * small lines; the year in a toothed badge; a postmark over a corner. The span's own inks, a different draw each span.
  */
-function ticketFace(id: string, title: string, figure: string): string {
+export function ticketFace(id: string, title: string, figure: string): string {
   const { ink, art, shift, seed, frank } = stampOf(id)
   const W = 600, H = 372, hole = 7, pitch = 21, m = 30
-  const value = /\d[\d,]*/.exec(figure)?.[0] ?? '·'
-  const word = WORD.find(([test]) => test.test(figure))?.[1] ?? 'DIGEST'
+  // “44 notes added”: what is counted is the word printed large, its number under it.
+  const [, value = '·', word = 'digest'] = /(\d[\d,]*) (\p{L}+)/u.exec(figure) ?? []
   const year = `’${(/\d{4}/.exec(id)?.[0] ?? dayjs().format('YYYY')).slice(2)}`
   const dark = ink.paper === '#191716'
   const dot = ink.mark
@@ -89,7 +85,7 @@ function ticketFace(id: string, title: string, figure: string): string {
     <circle cx="${sun.x + shift[0] * 3}" cy="${sun.y + shift[1] * 3}" r="${sun.r}" fill="${ink.sun}"/>
     <rect x="${sun.x - sun.r}" y="${sun.y - sun.r}" width="${sun.r * 2}" height="${sun.r * 2}" fill="url(#dots)" clip-path="url(#sun)"/>
     <svg x="${sun.x - g / 2}" y="${sun.y - g / 2}" width="${g}" height="${g}" viewBox="0 0 512 512" color="${ink.ink}" fill="${ink.ink}">${glyph}</svg>
-    <text x="${m + 8}" y="${m + 62}" font-family="${font}" font-weight="900" font-size="62" letter-spacing="-1.5" fill="${ink.ink}">${word}</text>
+    <text x="${m + 8}" y="${m + 62}" font-family="${font}" font-weight="900" font-size="62" letter-spacing="-1.5" fill="${ink.ink}">${word.toUpperCase()}</text>
     <text x="${m + 4}" y="${H - m - 62}" font-family="${font}" font-weight="900" font-size="${value.length > 3 ? 104 : 136}" letter-spacing="-5" fill="${ink.ink}">${esc(value)}<tspan fill="${dot}">.</tspan></text>
     <text x="${m + 8}" y="${H - m - 30}" font-family="${font}" font-weight="700" font-size="15" letter-spacing="1.6" fill="${ink.ink}" fill-opacity="0.85">${esc(clip(title.toUpperCase(), 30))}</text>
     <text x="${m + 8}" y="${H - m - 10}" font-family="${font}" font-weight="700" font-size="15" letter-spacing="1.6" fill="${ink.ink}" fill-opacity="0.85">${esc(clip(figure.toUpperCase(), 30))}</text>

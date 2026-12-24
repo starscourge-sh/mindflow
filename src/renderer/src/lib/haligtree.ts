@@ -175,30 +175,6 @@ export type TagRead = { id: string; type: string; kind: string; status: string; 
 /** A capture in one of the two passes; `why` says how it got into the deciding one. */
 export type PassItem = { id: string; number: number; label: string; kind: string; status: string; private: number; capturedAt: string; attribution: string | null; medium?: string | null; body: unknown; backAt: string | null; why?: 'back' | 'untidied' | 'longest' }
 type PassState = { backAt: string | null; tidiedAt: string | null; passedAt: string | null }
-/** A month or a year, Wrapped's way. */
-export type Recap = {
-  label: string
-  finished: boolean
-  captures: number
-  busiestDay: { name: string; n: number } | null
-  /** Captures in each hour of the day (0 to 23), local time. */
-  hours: number[]
-  busiestMonth: { name: string; n: number } | null
-  tags: { name: string; n: number }[]
-  sources: { name: string; n: number }[]
-  reviews: number
-  mostReviewed: { title: string; n: number } | null
-  /** The books begun in it, finished or still going, and how many lines were kept from each. */
-  books: { title: string; by: string | null; finished: boolean; lines: number }[]
-  /** How many different days something was reviewed on. */
-  reviewDays: number
-  /** What was caught, by kind, most first. */
-  kinds: { kind: string; n: number }[]
-  /** The same for the month or year before, when anything was caught in it. */
-  before: { label: string; kinds: { kind: string; n: number }[] } | null
-  /** A month's study, for the figures at the foot of the Month page. */
-  study?: { seconds: number; checked: number; recalled: number; newCards: number; days: { day: string; n: number }[]; longest: { title: string; days: number } | null; book: { src: string; title: string } | null; line: string | null } | null
-}
 
 export type Task = {
   id: string
@@ -376,8 +352,6 @@ export async function askTaskLinks(): Promise<void> {
 
 /** One thing done on a step toward a goal, named by its task: ticked done, a thought in its Log, a focus session (`ms`, its recap in `body`). */
 export type GoalTrail = { kind: 'done' | 'thought' | 'session'; id: string; taskId: string; title: string; at: string; body: string | null; ms: number | null }
-/** A goal under way in a span and what it got there: steps done and added, sessions and their time, logs; `touched` is its last touch ever. */
-export type GoalAttention = { id: string; title: string; goalAt: string | null; createdAt: string; closedHow: string | null; done: number; added: number; steps: number; sessions: number; ms: number; logs: number; touched: string | null }
 
 /** What a task's save may change. */
 export type TaskPatch = Partial<{ /** Sites let through while a session runs on it, spaces between. */ sitesThrough: string | null; /** The task it is a subtask of: drawn under it, a full row of its own. */ stepOf: string | null; allDay: number; title: string; until: string | null; notes: unknown; /** The description it was written over (null: none yet): src/main/saved-words.ts. */ notesBase: unknown; due: string | null; recurrence: string | null; status: string; waitingOn: string | null; /** Added under it as light subtasks, never stored as steps. */ subtasks: Subtask[]; estimate: number | null; sortOrder: number | null; important: number; deadline: string | null; deadlineTimed: number; blocker: string | null; blockedBy: string | null; reschedules: number; notify: string | null; priority: number; plan: string | null; notifiedAt: string | null; completedAt: string | null; snoozedUntil: string | null; getReady: number | null; rollovers: number; skips: number; spanEnd: string | null; kids: { id: string; due: string | null }[]; touched: string | null; /** The goal it is a step toward, or null. */ goal: string | null; /** A new link (a page pasted on its chip), or null to take it off; with its title and icon, as an Undo gives them back. */ link: string | null; linkTitle: string | null; linkIcon: string | null }>
@@ -518,8 +492,6 @@ export const haligtree = {
   /** The tasks that are steps toward a goal, by their first day. */
   /** What a goal's steps came to, newest first: each ticked done, each thought in its Log, each focus session (main's `goal:trail`). */
   goalTrail: (id: string) => call<GoalTrail[]>('goal:trail', id),
-  /** Every goal under way in a span, with what it got in it and when it was last touched (a digest's goals page). */
-  goalsAttention: (from: string, to: string) => call<GoalAttention[]>('goals:attention', from, to),
   goalSteps: (id: string) => call<{ id: string; title: string; status: 'open' | 'done'; dueAt: string | null; spanEnd: string | null }[]>('goal:steps', id),
   /** A message to future you (main/future-notes.ts): written at the end of a digest, laid at the top of Home the day it arrives. */
   futureNotes: () => call<FutureNote[]>('future:list'),
@@ -627,7 +599,6 @@ export const haligtree = {
   /** Old captures still open; -1 when the book has never had one old enough to rot. */
   rotLeft: () => call<number>('rot:left'),
   rotWaiting: () => call<number>('rot:waiting'),
-  recap: (period: 'week' | 'month' | 'year', from?: string) => call<Recap>('recap', period, from),
   supersede: (id: string, truth: string) => call<string>('supersede', id, truth),
   /** A correction taken back: the new gem gone, the old one as it was. */
   unsupersede: (id: string, fixed: string, suspended: boolean) => call<boolean>('unsupersede', id, fixed, suspended),
@@ -664,8 +635,6 @@ export const haligtree = {
   keptWords: (id: string, span: KeptSpan, many: number) => call<KeptWords>('charts:words', id, span, many),
   /** A year of opens, a count a day: the marks on the month's days. */
   opens: () => call<{ day: string; n: number }[]>('opens'),
-  /** The one count of a span (main/counts.ts): 'today', 'week', 'month', 'year', or between two times. */
-  counts: (span: SpanName | { from: string; to: string }) => call<Counts>('counts', span),
   /** The folder written to; with `pictures: false` when the notes went but their pictures and files could not be copied. */
   defineWord: (word: string) => call<{ word: string; senses: { pos: string; gloss: string; synonyms: string[]; broader: string[]; narrower: string[] }[] } | null>('wordnet:define', word),
   /** `checked`: what was counted in the folder before it was given its name (main/haligtree.ts 'export'). */

@@ -5,7 +5,7 @@ import { topCount, topName } from '@/lib/tasks'
 import { calendar } from '@/lib/mac-calendar'
 import { SunPlace } from './sun-setting'
 import { eveningAt } from '@/lib/sun'
-import { WRAP_SETTING, openWrap } from './wrap-story'
+import { WRAP_SETTING, openWrap } from './digest-out'
 import { warmReport } from './digest-page'
 import iconBronze from '@/assets/app-icon/bronze.png'
 import iconGold from '@/assets/app-icon/gold.png'
@@ -916,7 +916,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Heading font" note="A font of its own for headings and page titles." more="Fraunces over the Mac's font to start, the way Dia pairs a characterful serif with plain text; Instrument Serif is nearest Dia's own, or the same as the text. With the “Brutal” style, titles and note headings are in Archivo Black instead and with “Paper”, in Fraunces." below={<Sample />} keywords={`headings titles pairing ${NOTE_FONTS.map((font) => font.label).join(' ')}`}>
             <FontPicker value={settings.headingFont} setting="headingFont" same="Same as text" />
           </Setting>
-          <Setting title="Handwriting" note="The pen's hand your saved lines are written in." more="In your digests and under a note's thoughts. A quote's signature keeps its own hand." keywords="handwriting hand pen script cursive wrapped lines thoughts caveat dancing kalam patrick nanum belle aurore"
+          <Setting title="Handwriting" note="The pen's hand your own lines are written in." more="On the postcards you write to yourself, and for your thoughts under a note and in its margin. A quote's signature keeps its own hand." keywords="handwriting hand pen script cursive wrapped lines thoughts caveat dancing kalam patrick nanum belle aurore"
             below={<Choices label="Handwriting" min="8rem" options={handChoices()} on={(id) => id === (settings.handFont ?? 'caveat')} pick={(handFont) => set({ handFont: handFont as Settings['handFont'] })} />} />
           <AppSize value={appSizeOf(settings)} onSave={(interfaceSize) => set({ interfaceSize })} />
           <TextSizeSetting value={settings.textSize} onSave={(textSize) => set({ textSize })} />
@@ -1330,7 +1330,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             keywords="weather forecast sun rain cloud snow storm met norway journal day automatic time zone">
             <Switch data-journal-weather checked={settings.journalWeather !== false} onCheckedChange={(journalWeather) => (set({ journalWeather }), journalWeather && void call('sky:fill'))} aria-label="Fill in the weather" />
           </Setting>
-          <Setting title="What your journal shows about you" note="The digest notices what you keep returning to, what you wrote about against what you did, and this time last year." more="Counted on this Mac from your own journal and tasks, and shown with the lines it came from. No model writes it, no label is put on you, and it is never offered to outside tools." keywords="insights patterns about you returning themes digest journal tasks last year">
+          <Setting title="What your journal shows about you" note="Your digest shows the words your journal keeps coming back to, and this time last year." more="Counted on this Mac from your own journal, and shown with the lines they came from. No model writes it, no label is put on you, and it is never offered to outside tools." keywords="insights patterns about you returning themes digest journal tasks last year">
             <Switch data-about-you checked={settings.aboutYou !== false} onCheckedChange={(aboutYou) => set({ aboutYou })} aria-label="What your journal shows about you" />
           </Setting>
         </Group>
@@ -2903,7 +2903,7 @@ function MoodSetting({ on, set }: { on: boolean; set: (patch: { dayMood: boolean
   )
   return (
     <div data-mac-needs="macos13">
-      <Setting title="Each day's mood" note="Each day's page is read on this Mac and placed from low to bright. A dot sets your own, which always wins." more="Read on this Mac; nothing leaves it. With Hal AI it adds one word for the feeling; on every other Mac the words are weighed by the Mac's own language tools, a gentler read with no word. The Week and Month pages show a dot a day, and the digest says what stands out once there are 20 days with a mood." keywords="mood feeling journal ai hal pattern">
+      <Setting title="Each day's mood" note="Each day's page is read on this Mac and placed from low to bright. A dot sets your own, which always wins." more="Read on this Mac; nothing leaves it. With Hal AI it adds one word for the feeling; on every other Mac the words are weighed by the Mac's own language tools, a gentler read with no word. The Week and Month pages show a dot a day, and your digest draws how the days felt." keywords="mood feeling journal ai hal pattern">
         <span aria-hidden data-mood-sample className="flex items-center gap-1" style={{ opacity: !on ? 0.35 : 1 }}>
           {MOOD_INK.map((ink, at) => <span key={ink} className="block rounded-full" style={{ width: at === 3 ? 12 : 7, height: at === 3 ? 12 : 7, background: at === 3 ? ink : `color-mix(in oklab, ${ink} 35%, transparent)` }} />)}
         </span>

@@ -12,10 +12,9 @@ import { issueOf } from '@/lib/share-card'
 import { chime } from '@/lib/sound'
 import { dayjs, num } from '../../../../main/dates'
 import { figuresOf, type Report } from '../../../../main/report-shape'
-import { FIBRE, inWords, labelled, TOOTH } from './digest-prints'
+import { FIBRE, inWords, labelled, paintingFor, TOOTH } from './digest-prints'
 import { RowMenu } from './row-menu'
 import { refuse, Rolling, toast, whyFailed } from './ui'
-import { paintingFor } from './wrap-series'
 import './digest-ticket.css'
 
 /**
@@ -76,7 +75,7 @@ const Title = ({ children }: { children: ReactNode }): React.JSX.Element => <div
 function Ticket({ report, art }: { report: Report; art: (shown: { painting: ReactNode; numbers: ReactNode }) => ReactNode }): React.JSX.Element {
   const figures = figuresOf(report)
   const { name, high, days } = facts(report, figures.length)
-  const painting = paintingFor(`issue:${report.period}:${report.from}`)
+  const painting = paintingFor(report.period, report.from)
   const [title, by] = labelled(painting.title)
   const stock = useRef<HTMLDivElement>(null)
   const [on, setOn] = useState(still)
@@ -96,7 +95,7 @@ function Ticket({ report, art }: { report: Report; art: (shown: { painting: Reac
     return () => clearTimeout(late)
   }, [is])
   // Drawn again at one size, so it is the same picture from a narrow window as from a wide one.
-  const drawn = (): Promise<Uint8Array> => pictureOfElement(stock.current!, '[data-film], .dt-save', undefined, { width: 1080, height: (1080 * high) / 800 })
+  const drawn = (): Promise<Uint8Array> => pictureOfElement(stock.current!, '[data-film], .dt-save', { width: 1080, height: (1080 * high) / 800 })
   const save = async (): Promise<void> => {
     if (is === 'busy') return
     setIs('busy')

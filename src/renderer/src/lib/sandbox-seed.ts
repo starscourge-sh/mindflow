@@ -583,7 +583,7 @@ He wrote “examination time” in 1885 and I proved him right again last June: 
   const cuneiform = await task('Learn to read cuneiform someday')
   // Important and not yet urgent: the matrix's Plan box.
   const oxygenator = await task('Draft the oxygenator repair plan next week !!')
-  // Lengths planned on tasks that already have a date, so the month's Wrapped has planned against did to show.
+  // Lengths planned on tasks that already have a date, so the week's page has planned against did to show.
   await call('task:save', tablets, { estimate: 60 })
   // Ten minutes, as its name says: 150 read "~2 h 30 min" on a ten-minute task (13 Dec sheets).
   await call('task:save', wall, { estimate: 10 })
@@ -1845,7 +1845,7 @@ I stood in the crowd round it at the British Museum and could not get closer tha
       const paused = (n + i) % 5 === 2 ? 3 : 0
       const start = at(-n, `${String(Math.floor(clock / 60)).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')}`)
       const end = new Date(new Date(start).getTime() + (worked + paused) * 60_000).toISOString()
-      // The sites the day's first session sent away, fewer as the weeks went on: Stats' sites chart and Wrapped's card.
+      // The sites the day's first session sent away, fewer as the weeks went on: Stats' sites chart and the digest's.
       const blocked = i ? {} : Object.fromEntries(([['youtube.com', n % 2 ? 1 + (n % 3) + Number(n > 35) : 0], ['x.com', n % 3 ? 0 : 1 + (n % 2)], ['reddit.com', n % 5 ? 0 : 1], ['news.ycombinator.com', n % 7 === 1 ? 1 : 0]] as const).filter(([, count]) => count))
       focus.push({ sessionAt: start, endedAt: end, taskId: [losAlamos, oxygenator, cuneiform, losAlamos, oxygenator][(n + i) % 5], pausedMs: paused * 60_000, plannedMs: planned * 60_000, abandoned, recap: abandoned ? '' : recaps[(n + i) % 7] ?? '', blocked })
       if (i < count - 1) focus.push({ breakAt: end, ms: (n % 4 === 0 ? 10 : 5) * 60_000 })

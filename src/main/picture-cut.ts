@@ -11,11 +11,11 @@ const AROUND = 0.35
 /** A face this small in its picture is a figure in a crowd, not a portrait: the picture reads as a scene. */
 const FIGURE = 0.004
 /** A face this small is a speck, or a pattern Vision took for one. */
-export const SPECK = 0.0006
+const SPECK = 0.0006
 /** Where a person's head is in a picture taller than it is wide, as a rule: this far down it. */
 const HEAD = 0.18
 
-export const area = (box: Box): number => box.w * box.h
+const area = (box: Box): number => box.w * box.h
 export const union = (boxes: Box[]): Box => {
   const x = Math.min(...boxes.map((one) => one.x))
   const y = Math.min(...boxes.map((one) => one.y))

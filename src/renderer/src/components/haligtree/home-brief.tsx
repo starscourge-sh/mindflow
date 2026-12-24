@@ -1,4 +1,4 @@
-import type { DigestCall } from './wrap-story'
+import type { DigestCall } from './digest-out'
 import { useRef, useState, type ReactNode } from 'react'
 import { RowMenu, type RowItem } from './row-menu'
 import { Grows, SectionHead, Tip, toast } from './ui'
@@ -48,7 +48,7 @@ export function Sticker({ label, onClick, small = false, words, ...marks }: { la
   )
 }
 
-export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string, focus?: string) => void; /** Notes still open in the Inbox. */ inbox: number; /** Quiet lines under the day's one thing: the Inbox, the Feed. */ more?: ReactNode; /** A digest out and not yet opened: the day's one thing while it is (wrap-story.tsx useDigestCall). */ digest?: DigestCall | null }): React.JSX.Element {
+export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string, focus?: string) => void; /** Notes still open in the Inbox. */ inbox: number; /** Quiet lines under the day's one thing: the Inbox, the Feed. */ more?: ReactNode; /** A digest out and not yet opened: the day's one thing while it is (digest-out.tsx useDigestCall). */ digest?: DigestCall | null }): React.JSX.Element {
   const settings = useLive(haligtree.settings, null as Settings | null)
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const due = useLive(haligtree.dueCount, null as number | null, [], NO_TASKS)
@@ -67,8 +67,7 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
   const reviews = due ?? 0
   const [away, setAway] = useState(() => { try { return localStorage.getItem(AWAY) === dayKey(new Date()) } catch { return false } })
   // The digest's card handing back to the day's own (or arriving) while Home is on show fades in place and its height
-  // glides (Grows), never a swap in one frame. Opened, the hand-back happens unseen under the pages' full cover; this is
-  // for where they never covered Home (Reduce motion, an arrival skipped early: wrap-story.tsx Story's `tell`).
+  // glides (Grows), never a swap in one frame.
   const drawnWith = useRef(digest?.id ?? null)
   const swapped = (digest?.id ?? null) !== drawnWith.current
   const call: Call = reviews

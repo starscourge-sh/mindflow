@@ -5,17 +5,13 @@ import { changed, database } from './captures'
 import { linesIn } from './blocks'
 import { caps, sentiments, shaped } from './understand'
 import { meets } from './needs'
-import { dayjs, num, plural } from './dates'
-import { skies } from './day-sky'
-import type { Sky } from './sky'
 
 /**
  * A mood for each Journal day (the owner, 5 Dec: "wouldnt a journaler want to see a summary of that kind of info e.g in a
  * digest, e.g over time, and even start to notice patterns"): the Mac's own model reads that day's page and gives a
  * place on a five-step scale, low to bright, and one word for it. Kept per day and asked again only when the day's words
- * change (signed, as week_paragraphs are). The person can set their own with one click, and theirs always wins. Nothing
- * leaves the Mac; Settings › Journal turns it off. The patterns are counted here from the stored moods, never written by
- * the model.
+ * change (signed by them). The person can set their own with one click, and theirs always wins. Nothing leaves the Mac;
+ * Settings › Journal turns it off.
  */
 
 export type Mood = { day: string; /** 1 low to 5 bright: theirs when set, else the read's. */ mood: number; word: string | null; own: boolean; /** Who read it when it is not theirs: Hal AI, or the Mac's own language tools (every Mac, no word for the feeling). */ by: 'model' | 'words' }
@@ -24,8 +20,6 @@ export type Mood = { day: string; /** 1 low to 5 bright: theirs when set, else t
 const LEAST = 40
 /** The page left alone this long before it is read, so a mood is not asked for at every pause in the writing. */
 const STILL_MS = Number(process.env.HALIGTREE_QA_MOOD_STILL ?? 60_000)
-/** Days with a mood before the digest says anything about patterns. */
-export const PATTERNS_FROM = 20
 
 const ASK = 'You read one day of someone\'s private journal and place how the day felt to them on a scale of 1 to 5: 1 low, heavy or upset; 2 a bit down or tired; 3 even, mixed or plain; 4 good; 5 bright, glad or excited. Judge only from what the words say about how they felt; a plain list of what happened is 3. Then one everyday word for the feeling, such as calm, restless, tired, hopeful, proud, flat.'
 const SHAPE = {
@@ -48,8 +42,6 @@ let modelThere: boolean | null = null
  * and a day is called "a bit down" only on a clear lean, "low" on a very clear one, and "bright" on a clear one the other way.
  */
 const fromScore = (score: number): number => (score <= -0.9 ? 1 : score <= -0.7 ? 2 : score <= -0.3 ? 3 : score <= 0.2 ? 4 : 5)
-
-const WEEKDAYS =['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']
 
 let readTheDaysNow: () => Promise<void> = async () => undefined
 /** Ask the Mac for a mood for every Journal day not yet read (the sandbox, once its days are laid down). */
@@ -146,63 +138,9 @@ export function registerMoods(): void {
       return one ? [{ day: one.day, mood: one.mood, word: one.word, own: one.own, by: one.by }] : []
     })
   ipcMain.handle('haligtree:mood:span', (_event, from: unknown, to: unknown) => (on() ? span(String(from), String(to)) : []))
-  ipcMain.handle('haligtree:mood:patterns', (_event, to: unknown) =>
-    on() ? patterns(span('0000-01-01', String(to)), new Map(skies('0000-01-01', String(to)).map((one) => [one.day, one.sky]))) : null)
   // The sandbox, opened again after its days were laid down but before all were read (a quit half way): the rest are read
   // now, with no wait for an event, since laying them down is what 'seeded' (sandbox.ts) says. A test run does this only
   // when it stands the model in or says it wants the real one.
   if (process.argv.includes('--sandbox') && db.prepare("select 1 from settings where key = 'sandboxSeededAt'").get()
     && (!process.env.HALIGTREE_QA_AWAY || process.env.HALIGTREE_QA_CAPS || process.env.HALIGTREE_QA_REAL_MOODS)) void readTheDaysNow()
-}
-
-/**
- * What the kept moods show over time, counted, each sentence with the figures behind it so the person can check it:
- * the days of the week that read highest and lowest, and the months, when there are enough of each to say. Only from
- * PATTERNS_FROM days with a mood; null before.
- */
-export function patterns(moods: Mood[], weather: Map<string, Sky> = new Map()): { days: number; lines: string[]; words: { word: string; n: number }[] } | null {
-  if (moods.length < PATTERNS_FROM) return null
-  const average = (list: number[]): number => list.reduce((sum, n) => sum + n, 0) / list.length
-  const said = (n: number): string => n.toFixed(1)
-  const lines: string[] = []
-  // By day of the week: at least three of each to compare, and a gap of half a step or more.
-  const byDay = WEEKDAYS.map((name, at) => ({ name, list: moods.filter((one) => dayjs(one.day).day() === at).map((one) => one.mood) })).filter((one) => one.list.length >= 3)
-  if (byDay.length >= 2) {
-    const sorted = [...byDay].sort((a, b) => average(a.list) - average(b.list))
-    const [low, high] = [sorted[0], sorted[sorted.length - 1]]
-    if (average(high.list) - average(low.list) >= 0.5)
-      lines.push(`${low.name} read lower than ${high.name}: ${said(average(low.list))} against ${said(average(high.list))} out of 5, over ${plural(low.list.length, low.name.slice(0, -1), low.name)} and ${plural(high.list.length, high.name.slice(0, -1), high.name)}.`)
-  }
-  // By month: at least five days in each.
-  const months = new Map<string, number[]>()
-  for (const one of moods) (months.get(one.day.slice(0, 7)) ?? months.set(one.day.slice(0, 7), []).get(one.day.slice(0, 7))!).push(one.mood)
-  const full = [...months].filter(([, list]) => list.length >= 5)
-  if (full.length >= 2) {
-    const sorted = [...full].sort((a, b) => average(a[1]) - average(b[1]))
-    const [low, high] = [sorted[0], sorted[sorted.length - 1]]
-    const name = (month: string): string => dayjs(`${month}-01`).format('MMMM YYYY')
-    if (average(high[1]) - average(low[1]) >= 0.5)
-      lines.push(`${name(high[0])} read brightest and ${name(low[0])} lowest: ${said(average(high[1]))} against ${said(average(low[1]))} out of 5, over ${num(high[1].length)} and ${plural(low[1].length, 'day')}.`)
-  }
-  // The last fortnight against the rest, with a week or more in each.
-  const cut = dayjs(moods[moods.length - 1].day).subtract(14, 'day').format('YYYY-MM-DD')
-  const [late, early] = [moods.filter((one) => one.day > cut).map((one) => one.mood), moods.filter((one) => one.day <= cut).map((one) => one.mood)]
-  if (late.length >= 7 && early.length >= 7 && Math.abs(average(late) - average(early)) >= 0.5)
-    lines.push(`The last two weeks read ${average(late) > average(early) ? 'brighter' : 'lower'} than before: ${said(average(late))} against ${said(average(early))} out of 5, over ${num(late.length)} and ${plural(early.length, 'day')}.`)
-  // The weather the day kept (main/day-sky.ts) against how it read: counted, never guessed. Sunny days against all the others,
-  // five or more of each, and a gap of half a step or more; the days that read 4 or 5 are said as a count of each.
-  const weatherLine = (kind: Sky, word: string, brighter: boolean): void => {
-    const [here, other] = [moods.filter((one) => weather.get(one.day) === kind), moods.filter((one) => weather.has(one.day) && weather.get(one.day) !== kind)]
-    if (here.length < 5 || other.length < 5) return
-    const gap = average(here.map((one) => one.mood)) - average(other.map((one) => one.mood))
-    if (brighter ? gap < 0.5 : gap > -0.5) return
-    const high = (list: Mood[]): number => list.filter((one) => (brighter ? one.mood >= 4 : one.mood <= 2)).length
-    lines.push(`You write ${brighter ? 'brighter' : 'lower'} on ${word} days: ${high(here)} of ${num(here.length)} ${word} days read ${brighter ? 'good or bright' : 'low or a bit down'}, against ${high(other)} of ${num(other.length)} other days.`)
-  }
-  weatherLine('sun', 'sunny', true)
-  weatherLine('rain', 'rainy', false)
-  const counts = new Map<string, number>()
-  for (const one of moods) if (one.word && one.word !== 'stand-in') counts.set(one.word, (counts.get(one.word) ?? 0) + 1)
-  const words = [...counts].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([word, n]) => ({ word, n }))
-  return { days: moods.length, lines, words }
 }

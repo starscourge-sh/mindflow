@@ -29,7 +29,7 @@ const PAST: Record<Period, number> = { week: 12, month: 6, year: 1 }
 /** How many of a list are named; the rest are one count. */
 const LISTED = 5
 const NEWEST = 6
-/** The hour that leads is named from this many notes up (wrap-story.tsx `thinkingHour`). */
+/** The hour that leads is named from this many notes up. */
 const HOUR_FROM = 8
 
 type Days = { from: string; till: string }

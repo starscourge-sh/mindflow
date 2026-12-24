@@ -9,7 +9,7 @@ import { LEARN_TAG } from './name.ts'
 import { tagsIn, withoutTags } from './tag-words.ts'
 
 /**
- * What a span's own words say, read one way by the digest (wrap-book.ts) and the plain report (report.ts): the words you
+ * What a span's own words say, read by the digest's report (report.ts): the words you
  * used most, the days you wrote in your Journal, the feelings named on them, what you keep coming back to, the same days
  * a year before, how your notes link to one another, and the cards you still knew. No Electron in it, so it is read on
  * the reading thread and by a test alone.
@@ -28,7 +28,7 @@ export const parse = (text: string | null): unknown => {
 /**
  * The person's own words in a text: none from the app's own lessons (tagged #learn-haligtree), and never the guide's
  * teaching lines (its opening lines up to its first "Try it:", and every "Try it" line), the rule the gem picker keeps
- * (gem-worth.ts ownLines). Wrapped never copies out a line the app wrote to teach itself.
+ * (gem-worth.ts ownLines). A digest never copies out a line the app wrote to teach itself.
  */
 export const mine = (text: string, title: string | null = ''): string => (tagsIn(`${title ?? ''} ${text}`).includes(LEARN_TAG) ? '' : ownLines(text.split('\n')).join('\n'))
 export const wordsIn = (text: string): string[] => text.split(/\s+/).filter((word) => /\p{L}|\p{N}/u.test(word))
@@ -37,13 +37,6 @@ export const firstLine = (text: string): string => {
   const line = text.split('\n').map((one) => one.trim()).find((one) => /\p{L}/u.test(one)) ?? ''
   const stop = line.search(/[.!?](\s|$)/)
   return (stop > 24 && stop < 200 ? line.slice(0, stop + 1) : line).trim()
-}
-/** The last sentence with words in it. */
-export const lastLine = (text: string): string => {
-  const lines = text.split('\n').map((one) => one.trim()).filter((one) => /\p{L}/u.test(one))
-  const line = lines.at(-1) ?? ''
-  const sentences = line.match(/[^.!?]+[.!?]+(\s|$)/g)
-  return (sentences && sentences.length > 1 && line.length > 200 ? sentences.at(-1)! : line).trim()
 }
 /**
  * The words of the app itself and of keeping notes in it, never what the person thinks about (the 3 Dec critique:
@@ -141,8 +134,8 @@ const stems = (text: string, least = 5): Set<string> => {
 }
 
 /**
- * Patterns across your journal and your tasks (work list 9, the owner's 7 Dec shape): what you keep coming back to, what
- * you write about against what you did, and this span against the same one a year ago. Journal days are the pages
+ * Patterns across your journal (work list 9, the owner's 7 Dec shape): what you keep coming back to, and this span
+ * against the same one a year ago. Journal days are the pages
  * you wrote; nothing here is private beyond the journal itself, which stays on this Mac and is read by no model and no
  * outside tool. Null when turned off in Settings, or when the book has too little to say.
  */
@@ -184,33 +177,14 @@ export function aboutYou(db: DatabaseSync, from: string, to: string): AboutYou |
       return line && day ? [{ word, weeks: weeks.size, days: days.length, line, day }] : []
     })
 
-  // 2. What you wrote about against what you did: words on three or more journal days of the span, and the tasks closed with that word.
-  const closed = db.prepare(`select t.title, count(*) n from task_done d join tasks t on t.id = d.task_id where date(d.done_at, 'localtime') between ? and ? and t.status != 'dropped' and t.private = 0 group by t.id`).all(from, to) as { title: string; n: number }[]
-  // Not one in Maybe (held): after Start fresh the old book's tasks are put away, never "still open" in a digest.
-  const open = db.prepare("select title from tasks where status = 'open' and held_at is null and private = 0").all() as { title: string }[]
-  const closedBy = new Map<string, number>()
-  for (const one of closed) for (const stem of stems(withoutTags(one.title), 4)) closedBy.set(stem, (closedBy.get(stem) ?? 0) + one.n)
-  const openBy = new Map<string, string>()
-  for (const one of open) for (const stem of stems(withoutTags(one.title), 4)) if (!openBy.has(stem)) openBy.set(stem, withoutTags(one.title).trim())
-  const wroteBy = new Map<string, string[]>()
-  for (const one of inSpan) for (const stem of stems(one.text, 4)) (wroteBy.get(stem) ?? wroteBy.set(stem, []).get(stem)!).push(one.day)
-  const doing = [...wroteBy].filter(([stem, days]) => days.length >= 3 && (closedBy.has(stem) || openBy.has(stem)))
-    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, 3)
-    .flatMap(([stem, days]) => {
-      const day = [...days].reverse().find((one) => lineWith(inSpan.find((page) => page.day === one)?.text ?? '', stem))
-      const line = day ? lineWith(inSpan.find((page) => page.day === day)!.text, stem) : ''
-      const word = asWritten(stem, inSpan)
-      return line && day ? [{ word, wrote: days.length, closed: closedBy.get(stem) ?? 0, open: closedBy.has(stem) ? null : openBy.get(stem) ?? null, line, day }] : []
-    })
-
-  // 3. This time last year: the same span a year before, as days written on and words an entry.
+  // 2. This time last year: the same span a year before, as days written on and words an entry.
   const [then0, then1] = [dayjs(from).subtract(1, 'year').format('YYYY-MM-DD'), dayjs(to).subtract(1, 'year').format('YYYY-MM-DD')]
   const before = pages.filter((one) => one.day >= then0 && one.day <= then1)
   const figures = (list: { text: string }[]): { days: number; words: number } => ({ days: list.length, words: list.length ? Math.round(list.reduce((n, one) => n + wordsIn(one.text).length, 0) / list.length) : 0 })
   const fullest = [...before].sort((a, b) => wordsIn(b.text).length - wordsIn(a.text).length)[0]
   const lastYear = fullest && inSpan.length ? { then: figures(before), now: figures(inSpan), line: clip(firstLine(fullest.text), 180), day: fullest.day } : null
 
-  return returning.length || doing.length || lastYear ? { returning, doing, lastYear } : null
+  return returning.length || lastYear ? { returning, lastYear } : null
 }
 
 /** The ids a note's words link to (its `noteLink` chips), in order, each once. */
@@ -233,8 +207,6 @@ export const linksIn = (body: unknown): string[] => {
 export type AboutYou = {
   /** Words your journal came back to in three or more different weeks, with the weeks counted and a line each came from. */
   returning: { word: string; weeks: number; days: number; line: string; day: string }[]
-  /** Words written on three or more days of the span against the tasks closed (and still open) with that word in them. */
-  doing: { word: string; wrote: number; closed: number; open: string | null; line: string; day: string }[]
   /** The same weeks a year before against now: days written a week and words an entry; and a line from then. */
   lastYear: { then: { days: number; words: number }; now: { days: number; words: number }; line: string; day: string } | null
 }

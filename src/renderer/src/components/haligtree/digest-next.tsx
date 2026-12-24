@@ -9,7 +9,7 @@ import { settle } from './goals-view'
 import { toast } from './ui'
 
 /**
- * What a digest lets you do, one copy for its page (digest-page.tsx) and the told one (wrap-story.tsx): the target for the
+ * What a digest lets you do, read by its page (digest-page.tsx): the target for the
  * next span, and what becomes of the goals that got nothing.
  */
 

@@ -187,7 +187,7 @@ import { glideWay } from '@/lib/motion'
 import { SwipeBack, placesFrom } from '@/components/haligtree/swipe-back'
 import { calendarAside, calendarPalette, revealOnCalendar } from '@/lib/calendar-scope'
 import { dated, dayKey, daysFromToday, noon, num, plural, wrapNow } from '../../main/dates'
-import { WRAP_ROW, WrapCorner, WrapSheet, openWrap, useWrapReady } from '@/components/haligtree/wrap-story'
+import { WRAP_ROW, WrapCorner, WrapSheet, openWrap, useWrapReady } from '@/components/haligtree/digest-out'
 import { kMeansLink } from './extensions/link-tidy'
 import { APP_NAME } from '../../main/name'
 import { countUse, takeWay, via, type Via } from '@/lib/usage'
@@ -2984,7 +2984,7 @@ export function Home(): React.JSX.Element {
             { label: recent ? 'Hide Newest' : 'Show Newest', hint: recent ? 'The list of what you made lately goes away' : 'Newest: everything made lately, beside the page', keys: '⇧⌘Y', cue: null, run: toggleRecent },
             { label: "Open the year's page", hint: 'Each month’s story, month by month', cue: 'season', run: () => setView({ id: 'yearpage' }) },
             ...noteActions({ day: false }),
-            // The recap, Wrapped's way, over Stats.
+            // The recap, the digest, over Stats.
             { label: WRAP_ROW.month, hint: 'What you wrote, added, read and remembered in a month, on one page', cue: null, run: () => openWrap(wrapNow('month')) },
             { label: WRAP_ROW.week, hint: 'What you wrote, added, read and remembered in a week, on one page', cue: null, run: () => openWrap(wrapNow('week')) },
             { label: WRAP_ROW.year, hint: 'What you wrote, added, read and remembered in a year, on one page', cue: null, run: () => openWrap(wrapNow('year')) }
@@ -3284,7 +3284,7 @@ export function Home(): React.JSX.Element {
                     shout at once; the one you are on, or reaching for, is in full. */}
                 <span className={`flex shrink-0 transition-opacity duration-80 ${folds ? 'group-hover/fold:opacity-0 group-has-[[data-folders-fold]:focus-visible]/fold:opacity-0 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-100' : ''}`}><PlaceIcon place={section} full={here || litRow(view.id, shown) === section.id} /></span>
                 {!narrow && <Weighted on={here} className="flex-1 text-left">{section.label}</Weighted>}
-                {/* A wrap ready and not yet seen (wrap-story.tsx WrapArrival): Home wears a dot until it is. */}
+                {/* A digest ready and not yet seen (digest-out.tsx useWrapReady): Home wears a dot until it is. */}
                 {section.id === 'home' && wrapReady && <Tip label={`${wrapReady.title}, ready on Home`}><span data-side-dot="wrap" className={`size-2 shrink-0 rounded-full bg-primary ${narrow ? 'absolute top-1 right-1' : 'relative'}`} /></Tip>}
                 {!narrow && countsIn && countOf(section.id) ? (
                   // Each count says what it counts, pointed at: the orange one is what is due today.

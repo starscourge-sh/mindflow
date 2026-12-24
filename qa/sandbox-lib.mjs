@@ -53,7 +53,7 @@ export async function pickKind(h, id, job, before = async () => {}) {
 }
 
 /**
- * Past the digest's arrival as a person gets past it: one click on the card while it plays (wrap-story.tsx ARRIVAL;
+ * Past the digest's arrival as a person gets past it: one click on the card while it plays (digest-out.tsx ARRIVAL;
  * any turn or click skips it), then waits for the page to be up. Probes about the pages call it after opening; the
  * arrival itself is watched once, whole, by qa/zz-digest-all.mjs.
  */

@@ -12,7 +12,7 @@
 // QA_FIRST=1: a brand-new book with a first week in it (four notes), not the sandbox: pages with almost nothing to say.
 // QA_ONLY=page: the plain page every way to a digest opens since 24 Dec (digest-page.tsx), as an everyday reader has it on
 // a Sunday evening; with QA_FIRST=1, as a first-timer who has put nothing in yet. The week, month and year parts turn
-// through the told digest (wrap-story.tsx Story), which nothing opens now: they wait with it.
+// through the told digest (digest-out.tsx Story), which nothing opens now: they wait with it.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'

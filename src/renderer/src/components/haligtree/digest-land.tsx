@@ -96,7 +96,7 @@ export function WordsLandscape({ used, now, paint, lit, onLit, onGone }: {
         </div>
         <Button variant="secondary" size="sm" data-field-back inert={!view.moved} onClick={() => land?.home()} className={`absolute! top-2.5 left-3 transition-opacity duration-200 ease-(--mf-ease) ${view.moved ? '' : 'opacity-0'}`}><RotateCcw className="size-3.5" /> Reset view</Button>
         <div ref={card} className="mf-week-card" aria-live="polite" aria-hidden={shown.at < 0}>
-          <p className="flex justify-between gap-3"><strong className="private-text"><Fades>{word.word}</Fades></strong><Fades>{`${place(words.indexOf(word) + 1)} of ${words.length}`}</Fades></p>
+          <p className="flex justify-between gap-3"><strong className="private-text"><Fades>{word.word}</Fades></strong><Fades>{`${place(words.indexOf(word) + 1)} of ${num(words.length)}`}</Fades></p>
           <p className="mf-week-lead"><Fades by={word.word}><b>{num(word.n)}</b> {word.n === 1 ? 'time' : 'times'} {now}</Fades></p>
           <p>Most often in the same notes as</p>
           <p className="flex justify-between gap-3"><Fades>{near[0]?.word ?? none}</Fades><b><Fades>{near[0] ? plural(near[0].n, 'note') : ''}</Fades></b></p>

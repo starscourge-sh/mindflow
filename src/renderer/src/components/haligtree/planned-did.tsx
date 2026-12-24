@@ -33,7 +33,7 @@ export type FocusOf = (task: Pick<Task, 'id' | 'recurrence' | 'dueAt'>) => numbe
  * next day, and its length is for one time of it: so only that day's focus counts, where a week of ten minutes a day
  * read “planned 10m · did 1h” (23 Dec).
  */
-export const focusOf = (sessions: SpanSession[]): FocusOf => (task) => sessions
+const focusOf = (sessions: SpanSession[]): FocusOf => (task) => sessions
   .filter((one) => one.taskId === task.id && (!task.recurrence || (!!task.dueAt && dayKey(one.startedAt) === dayKey(task.dueAt))))
   .reduce((sum, one) => sum + minutesOf(one), 0)
 
@@ -43,7 +43,7 @@ export const useFocusOn = (from: string, to: string): FocusOf =>
 
 type Gap = { task: Task; planned: number; did: number }
 /** Every task with a length planned between two days, with the focus it took, and the totals. */
-export function plannedVsDid(tasks: Task[], focus: FocusOf, from: string, to: string): { planned: number; did: number; rows: Gap[] } {
+function plannedVsDid(tasks: Task[], focus: FocusOf, from: string, to: string): { planned: number; did: number; rows: Gap[] } {
   const rows = tasks
     .filter((task) => task.status !== 'dropped' && !!task.estimate && !!task.dueAt && dayKey(task.dueAt) >= from && dayKey(task.dueAt) <= to)
     .map((task) => ({ task, planned: task.estimate!, did: Math.round(focus(task)) }))

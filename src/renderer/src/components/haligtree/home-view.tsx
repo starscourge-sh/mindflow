@@ -60,7 +60,7 @@ import { HomeLetter } from './home-letter'
 import { TodaysFeedLine } from './feed-view'
 import { CloseDayOffer } from './close-day'
 import { PracticeNow } from './practice-now'
-import { WrapTiles, useDigestCall, useWrapsOut } from './wrap-story'
+import { WrapTiles, useDigestCall, useWrapsOut } from './digest-out'
 import { Tilt } from './tilt'
 import { LeavingPicture, useLeaving } from './picture-leaving'
 import { useHere } from '@/lib/split'
@@ -1011,7 +1011,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {/* The morning brief: today's painting, the date and time in its margins, and the day's one thing to do. */}
       {/* A postcard you wrote to yourself, once its day has come: at the very top, the day's first thing (home-letter.tsx). */}
       <HomeLetter />
-      {/* A digest out takes Start here's card for the day (wrap-story.tsx useDigestCall). */}
+      {/* A digest out takes Start here's card for the day (digest-out.tsx useDigestCall). */}
       {!empty && <HomeBrief onView={onView} inbox={inboxOpen} digest={digest} more={<><WelcomeBack onOpen={onOpen} onView={onView} /><InboxLine onOpen={() => onView('inbox')} onResting={() => onView('archived')} /><TodaysFeedLine onView={onView} /></>} />}
       {/* Your goals, quiet, above everything else, once asked for: the nearest few or the ones chosen (Settings, “Goals on Home”; a goal's “Show on Home”). */}
       <GoalStrip onOpen={(type, id) => (type === 'view' ? onView(id) : onOpen(type, id))} className="page-column relative w-full px-3 pt-3" />
@@ -1075,7 +1075,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
             {(shownTiles.length > 0 || wrapOpened > 0) && <div className="px-5"><Heading chip="Recent" title={pins.length ? 'Favorites, and what you opened lately' : 'What you opened lately'} /></div>}
             {(shownTiles.length > 0 || wrapOpened > 0) && (
               <div className="list-edge grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
-                {/* A digest opened in its window is one of these until the window closes (wrap-story.tsx WrapTiles). */}
+                {/* A digest opened in its window is one of these until the window closes (digest-out.tsx WrapTiles). */}
                 {wrapOpened > 0 && <WrapTiles />}
                 {shownTiles.map((card) => <Tile key={card.id} card={card} pinned={pinned.has(card.id)} actions={actions} onHover={(look) => startTransition(() => setHover(look))} />)}
               </div>

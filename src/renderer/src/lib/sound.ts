@@ -707,7 +707,7 @@ export function installTicks(): () => void {
  * kept; played through the same switch and volume as every other sound.
  */
 /** A bundled recording's bytes: a file small enough is built into the page as a data: address, which the page's rules
- * will not fetch, so it is read straight from its letters; any other is fetched. Wrapped's score reads its files this way too. */
+ * will not fetch, so it is read straight from its letters; any other is fetched. */
 export const recordingBytes = (url: string): Promise<ArrayBuffer> =>
   url.startsWith('data:') ? Promise.resolve(Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (char) => char.charCodeAt(0)).buffer) : fetch(url).then((r) => r.arrayBuffer())
 const recordings = new Map<string, Promise<AudioBuffer | null>>()

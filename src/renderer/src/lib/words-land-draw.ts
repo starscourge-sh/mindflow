@@ -1,5 +1,6 @@
 import { clamp, ground, lerp, lineStep, linePhase, soft, triangles, type Land } from './words-land'
 import { landFor } from './words-land-start'
+import { isKey } from './keys'
 import { still } from './motion'
 import { mix, type Rgb } from './worn'
 
@@ -479,8 +480,8 @@ export function wordsLand(stage: HTMLElement, { tall, ties, labels, onPick, onVi
       if (held < 0) point(to)
       else if (to !== held) fly(to)
     } else if (event.key === 'Enter' || event.key === ' ') fly(now < 0 ? tallest : now)
-    else if (event.key === '+' || event.key === '=') zoom(1.25)
-    else if (event.key === '-') zoom(1 / 1.25)
+    else if (isKey(event, '+')) zoom(1.25)
+    else if (isKey(event, '−')) zoom(1 / 1.25)
     else if (event.key === 'Escape' && (held >= 0 || near())) home()
     else if (event.key === 'Escape' && on >= 0) point(-1)
     else return

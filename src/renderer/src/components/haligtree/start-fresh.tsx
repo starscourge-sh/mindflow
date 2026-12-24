@@ -38,7 +38,7 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
     // No page opens on what it said before: Home drew the notes just put away for a moment.
     forgetSaid()
     chime('anew')
-    // The open tabs (home.tsx) and the digests told of the old book (wrap-story.tsx) go, and a milestone still up with them.
+    // The open tabs (home.tsx) and the digests told of the old book (digest-out.tsx) go, and a milestone still up with them.
     window.dispatchEvent(new Event('haligtree:fresh'))
     window.dispatchEvent(new Event('haligtree:uncelebrate'))
     setOpen(false)
