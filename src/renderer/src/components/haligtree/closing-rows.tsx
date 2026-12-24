@@ -6,6 +6,7 @@ import { dayWas, treeRows, type TreeRow } from '@/lib/tasks'
 import { Branches } from './branches'
 import { KidsFold, useKidsTurn } from './kids-fold'
 import { ParentLine, twigs, useTaskRows } from './task-tree'
+import { VirtualList } from './ui'
 
 const NONE: Task[] = []
 
@@ -78,7 +79,7 @@ export function useClosing<C extends string>(tasks: Task[], asked: (tasks: Task[
 }
 
 /** Those rows, drawn: the sheet's own row (`children`) for each, on the tree; a task of another day over its subtasks is its name alone. */
-export function ClosingRows({ closing, row: look, parent = look, inset = 'ml-4', children }: {
+export function ClosingRows({ closing, row: look, parent = look, inset = 'ml-4', long, children }: {
   closing: ReturnType<typeof useSheetRows> & { on?: Task; point?: (task: Task) => void }
   /** The row's own look: its padding, gap and lit ground. */
   row: string
@@ -86,29 +87,31 @@ export function ClosingRows({ closing, row: look, parent = look, inset = 'ml-4',
   parent?: string
   /** How far in a subtask stands. */
   inset?: string
+  /** In a box of its own that scrolls (sheet.css .sht-long), only those in sight drawn, however many are left. */
+  long?: boolean
   children: (row: { task: Task; /** The one the keys are on. */ on: boolean; /** Why it is here with nothing to choose: done, on a day of its own, or going where its task goes. */ rides: string | null; fold: ReactNode }) => ReactNode
 }): React.JSX.Element {
   const { rows, box, on, asks, point, turn } = closing
+  const draw = (row: TreeRow): React.JSX.Element => {
+    const { task, under, kids, lent } = row
+    const own = asks(task)
+    return lent ? <div {...twigs(row)} className={parent}><ParentLine task={task} /></div> : (
+      <div {...twigs(row)} data-close-task={own && point ? task.id : undefined} data-close-rides={own ? undefined : task.id} data-cursor={(own && task.id === on?.id) || undefined} onMouseMove={(event) => own && realMove(event) && point?.(task)}
+        className={`${look} ${under ? inset : ''}`}>
+        {children({ task, on: own && task.id === on?.id, rides: own ? null : task.status === 'done' ? 'Done' : task.dueAt ? when(task.dueAt, !!task.allDay) : 'Goes with its task',
+          fold: kids.all > 0 && <span className="flex shrink-0 text-control text-muted-foreground"><KidsFold id={task.id} kids={kids} open={row.open} onTurn={() => turn(row)} /></span> })}
+      </div>
+    )
+  }
+  if (long) return (
+    <div ref={box} data-close-list className="sht-long sht-rows mf-more mt-1!">
+      <Branches kids><VirtualList items={rows} keyOf={(row) => row.task.id} cursor={rows.findIndex((row) => row.task.id === on?.id)} estimate={38} rowClass="">{draw}</VirtualList></Branches>
+    </div>
+  )
   return (
     <div ref={box}>
       <Branches kids>
-        <ul className="flex flex-col">
-          {rows.map((row) => {
-            const { task, under, kids, lent } = row
-            const own = asks(task)
-            return (
-              <li key={task.id} data-index="">
-                {lent ? <div {...twigs(row)} className={parent}><ParentLine task={task} /></div> : (
-                  <div {...twigs(row)} data-close-task={own && point ? task.id : undefined} data-close-rides={own ? undefined : task.id} data-cursor={(own && task.id === on?.id) || undefined} onMouseMove={(event) => own && realMove(event) && point?.(task)}
-                    className={`${look} ${under ? inset : ''}`}>
-                    {children({ task, on: own && task.id === on?.id, rides: own ? null : task.status === 'done' ? 'Done' : task.dueAt ? when(task.dueAt, !!task.allDay) : 'Goes with its task',
-                      fold: kids.all > 0 && <span className="flex shrink-0 text-control text-muted-foreground"><KidsFold id={task.id} kids={kids} open={row.open} onTurn={() => turn(row)} /></span> })}
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ul>
+        <ul className="flex flex-col">{rows.map((row) => <li key={row.task.id} data-index="">{draw(row)}</li>)}</ul>
       </Branches>
     </div>
   )

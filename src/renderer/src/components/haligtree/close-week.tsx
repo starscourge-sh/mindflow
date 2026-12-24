@@ -5,8 +5,7 @@ import { isKey, keySaid } from '@/lib/keys'
 import { EASE, still as calm, useByKeys } from '@/lib/motion'
 import { useLive, haligtree, type Counts, type PeriodPage, type Task } from '@/lib/haligtree'
 import { nonZero } from '@/lib/nonzero'
-import { Button } from '@/components/ui/button'
-import { CloseBeside, Kbd, Tags, listEnd, toast, WRITE_BOX, writeHere } from './ui'
+import { Kbd, Tags, listEnd, toast, writeHere } from './ui'
 import { PlainField, type PlainHandle } from './presets'
 import { tellTyped } from '@/lib/same-words'
 import { onTodayIn, taskName, todayInOrder } from '@/lib/tasks'
@@ -14,6 +13,7 @@ import { shiftTo } from './tasks-view'
 import { ClosingRows, useClosing } from './closing-rows'
 import { WeekFit } from './week-fit'
 import { PlannedVsDid } from './planned-did'
+import { MANY, Sheet, SheetKey, SheetKeys } from './sheet'
 import { dated, dayjs, dayKey, num } from '../../../../main/dates'
 import { SeasonPart } from './season'
 import { dueWraps, openWrap, worthWrapping } from './digest-out'
@@ -21,8 +21,8 @@ import { dueWraps, openWrap, worthWrapping } from './digest-out'
 /**
  * Closing the week, Close the day's Sunday-evening sibling, in three short
  * parts: what went well (the week's numbers, and a line kept as the week's
- * summary); what moves on (each task still open: Next week, Someday or Let
- * go, N, S, L); and the one thing for next week, kept as next week's theme.
+ * summary); what moves on (each task still open: Next week, Maybe or the
+ * Bin, N, S, B); and the one thing for next week, kept as next week's theme.
  * Closing it closes the week's ring, with the season's chord.
  */
 
@@ -63,7 +63,7 @@ type Choice = 'next' | 'someday' | 'bin'
 const CHOICES: { id: Choice; label: string; key: string }[] = [
   { id: 'next', label: 'Next week', key: 'N' },
   { id: 'someday', label: 'Maybe', key: 'S' },
-  { id: 'bin', label: 'To the Bin', key: 'B' }
+  { id: 'bin', label: 'Bin', key: 'B' }
 ]
 
 function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
@@ -91,6 +91,12 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   const [closing, setClosing] = useState(false)
   const ringClosed = useRef<(() => void) | null>(null)
   const choose = (task: Task, choice: Choice): Promise<unknown> => pass.choose(task, choice).then((lot) => lot.length && (choice === 'bin' ? binSound() : chime(choice === 'someday' ? 'later' : 'move')))
+  /** All of them sent to one place at once; pressed again, all put back as they were. */
+  const every = (choice: Choice): boolean => open.length > 0 && open.every((task) => chosen[task.id] === choice)
+  const sendAll = (choice: Choice): void => {
+    if (every(choice)) return void pass.put(open, null).then(() => chime('undo'))
+    void pass.put(open, choice).then(() => (choice === 'bin' ? binSound() : chime(choice === 'someday' ? 'later' : 'move')))
+  }
   const save = (period: string, key: string, text: string | null): Promise<unknown> | null =>
     text === null ? null : haligtree.savePeriod(period, { fields: { [key]: text.trim() || null } })
   const finish = (): void => {
@@ -149,110 +155,99 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey, true)
   })
 
-  const heading = 'text-control font-semibold tracking-[0.01em] text-foreground'
   // A figure with nothing in it is left out, never a 0 (work list 311).
   const parts = week ? nonZero([
     { n: week.captures, said: week.captures === 1 ? 'note added' : 'notes added' }, { n: week.gems, said: week.gems === 1 ? 'gem made' : 'gems made' },
     { n: week.reviews, said: week.reviews === 1 ? 'card answered' : 'cards answered' }, { n: week.tasksDone, said: week.tasksDone === 1 ? 'task finished' : 'tasks finished' }
   ]) : []
+  const decided = open.filter((task) => chosen[task.id]).length
+  const [from, to] = [dayjs(monday), dayjs(monday).add(6, 'day')]
+  const meant = page?.fields.theme?.trim()
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[6vh]" onMouseDown={close}>
-      <div
-        role="dialog"
-        aria-label="Close the week"
-        data-close-week
-        className={`flex max-h-[86vh] w-[min(36rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border bg-background shadow-(--mf-panel-shadow) ${keyed ? '' : 'animate-in fade-in-0 slide-in-from-bottom-2 duration-200'}`}
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-center gap-3 border-b px-5 py-3">
-          <WeekRing gone={gone} closed={closing} onClosed={() => ringClosed.current?.()} />
-          <h2 className="font-heading text-heading font-semibold text-foreground">Close the week</h2>
-          <span className="text-meta text-muted-foreground">{dated(monday)} to {dated(dayjs(monday).add(6, 'day'))}</span>
-          <span className="flex-1" />
-          <CloseBeside label="Leave, the week still open" onClose={onClose} className="-mr-2" />
-        </div>
-        <div className="flex flex-col gap-6 overflow-y-auto px-5 py-4">
-          {/* Once a quarter: the season's part first. */}
-          <SeasonPart />
-          {/* What this week was meant to be (its Theme, set by last week's close): said first, to close the week against. */}
-          {!!page?.fields.theme?.trim() && (
-            <section data-close-meant>
-              <h3 className={heading}>What you meant to do this week</h3>
-              <p className="mt-1 text-body whitespace-pre-line text-foreground">{page.fields.theme}</p>
-            </section>
-          )}
-          {/* 1. What went well. */}
-          <section data-close-well>
-            <h3 className={heading}>What went well</h3>
-            {parts.length > 0 && (
-              <p className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
-                {parts.map(({ n, said }) => (
-                  <span key={said} data-week-count={n} className="flex items-baseline gap-1.5">
-                    <span className="font-heading text-[1.375rem] leading-none font-semibold text-foreground tabular-nums">{num(n)}</span>
-                    <span className="text-control text-muted-foreground">{said}</span>
-                  </span>
-                ))}
-              </p>
-            )}
-            {/* The Journal's one place to write (WRITE_BOX), as the Week's own "Summary" it is kept as: a ruled line here was
-                a third kind of input for the same words. Its name is the part's heading above it. */}
-            <div data-write-box data-close-field="well" className={`mt-2.5 flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
-              <PlainField handle={wellField} line journal vimStart="insert" value={well ?? page?.fields.summary ?? ''} onChange={setWell} placeholder="What went well, in a line" label="What went well" className="text-foreground" />
-            </div>
-            <p className="mt-1 text-control text-muted-foreground">Kept as the week's summary, on its page.</p>
-          </section>
-
-          {/* The plan held against the week: the biggest gaps between a task's length and its focus time. */}
-          <PlannedVsDid monday={monday} heading={heading} />
-
-          {/* 2. What moves on. */}
-          <section data-close-moves>
-            <h3 className={heading}>What moves on <span className="font-normal text-muted-foreground">{open.length ? `${num(open.filter((task) => chosen[task.id]).length)} of ${num(open.length)} decided` : ''}</span></h3>
-            {open.length ? (
-              <div className="mt-1.5">
-                <ClosingRows closing={pass} row="flex items-center gap-2 rounded-md px-2 py-1.5 data-[cursor]:bg-accent/50">
-                  {({ task, on, rides, fold }) => (
-                    <>
-                      <span className={`line-clamp-2 min-w-0 flex-auto text-body hyphens-auto [overflow-wrap:break-word] ${chosen[task.id] === 'bin' || task.status === 'done' ? 'text-muted-foreground line-through' : rides ? 'text-muted-foreground' : 'text-foreground'}`}>{taskName(task.title).text}</span>
-                      <Tags tags={taskName(task.title).tags} go={false} />
-                      {fold}
-                      {rides ? <span className="shrink-0 px-2 text-control text-muted-foreground">{rides}</span> : (
-                        <span className="flex shrink-0 items-center gap-1">
-                          {CHOICES.map((choice) => (
-                            <button key={choice.id} type="button" aria-pressed={chosen[task.id] === choice.id} onClick={() => void choose(task, choice.id)}
-                              className={`flex h-6 items-center gap-1 rounded-md px-2 text-control transition-colors ${chosen[task.id] === choice.id ? 'bg-foreground text-background' : `${on ? 'text-foreground' : 'text-muted-foreground'} hover:bg-accent hover:text-foreground`}`}>
-                              {choice.label}<kbd className={`font-sans text-[0.6875rem] ${chosen[task.id] === choice.id ? '' : on ? 'text-(--mf-muted-strong)' : 'text-muted-foreground'}`}>{choice.key}</kbd>
-                            </button>
-                          ))}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </ClosingRows>
-              </div>
-            ) : pass.loaded && <p className="mt-1 text-body text-muted-foreground">Nothing left open this week. A clean finish.</p>}
-          </section>
-
-          {/* Does next week fit: each day's meetings and tasks against the working day. */}
-          <WeekFit monday={nextMonday} />
-
-          {/* 3. The one thing for next week. */}
-          <section data-close-one>
-            <h3 className={heading}>The one thing for next week</h3>
-            {/* ↵ closes the week, never the ↵ that picks a word in a Japanese or Chinese input (the editor waits for it). */}
-            <div data-write-box data-close-field="one" className={`mt-1.5 flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
-              <PlainField handle={oneField} line journal vimStart="insert" value={one ?? ahead?.fields.theme ?? ''} onChange={setOne} placeholder="If only one thing gets done, it is…" label="The one thing for next week"
-                onKey={(event) => void (event.key === 'Enter' && !event.shiftKey && (event.preventDefault(), finish()))} className="text-foreground" />
-            </div>
-            <p className="mt-1 text-control text-muted-foreground">It heads next week's page.</p>
-          </section>
-        </div>
-        <div className="flex items-center gap-2 border-t px-5 py-3">
-          <span className="flex-1" />
-          <Button size="sm" onClick={finish} disabled={closing}>Close the week <Kbd>⌘↵</Kbd></Button>
-        </div>
+    <Sheet label="Close the week" width={540} keyed={keyed} onClose={close} mark={{ 'data-close-week': '' }}>
+      <div className="flex items-start gap-3">
+        <h2 className="min-w-0 flex-1">Close the week</h2>
+        <WeekRing gone={gone} closed={closing} onClosed={() => ringClosed.current?.()} />
       </div>
-    </div>
+      {/* What this week was meant to be (its theme, set by last week's close): said first, to close the week against. */}
+      <p className="sht-say -mt-0.5! pr-9">{from.month() === to.month() ? from.date() : dated(monday, 'D MMMM')} to {dated(to, 'D MMMM')}.{meant && <span data-close-meant className="whitespace-pre-line"> What you meant to do: <span className="text-foreground">{meant}</span></span>}</p>
+      <div className="sht-body mf-more">
+        {/* Once a quarter: the season's part first. */}
+        <SeasonPart />
+        {/* 1. What went well: the week in figures, and the line kept of it. */}
+        <section data-close-well>
+          {parts.length > 0 && (
+            <div className="sht-week">
+              {parts.map(({ n, said }) => <div key={said} data-week-count={n}><div className={`sht-big mf-worn ${n > 9999 ? 'text-[30px]' : 'text-[42px]'}`}>{num(n)}</div><small>{said}</small></div>)}
+            </div>
+          )}
+          <h3 className="sht-q">What went well</h3>
+          {/* A line to write on, as the brain dump's was (the owner, 24 Dec): no box, a dashed line under the words, which grows. */}
+          <div data-write-box data-close-field="well" className="sht-ruled" onMouseDown={writeHere}>
+            <PlainField handle={wellField} line journal vimStart="insert" value={well ?? page?.fields.summary ?? ''} onChange={setWell} placeholder="What went well, in a line" label="What went well" className="text-foreground" />
+          </div>
+          <p className="sht-say">Kept as the week’s summary, on its page.</p>
+        </section>
+
+        {/* The plan held against the week: the biggest gaps between a task's length and its focus time. */}
+        <PlannedVsDid monday={monday} heading="sht-q" />
+
+        {/* 2. What moves on: a choice for each, or one for all of them where there are many. */}
+        <section data-close-moves>
+          {open.length ? (
+            <>
+              <div className="sht-q">
+                <h3>{num(open.length)} still to do</h3>
+                <small className="tabular-nums">{num(decided)} of {num(open.length)} decided</small>
+                {open.length > MANY && (
+                  <span data-close-all role="group" aria-label="All of them" className="ml-auto flex items-center gap-2">
+                    <small className="font-normal text-(--soft)">All of them:</small>
+                    <span className="sht-seg my-0!">
+                      {CHOICES.map((choice) => <button key={choice.id} type="button" aria-pressed={every(choice.id)} title={every(choice.id) ? 'Put them all back' : undefined} onClick={() => sendAll(choice.id)}>{choice.label}</button>)}
+                    </span>
+                  </span>
+                )}
+              </div>
+              <ClosingRows long closing={pass} row="sht-row">
+                {({ task, rides, fold }) => (
+                  <>
+                    <span className={`sht-name private-text ${chosen[task.id] === 'bin' || task.status === 'done' ? 'text-(--soft) line-through' : rides ? 'text-(--soft)' : ''}`}>{taskName(task.title).text}</span>
+                    <Tags tags={taskName(task.title).tags} go={false} />
+                    {fold}
+                    {rides ? <span className="sht-soft shrink-0">{rides}</span> : (
+                      <span className="sht-seg">
+                        {CHOICES.map((choice) => <button key={choice.id} type="button" aria-pressed={chosen[task.id] === choice.id} title={choice.key} onClick={() => void choose(task, choice.id)}>{choice.label}</button>)}
+                      </span>
+                    )}
+                  </>
+                )}
+              </ClosingRows>
+            </>
+          ) : pass.loaded && <><h3 className="sht-q">Still to do</h3><p className="sht-say">Nothing left open this week. A clean finish.</p></>}
+        </section>
+
+        {/* Does next week fit: each day's meetings and tasks against the working day. */}
+        <div className="mt-[17px]"><WeekFit monday={nextMonday} /></div>
+
+        {/* 3. The one thing for next week. */}
+        <section data-close-one>
+          <h3 className="sht-q">The one thing for next week</h3>
+          {/* ↵ closes the week, never the ↵ that picks a word in a Japanese or Chinese input (the editor waits for it). */}
+          <div data-write-box data-close-field="one" className="sht-ruled" onMouseDown={writeHere}>
+            <PlainField handle={oneField} line journal vimStart="insert" value={one ?? ahead?.fields.theme ?? ''} onChange={setOne} placeholder="If only one thing gets done, it is…" label="The one thing for next week"
+              onKey={(event) => void (event.key === 'Enter' && !event.shiftKey && (event.preventDefault(), finish()))} className="text-foreground" />
+          </div>
+          <p className="sht-say">It heads next week’s page.</p>
+        </section>
+      </div>
+      <div className="sht-foot">
+        {open.length > 0 && <span className="sht-left"><Kbd>N</Kbd> <Kbd>S</Kbd> <Kbd>B</Kbd> choose for the lit one</span>}
+        <SheetKeys>
+          <SheetKey bare data-close-beside="" cap="Esc" capSaid="Escape" onClick={close}>Not yet</SheetKey>
+          <SheetKey main cap="⌘↵" capSaid="Command Return" onClick={finish} disabled={closing}>Close the week</SheetKey>
+        </SheetKeys>
+      </div>
+    </Sheet>
   )
 }
 

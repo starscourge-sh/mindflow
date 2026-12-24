@@ -553,24 +553,42 @@ try {
     check('Close the week: opens with "What went well" and its numbers', (await sheet.count()) === 1 && /What went well/.test(well), well.slice(0, 200))
     const figures = await h.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-close-well] [data-week-count]')].map((one) => [one.children[1]?.textContent.split(' ')[0].replace(/s$/, ''), Number(one.dataset.weekCount)])))
     weekFigures = figures
-    closeLooks.push(...(await boxLooks('[data-close-week] [data-close-field]')).map((one) => ({ ...one, sheet: 'week' })))
     await h.getByLabel('What went well').click(); await h.keyboard.press('Meta+a'); await h.keyboard.type('Started the move')
     // Ten minutes at the wall every day: its plan is one day's, so a week of it never reads as an hour spent on ten minutes.
     const plan = await h.evaluate(() => { const one = document.querySelector('[data-close-week] [data-planned-vs-did]'); return { said: one?.innerText.replace(/\s+/g, ' ').slice(0, 300) ?? '', wall: [...(one?.querySelectorAll('[data-gap]') ?? [])].find((row) => row.innerText.includes('Chip at the wall'))?.innerText.replace(/\s+/g, ' ') ?? '' } })
     check('Close the week: a task done every day is set beside the focus of its one day, not of the whole week', /planned/.test(plan.said) && !/did \d+h/.test(plan.wall), JSON.stringify(plan))
     const open = h.locator('[data-close-week] [data-close-task]')
     const n = await open.count()
-    const head = await h.locator('[data-close-moves] h3').innerText().catch(() => '')
+    const head = await h.locator('[data-close-moves] .sht-q').innerText().catch(() => '')
     let moved = null
     if (n) {
       await open.first().hover(); await wait(300)
       moved = await open.first().getAttribute('data-close-task')
       await open.first().getByRole('button', { name: /^Next week/ }).click(); await wait(900)
     }
-    const decided = await h.locator('[data-close-moves] h3').innerText().catch(() => '')
+    const decided = await h.locator('[data-close-moves] .sht-q').innerText().catch(() => '')
     // Its subtasks here, folded or not, are decided with it, so the count may move by more than the one.
     const [, settled, of] = decided.match(/(\d+) of (\d+) decided/) ?? []
     check('Close the week: "Next week" on one task counts it decided', n > 0 && Number(settled) >= 1 && Number(of) >= n && /\b0 of/.test(head), JSON.stringify({ n, head, decided }))
+    // Many left over, one Sunday: “All of them” sends every one, pressed again puts every one back, and one far down the list
+    // sent on its own leaves the list where it was scrolled (the owner, 24 Dec: "what about at scale thought?").
+    const all = h.locator('[data-close-all]')
+    if (await all.count()) {
+      const said = () => h.locator('[data-close-moves] .sht-q').innerText().then((one) => one.match(/(\d+) of (\d+) decided/)?.slice(1).map(Number) ?? [])
+      const list = h.locator('[data-close-list]')
+      await list.hover(); await h.mouse.wheel(0, 500); await wait(700)
+      const at = await list.evaluate((one) => one.scrollTop)
+      const seen = await h.evaluate(() => { const box = document.querySelector('[data-close-list]').getBoundingClientRect(); return [...document.querySelectorAll('[data-close-task]')].findIndex((one) => { const r = one.getBoundingClientRect(); return r.top > box.top + 60 && r.bottom < box.bottom - 60 }) })
+      await open.nth(seen).getByRole('button', { name: 'Maybe' }).click(); await wait(900)
+      const stayed = Math.abs((await list.evaluate((one) => one.scrollTop)) - at) < 45
+      await all.getByRole('button', { name: 'Next week' }).click(); await wait(1200)
+      const [sent, total] = await said()
+      await all.getByRole('button', { name: 'Next week' }).click(); await wait(1200)
+      const [back] = await said()
+      check('Close the week, many left: a choice far down keeps the list where it was, “All of them: Next week” sends every one, and pressed again puts them back', stayed && total > 12 && sent === total && back === 0, JSON.stringify({ at, stayed, sent, total, back }))
+      await list.evaluate((one) => { one.scrollTop = 0 }); await wait(400)
+      await h.locator(`[data-close-task="${moved}"]`).getByRole('button', { name: /^Next week/ }).click(); await wait(900)
+    }
     // The field holds next week's theme when next week's page already has one (the seed's own week, made on a Monday,
     // is next week by this Sunday clock): replaced as a person replaces it, all of it selected and typed over.
     await h.getByLabel('The one thing for next week').click(); await h.keyboard.press('Meta+a'); await h.keyboard.type('Finish the move')
@@ -596,8 +614,8 @@ try {
     await side('Journal'); await tab('Day'); await wait(800)
     const [dayLook] = await boxLooks('[data-day-write]')
     const off = closeLooks.filter((one) => unlikeDay(dayLook, one, false))
-    check('Close the day and Close the week: their lines share the Day\'s box\'s corner and padding',
-      !!dayLook && closeLooks.length >= 5 && !off.length, JSON.stringify({ dayLook, close: closeLooks.length, off }))
+    check('Close the day: its lines share the Day\'s box\'s corner and padding',
+      !!dayLook && closeLooks.length >= 3 && !off.length, JSON.stringify({ dayLook, close: closeLooks.length, off }))
   })
 
   // ---- The week's page, read and written as the week ends (the owner's screenshots, 13 Dec): Hal AI's draft kept once
@@ -1678,21 +1696,24 @@ try {
     await cmdk("Week's page", "Week's page")
     const weekLooks = await boxLooks('[data-week-write], [data-week-carried] [data-write-box], [data-week-fields] [data-write-box], [data-week-review] [data-write-box]')
     const off = [...ahead, ...weekLooks].filter((one) => unlikeDay(dayLook, one, true))
-    check('Journal: the Day\'s box, the box to add a task to a day to come and every Week box share one corner, padding, caption size and edge (the close sheets\' lines: Close the week)',
+    check('Journal: the Day\'s box, the box to add a task to a day to come and every Week box share one corner, padding, caption size and edge (Close the day\'s lines too)',
       !!dayLook && ahead.length === 1 && weekLooks.length >= 8 && !off.length, JSON.stringify({ dayLook, ahead: ahead.length, week: weekLooks.length, off }))
     // It stood 8px in from every other box on the page, its lists under it too (22 Dec).
     check('Journal: the box to add a task to a day to come starts on the same left edge as the Day\'s box', Math.abs((ahead[0]?.left ?? 0) - (dayLook?.left ?? -99)) <= 1, JSON.stringify({ day: dayLook?.left, ahead: ahead[0]?.left }))
 
-    // A power user marks a day with an emoji of their own: a heart, then a thumbs up typed over it, keeps the thumb whole.
+    // A power user marks a day with an icon the row does not offer: the picker's thumbs up, by its name, drawn on the day's
+    // own calendar page as it is picked; Esc then leaves the day unmarked.
     await side('Journal'); await tab('Day'); await wait(600)
     await h.locator('[data-day-more]').first().click(); await wait(400)
     await h.locator('[data-name-day]').first().click(); await wait(600)
-    const other = h.locator('[role="dialog"] input[aria-label="Another emoji"]').first()
-    await other.click(); await h.keyboard.insertText('❤️'); await h.keyboard.insertText('👍'); await wait(200)
-    const emoji = await other.inputValue()
+    await h.keyboard.type('Results day')
+    await h.locator('[data-mark-other] button').click(); await wait(600)
+    await h.keyboard.type('thumbs up', { delay: 20 }); await wait(500); await h.keyboard.press('Enter'); await wait(500)
+    const leaf = await h.locator('[data-mark-leaf]').innerText().catch(() => '')
+    const emoji = await h.locator('[data-mark-other]').getAttribute('data-mark-other')
     await h.keyboard.press('Escape'); await wait(400)
-    check('Journal › Day: "Name this day", a heart then a thumbs up typed in its own emoji box, keeps the thumbs up whole with no half heart',
-      emoji === '👍', JSON.stringify([...emoji].map((one) => one.codePointAt(0).toString(16))))
+    check('Journal › Day: "Name this day", its name and an icon found in the picker stand on the day\'s calendar page, and Esc leaves it unmarked',
+      emoji === '👍' && leaf.includes('Results day') && leaf.includes('👍') && !(await h.locator('[data-mark-leaf]').count()), JSON.stringify({ emoji, leaf }))
   })
 
   // ---- Stats: what is so now and what the last weeks came to, each thing said once, in the words and the numbers every
@@ -1911,21 +1932,21 @@ try {
     const lowWas = await lowRow.locator('[data-long-was]').innerText().catch(() => '')
     check('Rename the long ones: a lower-case long name gets a lower-case short one', !!lowTo && lowTo === lowTo.toLowerCase(), lowTo)
     // ⌘N's page is a note since 18 Dec (Writing's pages are notes): the line names it so, as every other row.
-    check('…and the grey line says what it was: “Note · was …” (⌘N makes a note in Writing), never “now”', /^Note · was “for images on notes/.test(lowWas) && !/\bnow\b/.test(lowWas), lowWas)
-    // Ticks, not switches (a list to pick from, not settings), all ticked, and “Rename all N” up front renames every one.
+    check('…and under it, struck through, the line it had, said to be a note’s (⌘N makes a note in Writing)', /^Note\s*for images on notes/.test(lowWas) && (await lowRow.locator('[data-long-was] s').count()) === 1, lowWas)
+    // Ticks, not switches (a list to pick from, not settings), all ticked, and “Use these N” uses every one, drawn yet or not.
     const ticks = await h.locator('[data-long-name] [role="checkbox"][aria-checked="true"]').count()
     const switches = await h.locator('[data-rename-list] [role="switch"]').count()
     const shownRows = await h.evaluate(() => [...document.querySelectorAll('[data-long-name]')].map((one) => ({ id: one.getAttribute('data-long-name'), was: one.querySelector('[data-long-was]')?.getAttribute('title') ?? '' })))
     const apply = h.locator('[data-long-names] [data-rename-apply]')
     const applyWords = (await apply.innerText()).trim()
-    check('…each row is a tick, all ticked, and “Rename all N” comes before the list', ticks === shownRows.length && ticks > 0 && !switches && /^Rename all [\d,]+$/.test(applyWords), JSON.stringify({ ticks, rows: shownRows.length, switches, applyWords }))
+    check('…each row is a tick, all ticked, and the button says how many names it uses', ticks === shownRows.length && ticks > 0 && !switches && /^Use (it|these [\d,]+)$/.test(applyWords), JSON.stringify({ ticks, rows: shownRows.length, switches, applyWords }))
     await apply.click(); await wait(1500)
     // Notes and pages both: the note typed with ⌘N is a page.
     const labels = async () => Object.fromEntries(await h.evaluate(async () => [...(await window.api.captures.list()).map((one) => [one.id, (one.label ?? '').trim()]),
       ...(await window.api.captures.list().then((all) => all.filter((one) => one.status === 'filed').map((one) => ({ ...one, title: one.label })))).map((one) => [one.id, (one.title ?? '').trim()])]))
     const renamed = await labels()
     const lowNote = shownRows.find((one) => one.was.startsWith('for images on notes'))
-    check('“Rename all”: the lower-case note now goes by its lower-case short name', !!lowNote && renamed[lowNote.id] === lowTo, JSON.stringify({ now: lowNote && renamed[lowNote.id], lowTo }))
+    check('“Use these”: the lower-case note now goes by its lower-case short name', !!lowNote && renamed[lowNote.id] === lowTo, JSON.stringify({ now: lowNote && renamed[lowNote.id], lowTo }))
     // One Undo, on its notice, brings every one back.
     await h.locator('[data-toast]', { hasText: 'Renamed' }).getByRole('button', { name: /Undo/ }).first().click(); await wait(1500)
     const undone = await labels()
@@ -1947,7 +1968,7 @@ try {
     check('Inbox: a long note’s right-click › “Shorten the name” gives it a short one', !!mine && !!shorter && shorter !== itsName && shorter.length < itsName.length, JSON.stringify({ itsName, shorter }))
     await undoLast('its long name kept')
     check('…and Undo gives the long one back', (await nameOf(mine)) === itsName, await nameOf(mine))
-    for (const [place, page, kind] of [['Inbox', 'inbox', 'Note'], ['Today', 'tasks', 'Task']]) {
+    for (const [place, page] of [['Inbox', 'inbox'], ['Today', 'tasks']]) {
       await side(place === 'Today' ? 'Tasks' : place)
       const want = (await s.v('names:long', page)).map((one) => one.id)
       await h.locator('[data-page] header').getByRole('button', { name: 'More', exact: true }).first().click(); await wait(500)
@@ -1959,7 +1980,7 @@ try {
       if (shots) await h.screenshot({ path: `${shots}/tidy-names-${page}.png` })
       await h.keyboard.press('Escape'); await wait(500)
       check(`${place}: “⋯” › “Tidy names…” lists that page's long names and no other's, and Escape renames none`,
-        want.length > 0 && listed.length > 0 && listed.every((one) => want.includes(one.id) && one.was.startsWith(`${kind} · was`)) && /^Rename all/.test(words) && !(await sheet.count()) && (await s.v('names:long', page)).length === want.length,
+        want.length > 0 && listed.length > 0 && listed.every((one) => want.includes(one.id)) && /^Use (it|these)/.test(words) && !(await sheet.count()) && (await s.v('names:long', page)).length === want.length,
         JSON.stringify({ want: want.length, listed: listed.length, words, first: listed[0] }))
     }
     // “Tidy tabs”, at the foot of the list of every tab: two notes with a page opened between them, in tabs of one row, stand

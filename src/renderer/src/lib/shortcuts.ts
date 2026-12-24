@@ -435,7 +435,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Closing the day', keys: 'J', does: 'Next open task (K the one before)', where: 'Close the day' },
   { group: 'Closing the day', keys: '⌘↵', does: 'Close the day', where: 'Close the day' },
   { group: 'Closing the week', keys: 'N', does: 'Move the task to next week', where: 'Close the week' },
-  { group: 'Closing the week', keys: 'S', does: 'Move the task to someday', where: 'Close the week' },
+  { group: 'Closing the week', keys: 'S', does: 'Move the task to Maybe', where: 'Close the week' },
   { group: 'Closing the week', keys: 'B', does: 'Move the task to the Bin (D too)', where: 'Close the week' },
   { group: 'Closing the week', keys: 'J', does: 'Next open task (K the one before)', where: 'Close the week' },
   { group: 'Closing the week', keys: '⌘↵', does: 'Close the week', where: 'Close the week' },
