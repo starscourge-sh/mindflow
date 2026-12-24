@@ -1,3 +1,8 @@
+declare global {
+  /** In the browser the app ships with; TypeScript's own list of the page's parts has not got it yet. */
+  interface IntersectionObserverInit { scrollMargin?: string }
+}
+
 /**
  * Tells whether `el` is in view, at first and at each change. A busy page is handed several changes at once, the oldest
  * first, and only the last is where things stand: read from the first, a run of cards that had come into view stayed
