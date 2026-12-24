@@ -56,7 +56,7 @@ export const minutesOf = (hhmm: string): number => {
 export function offerDue(p: { days: number[]; at: string }, now: Date, state: { ranToday: boolean; skippedToday: boolean; laterAt: number | null }): boolean {
   if (state.ranToday || state.skippedToday) return false
   if (state.laterAt !== null) return state.laterAt <= now.getTime() && new Date(state.laterAt).toDateString() === now.toDateString()
-  if (!p.days.includes(now.getDay())) return false
+  if (!p.at || !p.days.includes(now.getDay())) return false
   const minute = now.getHours() * 60 + now.getMinutes()
   const from = minutesOf(p.at)
   return minute >= from && minute < Math.min(24 * 60, from + OFFER_WINDOW_MIN)
@@ -135,4 +135,19 @@ export function honestOf(
   }
   if (!counted) return null
   return { planned: practice.targetMin, average: Math.round(total / counted), days: span }
+}
+
+/**
+ * The days a repeating task comes on, for its practice's offer and its goal's plan: named days,
+ * every day or every weekday; any other repeat (every 2 weeks, monthly) on
+ * the weekday it is next due.
+ */
+export function ruleDays(rule: string | null, due: Date | null): number[] {
+  const said = (rule ?? '').toLowerCase()
+  if (/\bweekday/.test(said)) return [1, 2, 3, 4, 5]
+  const names = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+  const named = [...new Set([...said.matchAll(/\b(sun|mon|tue|wed|thu|fri|sat)/g)].map((match) => names.indexOf(match[1])))]
+  if (named.length) return named.sort()
+  if (/^every\s+(1\s+)?day/.test(said)) return [0, 1, 2, 3, 4, 5, 6]
+  return due && !Number.isNaN(due.getTime()) ? [due.getDay()] : [0, 1, 2, 3, 4, 5, 6]
 }
