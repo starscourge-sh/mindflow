@@ -4189,7 +4189,7 @@ export function useBarName(id: string | undefined, nameOf: (line: string | null)
 
 /**
  * A section's head, the one style for a page's parts (Home, the Feed, Review's end, What Haligtree can do, the Journal's
- * Week, Month and Year): a small letterspaced chip with the section's number in an ink dot, then the heading in the book's
+ * Week and Month): a small letterspaced chip with the section's number in an ink dot, then the heading in the book's
  * italic serif, as Dia's tours set theirs. The chip's word names the kind of part, never the heading again. The number comes from the page (a CSS counter on `.mf-sections`), so a part left out never leaves a gap;
  * `n` sets it outright. `onAll` puts Show all at its end; `extra` sits after that.
  */

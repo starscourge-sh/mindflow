@@ -2657,8 +2657,7 @@ Paths are under `src/renderer/src/components/` (`haligtree/…` or `pdf/…`). "
 - Week atlas: “The week's subject”, picture “Take the picture off”, day names, “What the day found”. haligtree/week-atlas.tsx:50
 - Week tasks “Plan it in Tasks”; week fit “Open Privacy settings”. haligtree/week-tasks.tsx:37, week-fit.tsx:90
 - Month page “Digest” button (the month's digest), month fields (aims, theme, next month). periods-view.tsx:578, :611
-- Year page “Looking back”, “What you thought”, “How the days went”, “What comes next”. :682
-- “The year in forty questions” (“A line or two”). :699
+- Year page “Looking back on 2026”: five questions, a line or two each (forty until 24 Dec).
 - Week line toggle (that week's digest switch). haligtree/week-line.tsx:13
 - Day page “More for this day” ⋯ rows: “Copy link” (to the day), “Name this day” (a milestone), “Looked back” switch (ticks the day as looked over). (h/day-view.tsx:283-320) (added in review)
 

@@ -159,9 +159,8 @@ screen in the app, use its parts, and add the new part here in the same change.
   the part's number in an ink dot, over the heading in the italic serif (`--mf-display`). The chip's word names the kind of
   part and never repeats the heading (“Tasks” over “Next up”). The number comes from the page's counter: put `mf-sections`
   on the page's scroller or sheet (`main.css`), and a part hidden or empty leaves no gap. `n` sets a number outright (What
-  Haligtree can do, its tab's place); `numbered={false}` is for a part alone on its page (Review's end, the Year's forty
-  questions). Used on: Home (every part, the two lists side by side included, their chips level), the Feed, Review's end,
-  What Haligtree can do, and the Journal's Week and Month pages (every part) and Year page. Not for list group heads
+  Haligtree can do, its tab's place); `numbered={false}` is for a part alone on its page (Review's end). Used on: Home (every part, the two lists side by side included, their chips level), the Feed, Review's end,
+  What Haligtree can do, and the Journal's Week and Month pages (every part). Not for list group heads
   (`note-list.tsx`, `kept-groups.tsx`, Goals' “Needs you now”) or the Stats islands, which fold by their heads; the
   digests keep their own type.
 
