@@ -1,4 +1,0 @@
-The paintings in ../scenery again, 230px high, for a day's frame on the digest's
-film and reel (components/haligtree/wrap-series.tsx, sceneFor). Same works, same
-sources: see paintingCredit in components/haligtree/scenery.tsx. Only those with
-strong light and dark in their middle, measured on the crop, are here.
