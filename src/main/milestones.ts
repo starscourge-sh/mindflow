@@ -35,7 +35,12 @@ export function milestones(from?: string | null, to?: string | null): Milestone[
   // A tag's exam: a marked day of its own, named after the tag.
   const exams = (db.prepare("select tag, color, exam_at from tag_meta where exam_at is not null and exam_at != ''").all() as { tag: string; color: string | null; exam_at: string }[])
     .map((row): Milestone => ({ id: `exam:${row.tag}`, day: dayKey(dayjs(row.exam_at)), title: `#${row.tag} exam`, icon: null, color: row.color, note: `tag:${row.tag}`, exam: row.tag }))
-  return [...own, ...exams]
+  // A goal's checkpoint with a day is one too: its name and day changed from here change it there. A private goal's stay on
+  // its own page, and so do those of one on ice, over or in the Bin.
+  const points = (db.prepare(`select c.id, c.name as title, coalesce(c.reached_at, c.day) as at, n.goal_color as color, 'goal:' || c.goal_id as note
+    from checkpoints c join nuggets n on n.id = c.goal_id where coalesce(c.reached_at, c.day) is not null and n.private = 0 and n.archived_at is null and (n.closed_at is null or n.closed_how = 'made it')`).all() as (Omit<Milestone, 'day' | 'icon'> & { at: string })[])
+    .map(({ at, ...one }): Milestone => ({ ...one, day: at.length > 10 ? dayKey(dayjs(at)) : at, icon: null }))
+  return [...own, ...points, ...exams]
     .filter((one) => /^\d{4}-\d{2}-\d{2}$/.test(one.day) && (!from || one.day >= from) && (!to || one.day <= to))
     .sort((a, b) => a.day.localeCompare(b.day))
 }
@@ -65,6 +70,17 @@ export function registerMilestones(): void {
     const color = patch.color && COLORS.includes(patch.color) ? patch.color : null
     const note = clean(patch.note, 200) || null
     const was = patch.id ? ((db.prepare('select id, day, title, icon, color, note from milestones where id = ?').get(patch.id) as Milestone | undefined) ?? null) : null
+    const goal = note?.startsWith('goal:') ? note.slice(5) : null
+    if (goal) {
+      const id = patch.id ?? randomUUID()
+      const before = milestones().find((one) => one.id === id) ?? null
+      const last = (db.prepare('select max(place) as n from checkpoints where goal_id = ?').get(goal) as { n: number | null }).n ?? 0
+      db.prepare(`insert into checkpoints (id, goal_id, name, day, place, created_at) values (?, ?, ?, ?, ?, ?)
+        on conflict (id) do update set name = excluded.name, day = excluded.day`).run(id, goal, title, day, last + 1, new Date().toISOString())
+      db.prepare('delete from milestones where id = ?').run(id)
+      changed()
+      return { id, was: before }
+    }
     const id = was?.id ?? (patch.id && /^[\w-]{6,64}$/.test(patch.id) ? patch.id : randomUUID())
     db.prepare(`insert into milestones (id, day, title, icon, color, note, created_at) values (?, ?, ?, ?, ?, ?, ?)
       on conflict (id) do update set day = excluded.day, title = excluded.title, icon = excluded.icon, color = excluded.color, note = excluded.note`)
@@ -75,7 +91,14 @@ export function registerMilestones(): void {
   // Taken away; gives back what it was, so Undo can put it back with `milestone:set`.
   handle('milestone:drop', (id: string) => {
     const was = db.prepare('select id, day, title, icon, color, note from milestones where id = ?').get(id) as Milestone | undefined
-    if (!was) return null
+    if (!was) {
+      // A goal's checkpoint: it stays on the goal, with no day now.
+      const point = milestones().find((one) => one.id === id && one.note?.startsWith('goal:'))
+      if (!point) return null
+      db.prepare('update checkpoints set day = null where id = ?').run(id)
+      changed()
+      return point
+    }
     db.prepare('delete from milestones where id = ?').run(id)
     changed()
     return was

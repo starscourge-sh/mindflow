@@ -64,7 +64,7 @@ export async function pickKind(h, id, job, before = async () => {}) {
  * there and its folders not (folders-isolate: "nnn", then no folder to open). Now it waits up to 3 minutes, says how
  * long seeding took, and stops the probe with a plain error rather than test a half-made book.
  */
-async function untilSeeded(read, h) {
+async function untilSeeded(read, h, errors) {
   const started = Date.now()
   while (Date.now() - started < 180_000) {
     const state = await read()
@@ -72,6 +72,9 @@ async function untilSeeded(read, h) {
       if (Date.now() - started > 10_000) console.log(`(sandbox took ${Math.round((Date.now() - started) / 1000)}s to seed)`)
       return
     }
+    // The seed threw: said at once and by its own words, not three minutes later as if it had been slow.
+    const threw = errors.find((one) => one.startsWith('sandbox seed'))
+    if (threw) throw new Error(`The example book could not be laid down: ${threw}`)
     await h.waitForTimeout(200)
   }
   throw new Error('The sandbox was not seeded after 3 minutes: not testing a half-made book')
@@ -155,7 +158,7 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   const v = (channel, ...args) => h.evaluate(([c, a]) => window.api.haligtree(c, ...a), [channel, args])
   /** Writing's notes: every note kept (filed), its name as `title`, as a page of Writing was once listed. */
   const writing = () => h.evaluate(() => window.api.captures.list().then((all) => all.filter((one) => one.status === 'filed' && !one.archivedAt).map((one) => ({ ...one, title: one.label }))))
-  if (seeded) await untilSeeded(() => v('sandbox:state').catch(() => null), h)
+  if (seeded) await untilSeeded(() => v('sandbox:state').catch(() => null), h, errors)
   // The sandbox's reminder ("Call Mr Wolf", set by the seed for tomorrow at 9:00) comes back once it is due, on the
   // app's one-minute look at reminders (src/main/haligtree.ts): to the top of the Inbox, since it is an Inbox note (it
   // pinned itself to Favorites before 19 Dec). A seeded copy kept for days has it overdue, so a minute into every run a

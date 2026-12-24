@@ -25,6 +25,7 @@ import type { Mood, Scene } from '../../../main/scenery'
 import type { LogEntry } from '../../../main/session-log'
 import type { Pin as GiphyPin, Settings } from '../../../main/haligtree'
 import type { FutureNote, FutureStamp } from '../../../main/future-notes'
+import type { Was } from '../../../main/goal-plan'
 import { wearBarHidden } from './bar-hidden'
 import { spanBefore } from '../../../main/span-before'
 export type { GiphyMedia, GiphyPin, GiphyWhy, LogEntry, MomentKind, Mood, Scene, Settings }
@@ -123,6 +124,12 @@ export type Item = ItemBase & {
   beacon: 'always' | 'sometimes' | 'off' | null
   /** A goal's colour, a tag colour's name ("blue"); given one when it is set. */
   goalColor?: string | null
+  /** A goal's icon: a line icon's name, an emoji or a picture's address (goal-marks.tsx); null for its flag. */
+  goalIcon?: string | null
+  /** A goal: what will be true on the day it is reached, in a sentence. */
+  goalDone?: string | null
+  /** A goal given up: why, if it was said. */
+  closedWhy?: string | null
   /** A card written in a note: that note, as `capture:…`, `nugget:…` or `day:2026-10-10`. */
   lineOf?: string | null
   /** A card made from a note marked to remember (a gem tested here): 1; else 0. */
@@ -161,7 +168,7 @@ export const keptType = (one: AnyKept): 'capture' | Item['tier'] => (isNote(one)
 export const keptTable = (one: AnyKept): 'captures' | 'nuggets' => (isNote(one) ? 'captures' : 'nuggets')
 /** On a question, a gloss is a clue; one kept from a capture says which (`V-12`). */
 /** `doc`: a clue that is a whole note, kept as the note was (headings, pictures, links), drawn as it; null for words alone. */
-export type Gloss = { id: string; body: string; doc?: unknown; author: 'user' | 'ai'; createdAt: string; sourceId?: string | null; sourceKey?: string | null }
+export type Gloss = { id: string; body: string; doc?: unknown; author: 'user' | 'ai'; createdAt: string; sourceId?: string | null; sourceKey?: string | null; /** A goal's log: the checkpoint or the step it is about. */ about?: string | null }
 type Whole = { body: unknown; origins: string[]; glosses: Gloss[]; /** In the Bin since: a sticky of it says so and comes down. */ binnedAt?: string | null }
 export type ItemFull = Item & Whole
 export type KeptFull = KeptNote & Whole
@@ -233,6 +240,9 @@ export type Task = {
   touched?: string | null
   /** The goal it is a step toward: listed on that goal's page under its road. */
   goal?: string | null
+  /** The checkpoint of that goal it leads to, and the practice it is done in ('' for none on purpose). */
+  checkpoint?: string | null
+  stepIn?: string | null
   /** Days it was left undone past its day, each counted once: with `reschedules`, the times it was carried over. */
   rollovers?: number
   /** A routine's times in a row passed over with Skip. */
@@ -455,6 +465,7 @@ export const haligtree = {
   reviewToday: () => call<{ seconds: number | null; kept: { prompt: string; days: number } | null; /** Cards reviewed today, in every sitting. */ done: number; last: string | null; /** Days reviewed of the last seven. */ week: number }>('review:today'),
   promote: (id: string, words?: string, bare = false) => call<string | null>('promote', id, words, bare),
   /** `forgetWho`: the source was asked for while promoting, so it goes too. */
+  tryConfetti: () => call<void>('confetti:try'),
   /** “Stop remembering”: what the mark was, to put back with a second call; null for a note not marked. */
   forget: (id: string, was?: Stopped) => call<Stopped | null>('forget', id, was),
   unpromote: (captureId: string, gemId: string, forgetWho = false) => call<boolean>('promote:undo', captureId, gemId, forgetWho),
@@ -485,11 +496,11 @@ export const haligtree = {
   toWriting: (captureIds: string[], folder?: string | null) => call<{ capture: string; id: string; folder: string | null; from: string | null; /** Where it was: 'open' in the Inbox, 'filed' kept already. */ status?: string }[]>('capture:toWriting', captureIds, folder),
   undoWriting: (made: { capture: string; id: string; from?: string | null }[]) => call<boolean>('capture:toWriting:undo', made),
   /** A dated clue: your words, or a capture's (which then leaves the inbox). Gives back its id, for `dropClue`. */
-  addClue: (id: string, text: string, sourceId?: string, doc?: unknown) => call<string | null>('clue', id, text, sourceId, doc),
+  addClue: (id: string, text: string, sourceId?: string, doc?: unknown, /** A goal's log about one of its checkpoints or steps: that one's id. */ about?: string | null) => call<string | null>('clue', id, text, sourceId, doc, about),
   dropClue: (clue: string) => call('clue:drop', clue),
   /** A clue or log deleted, given back whole for `putClue` to restore: same id, same day, same source. */
   cutClue: (clue: string) => call<{ id: string; item_id: string; body: string; doc?: string | null; created_at: string; source_id: string | null } | null>('clue:cut', clue),
-  putClue: (row: { id: string; item_id: string; body: string; doc?: string | null; created_at: string; source_id: string | null }) => call<boolean>('clue:put', row),
+  putClue: (row: { id: string; item_id: string; body: string; doc?: string | null; created_at: string; source_id: string | null; about?: string | null }) => call<boolean>('clue:put', row),
   /** Answered, with its one line (`answer`, '' for none), or let go; `reopenQuestion` holds it again. */
   closeQuestion: (id: string, how: 'answered' | 'let go', again = false, at?: string | null, answer?: string) => call<boolean>('question:close', id, how, again, at, answer),
   reopenQuestion: (id: string) => call('question:reopen', id),
@@ -508,8 +519,8 @@ export const haligtree = {
   recallFutureNote: (id: string) => call('future:recall', id),
   newGoal: (title: string, target: string | null, from?: string | null, why?: string | null) => call<string | null>('goal:new', title, target, from, why),
   goalDates: (id: string, dates: { target?: string | null; from?: string }) => call<boolean | null>('goal:dates', id, dates),
-  closeGoal: (id: string, how: 'made it' | 'missed' | 'let go' | 'on ice', at?: string | null, /** Its “Undo” has already had its time. */ spent?: boolean) => call<boolean | null>('goal:close', id, how, at, spent),
-  thawGoal: (id: string) => call<{ days: number; was: string | null; iced: string } | null>('goal:thaw', id),
+  closeGoal: (id: string, how: 'made it' | 'missed' | 'let go' | 'on ice', at?: string | null, /** Given up: why, if it was said. */ why?: string | null, /** Its “Undo” has already had its time. */ spent?: boolean) => call<boolean | null>('goal:close', id, how, at, why, spent),
+  thawGoal: (id: string) => call<{ days: number; was: string | null; iced: string; /** Its checkpoints and practices as they were on ice, for Undo (goal-plan.ts `putBack`). */ plan: Was } | null>('goal:thaw', id),
   reopenGoal: (id: string) => call<boolean>('goal:reopen', id),
   dropGoal: (id: string) => call<boolean>('goal:drop', id),
   /** How often a goal's beacon shows; null follows Settings. */

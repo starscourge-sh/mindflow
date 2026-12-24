@@ -1,5 +1,6 @@
 import type { CaptureMeta } from '@/components/capture-list'
 import type { Item, ItemBase, KeptNote, Task } from './haligtree'
+import type { Checkpoint, GoalLog, GoalPlan, Practice } from '../../../main/plan-days'
 import type { NoteMap } from './notes'
 import type { QueueRow } from './reading-queue'
 
@@ -155,6 +156,20 @@ export const exampleGoals = (): Item[] => [
   // Paused: on ice, its countdown stopped.
   item(8, { tier: 'goal', title: 'Learn to juggle three balls', goalFrom: dayKey(-40), goalAt: dayKey(50), clues: 2, closedAt: at(-12), closedHow: 'on ice' })
 ]
+
+/** Three goals under way as the Goals list draws them, each with what it has planned. */
+export const exampleGoalPlans = (): { goals: Item[]; plans: Record<string, GoalPlan> } => {
+  const goals = exampleGoals().slice(0, 3)
+  const point = (id: number, name: string, day: number, reached?: number): Checkpoint => ({ id: `example-point-${id}`, name, day: dayKey(day), reached: reached === undefined ? null : dayKey(reached) })
+  const practice = (id: number, name: string, days: number[], min: number): Practice => ({ id: `example-practice-${id}`, practice: '', name, days, min, at: null, odd: {}, was: [], goes: false, since: dayKey(-120), until: null, over: null })
+  const log = (words: string, day: number): GoalLog => ({ id: '', at: at(day), words, picture: null })
+  const [classics, hamlet, essay] = goals
+  return { goals, plans: {
+    [classics.id]: { checkpoints: [point(1, 'Six read', -12, -14), point(2, 'Nine read', 24), point(3, 'All twelve', 80)], steps: [], practices: [practice(1, 'Read before bed', [1, 2, 3, 4, 5], 30)], last: log('Finished Middlemarch. Seven down.', -2) },
+    [hamlet.id]: { checkpoints: [point(4, 'The first twelve lines', 5), point(5, 'All of it, no book', 20)], steps: [], practices: [practice(2, 'Say it out loud', [1, 3, 5], 10)], last: log('Got as far as “ay, there’s the rub”.', -5) },
+    [essay.id]: { checkpoints: [], steps: [], practices: [practice(3, 'Write a page', [2, 4, 6], 45)], last: log('The middle part holds now.', -1) }
+  } }
+}
 
 // --- tags, stats, the map
 

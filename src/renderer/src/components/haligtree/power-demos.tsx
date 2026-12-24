@@ -1,6 +1,7 @@
 import { EXAMPLE_GEM } from '@/lib/gem-stamp'
 import { StampPicture } from './daily-gem'
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { Stone } from './goal-marks'
 import { LengthMark } from './length-mark'
 import { num, weekNumber } from '../../../../main/dates'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
@@ -879,7 +880,7 @@ const PractiseItDemo: Demo = ({ live }) => {
 }
 
 const LOG = '+Finish Dune: read 40 pages'
-/** Goals' card, as the page opens on it: the days left large, the road, and "Log progress" on its foot. */
+/** A goal with its days left and its checkpoints; a log is written and the first of them is reached. */
 const GoalsDemo: Demo = ({ live }) => {
   const at = useSteps([1400, typeMs(LOG, 40), 2200], live, 2)
   const text = useTyped(LOG, at === 1, 40)
@@ -892,10 +893,38 @@ const GoalsDemo: Demo = ({ live }) => {
           <span className="font-heading text-[1.375rem] leading-none font-semibold text-foreground tabular-nums">12</span>
         </div>
         <div className="mt-0.5 text-right text-meta text-muted-foreground">days left</div>
-        <ProgressBar value={at === 2 ? 0.66 : 0.6} label="Goal" className="mt-1.5" thick={3} duration={700} />
-        <div className={`mt-2 flex h-6 w-fit items-center gap-1 rounded-md border px-2 text-meta text-foreground transition-colors duration-200 ${at === 0 ? 'bg-foreground/[0.06]' : ''}`}>+ Log progress</div>
+        {['Book Two finished', 'Dune film night'].map((name, i) => (
+          <div key={name} className="mt-1 flex items-center gap-2 text-meta">
+            <Stone on={i === 0 && at === 2} className="size-3.5 shrink-0" />
+            <span className={`transition-colors duration-300 ${i === 0 && at === 2 ? 'text-muted-foreground line-through' : 'text-foreground'}`}>{name}</span>
+          </div>
+        ))}
       </div>
       <Box text={at === 1 ? text : LOG} caret={at === 1} className={`transition-opacity duration-300 ${at === 1 ? '' : 'opacity-40'}`} />
+    </Col>
+  )
+}
+
+/** A week of a goal: Thursday's run carried to Friday, that week only. */
+const GoalTimeDemo: Demo = ({ live }) => {
+  const at = useSteps([1500, 700, 2200], live, 2)
+  return (
+    <Col>
+      <LayoutGroup>
+        <div className="grid grid-cols-4 gap-1 text-meta">
+          {['Tue', 'Wed', 'Thu', 'Fri'].map((day, i) => (
+            <div key={day} className="flex h-16 flex-col gap-1.5 border-t pt-1 text-muted-foreground">
+              {day}
+              {(i === 0 || i === (at === 2 ? 3 : 2)) && (
+                <motion.div layoutId={i === 0 ? 'goal-first' : 'goal-run'} transition={spring.slow} className={`rounded-md border bg-background px-1.5 py-1 text-foreground ${i && at === 1 ? 'shadow-[0_4px_10px_-3px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)]' : ''}`}>
+                  Easy run<span className="block text-muted-foreground">40 min</span>
+                </motion.div>
+              )}
+            </div>
+          ))}
+        </div>
+      </LayoutGroup>
+      <div className={`text-meta text-muted-foreground transition-opacity duration-200 ${at === 2 ? '' : 'opacity-0'}`}>Easy run is on Friday, this week only</div>
     </Col>
   )
 }
@@ -2876,7 +2905,7 @@ export const DEMOS: Record<string, Demo> = {
   box: BoxDemo, timer: TimerDemo, letter: LetterDemo, clue: ClueDemo, tagtask: TagTaskDemo, remind: RemindDemo, comingback: ComingBackDemo, onetask: OneTaskDemo, merge: MergeDemo,
   board: BoardDemo, versions: VersionsDemo, find: FindDemo, aliases: AliasesDemo, calc: CalcDemo, fold: FoldDemo, bit: BitDemo, glossary: GlossaryDemo,
   review: ReviewDemo, cloze: ClozeDemo, context: ContextDemo, queue: QueueDemo, wrong: WrongDemo, suspend: SuspendDemo, questions: QuestionsDemo,
-  checkback: CheckBackDemo, properties: PropertiesDemo, kinds: KindsDemo, practiseit: PractiseItDemo, goals: GoalsDemo, matrix: MatrixDemo, overdays: OverDaysDemo, routines: RoutinesDemo, focus: FocusDemo, later: LaterDemo,
+  checkback: CheckBackDemo, properties: PropertiesDemo, kinds: KindsDemo, practiseit: PractiseItDemo, goals: GoalsDemo, goaltime: GoalTimeDemo, matrix: MatrixDemo, overdays: OverDaysDemo, routines: RoutinesDemo, focus: FocusDemo, later: LaterDemo,
   dailygem: DailyGemDemo, camefrom: CameFromDemo,
   pages: PagesDemo, year: YearDemo, milestones: MilestonesDemo, book: BookDemo, wrapped: WrappedDemo, map: MapDemo,
   stickies: StickiesDemo, recordings: RecordingsDemo, window: WindowDemo, safe: SafeDemo, lock: LockDemo,

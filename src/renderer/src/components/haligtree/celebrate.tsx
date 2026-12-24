@@ -46,6 +46,8 @@ const SAMPLES: Record<MomentKind, Omit<Moment, 'id' | 'kind' | 'rank' | 'line'>>
   goal30: { headline: '30 days to go', mark: '30', tint: 'var(--tt-color-text-orange)' },
   goal7: { headline: 'One week to go', mark: '7', tint: 'var(--tt-color-text-orange)' },
   goalDay: { headline: 'The day is here', mark: '14', tint: 'var(--tt-color-text-purple)' },
+  checkpoint: { headline: '5 km without stopping', mark: '✓', tint: 'var(--tt-color-text-green)' },
+  goalMade: { headline: 'You made it', mark: '✓', tint: 'var(--tt-color-text-purple)' },
   stickyDone: { headline: 'All done', mark: '✓', tint: 'var(--tt-color-text-green)' },
   started: { headline: 'You are all set.', mark: '✓', tint: 'var(--tt-color-text-orange)' },
   taskDone: { headline: 'Done', mark: '✓', tint: 'var(--tt-color-text-green)' }

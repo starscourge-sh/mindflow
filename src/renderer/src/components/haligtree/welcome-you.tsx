@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Check, Lightbulb } from 'lucide-react'
-import { EASE, still as calm } from '@/lib/motion'
+import { EASE } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import type { Setup } from '@/lib/onboarding'
 import { haligtree, unloaded, useLive, type Item } from '@/lib/haligtree'
@@ -14,7 +14,7 @@ import { LogLine } from './goals-view'
 import { GoalCardPreview } from './goal-beacon'
 import { Float } from './memory-postcard'
 import { sourceFrom } from './welcome-import'
-import { seeded, typingWaits } from '@/lib/typing'
+import { useTypedHint } from '@/lib/typed-hint'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
 
@@ -258,41 +258,6 @@ const EXAMPLE_GOALS = ['Finish reading The Godfather', 'Watch every Studio Ghibl
 
 /** Tags people make, typed into the empty field one after another. */
 const OWN_TAGS = ['reading-list', 'side-project', 'big-ideas', 'chapter-3']
-
-/**
- * A placeholder that types itself: each example typed in a person's rhythm
- * (lib/typing.ts), held to be read, cleared, and the next. `still` (Motion off,
- * the field focused or filled) stops it on `rest`; with Motion off from the
- * start it shows the first example whole.
- */
-function useTypedHint(words: string[], still: boolean, rest: string): string {
-  const [shown, setShown] = useState(() => (calm() ? words[0] : ''))
-  const [stopped, setStopped] = useState(false)
-  useEffect(() => {
-    if (still) return void setStopped(true)
-    setStopped(false)
-    if (calm()) return void setShown(words[0])
-    const random = seeded(7)
-    const timers: ReturnType<typeof setTimeout>[] = []
-    // It starts once the page's headline has been glanced at: nothing on the page moves while it is.
-    let at = 1900
-    // Four rounds through the list, then it rests on the first, whole.
-    for (let round = 0; round < 4; round++) {
-      for (const word of words) {
-        typingWaits(word, random, 1.4).forEach((wait, i) => {
-          at += wait
-          timers.push(setTimeout(() => setShown(word.slice(0, i + 1)), at))
-        })
-        at += 1700
-        timers.push(setTimeout(() => setShown(''), at))
-        at += 350
-      }
-    }
-    timers.push(setTimeout(() => setShown(words[0]), at))
-    return () => timers.forEach(clearTimeout)
-  }, [still]) // eslint-disable-line react-hooks/exhaustive-deps
-  return stopped ? rest : shown
-}
 
 // The chips at the size of the step's one question: large enough to be the page, as Name it's field is.
 const CHIP = 'flex h-11 cursor-pointer items-center gap-2 rounded-full border px-6 text-[1.0625rem] transition-[background-color,border-color,color,transform,scale] duration-150 active:scale-[0.97]'

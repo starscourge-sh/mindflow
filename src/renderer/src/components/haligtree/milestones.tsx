@@ -188,6 +188,8 @@ export function MilestoneAsker(): React.JSX.Element | null {
 
 // --- a day, anywhere
 
+/** A goal's checkpoint, on the day it is for. */
+const isPoint = (one: Milestone): boolean => !!one.note?.startsWith('goal:')
 /** What a right-click on a day offers: mark it, change or take away its mark, open its page. */
 export function dayMenu(day: string, all: Milestone[], onOpenDay?: (day: string) => void): RowItem[] {
   const here = onDay(all, day)
@@ -196,7 +198,7 @@ export function dayMenu(day: string, all: Milestone[], onOpenDay?: (day: string)
     ...here.map((one): RowItem => ({ label: one.exam ? `${one.title}: open the tag` : `Change ${one.title}…`, run: () => void markDay(day, one) })),
     { label: here.length ? 'Add another name…' : 'Name this day…', run: () => void markDay(day) },
     here.some((one) => !!one.note) && 'separator',
-    ...here.filter((one) => !!one.note).map((one): RowItem => ({ label: `Open the note for ${one.title}`, run: () => follow(one.note!, (type, id) => window.api.openInHome(type, id)) })),
+    ...here.filter((one) => !!one.note).map((one): RowItem => ({ label: `Open ${isPoint(one) ? 'the goal' : 'the note'} for ${one.title}`, run: () => follow(one.note!, (type, id) => window.api.openInHome(type, id)) })),
     onOpenDay && 'separator',
     onOpenDay && { label: "Open the day's page", run: () => onOpenDay(day) }
   ]
@@ -226,7 +228,7 @@ function DayFlags({ marks, named = false, className = '' }: { marks: Milestone[]
 function markMenu(one: Milestone, open: (type: string, id: string) => void, onOpenDay?: (day: string) => void): RowItem[] {
   return [
     { heading: `${one.icon ? `${one.icon} ` : ''}${one.title}` },
-    { label: one.exam ? 'Open the tag' : one.note ? 'Open the note' : `Change ${one.title}…`, run: () => openMark(one, open) },
+    { label: one.exam ? 'Open the tag' : isPoint(one) ? 'Open the goal' : one.note ? 'Open the note' : `Change ${one.title}…`, run: () => openMark(one, open) },
     !one.exam && !!one.note && { label: `Change ${one.title}…`, run: () => void markDay(one.day, one) },
     !one.exam && { label: 'Unmark', run: () => void marks.drop(one.id).then((was) => (chime('away'), toast(`${one.title} is no longer marked`, was ? () => void marks.set(was) : undefined))) },
     onOpenDay && 'separator',
@@ -236,7 +238,7 @@ function markMenu(one: Milestone, open: (type: string, id: string) => void, onOp
 
 /** What a mark's tip says: its countdown, and what a click on it does. */
 const markTip = (one: Milestone): string =>
-  `${one.icon ? `${one.icon} ` : ''}${one.title} · ${countdown(one).replace(` to ${one.title}`, ' to go').replace(`${one.title} `, '')}\n${one.exam ? 'Click to open the tag' : one.note ? 'Click to open its note' : 'Click to change it'}`
+  `${one.icon ? `${one.icon} ` : ''}${one.title} · ${countdown(one).replace(` to ${one.title}`, ' to go').replace(`${one.title} `, '')}\n${one.exam ? 'Click to open the tag' : isPoint(one) ? 'Click to open its goal' : one.note ? 'Click to open its note' : 'Click to change it'}`
 
 /**
  * One mark on a day as a chip, the way a task's chip is in a calendar: one

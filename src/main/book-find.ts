@@ -82,7 +82,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
   const EVENT_WORDS = `(title || ' ' || coalesce(place, '') || coalesce(' with ' || ${EVENT_PEOPLE}, '') || ' ' || coalesce(notes, ''))`
   // A goal is found by its "Why it matters" and by the words on its page (20 Dec: a goal has a body to write on). (Gems
   // and questions are notes since kept things, 19 Dec: found by their words with every note.)
-  const SHOWN_WORDS = "(case when tier = 'goal' then coalesce(why, '') || ' ' || words(id, body) else words(id, body) end)"
+  const SHOWN_WORDS = "(case when tier = 'goal' then coalesce(why, '') || ' ' || coalesce(goal_done, '') || ' ' || coalesce((select group_concat(name, ' ') from checkpoints where goal_id = nuggets.id), '') || ' ' || words(id, body) else words(id, body) end)"
   // Everything search can find, newest first, each with its words in lower case: read once and
   // kept until the book changes, so a letter typed is a pass over memory, not over the book.
   // A term's meaning is kept beside its words (its “Meaning or answer”), and is as much what it says as they are: on a

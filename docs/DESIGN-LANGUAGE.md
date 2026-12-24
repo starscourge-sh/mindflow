@@ -326,6 +326,32 @@ window, and carrying it moves only that window: never give a ring or its card a 
   cards of their own beside it.
 - **An app filling the screen** sends it into the edge, 9px left showing, until the pointer is within 90px (0.34s).
 
+### The timer, and anything else that comes up over the desktop (`components/haligtree/timer.tsx` and `.css`)
+
+The owner's bar for a small thing on the desktop (24 Dec, of the notices that do not have it yet: "bland components ... that
+look like a.i generated first drafts"). A box with an icon, a line, a chip and a filled button is a first draft.
+
+- **One thing leads**: the time, a dial, the object it is about. Never an icon in front of a sentence.
+- **The glass**, light or dark by the theme, and one set of keys: the main one filled with the ink (`.timer-main`), the
+  others a shade of it (`.timer-key`), 24 tall when small (`.timer-small`). Words beside, never a chip.
+- **One state, one colour, on every mark of it**: at work `--timer-work` (dark #ec6a43, light #b2481b), a break
+  `--timer-break` (#7fd6a0, #2c7a4f), time up `--timer-up` (#e3f69a, #46600a). The ring, the bar and the blade agree.
+- **Finished is a sheet of textured paper** in that colour (`--timer-sheet`), not a box with a tick in it.
+- It arrives in 0.42s on `--timer-out` and leaves in 0.26s; Motion off, it is there and gone.
+
+### A goal's marks (`components/haligtree/goal-marks.tsx`, `goals.css`, `goal-span.css`)
+
+- **A checkpoint is a stone, a step is a circle**, everywhere: two kinds of thing never share a mark. The stone (`Stone`) is
+  a thin outline until it is reached, then one ink with a single fold. More faces than that read as "a little tacky" (the
+  owner, 24 Dec: "minimalist yet premium"). It catches the light once as it is reached.
+- **Only a goal reached has a colour**: the lime a finished timer turns to (`--g-lime`: dark #e3f69a, light #a8c935).
+- **Finished looks finished** (`.g-done`): ticked, struck through, quieter.
+- **What is under a goal is a tree** (`.g-tree`), folded open in place with its lines and a chevron.
+- **A lit row** reaches 0.75rem past the column on both sides; its words stay on the column and its "+" stands just outside.
+- **A field being added** is a "+" and a hint that types itself (`Adder`), never a row that looks like the ones there.
+- **By time** (`GoalSpan`): a day adds its hours up, a week is cards you drag, a month is a line a day, a year is one line a
+  goal with its stones on it. The same goal, stone and tick in all five.
+
 ### The digest and its printed things (`digest-page.tsx`, `digest-ticket.tsx`, `digest-postcard.tsx`, `ring-calendar.tsx`, `wrap-stamp.tsx`)
 The digest is one page you read, laid over the app, its parts under each other in the app's own part headings
 (`digest-parts.tsx`). Every number on it comes from the report (`src/main/report.ts`) and nowhere else. Two things on it are

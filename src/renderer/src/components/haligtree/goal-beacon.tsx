@@ -151,7 +151,7 @@ export function GoalCard({ id, today, preview }: { id: string; today: string; /*
       const words = said === 'made it' ? 'Made it: kept under “Ended” in Goals' : said === 'missed' ? 'Missed: kept under “Ended” in Goals' : 'Gave it up: kept under “Ended” in Goals'
       // The card's own “Undo” had its whole time: settled for good, and the confetti is not kept waiting a second time.
       const spent = Date.now() - began >= TAKE_BACK - 50
-      const saving = haligtree.closeGoal(id, said, null, spent)
+      const saving = haligtree.closeGoal(id, said, null, null, spent)
       if (spent) void saving.then(() => toast(words))
       else sayNow(saving, words, () => void haligtree.reopenGoal(id))
     }, TAKE_BACK)

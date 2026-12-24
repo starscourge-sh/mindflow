@@ -8,6 +8,7 @@ import { dayjs } from './dates'
 import { remindSaid } from './event-said'
 import { occurrences, readRepeat, repeatSaid, splitAt, type Repeat } from './event-repeat'
 import { fileThings } from './folders'
+import { RESTING } from './goal-plan'
 import { listProjects, makeProject } from './projects'
 
 /**
@@ -501,7 +502,7 @@ function remindersBetween(from: number, to: number): Due[] {
     out.push({ key: `event:${one.key}:${one.start}:${one.remind}`, title: one.title, body: `${remindSaid(one.remind, one.start, one.allDay)}${where}`, fire, open: ['event', one.key] })
   }
   const tasks = db.prepare(`select t.id, t.title, t.due_at, r.before from task_remind r join tasks t on t.id = r.task_id
-    where t.status = 'open' and t.due_at is not null and t.all_day = 0`).all() as { id: string; title: string; due_at: string; before: number }[]
+    where t.status = 'open' and t.due_at is not null and t.all_day = 0 and t.id not in (select id from tasks where ${RESTING})`).all() as { id: string; title: string; due_at: string; before: number }[]
   for (const task of tasks) {
     const fire = dayjs(task.due_at).valueOf() - task.before * 60000
     if (fire <= from || fire > to) continue

@@ -58,12 +58,12 @@ import { layoutBook, type ExportPreview } from './premium-export'
 import { bookHome } from './book-home'
 import { bookMentions } from './book-mentions'
 import { foldKept, goalsOut, toReminders } from './properties'
-import { celebrateAfter, goalPassed, watches, type MomentKind } from './celebrate'
+import { celebrateAfter, cheerSoon, goalPassed, watches, type MomentKind } from './celebrate'
 import { meetingSignals } from './in-meeting'
 import { awayWhy, inMeeting, quietSaid, seenSaid } from './meeting-away'
 import type { MomentSource } from './moment-source'
 import { keepPins, warmGiphy } from './giphy'
-import { CHEER_WAIT, YEAR, daysBetween, daysLeft, leftSaid } from './goal-days'
+import { YEAR, daysBetween, daysLeft, leftSaid } from './goal-days'
 import { hintedTimes } from './study-ai'
 import { LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
 import { lineCardsSoon, syncLineCards } from './line-cards'
@@ -80,6 +80,7 @@ import { ALERT_AT, againAlerts, dueAlerts } from './task-alerts'
 import { eventFromBin, eventToBin, eventsInBin, forgetEvents } from './events'
 import { forgetPractices, practiceFromBin, practiceTables, practiceToBin, practicesInBin } from './practices'
 import { goalTouched, goalWork } from './goal-work'
+import { RESTING, didsOf, goalPlanTables, noted, planActs, plansOf, pushCheckpoints, putBack, ruleKept, sessionAfter, wake, type PlanActs, type Was } from './goal-plan'
 import type { Nudge } from './nudge'
 import { isTagWord, nameWithoutTags, tagWritten, tagsIn, withoutTags } from './tag-words'
 import { tagLine } from './tags-off-name'
@@ -96,7 +97,7 @@ import { grams, overlap } from './near'
 import { STORED_PICTURE } from './media-words'
 import { bookName } from './clean-title'
 import { broughtBack } from './start-fresh'
-import { LIGHT } from './light-subtask'
+import { LIGHT, LONE_STEP } from './light-subtask'
 import { gatherTagged } from './projects'
 import { ROT_AT_ONCE, backOf, type BackDials } from './come-back'
 
@@ -512,6 +513,11 @@ const DEFAULTS = {
   ownPicks: {} as Picks,
   // Read back only: the settings still on the developer's own folders (devFolder), never to be carried.
   devOnly: [] as string[],
+  // A goal reached, and a checkpoint of one: confetti over the screen, a card, or nothing (celebrate.ts cheerSoon).
+  goalCheer: 'confetti' as 'confetti' | 'card' | 'none',
+  checkpointCheer: 'card' as 'confetti' | 'card' | 'none',
+  // The hours a week you have for your goals, said by you on their Year; 0 until you do.
+  goalHours: 0,
   // What each kind of celebration plays: Haligtree's drawing, your file or Giphy
   // (moment-source.ts). Never chosen, Giphy; a task done, just its tick.
   celebrationSources: {} as Partial<Record<MomentKind, MomentSource>>,
@@ -918,10 +924,10 @@ function spellingLanguages(): string[] {
 }
 
 /** Whether milestones are celebrated, from which folder, and the files picked for each kind. */
-export const celebrationPrefs = (): { on: boolean; folder: string; picks: Picks; pins: Pins; sources: Settings['celebrationSources']; giphyKey: string; giphyWords: string; giphyStars: string[] } => {
+export const celebrationPrefs = (): { on: boolean; folder: string; picks: Picks; pins: Pins; sources: Settings['celebrationSources']; goalCheer: Settings['goalCheer']; checkpointCheer: Settings['checkpointCheer']; giphyKey: string; giphyWords: string; giphyStars: string[] } => {
   const now = settings()
   return {
-    on: now.celebrate !== false, folder: now.celebrationsFolder || '', picks: now.celebrationPicks ?? {}, pins: asPins(now.giphyPins),
+    on: now.celebrate !== false, goalCheer: now.goalCheer, checkpointCheer: now.checkpointCheer, folder: now.celebrationsFolder || '', picks: now.celebrationPicks ?? {}, pins: asPins(now.giphyPins),
     sources: now.celebrationSources && typeof now.celebrationSources === 'object' ? now.celebrationSources : {}, giphyKey: typeof now.giphyKey === 'string' ? now.giphyKey : '',
     giphyWords: typeof now.giphyWords === 'string' ? now.giphyWords : '', giphyStars: Array.isArray(now.giphyStars) ? now.giphyStars : []
   }
@@ -1593,6 +1599,8 @@ export function registerHaligtree(): void {
   column('tasks', 'sites_through text')
   // When it was made a step on that goal (a digest counts the steps added in its span), and the goal's own reads by it.
   column('tasks', 'goal_linked_at text')
+  // A goal's checkpoints, and what its steps and logs say of them (goal-plan.ts).
+  goalPlanTables(db)
   db.exec('create index if not exists tasks_by_goal on tasks(goal_id) where goal_id is not null; create index if not exists tasks_under on tasks(step_of) where step_of is not null')
   // One kind of subtask (item 286): every task's steps become light subtasks under it, words, ticks and order kept, and
   // its steps are cleared, in one write. Safe every start: a task whose steps are gone is never read again.
@@ -1938,6 +1946,8 @@ export function registerHaligtree(): void {
 
   // --- settings and privacy
   handle('settings', () => settings())
+  // The confetti a goal reached plays, tried as it is chosen (Goals' Display, Settings).
+  handle('confetti:try', () => void app.emit('haligtree:goal-made'))
   /**
    * How long each theme has been worn in this book, in seconds, by theme id (the owner, 16 Dec: "im curious to see what
    * themes i rarely use"). Kept with the book's settings, added to by the main window when a stretch ends (the theme
@@ -2607,7 +2617,7 @@ export function registerHaligtree(): void {
     state is not null as reviewed, created_at as createdAt, updated_at as updatedAt, capture_id as captureId, remind_at as remindAt,
     (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) as lapses, attribution, medium, context, mode, superseded_by as supersededBy, archived_at as archivedAt, revisions, why,
     closed_at as closedAt, closed_how as closedHow, case when closed_how = 'answered' then nullif(trim(answer), '') end as answer, passage, (select count(*) from glosses where item_id = nuggets.id) as clues,
-    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted, nullif(deck, '') as deck,
+    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, goal_icon as goalIcon, goal_done as goalDone, closed_why as closedWhy, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted, nullif(deck, '') as deck,
     coalesce((select remembered_at is not null from captures where captures.id = nuggets.capture_id), 0) as gem,
     coalesce(nullif(page_url, ''), (select page_url from captures where captures.id = nuggets.capture_id)) as pageUrl, case when nullif(page_url, '') is not null then page_name else (select window_title from captures where captures.id = nuggets.capture_id and page_url is not null) end as pageName`
   /** A kept note's card, where it is asked: its prompt, due day and the rest (a card made from the note, not a line in it). */
@@ -2902,6 +2912,8 @@ export function registerHaligtree(): void {
   handle('bin:restore', (type: string, id: string) => {
     outOfBin(type, id)
     reviveGroups([id])
+    // A goal back asks for its practices from today, never for the days it was gone.
+    wake(db, id)
     if (type !== 'capture' && type !== 'task' && type !== 'media') goalsTold()
     return write(true)
   })
@@ -2914,7 +2926,7 @@ export function registerHaligtree(): void {
     return write(true)
   })
   handle('bin:restore-many', (list: { type: string; id: string }[]) => {
-    atomically(() => list.forEach((one) => outOfBin(one.type, one.id)))
+    atomically(() => list.forEach((one) => (outOfBin(one.type, one.id), wake(db, one.id))))
     reviveGroups(list.map((one) => one.id))
     if (list.some((one) => one.type !== 'capture' && one.type !== 'task')) goalsTold()
     return write(true)
@@ -2989,7 +3001,7 @@ export function registerHaligtree(): void {
     // Whether it is in the Bin too: a sticky of it says so and comes down (sticky-note.tsx).
     const row = note ?? db.prepare(`select ${ITEM}, title as own, body, origins, binned_at as binnedAt from nuggets where id = ?`).get(id) as Record<string, unknown> | undefined
     if (!row) return null
-    const glosses = (db.prepare(`select id, body, doc, author, created_at as createdAt, source_id as sourceId,
+    const glosses = (db.prepare(`select id, body, doc, author, created_at as createdAt, source_id as sourceId, about,
       (select '${NOTE_KEY}-' || number from captures where id = glosses.source_id) as sourceKey from glosses where item_id = ? order by created_at`).all(id) as { doc: string | null }[])
       .map((one) => ({ ...one, doc: one.doc === null ? null : JSON.parse(one.doc) }))
     return { ...body(row), title: row.own, origins: JSON.parse((row.origins as string) ?? '[]'), glosses }
@@ -3497,7 +3509,7 @@ export function registerHaligtree(): void {
   }
   // A goal's log (goals stay rows of their own, kept things): a dated row of its own, as it always was, the note it came
   // from taken out of the Inbox into it. Its key is the row's id.
-  const logToGoal = (id: string, text: string, sourceId?: string, doc?: unknown): string | null => {
+  const logToGoal = (id: string, text: string, sourceId?: string, doc?: unknown, about?: string | null): string | null => {
     if (!db.prepare("select 1 from nuggets where id = ? and tier = 'goal'").get(id)) return null
     const from = sourceId ? db.prepare('select body from captures where id = ?').get(sourceId) as { body: string | null } | undefined : undefined
     if (sourceId && !from) return null
@@ -3505,14 +3517,15 @@ export function registerHaligtree(): void {
     const kept = from ? from.body ?? null : doc && typeof doc === 'object' && (doc as Doc).content?.length ? JSON.stringify(doc) : null
     if (!words && !kept) return null
     const log = randomUUID()
-    db.prepare('insert into glosses (id, item_id, body, doc, created_at, source_id) values (?, ?, ?, ?, ?, ?)').run(log, id, words, kept, now(), sourceId ?? null)
+    db.prepare('insert into glosses (id, item_id, body, doc, created_at, source_id, about) values (?, ?, ?, ?, ?, ?, ?)').run(log, id, words, kept, now(), sourceId ?? null, about ?? null)
     db.prepare('update nuggets set updated_at = ? where id = ?').run(now(), id)
     if (sourceId) db.prepare("update captures set status = 'promoted' where id = ? and status = 'open'").run(sourceId)
     return write(log)
   }
-  handle('clue', (id: string, text: string, sourceId?: string, doc?: unknown) => {
+  // `about`: the checkpoint or step of the goal a log is about.
+  handle('clue', (id: string, text: string, sourceId?: string, doc?: unknown, about?: string | null) => {
     const words = questionWords(id)
-    if (!words) return logToGoal(id, text, sourceId, doc)
+    if (!words) return logToGoal(id, text, sourceId, doc, about)
     const source = sourceId ? db.prepare(`select id, ${LABEL} as label, number from captures where id = ?`).get(sourceId) as { id: string; label: string; number: number } | undefined : undefined
     if (sourceId && !source) return null
     const blocks: Block[] = source
@@ -3530,8 +3543,8 @@ export function registerHaligtree(): void {
   })
   // A clue taken back by its key: the lines it added go from the question's words, the last of them that match. A key
   // that is a row's id is a goal's log, or a clue a question kept before its clues were its words: that row goes.
-  type LogRow = { id: string; item_id: string; body: string; doc: string | null; created_at: string; source_id: string | null }
-  const logRow = (clue: string): LogRow | undefined => db.prepare('select id, item_id, body, doc, created_at, source_id from glosses where id = ?').get(clue) as LogRow | undefined
+  type LogRow = { id: string; item_id: string; body: string; doc: string | null; created_at: string; source_id: string | null; about: string | null }
+  const logRow = (clue: string): LogRow | undefined => db.prepare('select id, item_id, body, doc, created_at, source_id, about from glosses where id = ?').get(clue) as LogRow | undefined
   const cutLog = (row: LogRow): void => {
     if (row.source_id) db.prepare("update captures set status = 'open' where id = ? and status = 'promoted'").run(row.source_id)
     db.prepare('delete from glosses where id = ?').run(row.id)
@@ -3562,9 +3575,9 @@ export function registerHaligtree(): void {
     if (row) return (cutLog(row), write(row))
     return write(cutClue(clue) ? { id: clue } : null)
   })
-  handle('clue:put', (row: { id: string; item_id?: string; body?: string; doc?: string | null; created_at?: string; source_id?: string | null }) => {
+  handle('clue:put', (row: { id: string; item_id?: string; body?: string; doc?: string | null; created_at?: string; source_id?: string | null; about?: string | null }) => {
     if (row?.item_id) {
-      db.prepare('insert or ignore into glosses (id, item_id, body, doc, created_at, source_id) values (?, ?, ?, ?, ?, ?)').run(row.id, row.item_id, row.body ?? '', row.doc ?? null, row.created_at ?? now(), row.source_id ?? null)
+      db.prepare('insert or ignore into glosses (id, item_id, body, doc, created_at, source_id, about) values (?, ?, ?, ?, ?, ?, ?)').run(row.id, row.item_id, row.body ?? '', row.doc ?? null, row.created_at ?? now(), row.source_id ?? null, row.about ?? null)
       if (row.source_id) db.prepare("update captures set status = 'promoted' where id = ? and status = 'open'").run(row.source_id)
       return write(true)
     }
@@ -3659,22 +3672,18 @@ export function registerHaligtree(): void {
   // `at`: an undo of a reopen, settled again on the day it first was.
   // 'on ice' is a pause, kept the same way: closed since it was put there, so
   // every open list (the strip, the stickies, the nudges) leaves it out.
-  let cheering: NodeJS.Timeout | undefined
-  handle('goal:close', (id: string, how: 'made it' | 'missed' | 'let go' | 'on ice', at?: string | null, spent?: boolean) => {
+  // `why`: given up with a reason, if the person wants to say one. It is its log's last line too, so it is read where the
+  // rest of its story is.
+  handle('goal:close', (id: string, how: 'made it' | 'missed' | 'let go' | 'on ice', at?: string | null, why?: string | null, spent?: boolean) => {
     if (!['made it', 'missed', 'let go', 'on ice'].includes(how)) return null
-    const done = db.prepare("update nuggets set closed_at = ?, closed_how = ? where id = ? and tier = 'goal'").run(at || now(), how, id).changes > 0
+    const said = cut(String(why ?? '').replace(/\s+/g, ' ').trim(), 300)
+    const done = db.prepare("update nuggets set closed_at = ?, closed_how = ?, closed_why = ? where id = ? and tier = 'goal'").run(at || now(), how, said || null, id).changes > 0
     goalLog('close', id, `${how}${done ? '' : ' (no row changed)'}`)
     goalsTold()
-    // Reached, from any way in (its page, its card on the desktop, a menu): confetti over the whole screen (index.ts),
-    // never for an undo putting back how it was settled (`at`). It waits until “Undo” has gone, and a slip taken back by
-    // then plays nothing (the owner, 24 Dec: "with a grace period if the completion was a misclick").
-    if (done && how === 'made it' && !at) {
-      clearTimeout(cheering)
-      cheering = setTimeout(() => {
-        if (db.isOpen && db.prepare("select 1 from nuggets where id = ? and closed_how = 'made it' and binned_at is null").get(id)) app.emit('haligtree:goal-made')
-      }, spent ? 0 : CHEER_WAIT)
-    }
-    return write(done)
+    // Reached, from any way in (its page, its card on the desktop, a menu): what plays is Settings' to say, once the
+    // notice's Undo has gone (celebrate.ts); never for an undo putting back how it was settled (`at`).
+    if (done && how === 'made it' && !at) cheerSoon('goal', id, null, spent)
+    return write(done, undefined, true)
   })
   // Off ice: open again, its day moved out by the days it was on ice, so the
   // pause cost it none. Gives back the days moved and the day it was for, for Undo.
@@ -3684,18 +3693,24 @@ export function registerHaligtree(): void {
     // A someday goal has no day to move: it is simply open again.
     const days = row.goal_at ? Math.max(0, daysBetween(dayKey(row.closed_at), dayKey())) : 0
     const target = row.goal_at && dayKey(noon(row.goal_at).add(days, 'day').toDate())
-    db.prepare('update nuggets set closed_at = null, closed_how = null, goal_at = ?, updated_at = ? where id = ?').run(target, now(), id)
+    const { was: plan } = noted(db, id, () => {
+      db.prepare('update nuggets set closed_at = null, closed_how = null, closed_why = null, goal_at = ?, updated_at = ? where id = ?').run(target, now(), id)
+      // Its checkpoints wait as long as it did, and its practices ask from today.
+      pushCheckpoints(db, id, row.goal_at ? days : Math.max(0, daysBetween(dayKey(row.closed_at), dayKey())))
+      wake(db, id)
+    })
     // One “Start fresh…” put on ice is back: its record says so (start-fresh.ts).
     broughtBack('goal', id)
     goalPassed(id)
     goalsTold()
-    return write({ days, was: row.goal_at, iced: row.closed_at })
+    return write({ days, was: row.goal_at, iced: row.closed_at, plan }, undefined, true)
   })
   handle('goal:reopen', (id: string) => {
-    const done = db.prepare("update nuggets set closed_at = null, closed_how = null where id = ? and tier = 'goal'").run(id).changes > 0
+    const done = db.prepare("update nuggets set closed_at = null, closed_how = null, closed_why = null where id = ? and tier = 'goal'").run(id).changes > 0
+    if (done) wake(db, id)
     goalLog('reopen', id, done ? '' : '(no row changed)')
     goalsTold()
-    return write(done)
+    return write(done, undefined, true)
   })
   // The tasks that are steps toward it (a task's `goal_id`), out of the Bin, by their first day.
   // What its steps came to, read from the tasks themselves (no copies kept): each step ticked done, each thought in a
@@ -3719,9 +3734,28 @@ export function registerHaligtree(): void {
       db.prepare("update captures set status = 'open' where id = ?").run(log.source_id)
     db.prepare('delete from glosses where item_id = ?').run(id)
     db.prepare('delete from nuggets where id = ?').run(id)
-    db.prepare('update tasks set goal_id = null where goal_id = ?').run(id)
+    // Its plan goes with it: its steps under a checkpoint too, which stand nowhere else; its tasks and practices stay in Tasks.
+    db.prepare('delete from checkpoints where goal_id = ?').run(id)
+    db.prepare(`delete from tasks where goal_id = ? and ${LIGHT}`).run(id)
+    db.prepare('update tasks set goal_id = null, checkpoint_id = null, step_in = null where goal_id = ?').run(id)
     goalsTold()
-    return write(true)
+    return write(true, undefined, true)
+  })
+  // --- its plan (goal-plan.ts): checkpoints, steps and practices, what was done of them, and each change with its Undo.
+  handle('goals:plan', () => plansOf(db))
+  handle('goals:did', (from: string, to: string) => (isDay(from) && isDay(to) ? didsOf(db, from, to) : []))
+  const plan = planActs(db, { add: (text, plain) => putTask(taskOf(text, plain), text, null, plain).id, finish: (id) => finish(id) })
+  ipcMain.handle('haligtree:goal:plan', (event, goal: string, act: keyof PlanActs, ...args: unknown[]) => {
+    if (!Object.hasOwn(plan, act) || !db.prepare("select 1 from nuggets where id = ? and tier = 'goal'").get(goal)) return null
+    const done = many(() => noted(db, goal, () => (plan[act] as (goal: string, ...args: unknown[]) => unknown)(goal, ...args)))
+    if (act === 'reach' && args[1] === true) cheerSoon('checkpoint', String(args[0]), event.sender)
+    goalsTold()
+    return done
+  })
+  handle('goal:plan:undo', (was: Was) => {
+    many(() => putBack(db, Array.isArray(was) ? was : []))
+    goalsTold()
+    return true
   })
 
   // --- review
@@ -5121,7 +5155,7 @@ export function registerHaligtree(): void {
       and coalesce(${LINK_SAYS('href')}, ${LINK_SAYS('src')}) like 'http%' order by j.id limit 20)) end as noteLinks`
   const TASK = `id, number, title, status, due_at as dueAt, all_day as allDay, recurrence, origin_capture_id as captureId,
     created_at as createdAt, completed_at as completedAt, waiting_on as waitingOn, estimate, sort_order as sortOrder, repeat_until as repeatUntil,
-    important, deadline_at as deadline, deadline_timed as deadlineTimed, blocker, reschedules, notify, priority, plan_for as planFor, snoozed_until as snoozedUntil, get_ready as getReady, rollovers, skips, held_at as heldAt, span_end as spanEnd, touched, goal_id as goal, sites_through as sitesThrough,
+    important, deadline_at as deadline, deadline_timed as deadlineTimed, blocker, reschedules, notify, priority, plan_for as planFor, snoozed_until as snoozedUntil, get_ready as getReady, rollovers, skips, held_at as heldAt, span_end as spanEnd, touched, goal_id as goal, checkpoint_id as checkpoint, step_in as stepIn, sites_through as sitesThrough,
     private, link, link_icon as linkIcon, link_title as linkTitle, project_id as projectId, task_group as taskGroup, task_section as taskSection, step_of as stepOf, blocked_by as blockedBy, (select b.title from tasks b where b.id = tasks.blocked_by) as blockedByTitle, (select b.status from tasks b where b.id = tasks.blocked_by) as blockedByStatus,
     (select case when p.private then null else p.title end from tasks p where p.id = tasks.step_of) as stepOfTitle,
     case when ${LIGHT} then 1 else 0 end as light,
@@ -5141,7 +5175,7 @@ export function registerHaligtree(): void {
   handle('tasks', (withHidden?: boolean) => (rollOver(db, dayKey()), db.prepare(`select ${TASK}, ${FROM} as fromId,
     coalesce((select case when private then 'Private note' else ${LABEL} end from captures where id = ${FROM}), (select title from nuggets where id = ${FROM}), (select f.title from tasks f where f.id = ${FROM})) as fromTitle,
     case when exists (select 1 from tasks f where f.id = ${FROM}) then 'task' end as fromType
-    from tasks where (held_at is null or status = 'done') and (? or snoozed_until is null or snoozed_until <= date('now', 'localtime') or status = 'dropped')
+    from tasks where (held_at is null or status = 'done') and not ${RESTING} and not ${LONE_STEP} and (? or snoozed_until is null or snoozed_until <= date('now', 'localtime') or status = 'dropped')
       and (? or status != 'done' or coalesce(completed_at, created_at) >= ?)
     order by status, case priority when 0 then 5 else priority end, coalesce(sort_order, 1e12), due_at is null, due_at, created_at`).all(settings().showSnoozed || withHidden === true ? 1 : 0, withHidden === true ? 1 : 0, freshSince(db))))
   // A fresh start: every open task on hold at once, nothing deleted; Undo takes back exactly that run.
@@ -5212,7 +5246,7 @@ export function registerHaligtree(): void {
     db.prepare('insert or ignore into task_links (task_id, item_id) values (?, ?)').run(task.id, itemId)
     return write(task)
   })
-  const TASK_COLUMNS = { stepOf: 'step_of', title: 'title', allDay: 'all_day', recurrence: 'recurrence', waitingOn: 'waiting_on', estimate: 'estimate', sortOrder: 'sort_order', important: 'important', deadline: 'deadline_at', deadlineTimed: 'deadline_timed', blocker: 'blocker', blockedBy: 'blocked_by', reschedules: 'reschedules', notify: 'notify', priority: 'priority', plan: 'plan_for', until: 'repeat_until', snoozedUntil: 'snoozed_until', getReady: 'get_ready', rollovers: 'rollovers', skips: 'skips', spanEnd: 'span_end', touched: 'touched', goal: 'goal_id', sitesThrough: 'sites_through' } as const
+  const TASK_COLUMNS = { stepOf: 'step_of', title: 'title', allDay: 'all_day', recurrence: 'recurrence', waitingOn: 'waiting_on', estimate: 'estimate', sortOrder: 'sort_order', important: 'important', deadline: 'deadline_at', deadlineTimed: 'deadline_timed', blocker: 'blocker', blockedBy: 'blocked_by', reschedules: 'reschedules', notify: 'notify', priority: 'priority', plan: 'plan_for', until: 'repeat_until', snoozedUntil: 'snoozed_until', getReady: 'get_ready', rollovers: 'rollovers', skips: 'skips', spanEnd: 'span_end', touched: 'touched', goal: 'goal_id', checkpoint: 'checkpoint_id', stepIn: 'step_in', sitesThrough: 'sites_through' } as const
   /** What a move changed besides the task's own day, given back so its Undo can put it all back. */
   type Moved = { spanEnd?: string | null; kids?: { id: string; due: string | null }[] }
   /**
@@ -5315,10 +5349,13 @@ export function registerHaligtree(): void {
     // Made a step on another goal: from now (a digest's "steps added"); taken off, no time.
     if (patch.goal !== undefined && (db.prepare('select goal_id from tasks where id = ?').get(id) as { goal_id: string | null } | undefined)?.goal_id !== patch.goal)
       db.prepare('update tasks set goal_linked_at = ? where id = ?').run(patch.goal ? now() : null, id)
+    // Its repeat changed: a practice of a goal keeps what it was for the weeks gone by (goal-plan.ts).
+    const rule = patch.recurrence !== undefined && ruleKept(db, id)
     for (const [key, column] of Object.entries(TASK_COLUMNS))
       if (patch[key as keyof typeof patch] !== undefined) db.prepare(`update tasks set ${column} = ? where id = ?`).run(patch[key as keyof typeof patch] as string | number | null, id)
     // Important and priority are one thing said two ways: Urgent and High are
     // important, and marking important is High unless it is Urgent already.
+    if (rule) rule()
     if (patch.priority !== undefined) db.prepare('update tasks set important = ? where id = ?').run([1, 2].includes(patch.priority) ? 1 : 0, id)
     else if (patch.important !== undefined)
       db.prepare('update tasks set priority = case when ? then (case when priority in (1, 2) then priority else 2 end) else (case when priority in (1, 2) then 0 else priority end) end where id = ?').run(patch.important ? 1 : 0, id)
@@ -5438,6 +5475,9 @@ export function registerHaligtree(): void {
     // A rule that cannot move the date on is no series: done, rather than a loop that never ends.
     if (next.getTime() <= (fromToday ? base : new Date(task.due_at!)).getTime()) return close()
     while (next.getTime() < Date.now()) next = advance(next, task.recurrence, day)
+    // A coming week of its goal's plan that is different says its own days, at the same time of day.
+    const other = sessionAfter(db, id, dayKey())
+    if (other) next = noon(other).hour(next.getHours()).minute(next.getMinutes()).startOf('minute').toDate()
     // Past its end, the series is over: this one was the last.
     if (task.repeat_until && next.toISOString() > task.repeat_until) return close()
     // A deadline moves with the date it belongs to, the same distance on.
@@ -6451,7 +6491,7 @@ export function badge(): { due: number; tasks: number; safe: boolean } {
   // never a number to match against Today's; "Waiting on" ones are someone else's move.
   // One on hold or hidden until a later day is in no list, so it is not counted either.
   const tasks = (database()
-    .prepare(`select count(*) n from tasks where status = 'open' and coalesce(waiting_on, '') = '' and held_at is null and (? or snoozed_until is null or snoozed_until <= date('now', 'localtime')) and ${ALERT_AT} <= ? and coalesce(notify, ?) != 'pull'`).get(settings().showSnoozed ? 1 : 0, now(), settings().notify) as { n: number }).n
+    .prepare(`select count(*) n from tasks where status = 'open' and coalesce(waiting_on, '') = '' and held_at is null and not ${RESTING} and (? or snoozed_until is null or snoozed_until <= date('now', 'localtime')) and ${ALERT_AT} <= ? and coalesce(notify, ?) != 'pull'`).get(settings().showSnoozed ? 1 : 0, now(), settings().notify) as { n: number }).n
   return { due: n, tasks, safe: settings().safeMode }
 }
 

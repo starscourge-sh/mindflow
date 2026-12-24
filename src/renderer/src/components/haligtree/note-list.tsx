@@ -82,6 +82,8 @@ export type Entry = {
   inbox?: boolean
   /** A bar under the line in a list, for what fills as it goes: a goal's road. */
   bar?: ReactNode
+  /** Folded open under the row, no part of it: a goal's checkpoints. */
+  under?: ReactNode
   /** No tile at the row's start in a list: its words and its bar say it all (a goal). */
   bare?: boolean
   /** The icon's place kept empty: one of a list whose rows would all wear the same placeholder mark, beside rows with a face or picture of their own. */
@@ -616,6 +618,7 @@ export function NoteList({
     const menued = entry.menu ? <RowMenu items={entry.menu}>{row}</RowMenu> : row
     // A tick of its own over the icon's room, a sibling of the row so a press on it never opens the row.
     // At the room's start, not its middle: a task among notes starts on the same ink edge as their pictures.
+    if (entry.under && !grid) return <div>{menued}{entry.under}</div>
     return entry.lead && !grid ? (
       <div className={`relative ${entry.leaving ? 'mf-tick-leave' : ''}`}>
         {menued}

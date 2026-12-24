@@ -8,7 +8,9 @@ import { gate } from './haligtree'
 import { practicesToTasks } from './properties'
 import { isWelcoming, whenWelcoming } from './onboarding'
 import { endFocus } from './session-log'
-import { DECLINES_TO_MOVE, HONEST_DAYS, bestHour, honestOf, logLine, minutesOf, minutesRun, offerDue, partOfDay, stageOf, type Stage } from './practice-rules'
+import { RESTING, planPracticeColumns, ruleKept } from './goal-plan'
+import { mondayOf } from './plan-days'
+import { DECLINES_TO_MOVE, HONEST_DAYS, bestHour, honestOf, logLine, minutesOf, minutesRun, offerDue, partOfDay, ruleDays, stageOf, type Stage } from './practice-rules'
 
 /**
  * Practices: things that repeat with no end (reading, design patterns, a
@@ -24,7 +26,7 @@ export type Practice = {
   name: string
   /** Days of the week it is offered, 0 for Sunday. */
   days: number[]
-  /** "HH:MM", the offer's time. */
+  /** "HH:MM", the offer's time; '' for any time: it waits in Today and is never offered. */
   at: string
   targetMin: number
 }
@@ -42,7 +44,7 @@ export type Offer = { id: string; name: string; at: string; later: boolean; sugg
 export type Ended = { minutes: number; stage: Stage; target: number; name: string; line: string }
 
 const now = (): string => new Date().toISOString()
-type Row = { id: string; name: string; days: string; at: string; target_min: number; created_at: string; skipped_on: string | null; later_at: string | null; last_note: string | null; kept_time_at: string | null }
+type Row = { id: string; name: string; days: string; at: string; target_min: number; created_at: string; skipped_on: string | null; later_at: string | null; last_note: string | null; kept_time_at: string | null; odd?: string | null }
 const asPractice = (row: Row): Practice => {
   let days: number[] = []
   try {
@@ -92,6 +94,8 @@ export function practiceTables(db: ReturnType<typeof database>): void {
   } catch {
     // Already there.
   }
+  // What a goal's plan keeps of one (goal-plan.ts): a week that is different, what it was before, whether it outlives its goal.
+  planPracticeColumns(db)
   if (!(db.prepare('pragma table_info(sessions)').all() as { name: string }[]).some((one) => one.name === 'practice_id')) {
     db.exec('alter table sessions add column practice_id text')
     // The log line, once written: a session ended anywhere (⌘K, sleep, away) gets its line too.
@@ -111,14 +115,19 @@ export function registerPractices(): void {
   const write = <T>(result: T): T => (tell(), result)
 
   // Its name, days and time are its task's: change the task's repeat or time and the offer follows.
-  // A task in the Bin, done, on hold (Maybe, or put away by Start fresh), put off to a later day, or no longer repeating is not offered.
+  // A task in the Bin, done, on hold (Maybe, or put away by Start fresh), put off to a later day, or no longer repeating is
+  // not offered, nor one whose goal is over or on ice.
   const FROM = `select p.*, t.title as task_title, t.due_at as task_due, t.all_day as task_all_day, t.recurrence as task_rule from practices p join tasks t on t.id = p.task_id
-    where p.binned_at is null and p.off = 0 and t.held_at is null and t.status not in ('dropped', 'done') and t.recurrence is not null and coalesce(t.snoozed_until, '') < date('now', 'localtime')`
+    where p.binned_at is null and p.off = 0 and t.held_at is null and t.status not in ('dropped', 'done') and t.recurrence is not null and coalesce(t.snoozed_until, '') < date('now', 'localtime')
+    and t.id not in (select id from tasks where ${RESTING})`
   const fromTask = (row: Row & { task_title?: string; task_due?: string | null; task_all_day?: number; task_rule?: string | null }): Row => {
     const due = row.task_due ? new Date(row.task_due) : null
-    // A routine with no time of day ("every day") is offered at the practice's own time (9pm), never at midnight.
-    const at = due && !Number.isNaN(due.getTime()) && !row.task_all_day ? `${String(due.getHours()).padStart(2, '0')}:${String(due.getMinutes()).padStart(2, '0')}` : row.at
-    return { ...row, name: row.task_title || row.name, at, days: JSON.stringify(ruleDays(row.task_rule ?? null, due)) }
+    // With no time of day it is never asked for: it waits in Today, all day (24 Dec; it used to be offered at 21:00, a time
+    // nobody had chosen).
+    const at = due && !Number.isNaN(due.getTime()) && !row.task_all_day ? `${String(due.getHours()).padStart(2, '0')}:${String(due.getMinutes()).padStart(2, '0')}` : ''
+    // A week of its own (goal-plan.ts) says its own days and minutes.
+    const odd = (JSON.parse(row.odd || '{}') as Record<string, { days: number[]; min: number }>)[mondayOf(dayKey())]
+    return { ...row, name: row.task_title || row.name, at, days: JSON.stringify(odd?.days ?? ruleDays(row.task_rule ?? null, due)), target_min: odd?.min ?? row.target_min }
   }
   const rows = (): Row[] => (db.prepare(`${FROM} order by p.at, p.created_at`).all() as Row[]).map(fromTask).sort((a, b) => a.at.localeCompare(b.at))
   const one = (id: string): Row | undefined => {
@@ -128,7 +137,8 @@ export function registerPractices(): void {
   const ranToday = (id: string): boolean => {
     const start = new Date()
     start.setHours(0, 0, 0, 0)
-    return !!db.prepare('select 1 from sessions where practice_id = ? and started_at >= ? and abandoned_at is null').get(id, start.toISOString())
+    // Run, or its task ticked: done either way, and not asked for again that day.
+    return !!db.prepare('select 1 from sessions where practice_id = ?1 and started_at >= ?2 and abandoned_at is null union all select 1 from task_done where task_id = (select task_id from practices where id = ?1) and done_at >= ?2').get(id, start.toISOString())
   }
 
   /** The hours you are usually about: opening the app, writing in it, sessions, the last six weeks. */
@@ -200,7 +210,9 @@ export function registerPractices(): void {
       db.prepare('insert into practices (id, name, created_at, task_id, off) values (?, ?, ?, ?, 1)').run(id, clip(owner.title, 120), now(), String(task))
     }
     if (patch.on !== undefined) db.prepare('update practices set off = ? where id = ?').run(patch.on ? 0 : 1, id)
+    const kept = ruleKept(db, String(task))
     if (patch.targetMin !== undefined) db.prepare('update practices set target_min = ? where id = ?').run(Math.min(240, Math.max(5, Math.round(Number(patch.targetMin) || 30))), id)
+    kept()
     lastOffer = null
     return write(switchOf(task))
   })
@@ -353,19 +365,4 @@ export function registerPractices(): void {
   setTimeout(tick, 4000)
   // For the QA runs: looked at now rather than within half a minute.
   handle('practices:check', () => tick())
-}
-
-/**
- * The days a repeating task comes on, for its practice's offer: named days,
- * every day or every weekday; any other repeat (every 2 weeks, monthly) on
- * the weekday it is next due.
- */
-function ruleDays(rule: string | null, due: Date | null): number[] {
-  const said = (rule ?? '').toLowerCase()
-  if (/\bweekday/.test(said)) return [1, 2, 3, 4, 5]
-  const names = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
-  const named = [...new Set([...said.matchAll(/\b(sun|mon|tue|wed|thu|fri|sat)/g)].map((match) => names.indexOf(match[1])))]
-  if (named.length) return named.sort()
-  if (/^every\s+(1\s+)?day/.test(said)) return [0, 1, 2, 3, 4, 5, 6]
-  return due && !Number.isNaN(due.getTime()) ? [due.getDay()] : [0, 1, 2, 3, 4, 5, 6]
 }

@@ -1909,14 +1909,26 @@ I stood in the crowd round it at the British Museum and could not get closer tha
   // The astrophysics exam (in 21 days) is marked by its tag already.
   for (const mark of [
     { day: day(9), title: 'Hamlet essay due', icon: '📚', color: 'red', note: mad },
-    // Days marked for a goal show on that goal's card and road, and nowhere else's.
-    { day: day(12), title: 'Dune film night', icon: '🎬', color: 'purple', note: `goal:${duneGoal}` },
-    { day: day(40), title: 'Dust storm season', icon: '🌪️', color: 'orange', note: `goal:${mars}` },
-    { day: day(30), title: 'Book 12 by here', icon: '📚', color: 'blue', note: `goal:${homer}` },
     { day: day(23), title: "Mum's birthday", icon: '🎂', color: 'pink', note: null },
     { day: day(-40), title: 'Start of the course', icon: '🎓', color: 'blue', note: null },
     { day: day(-141), title: 'Finished Frankenstein', icon: null, color: 'green', note: bookId['Frankenstein'] ?? null }
   ]) await call('milestone:set', mark)
+
+  // --- what three goals have planned: checkpoints, the steps under them, and what is done for them every week ---------
+  const planned = async (goal: string, act: string, ...args: unknown[]): Promise<string> => (await call<{ made: string }>('goal:plan', goal, act, ...args)).made
+  await planned(homer, 'setGoal', { icon: 'book-open', done: 'All 24 books read, the last one out loud' })
+  const evenings = await planned(homer, 'addPractice', { name: 'Read a book of the Odyssey', days: [0, 3], min: 45, at: null })
+  const cyclops = await planned(homer, 'addCheckpoint', 'Past the Cyclops', day(-6))
+  await planned(homer, 'reach', cyclops, true)
+  const half = await planned(homer, 'addCheckpoint', 'Book 12 by here', day(30))
+  for (const book of ['Book 10: Circe', 'Book 11: the dead', 'Book 12: the Sirens']) await planned(homer, 'whenStep', await planned(homer, 'addStep', half, book, [{ from: 0, to: book.length }]), { session: evenings })
+  await planned(homer, 'addCheckpoint', 'Home to Ithaca', null)
+  await planned(duneGoal, 'setGoal', { done: 'The last page, before the lights go down' })
+  const water = await planned(duneGoal, 'addCheckpoint', 'Book Two finished', day(-1))
+  await planned(duneGoal, 'reach', water, true)
+  await planned(duneGoal, 'addCheckpoint', 'Dune film night', day(12))
+  await planned(mars, 'setGoal', { icon: 'rocket' })
+  await planned(mars, 'addCheckpoint', 'Dust storm season', day(40))
 
   // --- a short reading queue, and what was read from it lately ------------------------
   await call('queue:add', [blueDot, dorian, article, schwarzschild, duneNotes])
