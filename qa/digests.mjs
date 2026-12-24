@@ -4,13 +4,13 @@
 // its ticket on Home, the month's and the year's from ⌘K. Each is turned through by the keys, held on every page (P),
 // and each page read as it stands: nothing cut off or spilling out of the card, nothing over anything else. The opening,
 // one turn and the close are read frame by frame for anything that jumps.
-//   qa/run-one.sh out-x digests [QA_ONLY=week|month|year] [QA_SHOTS=/some/folder] [QA_LOOKS=light,dark] [QA_FIRST=1]
+//   qa/run-one.sh out-x digests [QA_ONLY=week|month|year|pieces] [QA_SHOTS=/some/folder] [QA_LOOKS=light,dark] [QA_FIRST=1]
 //     [QA_LOOK=dark] [QA_WIDTH=620]
 // QA_LOOK: the look the whole walk is read in (the owner, 13 Dec: every digest page "light and dark, wide and narrow");
 // QA_WIDTH: the window's width (under 1151 the foot's ‹ › take over from the side arrows, under 640 the slider is the
 // whole window). The standing set walks light at 1300, and dark at 1000 and at 620.
 // QA_FIRST=1: a brand-new book with a first week in it (four notes), not the sandbox: pages with almost nothing to say.
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { crc32 } from 'node:zlib'
@@ -885,7 +885,73 @@ try {
     check(`${LOOK}: the digest corner's “Not now” ✕ stands out from its disc`, !!away && Math.abs(away.disc - away.ink) >= 70, JSON.stringify(away))
   }
   await h.locator('aside [data-side-row]', { hasText: /^Home/ }).first().click().catch(() => {}); await wait(1500)
-  for (const period of ONLY) {
+  // The report's printed pieces, by somebody who keeps their week's ticket and writes to next week: the ticket saved, the
+  // calendar turned, a note written, taken off, put back, changed, and a second one written.
+  if (ONLY.includes('pieces')) {
+    const folder = mkdtempSync(join(tmpdir(), 'ticket-'))
+    await s.app.evaluate((_, folder) => { globalThis.nativeDialog.showSaveDialog = async (_owner, options) => { const asked = options ?? _owner; globalThis.qaSaved = asked.defaultPath; return { canceled: false, filePath: `${folder}/ticket.png` } } }, folder)
+    await h.keyboard.press('Meta+k'); await wait(600)
+    await h.keyboard.type('Your week’s digest'); await wait(900)
+    await h.locator('div[aria-label="Search"] button', { hasText: 'Your week’s digest' }).first().click()
+    const ticket = h.locator('[data-digest-ticket="week"]')
+    await ticket.waitFor({ timeout: 15000 })
+    await ticket.scrollIntoViewIfNeeded(); await wait(2600)
+    // Its numbers have rolled in and are whole: what it says to a screen reader is what stands on it.
+    const read = await ticket.evaluate((one) => ({ said: one.getAttribute('aria-label'), rolled: [...one.querySelectorAll('.dt-held .mf-roll')].map((n) => n.textContent), held: Number(one.dataset.held) }))
+    check('the week’s ticket carries each count once, rolled in and whole', read.rolled.length === read.held && read.held > 0 && read.rolled.every((n) => read.said.includes(`: ${n}`)), JSON.stringify(read))
+    await ticket.hover(); await wait(300)
+    await shot('pieces-ticket', ticket)
+    await ticket.locator('[data-ticket-save]').click()
+    await h.waitForSelector('[data-ticket-save="saved"]', { timeout: 15000 })
+    const png = readFileSync(join(folder, 'ticket.png'))
+    if (SHOTS) writeFileSync(join(SHOTS, 'pieces-ticket-saved.png'), png)
+    check('“Save picture” keeps the whole ticket, 2,160 across, named for its week', png.readUInt32BE(16) === 2160 && png.readUInt32BE(20) === 820 && png.length > 200_000 && /^Week \d+, \d{4}\.png$/.test(await s.app.evaluate(() => globalThis.qaSaved)), `${png.readUInt32BE(16)} by ${png.readUInt32BE(20)}, ${png.length} bytes`)
+
+    const post = h.locator('[data-note-to-next]')
+    const line = () => h.locator('[data-letter-line]')
+    const pins = () => h.locator('[data-note-to-next] [data-wrap-letter-pin]')
+    const landed = () => h.waitForSelector('[data-note-to-next="sent"]', { timeout: 15000 })
+    await post.scrollIntoViewIfNeeded(); await wait(600)
+    // The wrong thing first: sent with nothing on it, the caret goes to the card and nothing is sent.
+    await h.locator('[data-letter-send]').click(); await wait(300)
+    const nothing = await h.evaluate(() => ({ at: document.activeElement?.hasAttribute('data-letter-field'), sent: document.querySelectorAll('[data-letter-line]').length }))
+    check('“Send it” with nothing written puts the caret on the card and sends nothing', nothing.at && nothing.sent === 0, JSON.stringify(nothing))
+    await h.keyboard.type('See you on Sunday.')
+    // The longest a frame was held while it folded, flew and the calendar turned.
+    const held = h.evaluate(() => new Promise((done) => { let last = performance.now(), worst = 0; const end = last + 6000; const each = (now) => { worst = Math.max(worst, now - last); last = now; now < end ? requestAnimationFrame(each) : done(Math.round(worst)) }; requestAnimationFrame(each) }))
+    await h.keyboard.press('Meta+Enter')
+    await wait(2600); await shot('pieces-flying', post)
+    await landed(); await wait(1600)
+    await shot('pieces-sent', post)
+    const day = await h.locator('[data-ring-calendar]').first().evaluate((one) => ({ stands: one.dataset.calendar, lands: one.dataset.ringCalendar }))
+    check('sent, the plane is gone into one pin, the calendar stands at the day it lands, and the note is listed', (await pins().count()) === 1 && (await line().count()) === 1 && day.stands === day.lands && !(await h.locator('[data-plane-flying]').count()), JSON.stringify(day))
+    console.log(`the longest frame of the flight: ${await held} ms`)
+    await h.locator('[data-calendar-turn]').first().click(); await wait(500)
+    const turning = await h.locator('[data-ring-calendar]').first().getAttribute('data-calendar')
+    await wait(2800)
+    const again = await h.locator('[data-ring-calendar]').first().getAttribute('data-calendar')
+    check('pressed, the calendar’s pages go over from today to that day again', turning !== day.lands && again === day.lands, `${turning}, then ${again}`)
+
+    await line().getByRole('button', { name: 'Remove' }).click(); await wait(900)
+    const off = { pins: await pins().count(), said: await line().innerText(), card: await h.locator('[data-letter-field]').count() }
+    check('“Remove” takes its pin out, says so in its place, and lays a blank card down', off.pins === 0 && /won’t arrive/.test(off.said) && off.card === 1, JSON.stringify(off))
+    await line().getByRole('button', { name: 'Undo' }).click(); await wait(1200)
+    const kept = async () => (await v('future:list')).filter((one) => !one.openedAt).map((one) => one.body)
+    check('“Undo” puts it back, its pin and its words', (await pins().count()) === 1 && (await kept()).join() === 'See you on Sunday.', JSON.stringify(await kept()))
+    await line().getByRole('button', { name: 'Edit' }).click(); await wait(900)
+    await h.keyboard.press('Meta+a'); await h.keyboard.type('See you on Sunday, with cake.'); await h.keyboard.press('Meta+Enter')
+    await landed(); await wait(1600)
+    await h.locator('[data-letter-again]').click(); await wait(200)
+    await h.keyboard.type('And one more thing.'); await h.keyboard.press('Meta+Enter')
+    await landed(); await wait(1600)
+    await shot('pieces-two', post)
+    check('changed, it is one note with its new words; “Write another” takes the caret at once and adds a second pin', (await pins().count()) === 2 && (await kept()).sort().join('|') === 'And one more thing.|See you on Sunday, with cake.', JSON.stringify(await kept()))
+    // Taken off and left there: once “Undo” has gone it is out of the book for good.
+    await line().filter({ hasText: 'one more' }).getByRole('button', { name: 'Remove' }).click(); await wait(7000)
+    check('a note taken off is out of the book once its “Undo” has gone', (await v('future:list')).length === 1 && (await line().count()) === 1, JSON.stringify(await v('future:list')))
+    rmSync(folder, { recursive: true, force: true })
+  }
+  for (const period of ONLY.filter((one) => one !== 'pieces')) {
     // A person who clicks through the arrival at once: the cover is set down a moment after the page is up, never held
     // back for the whole arrival's length (18 Dec: the week's stamp stood as a bare blue sheet, the year's film unwound
     // with its hole over the top painting and no contents, for as long as the arrival would have played). Then closed,
