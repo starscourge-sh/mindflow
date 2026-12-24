@@ -18,6 +18,7 @@ import { Activity, BookCheck, BookOpen, Brain, CalendarCheck, CalendarDays, Cale
 import { Quill } from '@/components/ui/icons'
 import { Tip } from '@/components/haligtree/ui'
 import { WRAP_ROW, openWrap } from './wrap-story'
+import { warmReport } from './digest-page'
 import { FocusSections, GoalSection, KeptUpSection, TagSection, hourSaid, timeSaid } from './focus-stats'
 import { PracticeStats } from './practices-view'
 import { PageContents } from './page-contents'
@@ -180,7 +181,7 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
     <Page title="Stats" beside={(box) => <PageContents page={column} scroller={box} label="Sections on this page" />} actions={(
       // The week's one recap, its digest, on the bar's right where every page keeps its own actions (work list 303).
       <span data-stats-recap className="flex items-center gap-1">
-        <Button variant="ghost" size="sm" data-stats-digest={wrapNow('week')} onClick={() => openWrap(wrapNow('week'))}><BookOpen className="size-3.5" /> {WRAP_ROW.week}</Button>
+        <Button variant="ghost" size="sm" data-stats-digest={wrapNow('week')} onPointerEnter={() => warmReport(wrapNow('week'))} onClick={() => openWrap(wrapNow('week'))}><BookOpen className="size-3.5" /> {WRAP_ROW.week}</Button>
         <MenuRows><FoldItem icon={BookOpen} label={WRAP_ROW.week} onSelect={() => openWrap(wrapNow('week'))} /></MenuRows>
       </span>
     )}>

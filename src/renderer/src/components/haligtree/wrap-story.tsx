@@ -24,7 +24,9 @@ import { curiousOf } from './wrap-curious'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { Kbd, refuse, Tip, toast, whyFailed } from './ui'
 import { GoalMenu, useGoalsUnderWay } from './task-goal'
-import { GIVE_UP, settle } from './goals-view'
+import { GIVE_UP } from './goals-view'
+import { nextOf, useNextTarget, useQuietGoals } from './digest-next'
+import { DigestPage, warmReport } from './digest-page'
 import { HoldButton } from './hold-button'
 import { Copy, Download, X } from 'lucide-react'
 import { focusOf, minutesOf, plannedVsDid } from './planned-did'
@@ -497,14 +499,6 @@ const kindsOf = (f: Facts): Kind[] => {
   return f.period === 'year' ? ['intro', 'days', ...pages.filter((one) => one !== 'intro' && one !== 'days')] : pages
 }
 
-/** The span after this digest's: its first and last day and its name ("next week", "January", "2027"). */
-function nextOf(f: Pick<Facts, 'period' | 'to'>): { start: string; end: string; name: string } {
-  const start = dayjs(f.to).add(1, 'day')
-  // A week is the seven days after this one, by the app's week start, as the digest's own week is.
-  const end = f.period === 'week' ? start.add(6, 'day') : start.endOf(f.period)
-  return { start: start.format('YYYY-MM-DD'), end: end.format('YYYY-MM-DD'), name: f.period === 'week' ? 'next week' : f.period === 'month' ? start.format('MMMM') : start.format('YYYY') }
-}
-
 /** A goal got something in the span: a step done or added, a focus session, a log of its own or on a step. */
 const touchedIn = (one: GoalAttention): boolean => one.done + one.added + one.sessions + one.logs > 0
 /** What a goal got, in a line: "2 steps done · 1 added · 3 focus sessions, 1 h 20 min · 2 logs"; only what is not nought. */
@@ -582,25 +576,23 @@ function MoodDot({ day, mood }: Mood): React.JSX.Element {
  */
 function GoalsUntouched({ f }: { f: Facts }): React.JSX.Element {
   const none = f.goals.filter((one) => !touchedIn(one))
-  // How each stands now, read live: given up here (or undone from its notice) shows as it is.
-  const live = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'], 'wrap-goals')
-  const [kept, setKept] = useState<string[]>([])
+  const quiet = useQuietGoals()
   if (!none.length) return <div className="my-auto"><Note>Every goal under way got something {spanWord(f)}.</Note></div>
   return (
     <div data-wrap-goals-untouched className="my-auto border-t-[1.5px] pt-[0.9em]" style={{ borderColor: 'var(--wp-rule)' }}>
       <Label>Untouched {spanWord(f)}</Label>
       <ol className="m-0 mt-[0.7em] list-none space-y-[1em] p-0">
         {none.slice(0, 4).map((one) => {
-          const now = live.find((goal) => goal.id === one.id)
-          const gaveUp = now?.closedHow === 'let go'
+          const stands = quiet.stands(one.id)
+          const gaveUp = stands === 'given up'
           return (
             <li key={one.id} data-wrap-goal-untouched={one.id}>
               <p className="m-0 text-balance" style={{ ...ROLE.body, ...(gaveUp ? { color: 'var(--wp-quiet)', textDecoration: 'line-through' } : {}) }}>{clip(one.title, 70)}</p>
               <p className="m-0 mt-[0.1em]" style={ROLE.small}>{untouchedSaid(one)}</p>
               <div className="mt-[0.7em] flex items-center gap-[0.6em]">
-                {gaveUp ? <Note>Given up: kept under “Ended” in Goals.</Note> : kept.includes(one.id) ? <Note>Kept: still under way.</Note> : <>
-                  <Press data-wrap-goal-keep onClick={() => (chime('tap'), setKept((was) => [...was, one.id]))}>Keep it</Press>
-                  <HoldButton variant={null} done={GIVE_UP.done} onHold={() => settle(one, 'let go')} className="wf-press wf-quiet" style={{ fontFamily: TYPE.label }}>{GIVE_UP.say}</HoldButton>
+                {gaveUp ? <Note>Given up: kept under “Ended” in Goals.</Note> : stands === 'kept' ? <Note>Kept: still under way.</Note> : <>
+                  <Press data-wrap-goal-keep onClick={() => quiet.keep(one.id)}>Keep it</Press>
+                  <HoldButton variant={null} done={GIVE_UP.done} onHold={() => quiet.giveUp(one)} className="wf-press wf-quiet" style={{ fontFamily: TYPE.label }}>{GIVE_UP.say}</HoldButton>
                 </>}
               </div>
             </li>
@@ -626,8 +618,7 @@ const daysSaid = (from: string, to: string): string => {
 function NextGoal({ f }: { f: Facts }): React.JSX.Element {
   const next = nextOf(f)
   const week = f.period === 'week'
-  const [title, setTitle] = useState('')
-  const [kept, setKept] = useState<{ name: string; part: string | null } | null>(null)
+  const { title, setTitle, said, kept, keep } = useNextTarget(f, f.name)
   // The goals still under way, for "Part of": none chosen until one is picked.
   // The month's and the year's digest goals first (task-goal.tsx goalsUnderWay): year goal, month goal, week task.
   const goals = useGoalsUnderWay()
@@ -637,37 +628,11 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
   const example = f.period === 'week' ? 'Finish chapter three' : f.period === 'month' ? 'Read two books, start to end' : 'Learn to draw a face'
   const span = daysSaid(next.start, next.end)
   const field = useRef<HTMLInputElement>(null)
-  // The one thing already said when the week was closed comes in written, to keep as a task: never asked twice in one
-  // evening (the 18 Dec board, "Close the week" leading into the digest).
-  const said = useLive(() => (week ? haligtree.period(`week:${next.start}`) : Promise.resolve(null)), null, [next.start])?.fields.theme?.trim()
-  useEffect(() => void (said && setTitle((now) => now || said)), [said])
   // Being written on, or holding words of yours not yet kept: the page waits (what the week's close put there is not yours to lose).
   const [caret, setCaret] = useState(false)
   useWriting(!kept && (caret || (!!title.trim() && title.trim() !== said)))
   // A week's answer is a task, so the page never calls it a goal (the coordinator, 6 Dec).
   const ask = week ? 'thing' : 'goal'
-  const keepTask = async (name: string): Promise<void> => {
-    // Read as words only: "Finish chapter three" is never a date.
-    const made = await haligtree.addTask(name, undefined, false, [{ from: 0, to: name.length }]).catch(() => null)
-    if (!made?.id) return (chime('nope'), void toast('The task was not saved: try again'))
-    // One with the same name already open is that task, given next week; its Undo puts back what it had.
-    const was = made.existed ? await haligtree.task(made.id) : null
-    await haligtree.saveTask(made.id, { due: dayjs(next.start).hour(9).startOf('hour').toISOString(), allDay: 1, spanEnd: next.end, goal: partOf?.id ?? null })
-    chime('saved')
-    setKept({ name, part: partOf?.title ?? null })
-    toast(partOf ? `Across next week, a step on ${quoted(partOf.title, 40)}` : 'Across next week: it is in Tasks', () =>
-      void (was ? haligtree.saveTask(made.id, { due: was.dueAt, allDay: was.allDay, spanEnd: was.spanEnd ?? null, goal: was.goal ?? null }) : haligtree.unmakeTask(made.id, false, [], [])).then(() => setKept(null)))
-  }
-  const keep = async (): Promise<void> => {
-    const name = title.trim()
-    if (!name) return chime('nope')
-    if (week) return keepTask(name)
-    const id = await haligtree.newGoal(name, next.end, null, `Set at the end of ${f.name}'s digest`)
-    if (!id) return (chime('nope'), void toast('The goal was not saved: try again'))
-    chime('saved')
-    setKept({ name, part: null })
-    toast(`A goal for ${next.name}: it is in Goals`, () => void haligtree.dropGoal(id).then(() => setKept(null)))
-  }
   const due = dayjs(next.end).format('D MMMM')
   return (
     <>
@@ -675,7 +640,7 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
       <div className="my-auto max-w-[33em]">
         <p className="m-0 text-balance" style={{ ...ROLE.hero, fontSize: '2.9em' }}>Your one {ask} for {next.name}?</p>
         {/* One card from the first letter to the stamp: kept, the words stay where they were written. */}
-        <form className="mt-[1.5em]" onSubmit={(event) => (event.preventDefault(), void keep())}>
+        <form className="mt-[1.5em]" onSubmit={(event) => (event.preventDefault(), void keep(partOf))}>
           <Slip data-wrap-next={kept ? undefined : ''} data-wrap-next-kept={kept ? '' : undefined} head={`One ${ask}`} side={week ? span : `${next.name} ${dayjs(next.start).isSame(dayjs(next.end), 'month') ? dayjs(next.end).format('YYYY') : ''}`.trim()}
             line={kept ? <p data-wrap-hand className="text-pretty">{kept.name}</p>
               : <input ref={field} value={title} onChange={(event) => setTitle(event.target.value)} onFocus={() => setCaret(true)} onBlur={() => setCaret(false)} placeholder={example} aria-label={`Your one ${ask} for ${next.name}`} style={{ fontFamily: 'inherit' }} />}
@@ -988,34 +953,23 @@ function PartOf({ goals, part, onPick }: { goals: Item[]; part: Item | null; onP
 /** `worst`: worst-case facts laid over the real ones, taken only under test (break-ui). */
 type Ask = { id: string; worst?: Partial<Facts>; from?: WrapFrom }
 
-/** The pages, over the window, when asked for (openWrap). */
+/** The digest, over the window, when asked for (openWrap): its plain page, only to be read (digest-page.tsx; the owner, 23 Dec). */
 export function WrapSheet(): React.JSX.Element | null {
-  const [ask, setAsk] = useState<(Ask & { n: number }) | null>(null)
-  // Where the pages never covered the window (Reduce motion, an arrival skipped early), a digest is seen once they have
-  // gone, after their fade out: never in an effect's cleanup, which React's development mode runs as the pages open.
-  const opened = useRef(new Set<string>())
-  const gone = (): void => {
-    for (const id of opened.current) if (id !== ask?.id) (opened.current.delete(id), dueWraps().includes(id) && void markWrapSeen(id))
-  }
+  const [ask, setAsk] = useState<{ id: string; n: number } | null>(null)
   useEffect(() => {
-    let n = 0
     const listen = (event: Event): void => {
-      const detail = (event as CustomEvent<string | Ask>).detail
-      const one = typeof detail === 'string' ? { id: detail } : detail
+      const { detail } = event as CustomEvent<string | Ask>
       chime('slide')
-      // Seen only once the pages cover what announced it (Story's `tell`): its cover on Home and its corner stamp stay
-      // drawn under the frost while the arrival comes in (the owner, 6 Dec: "keep it there and unmount it when its no
-      // longer visible").
-      opened.current.add(one.id)
-      setAsk({ ...one, n: ++n })
+      setAsk((was) => ({ id: typeof detail === 'string' ? detail : detail.id, n: (was?.n ?? 0) + 1 }))
     }
     window.addEventListener('haligtree:wrap', listen)
     return () => window.removeEventListener('haligtree:wrap', listen)
   }, [])
-  return <AnimatePresence onExitComplete={gone}>{ask && <Story key={`${ask.id}:${ask.n}`} id={ask.id} origin={ask.from} worst={window.api.quiet ? ask.worst : undefined} onClose={() => (chime('fold'), setAsk(null))} />}</AnimatePresence>
+  return <AnimatePresence>{ask && <DigestPage key={ask.n} id={ask.id} onClose={() => (chime('fold'), setAsk(null))} onSeen={(id) => dueWraps().includes(id) && void markWrapSeen(id)} />}</AnimatePresence>
 }
 
-function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Facts>; /** Where it was asked for: the postcard's box. */ origin?: WrapFrom; onClose: () => void }): React.JSX.Element {
+/** The digest told a page at a time, set aside for now (the owner, 23 Dec: the numbers first, "before making a fancy slide show"): nothing opens it. */
+export function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Facts>; /** Where it was asked for: the postcard's box. */ origin?: WrapFrom; onClose: () => void }): React.JSX.Element {
   // Each opening gives out its paintings afresh, none printed twice in it (wrap-series.tsx paintingFor).
   useMemo(() => freshPaintings(), [id])
   const span = spanOf(id)
@@ -3099,7 +3053,10 @@ export function useWrapsOut(): Ready[] {
 }
 /** The digest waiting to be opened, or null: Home's cover, the sidebar's corner and its dot on Home. */
 export function useWrapReady(): Ready | null {
-  return useWrapsOut().find((one) => !one.seen) ?? null
+  const ready = useWrapsOut().find((one) => !one.seen) ?? null
+  // Read as it is announced, so that its page stands whole when it is pressed.
+  useEffect(() => void (ready && warmReport(ready.id)), [ready?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  return ready
 }
 
 /** A digest opened: its cover, its corner stamp and the dot go, in every window, and it joins what you opened lately. */
@@ -3218,7 +3175,7 @@ export function WrapCorner({ hidden = false }: { hidden?: boolean }): React.JSX.
 /** The opened digests among what you opened lately, drawn as their tiles are (home-view.tsx Tile), until their window closes. */
 export function WrapTiles(): React.JSX.Element {
   return <>{useWrapsOut().filter((one) => one.seen).map((ready) => (
-    <button key={ready.id} type="button" data-nav data-wrap-tile={ready.id} onClick={(event) => openReady(ready, event.currentTarget)}
+    <button key={ready.id} type="button" data-nav data-wrap-tile={ready.id} onPointerEnter={() => warmReport(ready.id)} onClick={(event) => openReady(ready, event.currentTarget)}
       className="flex h-12 w-full min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-md bg-foreground/[0.05] pr-10 pl-[calc(var(--list-ink)-var(--list-edge))] text-left outline-none transition-colors duration-150 hover:bg-foreground/[0.09] focus-visible:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:ring-ring/50">
       {/* Its own ticket, as a week's, a month's or a year's (the 18 Dec board), never the stamp all three share. */}
       <span className="relative grid h-9 w-11 shrink-0 place-items-center"><TicketChip period={ready.period} from={spanOf(ready.id).from} /></span>

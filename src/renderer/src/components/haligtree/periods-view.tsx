@@ -29,6 +29,7 @@ import { Example } from './example'
 import { useKept } from '@/lib/nav'
 import { DayBanner } from './scenery'
 import { WRAP_ROW, openWrap } from './wrap-story'
+import { warmReport } from './digest-page'
 import { EarlierPages, SERIF, weekSpan } from './issue'
 import { FoldItem, Grows, MenuRows, Island, Page, PanelRow, POP_ISLANDS, Rolling, SectionHead, Tip, Typed, typing, WRITE_BOX, WRITE_LABEL, writeHere } from './ui'
 import { dayjs, noon, num, plural } from '../../../../main/dates'
@@ -358,7 +359,7 @@ function DigestAction({ id }: { id: `${'week' | 'month' | 'year'}:${string}` }):
   return (
     <>
       <Tip label={`The ${period}'s digest, told from what you noted down in it`}>
-        <Button variant="ghost" size="sm" aria-label={WRAP_ROW[period]} data-period-digest={id} onClick={open}><BookOpenText className="size-3.5" /> Digest</Button>
+        <Button variant="ghost" size="sm" aria-label={WRAP_ROW[period]} data-period-digest={id} onPointerEnter={() => warmReport(id)} onClick={open}><BookOpenText className="size-3.5" /> Digest</Button>
       </Tip>
       <MenuRows><FoldItem icon={BookOpenText} label={WRAP_ROW[period]} onSelect={open} /></MenuRows>
     </>

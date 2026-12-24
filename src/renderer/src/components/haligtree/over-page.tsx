@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Columns2, Maximize2, RotateCw, X } from 'lucide-react'
 
 import { chime } from '@/lib/sound'
@@ -108,6 +109,7 @@ export function OverPage({ nameOf, openMain }: {
   useEffect(() => () => void (letGo.current && clearTimeout(letGo.current)), [])
   useEffect(() => { if (!trail) setAsking(false) }, [!!trail]) // eslint-disable-line react-hooks/exhaustive-deps
   const from = useRef<DOMRect | null>(null)
+  const host = useRef<Element | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   const going = useRef(false)
   const grown = useRef(false)
@@ -124,6 +126,8 @@ export function OverPage({ nameOf, openMain }: {
     grown.current = !!now.current && !going.current
     going.current = false
     from.current = ask.from ?? null
+    // Opened from a page that covers the window (the digest), it stands on that page, not on the panes under it.
+    host.current = document.querySelector('[data-over-host]')
     setTrail({ stops: [stopOf(ask.type, ask.id, ask.at)], at: 0 })
   }
   useEffect(() => {
@@ -132,9 +136,11 @@ export function OverPage({ nameOf, openMain }: {
     return () => window.removeEventListener(OVER, heard)
   }, [])
 
+  /** What opens under the page it stands on is out of sight until that page goes. */
+  const leaveHost = (): void => void (host.current?.isConnected && window.dispatchEvent(new Event('haligtree:digest-leave')))
   /** A link followed inside: a step on in the panel, with Back; anything that is not a thing opens in the page. */
   const step = (type: string, id: string, at?: string): void => {
-    if (!fitsOver(type)) return void (close(), openMain(type, id))
+    if (!fitsOver(type)) return void (close(), leaveHost(), openMain(type, id))
     chime('tap')
     setTrail((was) => (was ? { stops: [...was.stops.slice(0, was.at + 1), stopOf(type, id, at)], at: was.at + 1 } : was))
   }
@@ -171,7 +177,13 @@ export function OverPage({ nameOf, openMain }: {
     const end = box?.getBoundingClientRect()
     const back = to !== undefined ? to : now.current.at === 0 ? from.current : null
     if (to === undefined) chime('fold')
-    const done = (): void => void (going.current && ((going.current = false), setTrail(null)))
+    const done = (): void => {
+      if (!going.current) return
+      going.current = false
+      setTrail(null)
+      // The keys go back to the page it stood on.
+      host.current?.querySelector<HTMLElement>('[data-page-scroll]')?.focus({ preventScroll: true })
+    }
     if (!box || !end) return done()
     const play = still() || !back
       ? box.animate([{ opacity: 1 }, { opacity: 0, transform: still() ? 'none' : 'scale(0.985)' }], { duration: still() ? 100 : 150, easing: EASING, fill: 'forwards' })
@@ -190,6 +202,7 @@ export function OverPage({ nameOf, openMain }: {
     window.dispatchEvent(new Event('haligtree:flush'))
     if (how === 'tab') openNewTab(type, id, at)
     else openAside(type, id, undefined, at)
+    leaveHost()
     // The pane it went to is in front once it is drawn: the panel closes into it.
     requestAnimationFrame(() => close(document.querySelector('[data-pane-front] [data-pane-card]')?.getBoundingClientRect() ?? document.querySelector('[data-pane-card]')?.getBoundingClientRect() ?? null))
   }
@@ -201,7 +214,7 @@ export function OverPage({ nameOf, openMain }: {
     // The editor marks every Esc as handled, so whether this one is spent is read before it gets there, as quick
     // capture's is (App.tsx useEscapeToHide): in the note, free when nothing else would take it.
     let free = false
-    const layer = '[role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"])), [role="alertdialog"], [role="dialog"]:not([data-over-page]), .tiptap-suggestion-popup, .tiptap-find-bar:not([inert])'
+    const layer = '[role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"])), [role="alertdialog"], [role="dialog"]:not([data-over-page], [data-over-host]), .tiptap-suggestion-popup, .tiptap-find-bar:not([inert])'
     const before = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         const note = event.target instanceof Element ? event.target.closest('.ProseMirror') : null
@@ -348,7 +361,7 @@ export function OverPage({ nameOf, openMain }: {
   const web = stop.type === 'web'
   const site = web ? siteAt(stop.id) : null
   const Icon = name.icon
-  return (
+  const over = (
     <>
       {/* The page around it, still in sight and never dimmed: a press there puts the panel away. */}
       <div aria-hidden data-over-away className="absolute inset-0 z-40" onPointerDown={(event) => (event.preventDefault(), close())} />
@@ -405,6 +418,7 @@ export function OverPage({ nameOf, openMain }: {
       </div>
     </>
   )
+  return host.current ? createPortal(over, host.current) : over
 }
 
 /**

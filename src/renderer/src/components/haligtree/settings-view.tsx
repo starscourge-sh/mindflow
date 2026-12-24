@@ -6,6 +6,7 @@ import { calendar } from '@/lib/mac-calendar'
 import { SunPlace } from './sun-setting'
 import { eveningAt } from '@/lib/sun'
 import { WRAP_SETTING, openWrap } from './wrap-story'
+import { warmReport } from './digest-page'
 import { musicSample } from './wrap-music'
 import iconBronze from '@/assets/app-icon/bronze.png'
 import iconGold from '@/assets/app-icon/gold.png'
@@ -1199,7 +1200,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
           {/* Seen as it is, from here: last month's cards a click away. */}
           <Setting title={WRAP_SETTING.title} note={WRAP_SETTING.note} more={WRAP_SETTING.more} keywords="wrapped weekly digest sunday summary caught kept reviewed finished month year recap story spotify review cards end of month offer"
-            below={<Button size="sm" variant="ghost" className="h-7 px-2 text-control" onClick={() => openWrap(wrapNow('month'))}>Show it now</Button>}>
+            below={<Button size="sm" variant="ghost" className="h-7 px-2 text-control" onPointerEnter={() => warmReport(wrapNow('month'))} onClick={() => openWrap(wrapNow('month'))}>Show it now</Button>}>
             <Switch checked={settings.wrapOffer !== false} onCheckedChange={(wrapOffer) => set({ wrapOffer })} />
           </Setting>
           <DigestDraftsSetting on={settings.digestDrafts !== false} set={(digestDrafts) => set({ digestDrafts })} />
