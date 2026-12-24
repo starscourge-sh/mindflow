@@ -138,6 +138,11 @@ An idea kept in your own words, made from a capture or written fresh; it comes b
 Code: `nuggets` table, tier `nugget`, view id `nuggets`.
 _Avoid_: nugget, idea, insight (in the UI)
 
+**Today's gem** (a gem a day):
+The one thing you kept that comes up on a stamp in the corner of the screen the first time the Mac is opened each day.
+Code: `src/main/daily-gem.ts` (which one), `daily-gem.tsx` (its window), `gem-stamp.ts` (the print), table `daily_gems`.
+_Avoid_: daily card, gem of the day
+
 **Writing**:
 The place that holds the notes you keep and write out, in folders or at its top. One item in it is a note, kept there:
 in every list, search result and the Bin it is named and grouped as a note ("Notes" in ⌘K and "Move to…"), never as a

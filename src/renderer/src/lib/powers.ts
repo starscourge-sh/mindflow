@@ -168,6 +168,8 @@ export const POWERS: Power[] = [
   // Remembering
   { id: 'review', group: 'Remembering', name: 'Gems come back to you', line: 'Give a gem a question and it returns as you start to forget it, and waits longer each time you remember it.',
     show: { view: 'review', text: 'Answer from memory, then say how well it came back.' }, used: (s) => s.steps.review },
+  { id: 'dailygem', group: 'Remembering', name: 'A gem a day', tryIt: 'Open your Mac tomorrow morning and press the stamp in the corner of the screen.', line: 'The first time you open your Mac each day, one thing you kept comes up in the corner, printed as a stamp. Press it to open it and again for its note; a question keeps its answer covered until you press. “−” has it wait at the screen’s edge until midnight, and “Today’s gem” in the menu bar brings it back.', keys: ['Esc', '⌘Z'],
+    show: { view: 'settings', settings: 'What comes back to you', find: 'A gem a day', at: '[data-setting]', text: 'On, unless you turn it off here.' } },
   { id: 'camefrom', group: 'Remembering', name: 'Where your gems came from', tryIt: 'Open Gems and press a part of the ring at the top, then a book in it.', line: 'Over your gems, a ring shows what you made them from: PDFs, books, web pages, people. Press a part and it opens, down to one book and the gems you made from it.',
     show: { view: 'nuggets', at: '[data-kept-ring]', text: 'Press a part to open it, and the words over the ring to go back.' } },
   { id: 'gempicks', group: 'Remembering', name: 'Lines that could be gems', tryIt: 'Open a folder in Writing: when lines in it could be gems, its head offers to show them.', line: 'A folder offers the lines in it worth keeping, and ↵ keeps one as a gem while ⌫ lets it go.', keys: ['↵', '⌫'],
