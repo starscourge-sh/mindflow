@@ -68,6 +68,7 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
+import { registerSounds } from './sounds'
 import { dailyGemOn, pillSits, putPill, timerRuns, nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, tasksOutOfInbox, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { cardComesDown } from './goal-tuck'
@@ -188,6 +189,7 @@ import { decodeHTML } from 'entities'
 import { setAppMenu, wearReaders } from './app-menu'
 import { pasteboard } from './pasteboard'
 import { clip, cut, quoted } from './clip'
+import { ANSWER } from './waits'
 import { APP_NAME } from './name'
 import { registerSpelling, wakeSpelling } from './spell-check'
 import { siteSaid } from './site-hosts'
@@ -2067,7 +2069,6 @@ function peelSticky(win: BrowserWindow): void {
 /** The last sticky taken down from its own X or ⌘W, for "Put it back" while it is fresh. */
 // Beacon: its goal's “Goal on screen” as it was, when taking the card down turned it off (see takeDownSticky).
 let takenDown: (Stuck & { title: string; until: number; beacon?: { was: OpenGoal['beacon'] } }) | null = null
-const TAKEN_FOR = 30_000
 const canPutBack = (): boolean => !!takenDown && takenDown.until > Date.now() && !stickies.has(`${takenDown.type}:${takenDown.id}`)
 /** A sticky taken down by its own hand: peeled off, said where it is seen, and kept a while for "Put it back". */
 function takeDownSticky(win: BrowserWindow | null, title: string): void {
@@ -2077,7 +2078,7 @@ function takeDownSticky(win: BrowserWindow | null, title: string): void {
   const id = rest.join(':')
   // Taken down folded, it is kept folded, with its card's own place.
   const ownPlace = peeking.get(key)
-  takenDown = { type, id, bounds: ownPlace ? cardOf(ownPlace, insetOf(key)) : cardFrame(key, win), tint: stuckAs(key)?.tint, asked: stuckAs(key)?.asked, pill: stuckAs(key)?.pill, title, until: Date.now() + TAKEN_FOR }
+  takenDown = { type, id, bounds: ownPlace ? cardOf(ownPlace, insetOf(key)) : cardFrame(key, win), tint: stuckAs(key)?.tint, asked: stuckAs(key)?.asked, pill: stuckAs(key)?.pill, title, until: Date.now() + ANSWER }
   // A goal's card that its goal's “Goal on screen” put up stays down once taken down: the goal's setting goes to off,
   // so its page says what is true (“The menu bar and Home still show it”). Left as it was, the next look at the
   // goals put the card straight back (beacons: as a goal changes, and every half minute), seen as “Take it down”
@@ -2090,7 +2091,7 @@ function takeDownSticky(win: BrowserWindow | null, title: string): void {
   const voice = [home, prompt].find(seen)
   voice?.webContents.send('sticky:taken', title)
   updateTray()
-  setTimeout(updateTray, TAKEN_FOR + 50)
+  setTimeout(updateTray, ANSWER + 50)
 }
 /** Back where it was, with its colour, coming in as any sticky does. */
 function putStickyBack(): void {
@@ -4111,7 +4112,6 @@ function moveStickies(moves: [string, BrowserWindow, { x: number; y: number }][]
 
 /** Where each sticky was before the last tidy, for "Put them back", while it is fresh. */
 let untidy: { moves: [string, BrowserWindow, { x: number; y: number }][]; until: number } | null = null
-const UNTIDY_FOR = 10_000
 const canUntidy = (): boolean => !!untidy && untidy.until > Date.now()
 
 /**
@@ -4163,11 +4163,11 @@ function tidyStickies(asker?: Electron.WebContents): number {
     })
   }
   if (!moves.length) return 0
-  untidy = { moves: back, until: Date.now() + UNTIDY_FOR }
+  untidy = { moves: back, until: Date.now() + ANSWER }
   moveStickies(moves)
   // The menu bar offers the way back while it is fresh, then drops it.
   updateTray()
-  setTimeout(updateTray, UNTIDY_FOR + 50)
+  setTimeout(updateTray, ANSWER + 50)
   // Said where it will be seen: the window that asked if it is out, else the
   // main window or the box. Never inside a sticky: a notice on a card reads as
   // part of the note, and the move says itself, with "Put stickies back" in the menu bar.
@@ -6311,6 +6311,7 @@ app.whenReady().then(() => {
   registerUnused()
   registerSmallerPictures()
   registerMedia()
+  registerSounds()
   registerPickFiles()
   registerCollect(() => (home && !home.isDestroyed() ? home : null))
   registerTranscribe()
@@ -7672,7 +7673,8 @@ app.whenReady().then(() => {
     if (!/^[a-f0-9]{64}\.[a-z0-9]+$/.test(stored)) return false
 
     const { canceled, filePath } = await dialog.showSaveDialog({
-      defaultPath: typeof name === 'string' && name ? name : stored
+      // A name someone typed may hold a slash, which would be a folder here.
+      defaultPath: typeof name === 'string' && name ? name.replace(/[/\\:\0]/g, ' ') : stored
     })
     if (canceled || !filePath) return false
 

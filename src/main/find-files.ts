@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { bookName, cleanTitle } from './clean-title.ts'
+import { soundName } from './sound-words.ts'
 import { AUDIO_ENDS, PICTURE_ENDS, VIDEO_ENDS, type MediaKind } from './media-words.ts'
 
 /**
@@ -195,7 +196,7 @@ export function articlesToFind(db: DatabaseSync): Found<'web'>[] {
  */
 export function mediaToFind(db: DatabaseSync, pictureWords: (src: unknown) => string): (Found<'media'> & { raw: string })[] {
   return addedRows(db).filter((one) => kindByEnd(one.src) !== 'pdf').map((one) => {
-    const label = one.name.replace(/\.[^.]+$/, '') || one.name
+    const label = kindByEnd(one.src) === 'audio' ? soundName(one.name) : one.name.replace(/\.[^.]+$/, '') || one.name
     const raw = `${label}${pictureWords(one.src)}`
     return { type: 'media', id: `${one.src}|${one.name}`, number: null, kind: kindByEnd(one.src) ?? 'picture', status: 'open', source: '', attribution: null, label, capturedAt: one.at, text: `${raw} ${one.name}`.toLowerCase(), raw }
   })

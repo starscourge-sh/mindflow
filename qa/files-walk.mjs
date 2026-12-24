@@ -10,6 +10,8 @@ import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 
 const { check, done } = checks()
+// The model stood in for, so a voice note is named by what was said (main/understand.ts).
+process.env.HALIGTREE_QA_CAPS ??= 'ai'
 const SHOTS = process.argv[2]
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 const c = await sandbox({ width: 1300, height: 860 })
@@ -234,6 +236,60 @@ try {
       check('with Motion off the hubs stay still while it plays', before === after, `${before} -> ${after}`)
     } else check('a recording row has its play button', false, 'no [data-sound-play] in the first audio row')
   }
+
+  // ── A voice note's words and its name (lib/transcribe.ts, lib/sound-names.ts) ──
+  // Someone speaks a note and goes elsewhere before its words are ready; later they name it themselves; later still
+  // they ask for the words of the old ones. No microphone and no helper: the recording is a silent file laid in as the
+  // recorder keeps one, and what was heard is said here (`haligtreeSaid`).
+  const sound = (seconds, name, transcribe) => h.evaluate(async ([seconds, name, transcribe]) => {
+    const size = 8000 * seconds * 2, bytes = new Uint8Array(44 + size), view = new DataView(bytes.buffer)
+    const text = (at, words) => [...words].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)))
+    text(0, 'RIFF'); view.setUint32(4, 36 + size, true); text(8, 'WAVEfmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true)
+    view.setUint32(24, 8000, true); view.setUint32(28, 16000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, size, true)
+    const src = await window.api.saveFile(name, bytes)
+    const id = await window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'attachment', attrs: { src, name, size: bytes.length, duration: seconds, transcribe } }, { type: 'paragraph' }] } })
+    return { id, src }
+  }, [seconds, name, transcribe])
+  const inBook = (id) => h.evaluate(async (id) => JSON.stringify((await window.api.captures.get(id))?.body ?? null), id)
+  await h.evaluate(() => { window.haligtreeSaid = new Promise((say) => (window.sayIt = say)) })
+  const spoken = await sound(7, 'Voice note 24 Dec 15.28.wav', true)
+  await h.evaluate((id) => window.api.openInHome('capture', id), spoken.id)
+  check('a voice note is listened to by itself as it is kept', await waitFor(() => h.locator('[data-listening-clock]').first().isVisible()))
+  await shot('voice-listening')
+  await go('media'); await wait(900)
+  await h.evaluate(() => window.sayIt([{ text: 'Letters home from Urbino, for the seminar.', start: 0, end: 3 }, { text: 'Ask who they were for.', start: 6, end: 7 }]))
+  check('its note left before the words came: they are in it all the same, once', await waitFor(async () => (await inBook(spoken.id)).split('Ask who they were for.').length === 3), await inBook(spoken.id))
+  check('and it is named by what was said, said with Undo', await waitFor(() => h.getByText(/^Named “.*by what was said/).first().isVisible()) && !(await inBook(spoken.id)).includes('Voice note 24 Dec'), await inBook(spoken.id))
+  await chip('Audio'); await wait(700)
+  const row = h.locator(`[data-media="audio"][data-src="${spoken.src}"]`)
+  await row.scrollIntoViewIfNeeded(); await shot('voice-named')
+  await row.click({ button: 'right' }); await wait(300)
+  await shot('voice-menu')
+  await h.getByRole('menuitem', { name: /^Rename…/ }).click()
+  await h.locator('[data-rename-here] input').waitFor({ timeout: 4000 }); await shot('voice-renaming')
+  const [field, label] = [await h.locator('[data-rename-here]').boundingBox(), await row.locator('[data-media-name]').boundingBox()]
+  check('the field stands over the name in its row', Math.abs(field.y + field.height / 2 - label.y - label.height / 2) < 3 && Math.abs(field.x - label.x) < 8, JSON.stringify([field, label]))
+  await h.keyboard.press('Meta+a'); await h.keyboard.type('Letters for Sam'); await h.keyboard.press('Enter')
+  check('renamed in Files: its row and its note both say so, the file keeps its ending', await waitFor(async () => (await row.locator('[data-media-name]').innerText()) === 'Letters for Sam' && (await inBook(spoken.id)).includes('"Letters for Sam.wav"')), await inBook(spoken.id))
+  await h.evaluate((id) => window.api.openInHome('capture', id), spoken.id)
+  const name = h.locator('.is-audio [data-sound-name]').filter({ visible: true }).first()
+  await name.waitFor({ timeout: 8000 }); await wait(600); await shot('voice-note')
+  await name.click(); await h.locator('[data-rename-here] input').waitFor({ timeout: 4000 }); await shot('voice-renaming-note')
+  await h.keyboard.press('Meta+a'); await h.keyboard.type('Letters for Ana'); await h.keyboard.press('Enter')
+  check('its name pressed in the note is changed in place', await waitFor(async () => (await name.innerText()) === 'Letters for Ana'))
+  await h.getByRole('button', { name: /^Undo/ }).filter({ visible: true }).last().click()
+  check('Undo puts the name back, in the note and in the book', await waitFor(async () => (await name.innerText()) === 'Letters for Sam' && (await inBook(spoken.id)).includes('"Letters for Sam.wav"')), await name.innerText())
+
+  // The old ones: nothing starts by itself, then all of them at one press.
+  await h.evaluate(() => { window.haligtreeSaid = [{ text: 'Milk and bread for Sunday.', start: 0, end: 2 }] })
+  const old = [await sound(8, 'Voice note 2 Nov 9.10.wav', false), await sound(5, 'Lecture four.wav', false)]
+  await go('media'); await wait(900); await chip('Audio'); await wait(900)
+  check('an old recording is left alone until asked', !(await inBook(old[0].id)).includes('Milk'))
+  await shot('voice-all')
+  await h.locator('[data-transcribe-all]').click()
+  check('“Transcribe” over Audio gives each its words, names the voice note, and keeps the file’s own name', await waitFor(async () => (await inBook(old[0].id)).includes('Milk') && !(await inBook(old[0].id)).includes('Voice note 2 Nov') && (await inBook(old[1].id)).includes('Milk')) && (await inBook(old[1].id)).includes('Lecture four.wav'), await inBook(old[1].id))
+  check('and is gone when none is left', await waitFor(async () => (await h.locator('[data-transcribe-all], [data-transcribe-run]').count()) === 0))
+  await shot('voice-all-done')
 
   // ── Home's Continue reading: where you are, and the book's menu, the one the Books page has ──
   // The book in the middle of "Continue reading": its page, then the day it is to be done by, as two parts.

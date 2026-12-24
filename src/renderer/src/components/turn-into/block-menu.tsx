@@ -32,6 +32,7 @@ import { mirrorAt, printAt, straightenAt } from "@/components/image/picture-turn
 import { startCaption } from "@/extensions/caption"
 import { canKeep, keepPicture } from "@/extensions/image-drop"
 import { marginTarget, startMarginNote, takesMarginNotes } from "@/extensions/margin-notes"
+import { renameRecording } from "@/lib/sound-names"
 import { isAudio, showTimes, spokenOf, transcribe } from "@/lib/transcribe"
 import { BLOCK_COLORS, COLORABLE } from "@/extensions/block-color"
 import { host, said } from "@/lib/host"
@@ -1122,6 +1123,14 @@ export function BlockMenu({
               <button type="button" data-margin-note-away onClick={() => at(() => void editor.chain().command(({ tr }) => (tr.setNodeAttribute(marginal.pos, "margin", null), true)).run())}>
                 <MenuGlyph label="Take away the margin note" />
                 <span className="tiptap-slash-menu-title">Take away the margin note</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {recording && !thing?.attrs.quiet && editor.isEditable && matches("Rename…") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-rename-recording onClick={() => at(() => { const found = resolve(); if (found && thing) void renameRecording(String(thing.attrs.src), String(thing.attrs.name ?? ""), editor.view.nodeDOM(found.pos) as Element | null, editor) })}>
+                <MenuGlyph label="Rename…" />
+                <span className="tiptap-slash-menu-title">Rename…</span>
               </button>
             </DropdownMenuItem>
           ) : null}

@@ -3,7 +3,7 @@ import { useRingWords } from './ring-words'
 import { useEffect, useRef, useState } from 'react'
 import { Flag } from 'lucide-react'
 import { motion } from 'motion/react'
-import { sayNow } from './ui'
+import { sayNow, toast } from './ui'
 
 import { EASE, shift, still } from '@/lib/motion'
 import { keySaid } from '@/lib/keys'
@@ -15,7 +15,8 @@ import { useMilestones, type Milestone } from '@/lib/milestones'
 import { soon } from '@/lib/soon'
 import { Journey, NeedBody, goalInk, markOf, openOnes, useToday, warmth } from './goals-view'
 import { dayKey, num, startOfDay } from '../../../../main/dates'
-import { CHEER_WAIT, YEAR, daysBetween, daysLeft, farOff, leftSaid, percent, wayThrough } from '../../../../main/goal-days'
+import { TAKE_BACK } from '../../../../main/waits'
+import { YEAR, daysBetween, daysLeft, farOff, leftSaid, percent, wayThrough } from '../../../../main/goal-days'
 import { glanceOf, moreSaid } from '../../../../main/goal-glance'
 import { SandboxStamp } from '@/components/haligtree/sandbox'
 import { SANDBOX } from '@/lib/sandbox'
@@ -144,9 +145,16 @@ export function GoalCard({ id, today, preview }: { id: string; today: string; /*
   useEffect(() => {
     if (!said) return
     undone.current = false
-    // Settled, and still one Undo away: the toast opens it again, back on screen. The card gone sooner (a click anywhere
-    // else folds it), it is settled then: only its own “Undo” calls it off.
-    const settling = soon(() => sayNow(haligtree.closeGoal(id, said), said === 'made it' ? 'Made it: kept under “Ended” in Goals' : said === 'missed' ? 'Missed: kept under “Ended” in Goals' : 'Gave it up: kept under “Ended” in Goals', () => void haligtree.reopenGoal(id), undefined, said === 'made it' ? CHEER_WAIT : undefined), 2600)
+    // The card gone sooner (a click anywhere else folds it), it is settled then, and the notice has the “Undo”.
+    const began = Date.now()
+    const settling = soon(() => {
+      const words = said === 'made it' ? 'Made it: kept under “Ended” in Goals' : said === 'missed' ? 'Missed: kept under “Ended” in Goals' : 'Gave it up: kept under “Ended” in Goals'
+      // The card's own “Undo” had its whole time: settled for good, and the confetti is not kept waiting a second time.
+      const spent = Date.now() - began >= TAKE_BACK - 50
+      const saving = haligtree.closeGoal(id, said, null, spent)
+      if (spent) void saving.then(() => toast(words))
+      else sayNow(saving, words, () => void haligtree.reopenGoal(id))
+    }, TAKE_BACK)
     return () => (undone.current ? settling.off() : settling.now())
   }, [said, id])
   if (!goal?.goalAt) return null

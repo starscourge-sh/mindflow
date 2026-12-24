@@ -33,14 +33,15 @@
 .files-audio-list :is([data-files-group], [data-files-held]) {
   padding-inline: 4px;
 }
-/* A narrow page gives the name what room it can: closer columns, a slimmer clock. */
+/* A narrow page gives the name what room it can: closer columns, a slimmer clock, a shorter player. */
 @container (max-width: 560px) {
   .files-audio-row {
     column-gap: 12px;
-    grid-template-columns: 52px minmax(0, 1fr) clamp(200px, 55%, 360px) 52px;
+    grid-template-columns: 52px minmax(0, 1fr) 200px 52px;
   }
 }
-@container (max-width: 400px) {
+/* Under this the name would be cut to a word or two beside it. */
+@container (max-width: 500px) {
   .files-audio-row {
     grid-template-columns: 52px minmax(0, 1fr) auto;
   }

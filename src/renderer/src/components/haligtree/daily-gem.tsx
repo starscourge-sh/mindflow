@@ -1,3 +1,4 @@
+import { TAKE_BACK } from '../../../../main/waits'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Minus, X } from 'lucide-react'
 import type { DailyGem, GemAsk } from '../../../../main/daily-gem'
@@ -14,8 +15,6 @@ type Spot = { x: number; y: number; k: number; o: number }
 
 /** Left alone in the corner this long, it goes to wait in the strip. */
 const LEFT_ALONE = 20_000
-/** The line left where it stood, with its Undo. */
-const NOTICE = 6000
 /** From the screen's edges, in the corner. */
 const EDGE = 24
 const CORNER = 172
@@ -344,7 +343,7 @@ function gemDesk(at: Parts): { ask: (ask: GemAsk) => void; end: () => void } {
     note.classList.add('on')
     // ⌘Z is said only where it would be heard: closed by a press elsewhere, the keys are already another app's.
     keys.hidden = !document.hasFocus()
-    linger(NOTICE)
+    linger(TAKE_BACK)
   }
   /** What it no longer is, or the way back once its Undo is pressed. */
   async function stop(): Promise<void> {

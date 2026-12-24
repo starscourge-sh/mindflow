@@ -8,7 +8,8 @@ import { scrollerOf } from '@/lib/note-place'
 import { VirtualList } from './ui'
 import { BlurLayers } from './blur-edge'
 import { RowMenu, type RowItem } from './row-menu'
-import { SoundPlayer, soundTitle } from './sound-player'
+import { SoundPlayer } from './sound-player'
+import { soundName } from '../../../../main/sound-words'
 import { useMotionValue } from 'motion/react'
 import { Tape, TapeFace } from './files-records'
 import { Play } from 'lucide-react'
@@ -109,7 +110,7 @@ const bare = (name: string): string => name.replace(/\.[^.]+$/, '') || name
  * What a file is called on its face: its own name, or what it is. Never its note's, which the line under it says (“In …”):
  * a picture called “cards look tacky as hell” read as that note (the owner, 20 Dec).
  */
-export const nameOf = (one: Media): string => (!one.name ? '' : one.kind === 'audio' ? soundTitle(one.name, null) : bare(one.name)) || (one.kind === 'audio' ? 'Voice note' : one.kind === 'video' ? 'Video' : one.kind === 'document' ? 'Document' : 'Untitled picture')
+export const nameOf = (one: Media): string => (!one.name ? '' : one.kind === 'audio' ? soundName(one.name) : bare(one.name)) || (one.kind === 'audio' ? 'Voice note' : one.kind === 'video' ? 'Video' : one.kind === 'document' ? 'Document' : 'Untitled picture')
 
 
 /** A file's face, as small as it is drawn: a picture's cached small copy, a video's frame or a document's page, a recording's bars. */

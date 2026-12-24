@@ -190,8 +190,8 @@ try {
   await pill.screenshot({ path: `${SHOT}/14-keep-going.png` })
   await pointer(true)
   await pill.mouse.move(1, 1)
-  await pill.waitForTimeout(9500)
-  check('14: left alone, the band folds away in a few seconds, no pick-up line after', !(await pill.$('[data-after="ask"]')) && !(await pill.$('[data-after="pickup"]')), await pill.$eval('[data-after]', (one) => one.dataset.after).catch(() => 'gone'))
+  await pill.waitForTimeout(13500)
+  check('14: left alone, the band folds away after its twelve seconds, no pick-up line after', !(await pill.$('[data-after="ask"]')) && !(await pill.$('[data-after="pickup"]')), await pill.$eval('[data-after]', (one) => one.dataset.after).catch(() => 'gone'))
 
   // --- 25: named after, on the day's page.
   await c.go('day')

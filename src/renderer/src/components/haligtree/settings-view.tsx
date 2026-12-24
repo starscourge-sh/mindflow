@@ -1,4 +1,4 @@
-import { lacks, meets, useCaps } from '@/lib/needs'
+import { capsNow, lacks, meets, useCaps } from '@/lib/needs'
 import { useMinute } from '@/lib/clock'
 import { TopCountChips } from './tab-chips'
 import { topCount, topName } from '@/lib/tasks'
@@ -1385,9 +1385,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         </Group>
 
         <Group section="Writing" title="Voice notes">
-          <Setting title="Transcribe voice notes as you record them" note="A recording's words are written under it as soon as you keep it, as plain paragraphs, a new one at each long pause." more="Made on this Mac by its own speech recognition; nothing is sent anywhere. “Show with times” in the note's menu puts when each paragraph was said beside it. Off, “Transcribe” on a recording (its cc button, its right-click menu, or ⌘K) does it when you ask." keywords="voice note recording audio transcribe transcript words speech dictation dictate speech to text speech recognition captions"
-            below={<TranscribeSample on={settings.transcribeAsYouRecord === true} />}>
-            <Switch checked={settings.transcribeAsYouRecord === true} onCheckedChange={(transcribeAsYouRecord) => set({ transcribeAsYouRecord })} />
+          <Setting title="Transcribe voice notes as you record them" note="A recording's words are written under it as soon as you keep it, and with Hal AI on it is named by what was said." more="Made on this Mac by its own speech recognition, never sent anywhere; macOS asks once before the first. A name you give is never changed: click it on the recording, or right-click and choose “Rename…”. Older recordings: “Transcribe” in Files, under Audio. “Show with times” in the note's menu puts when each paragraph was said beside it. Off, “Transcribe” on a recording (under it, in its right-click menu, or ⌘K) does it when you ask." keywords="voice note recording audio transcribe transcript words name rename speech dictation dictate speech to text speech recognition captions"
+            below={<TranscribeSample on={settings.transcribeAsYouRecord !== false} named={settings.aiStudy !== false && meets(capsNow(), 'ai')} />}>
+            <Switch checked={settings.transcribeAsYouRecord !== false} onCheckedChange={(transcribeAsYouRecord) => set({ transcribeAsYouRecord })} />
           </Setting>
           <Setting title="Keep the recording with the words" note="When you speak on a Journal day, the sound is kept too, as one quiet line after what you said." more="Off, only your words are kept: what you said is written on the page and the sound is let go. On, “Recording · 2:14” follows the words and plays them back when clicked." keywords="speak journal recording audio keep voice sound dictation spoken entry"
             below={<p data-keep-recording-sample className="mt-2 text-sm text-muted-foreground">{settings.keepSpokenRecording === true ? 'Recording · 2:14' : 'Only the words'}</p>}>

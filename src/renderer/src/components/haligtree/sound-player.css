@@ -109,6 +109,8 @@
   white-space: nowrap;
 }
 .mf-sound .mf-sound-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.8125rem; color: var(--foreground); }
+.mf-sound button.mf-sound-name { flex: 0 1 auto; cursor: pointer; white-space: nowrap; border-radius: 4px; text-decoration: underline transparent; text-underline-offset: 2px; transition: text-decoration-color 120ms var(--mf-ease); }
+.mf-sound button.mf-sound-name:hover { text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); }
 .mf-sound .mf-sound-speed { display: inline-grid; flex: none; margin-left: auto; justify-items: end; cursor: pointer; border-radius: 4px; font-variant-numeric: tabular-nums; transition: color 120ms var(--mf-ease); }
 .mf-sound-speed > * { grid-area: 1 / 1; }
 .mf-sound-speed:hover { color: var(--foreground); }
@@ -126,7 +128,7 @@
 .mf-sound-status [data-no-words] > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mf-sound-status [data-no-words] > :not(:first-child) { flex: none; }
 /* Narrow (a phone, a stack of them), "Transcribe" alone says it: no "No transcript ·" cut to "N…" before it. */
-@container (max-width: 30rem) { .mf-sound-status [data-no-words] > :not(button) { display: none; } }
+@container (max-width: 30rem) { .mf-sound-status [data-no-words] > :not(button):not([data-why]) { display: none; } }
 
 /* A film (VideoPlayer): its picture, and over the picture's foot the same bar on one line, its ink white on a soft
    shade that rises out of the foot as a picture square's name does in Files (files.css, .files-square-blur). */

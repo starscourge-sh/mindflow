@@ -68,7 +68,7 @@ import { inkOf, useMilestones, type Milestone } from '@/lib/milestones'
 import { usePickNotes } from './pick-notes'
 import { useHere } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
-import { CHEER_WAIT, daysBetween, daysLeft, farOff, journey, leftSaid, percent, wayThrough, type Dot, type Journey as RoadShape } from '../../../../main/goal-days'
+import { daysBetween, daysLeft, farOff, journey, leftSaid, percent, wayThrough, type Dot, type Journey as RoadShape } from '../../../../main/goal-days'
 import { leftLoud, loud } from '@/lib/loud'
 import { clip, quoted } from '../../../../main/clip'
 import { Check, EyeOff, X } from '@/components/ui/icons'
@@ -294,7 +294,7 @@ export function settle(item: { id: string; goalAt?: string | null }, how: 'made 
     // it never went (week-walk, 13 Dec).
     toast(crossed ? 'Crossed off your list. It stays at the foot of “Someday”, logs and all' : how === 'made it' ? 'Made it. It moves to “Ended”' : how === 'missed' ? 'Missed: kept under “Ended”, with its logs'
       : how === 'on ice' ? ('goalAt' in item && !item.goalAt ? 'On ice: it waits under “On ice” until you take it off' : 'On ice: its countdown stops, and it waits under “On ice”') : 'Gave it up: kept under “Ended”, with its logs',
-      () => void haligtree.reopenGoal(item.id), 'success', undefined, undefined, how === 'made it' ? CHEER_WAIT : undefined)
+      () => void haligtree.reopenGoal(item.id), 'success')
   })
 }
 

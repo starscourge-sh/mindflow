@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { app, BrowserWindow, ipcMain, nativeImage, nativeTheme, screen, shell, systemPreferences } from 'electron'
 import { screenAccess } from './shots'
 import { askFailed, unsignedApp } from './mac-ask'
+import { speechStand } from './transcribe'
 
 /**
  * Settings' Permissions island and the welcome's Permissions step (permissions.tsx): every macOS permission Haligtree
@@ -13,7 +14,8 @@ import { askFailed, unsignedApp } from './mac-ask'
  * - Read again each time one of Haligtree's windows comes to the front ('browser-window-focus'), so coming back from
  *   System Settings turns "Grant…" into "Granted" with no refresh.
  * - Asked the way macOS allows: the camera and microphone with askForMediaAccess, Reminders and Contacts through their
- *   own frameworks (JavaScript for Automation, as reminders.ts and contacts.ts reach them). Screen Recording, and any
+ *   own frameworks (JavaScript for Automation, as reminders.ts and contacts.ts reach them), speech recognition through
+ *   the helper that uses it (transcribe.ts). Screen Recording, and any
  *   one refused once, only System Settings can give: its exact page opens, and for Screen Recording a small helper
  *   floats beside it with Haligtree's own icon to drag into the list. The helper goes once the permission reads granted.
  * Under HALIGTREE_QA_AWAY nothing of the Mac's is read or opened: HALIGTREE_QA_PERMISSIONS (JSON, e.g.
@@ -22,7 +24,7 @@ import { askFailed, unsignedApp } from './mac-ask'
  * the window's next focus, as for real. What would have opened is kept in globalThis.__qaPermits for a probe.
  */
 
-export type PermitId = 'screen' | 'camera' | 'mic' | 'reminders' | 'contacts' | 'documents'
+export type PermitId = 'screen' | 'camera' | 'mic' | 'speech' | 'reminders' | 'contacts' | 'documents'
 /**
  * `restart`: allowed since Haligtree started; macOS lets it be used once Haligtree opens again. `failed`: macOS could not
  * be asked at all (the helper that asks failed or never answered); its words are in the answer's `why`, never said as a
@@ -37,6 +39,7 @@ const PANES: Record<PermitId, string> = {
   screen: 'Privacy_ScreenCapture',
   camera: 'Privacy_Camera',
   mic: 'Privacy_Microphone',
+  speech: 'Privacy_SpeechRecognition',
   reminders: 'Privacy_Reminders',
   contacts: 'Privacy_Contacts',
   documents: 'Privacy_FilesAndFolders'
@@ -44,7 +47,7 @@ const PANES: Record<PermitId, string> = {
 
 const QA = !!process.env.HALIGTREE_QA_AWAY
 const fake: Record<PermitId, Stand> | null = QA
-  ? { screen: 'unasked', camera: 'unasked', mic: 'unasked', reminders: 'unasked', contacts: 'unasked', documents: 'unasked', ...(JSON.parse(process.env.HALIGTREE_QA_PERMISSIONS || '{}') as Partial<Record<PermitId, Stand>>) }
+  ? { screen: 'unasked', camera: 'unasked', mic: 'unasked', speech: 'unasked', reminders: 'unasked', contacts: 'unasked', documents: 'unasked', ...(JSON.parse(process.env.HALIGTREE_QA_PERMISSIONS || '{}') as Partial<Record<PermitId, Stand>>) }
   : null
 const qaSeen = ((globalThis as { __qaPermits?: { opened: string[]; helper: number } }).__qaPermits ??= { opened: [], helper: 0 })
 
@@ -123,10 +126,11 @@ async function documentsStand(ask = false): Promise<Stand> {
 /** Every one, as macOS has it now. */
 export async function permits(): Promise<Permits> {
   if (fake) return { ...fake }
-  if (process.platform !== 'darwin') return { screen: 'granted', camera: 'granted', mic: 'granted', reminders: 'denied', contacts: 'denied', documents: 'granted' }
-  const { why, ...said } = await frameworks()
-  const now: Permits = { screen: screenStand(), camera: media('camera'), mic: media('microphone'), ...said, documents: await documentsStand() }
+  if (process.platform !== 'darwin') return { screen: 'granted', camera: 'granted', mic: 'granted', speech: 'denied', reminders: 'denied', contacts: 'denied', documents: 'granted' }
+  const [{ why, ...said }, speech] = await Promise.all([frameworks(), speechStand()])
+  const now: Permits = { screen: screenStand(), camera: media('camera'), mic: media('microphone'), speech, ...said, documents: await documentsStand() }
   if (why) now.why = { reminders: why, contacts: why }
+  if (speech === 'failed') now.why = { ...now.why, speech: 'the part of Haligtree that listens did not start' }
   if (Object.values(now).includes('denied')) now.unsigned = await unsignedApp()
   return now
 }
@@ -216,10 +220,12 @@ async function grant(id: PermitId): Promise<Stand | 'settings'> {
   const now = (await permits())[id]
   if (now === 'granted') return now
   // Could not be asked: asked again, never sent to System Settings for a refusal that was not one.
+  if (now === 'failed' && id === 'speech') return speechStand(true)
   if (now === 'failed' && (id === 'reminders' || id === 'contacts')) return (await frameworks(id))[id]
   if (id === 'screen' || now !== 'unasked') return toSettings(id).then(() => 'settings' as const)
   if (fake) return (fake[id] = 'granted')
   if (id === 'documents') return documentsStand(true)
+  if (id === 'speech') return speechStand(true)
   if (id === 'camera' || id === 'mic') return (await systemPreferences.askForMediaAccess(id === 'mic' ? 'microphone' : 'camera').catch(() => false)) ? 'granted' : 'denied'
   return (await frameworks(id))[id]
 }
