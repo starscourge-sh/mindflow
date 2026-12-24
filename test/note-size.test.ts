@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { Schema, type Node } from 'prosemirror-model'
 import { Transform } from 'prosemirror-transform'
 import { minutesToRead, sizeOf, type Size } from '../src/renderer/src/lib/note-size.ts'
+import { storedSize } from '../src/renderer/src/lib/stored-size.ts'
 
 const schema = new Schema({
   nodes: {
@@ -67,6 +68,11 @@ test('a note counts its lines as the margin does, and its words, pictures, links
   const counted = whole(note())
   assert.equal(size.words, counted.words)
   assert.equal(size.characters, counted.characters)
+})
+
+test('a note counted as it is stored, before its editor is there, says the same lines and words', () => {
+  const { lines, words } = sizeOf(note())
+  assert.deepEqual(storedSize(note().toJSON()), { lines, words })
 })
 
 test('each change counts only what it touched, and comes to what counting the whole note again gives', () => {

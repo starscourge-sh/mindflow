@@ -440,6 +440,10 @@ export async function carryWalk(h, go, check) {
       await h.mouse.move(120, 400); await h.mouse.wheel(0, -Math.min(240, 100 - top)); await h.waitForTimeout(350)
     }
     t = await tree()
+    // Under Recent, the tags and the folders no page may be left in sight: the tags are folded away for the room, as a person does.
+    const tags = h.locator('[data-tags-fold][aria-expanded="true"]')
+    const folded = !t.rows.some(inView) && (await tags.count()) > 0
+    if (folded) { await tags.click(); await h.waitForTimeout(700); t = await tree() }
     const near = t.rows.find((one) => one.folder && inView(one)) ?? t.rows.find(inView)
     const r5 = await dragSeen(h, `[data-side-tab-tree] [data-drag-open="${near?.open}"]`, [[0, -10], [14, -24]], { up: false, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/fav` })
     await h.waitForTimeout(400)
@@ -479,6 +483,7 @@ export async function carryWalk(h, go, check) {
     // a picked row (the owner, 17 Dec: "and this highlight").
     const rest = await h.evaluate(() => { const panel = document.querySelector('[data-pin-panel]'); return { lit: document.querySelectorAll('[data-queue-hot], [data-drop-hot]').length, pin: 'splitPin' in document.documentElement.dataset, fill: panel ? getComputedStyle(panel).backgroundColor : null } })
     check('Everyday user: once let go, nothing in the sidebar stays lit, and Favorites rests unfilled', !rest.lit && !rest.pin && (!rest.fill || /rgba\(0, 0, 0, 0\)|transparent/.test(rest.fill)), JSON.stringify(rest))
+    if (folded) { await h.locator('[data-tags-fold]').click(); await h.waitForTimeout(700) }
     // A folder inside another (Renaissance, in History) carried with the mouse over a page inside another open folder
     // (Films and books): that folder alone lights, its rows with it, the card says "Move into" it, and letting go puts
     // it there. Writing's tree had no place but its top, so the whole sidebar lit with "Move to the top of Writing"
