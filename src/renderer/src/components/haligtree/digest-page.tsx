@@ -6,6 +6,7 @@ import './digest-page.css'
 import { X } from '@/components/ui/icons'
 import { haligtree, useLive, warmLive } from '@/lib/haligtree'
 import { keySaid } from '@/lib/keys'
+import { arrivesOn } from '@/lib/letters'
 import { EASE, glideWay, still } from '@/lib/motion'
 import { besideOf, summaryOf, thenOf, titleOf } from '@/lib/report-words'
 import { css, inks, useWorn } from '@/lib/worn'
@@ -14,7 +15,9 @@ import type { Report } from '../../../../main/report-shape'
 import { spanOf, type Period } from '../../../../main/span-before'
 import { Laps } from './digest-charts'
 import { PartOf, partsOf, type Paint } from './digest-parts'
+import { NoteToNext } from './digest-postcard'
 import { Box, Marks, Note, Row } from './digest-rows'
+import { DigestTicket } from './digest-ticket'
 import { Orb } from './orb'
 import { PageContents } from './page-contents'
 import { TabChips } from './tab-chips'
@@ -28,12 +31,6 @@ import { BackToTop, Tip } from './ui'
 
 /** Read ahead, where a digest is announced or its button pointed at, so the page stands whole as it opens. */
 export const warmReport = (id: string): void => warmLive(() => haligtree.report(id), [id], 'report')
-
-/**
- * The printed pieces, each drawn from the report alone with no heading of its own: the ticket and the ring calendar over
- * the title, the postcard in the last part. Named here, a piece stands in its place.
- */
-const PRINTED: Partial<Record<'ticket' | 'calendar' | 'note', React.ComponentType<{ report: Report }>>> = {}
 
 const PERIODS = [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }] as const
 const PAINTS = [{ value: 'theme', label: 'Theme' }, { value: 'one', label: 'One accent' }, { value: 'none', label: 'None' }] as const
@@ -49,15 +46,13 @@ const OVER_IT = '[data-over-page], [role="menu"], [role="alertdialog"], [data-ra
 
 /** The page's own words and boxes over its parts: the ticket, the title, the span beside the one before, and the words used. */
 function Top({ r }: { r: Report }): React.JSX.Element {
-  const [Ticket, Calendar] = [PRINTED.ticket, PRINTED.calendar]
   const rows = r.first ? [] : ([['Words you wrote', 'words', r.words], ['Notes you added', 'notes', r.added], ['Gems you went back to', 'gems gone back to', r.gems.back]] as const)
     .filter(([, , of]) => of.n && of.before && !of.since).map(([name, unit, of]) => ({ name, unit, now: of.n, was: of.before, then: thenOf(r) }))
   const passages = r.kinds.some((one) => one.kind === 'passage' && one.n)
   const gems = r.gems.made.n + r.gems.back.n > 0
   return (
     <>
-      {Ticket && <Ticket report={r} />}
-      {Calendar && <Calendar report={r} />}
+      <DigestTicket report={r} />
       <h1 className="mf-dg-title">{titleOf(r)}</h1>
       <p className="mf-dg-sum">{summaryOf(r)}</p>
       {rows.length > 0 && (
@@ -77,8 +72,8 @@ function Top({ r }: { r: Report }): React.JSX.Element {
 
 /** One report, its top at once and its parts after, a few to a frame and always under what is already there, so a long year opens without a wait and nothing on it moves. `onWhole`: all of it is drawn. */
 function Sheet({ r, swapped, paint, onWhole }: { r: Report; /** Come in place of another span's: it fades in. */ swapped: boolean; paint: Paint; onWhole: () => void }): React.JSX.Element {
-  const NoteToNext = PRINTED.note
-  const parts = useMemo(() => partsOf(r, paint, NoteToNext && <Box title="A note to yourself"><NoteToNext report={r} /></Box>), [r, paint, NoteToNext])
+  // Once the next one is out, a note written on this one has no day left to come on.
+  const parts = useMemo(() => partsOf(r, paint, arrivesOn(r) > dayKey() && <Box title="A note to yourself"><NoteToNext report={r} /></Box>), [r, paint])
   const [drawn, setDrawn] = useState(1)
   const whole = drawn >= parts.length
   useEffect(() => {

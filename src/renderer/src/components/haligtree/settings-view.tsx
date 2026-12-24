@@ -7,7 +7,6 @@ import { SunPlace } from './sun-setting'
 import { eveningAt } from '@/lib/sun'
 import { WRAP_SETTING, openWrap } from './wrap-story'
 import { warmReport } from './digest-page'
-import { musicSample } from './wrap-music'
 import iconBronze from '@/assets/app-icon/bronze.png'
 import iconGold from '@/assets/app-icon/gold.png'
 import { WorkdaySample } from './week-fit'
@@ -1043,10 +1042,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
               set({ sounds })
             }} />
           </Setting>
-          {/* Its own switch, never under Sounds: the app's sounds off still leaves the digest's music. */}
-          <Setting title="Music in your digest" note="A quiet piece of music under the pages of your digest, a different one each time; turn it on to hear a little." more="The speaker at the foot of the digest is the same switch. “Sounds” and “Volume” above leave it alone. “A Singular Perversion” by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0." keywords="music digest wrapped score piano strings classical soundtrack background song speaker credits">
-            <Switch aria-label="Music in your digest" checked={settings.wrapMusic !== false} onCheckedChange={(wrapMusic) => (musicSample(wrapMusic), set({ wrapMusic }))} />
-          </Setting>
           <Setting title="Haptic taps" note="A trackpad tap as a number steps, a slider clicks into place or a page comes into view." more="A light tap, on a Force Touch trackpad." keywords="haptic haptics force touch trackpad tap vibration feel feedback">
             <Switch checked={settings.haptics} onCheckedChange={(haptics) => set({ haptics })} />
           </Setting>
@@ -1203,7 +1198,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             below={<Button size="sm" variant="ghost" className="h-7 px-2 text-control" onPointerEnter={() => warmReport(wrapNow('month'))} onClick={() => openWrap(wrapNow('month'))}>Show it now</Button>}>
             <Switch checked={settings.wrapOffer !== false} onCheckedChange={(wrapOffer) => set({ wrapOffer })} />
           </Setting>
-          <DigestDraftsSetting on={settings.digestDrafts !== false} set={(digestDrafts) => set({ digestDrafts })} />
           <PutAwaySetting days={settings.autoArchive ?? 30} />
           <WorkHoursSetting hours={settings.workHours ?? 8} set={(workHours) => set({ workHours })} dayEnd={settings.dayEnd ?? '22:00'} setDayEnd={(dayEnd) => set({ dayEnd })} />
           <Setting title="Back after a while" note={`Away this long, ${APP_NAME} opens with only the Inbox, Journal and Tasks: not a wall of everything.`} more="The rest stays out of sight until the next start, and “Show everything”, at the foot of the sidebar or in ⌘K, brings it back at once." keywords="return away gap long break holiday quiet calm come back fresh">
@@ -2914,31 +2908,6 @@ function MoodSetting({ on, set }: { on: boolean; set: (patch: { dayMood: boolean
           {MOOD_INK.map((ink, at) => <span key={ink} className="block rounded-full" style={{ width: at === 3 ? 12 : 7, height: at === 3 ? 12 : 7, background: at === 3 ? ink : `color-mix(in oklab, ${ink} 35%, transparent)` }} />)}
         </span>
         <Switch checked={on} onCheckedChange={(dayMood) => set({ dayMood })} aria-label="Each day's mood" />
-      </Setting>
-    </div>
-  )
-}
-
-/**
- * Hal AI's read of each week whose summary was never kept, in the digest (wrap-story.tsx DraftWeeks; the owner, 13 Dec:
- * "i do want the ai drafts in digest. we can have a switch to turn it off in the settings"). Only where Hal AI is on this
- * Mac: elsewhere the digest never has them, so there is nothing to turn off and nothing is drawn. Its sample is a digest
- * page: your line, and under it, on, Hal AI's labelled in its quiet panel.
- */
-function DigestDraftsSetting({ on, set }: { on: boolean; set: (on: boolean) => void }): React.JSX.Element | null {
-  if (!meets(useCaps(), 'ai')) return null
-  return (
-    <div data-mac-needs="ai">
-      <Setting title="Hal AI’s read, in the digest" note="A week whose summary you never kept shows Hal AI’s read of it in the digest, labelled as Hal AI’s, with “Keep it as the summary” beside it."
-        more="The same paragraph the Week page shows, written on this Mac from your notes. Off, the digest has only your own words. The Calendar still shows each week’s line, as the Week page does."
-        keywords="hal ai digest week summary draft read paragraph wrapped keep calendar">
-        <span aria-hidden data-preview="digest-drafts" data-on={on || undefined} className="flex h-9 w-40 flex-col justify-center gap-1 rounded-md border bg-background px-2">
-          <span className="block h-[2px] w-[70%] rounded-full bg-foreground/30" />
-          <span className={`flex items-center gap-1 rounded-[4px] bg-foreground/[0.05] px-1 text-[0.5294rem] leading-[0.7647rem] text-muted-foreground italic transition-opacity duration-200 ${on ? '' : 'opacity-0'}`}>
-            <b className="font-medium not-italic">Hal AI</b> A week of reading…
-          </span>
-        </span>
-        <Switch aria-label="Hal AI’s read, in the digest" checked={on} onCheckedChange={set} />
       </Setting>
     </div>
   )

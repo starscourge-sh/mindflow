@@ -214,7 +214,8 @@ export function OverPage({ nameOf, openMain }: {
     // The editor marks every Esc as handled, so whether this one is spent is read before it gets there, as quick
     // capture's is (App.tsx useEscapeToHide): in the note, free when nothing else would take it.
     let free = false
-    const layer = '[role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"])), [role="alertdialog"], [role="dialog"]:not([data-over-page], [data-over-host]), .tiptap-suggestion-popup, .tiptap-find-bar:not([inert])'
+    // A task open beside its list (data-beside) is the page's under it, no layer over the panel.
+    const layer = '[role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"])), [role="alertdialog"], [role="dialog"]:not([data-over-page], [data-over-host], [data-beside]), .tiptap-suggestion-popup, .tiptap-find-bar:not([inert])'
     const before = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         const note = event.target instanceof Element ? event.target.closest('.ProseMirror') : null

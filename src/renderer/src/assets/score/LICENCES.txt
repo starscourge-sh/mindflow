@@ -21,8 +21,7 @@ music may not be sold or redistributed on its own, which shipping it inside an a
 
 Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0): commercial use allowed with a credit.
   darkness.ogg           "A Singular Perversion" by Kevin MacLeod (incompetech.com). "Darkness" in the file name looks
-                         like the YouTube Audio Library's mood label. Credited in the About panel and in Settings ›
-                         Sound under “Music in your digest”.
+                         like the YouTube Audio Library's mood label. Credited in the About panel.
 
 Not known. These files carry no licence tag; their only tag is "encoder=Google" at 320 kbps, which is how the
 YouTube Audio Library's downloads come, and their names follow its "Artist - Title" form. If they are from there, the

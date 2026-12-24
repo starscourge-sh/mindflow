@@ -1,0 +1,9 @@
+/* The ring calendar's place (ring-calendar.tsx): the thing and its shadow on the page, sized by its own width. */
+.rc { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 33 / 29.8; opacity: 0; transition: opacity 260ms var(--mf-ease); }
+/* Told by ring-desk.ts once it stands there. */
+.rc[data-calendar] { opacity: 1; }
+.rc > canvas { position: absolute; inset: 0; z-index: 1; width: 100% !important; height: 100% !important; }
+.rc::before { content: ''; position: absolute; left: 19%; right: 17%; bottom: 3.5%; height: 8%; border-radius: 50%; corner-shape: round; background: rgb(0 0 0 / 0.5); filter: blur(3cqw); }
+[data-light] .rc::before { background: rgb(0 0 0 / 0.3); }
+/* The part of it you can press: the calendar, not the room round it. Reached by a key it turns to face you, which is how it shows where you are. */
+.rc-turn { position: absolute; z-index: 2; inset: 13% 17% 8% 19%; padding: 0; border: 0; background: none; }

@@ -198,7 +198,7 @@ export const TRICKS: Trick[] = [
   { group: 'Days and seasons', what: 'A calendar’s notes in a folder', how: 'Right-click a folder, “Keep a calendar’s notes here”: notes on its events go there, and the folder’s page shows the events.', from: [`${H}side-folder-section.tsx`] },
   { group: 'Days and seasons', what: 'Zoom into your year', how: 'On the Journal’s Year, pinch the line of days, then slide along it. Esc or a double-click brings the whole year back.', from: [`${H}year-zoom.ts`, `${H}milestones.tsx`] },
   { group: 'Days and seasons', what: 'More days for ⌘K', how: '“christmas eve”, “boxing day”, “halloween”, “this week” and “next week” go there, with or without “go to” in front.', from: ['main/task-words.ts'] },
-  { group: 'Days and seasons', what: 'The postcard at the end of a digest', how: '⌘↵ sends it to future you.', from: [`${H}wrap-story.tsx`] },
+  { group: 'Days and seasons', what: 'The postcard at the end of a digest', how: '⌘↵ sends it to future you.', from: [`${H}digest-postcard.tsx`] },
 
   // Windows and your Mac
   { group: 'Windows and your Mac', what: 'Two fingers back and forward', how: 'Swipe sideways on the trackpad. Hold still at the end and a list of where you have been opens: move up or down to pick, then lift.', from: [`${H}swipe-back.tsx`] },

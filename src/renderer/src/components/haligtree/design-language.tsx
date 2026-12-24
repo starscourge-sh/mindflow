@@ -20,6 +20,7 @@ import { CardNumber, CardPanel, CardSide, DeckMark } from './card-face'
 import { DayDone } from './day-done'
 import { LooseWord } from './loose-word'
 import { MiniStamp } from './print'
+import { ReportPieces } from './design-report'
 
 /**
  * The design language, drawn from the live parts (work list 98): every shared part the app is built from, imported and
@@ -377,6 +378,8 @@ export function DesignLanguage(): React.JSX.Element {
           </div>
         </Part>
       </div>
+      {/* Wider than the column: the report's pieces are made for a page, 360 to 1,900 across. */}
+      <div className="list-edge"><ReportPieces /></div>
     </Page>
   )
 }

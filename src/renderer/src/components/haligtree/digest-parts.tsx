@@ -11,7 +11,8 @@ import { andList, against, BY, begunSays, cap, columnsOf, dayIn, datesOf, ends, 
 import { small } from '@/lib/small-picture'
 import { chime } from '@/lib/sound'
 import { CURIOUS_LEAST, type Counted, type Report } from '../../../../main/report-shape'
-import { dated, dayjs, hourMark, hourWords, num, plural } from '../../../../main/dates'
+import { dated, dayjs, dayKey, hourMark, hourWords, num, plural } from '../../../../main/dates'
+import { LIFTS, WEIGHS } from '../../../../main/feeling-words'
 import { Avatar } from './avatar'
 import { BookRing, Bars, Donut, HourBars, Slope, Web } from './digest-charts'
 import { LAND_LEAST, WordsLandscape, type WordLit } from './digest-land'
@@ -103,7 +104,7 @@ function Journal({ r, of, heads }: { r: Report; of: NonNullable<Report['journal'
         {feelings.length > 0 && (
           <Box title="Feelings you wrote about" fact="Sentences with the word">
             {feelings.map((one) => <Row key={one.word} icon={inline(Smile)} name={<span className="private-text">{one.word}</span>} what={<span className="private-text">“{one.line}”</span>} value={num(one.n)} />)}
-            <Note>The app looks for 29 set words, like these. Any other word is missed.</Note>
+            <Note>The app looks for {num(LIFTS.length + WEIGHS.length)} set words, like these. Any other word is missed.</Note>
           </Box>
         )}
         {returning.length > 0 && (
@@ -526,7 +527,8 @@ export function partsOf(r: Report, paint: Paint, note: ReactNode): Part[] {
     { title: 'Your kind of curious', there: !!r.curious, body: r.curious && <Curious r={r} of={r.curious} /> },
     { title: `What you didn’t do ${NOW[r.period]}`, there: not.length > 0, body: <Box title={`But you did ${thenOf(r)}`}>{not.map((one) => <Row key={one.no} icon={one.icon} name={one.no} what={`${one.did} ${num(one.n)} ${thenOf(r)}.`} />)}</Box> },
     { title: 'Waiting for you', there: r.waiting.inbox > 0 || r.waiting.questions.n > 0, body: <Waiting r={r} /> },
-    { title: `For ${nextOf(r).name}`, there: true, body: <><p className="mf-dg-say">The last thing you do here.</p><Target r={r} />{note}</> }
+    // The week, month or year after it has gone by: there is nothing left to aim at in it.
+    { title: `For ${nextOf(r).name}`, there: nextOf(r).end >= dayKey(), body: <><p className="mf-dg-say">The last thing you do here.</p><Target r={r} />{note}</> }
   ]
   return all.filter((one) => one.there)
 }

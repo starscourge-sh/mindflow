@@ -298,7 +298,7 @@ export const POWERS: Power[] = [
     show: { view: 'yearpage', at: '[data-year-marks]', text: 'Each marked day stands tall here. Right-click any day to mark it.' } },
   { id: 'year', group: 'Days and seasons', name: 'Your year, month by month', line: 'Write “The month\'s story” on each month’s page, and see the year as the story it was.',
     show: { view: 'yearpage', text: 'Write “The month\'s story” on a month’s page, and it shows here.' }, used: (s) => s.season },
-  { id: 'weekparagraph', group: 'Days and seasons', name: 'Your week, in a paragraph', needs: 'ai', tryIt: 'Open the Week page: it is written as the page opens.', line: 'Hal AI writes your week in a few sentences from its notes as you open its page. It goes in the summary only when you say; until then the digest and the Calendar show it, marked as Hal AI’s.',
+  { id: 'weekparagraph', group: 'Days and seasons', name: 'Your week, in a paragraph', needs: 'ai', tryIt: 'Open the Week page: it is written as the page opens.', line: 'Hal AI writes your week in a few sentences from its notes as you open its page. It goes in the summary only when you say; until then the Calendar shows it, marked as Hal AI’s.',
     show: { view: 'weekpage', at: '[data-ai-week]', text: 'Written as the page opens: it goes in the summary only when you say.' } },
   { id: 'maccalendar', group: 'Days and seasons', name: 'Your Mac’s calendar', tryIt: 'In Settings, turn on “Your Mac\'s calendar”.', line: 'Your calendar’s events in Today and the week, read only, once macOS has asked you.',
     show: { view: 'settings', settings: 'What comes back to you', find: 'calendar', at: '[data-setting]', text: 'Turn it on; macOS asks once.' } },

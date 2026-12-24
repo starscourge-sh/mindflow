@@ -3,7 +3,7 @@
  * and the ones that weigh, so the digest can say which way your journal leaned, with the line each came from.
  */
 export const LIFTS = ['glad', 'grateful', 'thankful', 'happy', 'calm', 'proud', 'excited', 'hopeful', 'rested', 'content', 'joy', 'relieved', 'loved', 'peaceful', 'good']
-const WEIGHS = ['tired', 'anxious', 'worried', 'stressed', 'sad', 'angry', 'lonely', 'frustrated', 'overwhelmed', 'afraid', 'bored', 'exhausted', 'restless', 'low']
+export const WEIGHS = ['tired', 'anxious', 'worried', 'stressed', 'sad', 'angry', 'lonely', 'frustrated', 'overwhelmed', 'afraid', 'bored', 'exhausted', 'restless', 'low']
 
 const TURNS = /^(not|never|no|without|hardly)$|n['’]t$/
 /** A feeling word is taken back by a “not”, a “wasn’t” and the like up to this many words before it. */

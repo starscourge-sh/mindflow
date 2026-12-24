@@ -16,8 +16,7 @@ import { SongButton } from './wrap-song'
  * wrap-backdrop.tsx), music on or off.
  *
  * It has its own switch (3 Dec, the owner: the app's sound control should not also control the digest's music): the
- * round music button at the card's top right (wrap-song.tsx), which is the `wrapMusic` setting, also in Settings › Sound
- * as “Music in your digest”. Hovered, it runs the piece's name as a marquee; pressed, it mutes (8 Dec, the owner: "lets
+ * round music button at the card's top right (wrap-song.tsx), which is the `wrapMusic` setting. Hovered, it runs the piece's name as a marquee; pressed, it mutes (8 Dec, the owner: "lets
  * subtly display the current playing song ... clicking on the button mutes the music"). It is the only switch on the
  * card: the foot's speaker went. Its `data-wrap-track` names the piece playing now. On the page that asks for your one
  * goal, the music glides down a little (`dim`) to leave you room to think, and back up if you turn back (the owner,
@@ -190,24 +189,6 @@ export function finale(): void {
   hush(OUT)
 }
 
-let tasted = 0
-/**
- * A taste of the music for Settings' switch: this month's opening piece comes in from a little way in, is held 4.5 s
- * and fades; `on` false stops a taste still playing. Never while a digest is open, never under test.
- */
-export function musicSample(on = true): void {
-  if (window.api.quiet || (rig?.from != null && wanted && !tasted)) return
-  clearTimeout(tasted)
-  tasted = 0
-  if (!on) return void hush(0.5)
-  const now = new Date()
-  void play(startOf(`month:${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`), 0.6, 20).then(() => {
-    if (!wanted) return
-    tasted = window.setTimeout(() => ((tasted = 0), hush(0.8)), 4500)
-  })
-}
-
-
 /**
  * Held down (`dim`) or let back up: a glide over DIM_OVER seconds from wherever the level is, only while music is
  * playing. A digest opened straight on the thinking page starts at the quiet level (`play` reads `level()`).
@@ -242,8 +223,6 @@ export function WrapMusic({ span, at, cue, dim = false }: { span: string; at: nu
   useEffect(() => setDim(dim), [dim])
   useEffect(() => {
     if (!allowed || !on) return void hush()
-    clearTimeout(tasted)
-    tasted = 0
     void play(from)
   }, [allowed, on, from])
   // Each reveal: the light behind the card breathes, whether the music is heard or not.

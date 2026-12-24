@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 import { animate, useMotionValue, useMotionValueEvent, type MotionValue } from 'motion/react'
 
-import { useSurface } from '@/lib/use-alive'
+import { usePrinted } from '@/lib/worn'
 import { small as smallCopy } from '@/lib/small-picture'
 import { readyWords, stillWords } from '@/lib/still-words'
 import { dayjs } from '../../../../main/dates'
 import { Postmark } from './memory-postcard'
 import { FIBRE, IssueStamp, STAIN, TOOTH, TYPED, type Issue } from './digest-prints'
 import { cutTo, stampEdge } from './stamp-edge'
-import { CARD, TYPE } from './wrap-look'
+import { TYPE } from './wrap-look'
 import { paintingFor } from './wrap-series'
 
 /**
@@ -40,41 +40,42 @@ const CUT = cutTo(stampEdge(W, H, W / 42), W, H)
 export const CARD_SHADOW: CSSProperties = { filter: 'drop-shadow(0.4px 0.8px 0.6px rgb(20 12 4 / 0.4)) drop-shadow(2px 6px 8px rgb(20 12 4 / 0.28))' }
 
 /**
- * The postcard's face, flat (the owner's reference of 16 Dec): cream card with a stamp's edge, its printed side aged to
- * buff, POSTCARD over the words, which are typed; a rule down the middle; and on the right the issue's own stamp,
+ * The postcard's face, flat (the owner's reference of 16 Dec): card with a stamp's edge in the theme's own paper and ink
+ * (lib/worn.ts), its printed side aged a shade deeper, POSTCARD over the words, which are typed; a rule down the middle; and on the right the issue's own stamp,
  * cancelled, over the lines it is addressed on. Drawn the same on the page you write it on, in the fold and on Home,
  * so the card you sent is the card that arrives.
  */
 export function PostcardFace({ day, lands, issue, children }: { day: string; /** The day it comes to Home. */ lands: string; issue: Issue; children: ReactNode }): React.JSX.Element {
-  const dark = useSurface() === 'dark'
-  const c = CARD[dark ? 'dark' : 'light']
-  const small: CSSProperties = { fontFamily: TYPED, fontSize: 'max(0.74em, var(--wp-floor, 0px))', color: c.ink }
-  const rule = `color-mix(in srgb, ${c.ink} 42%, transparent)`
+  const paper = usePrinted()
+  const { dark, ink } = paper
+  const small: CSSProperties = { fontFamily: TYPED, fontSize: 'max(0.74em, var(--wp-floor, 0px))', color: ink }
+  const rule = `color-mix(in srgb, ${ink} 42%, transparent)`
   const card = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const soon = requestIdleCallback(() => readyWords(card.current!))
     return () => cancelIdleCallback(soon)
-  }, [day, lands, issue.from, dark]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [day, lands, issue.from, paper]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={card} data-postcard-face className="absolute inset-0 overflow-hidden" style={{ background: dark ? '#5b5040' : '#f6ecd2', color: c.ink, fontFamily: TYPED, ...CUT }}>
+    <div ref={card} data-postcard-face className="absolute inset-0 overflow-hidden" style={{ background: paper.rim, color: ink, fontFamily: TYPED, ...CUT }}>
       <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: TOOTH, backgroundSize: '160px', opacity: 0.3 }} />
       {/* The printed side: aged to buff inside a clean margin, foxed and fibrous, darker toward its foot. */}
-      <div aria-hidden className="pointer-events-none absolute overflow-hidden" style={{ inset: '1.35em', background: dark ? '#3a3228' : '#e2d9c6' }}>
+      <div aria-hidden className="pointer-events-none absolute overflow-hidden" style={{ inset: '1.35em', background: paper.face }}>
         <span className="absolute inset-0" style={{ backgroundImage: `${STAIN}, ${FIBRE}, ${TOOTH}`, backgroundSize: '760px, 320px, 150px', opacity: dark ? 0.2 : 0.42 }} />
         <span className="absolute inset-0" style={{ background: 'linear-gradient(155deg, rgb(255 250 236 / 0.16), transparent 45%, rgb(70 44 18 / 0.14))' }} />
       </div>
       <div className="absolute flex flex-col" style={{ left: '2.3em', width: '13.2em', top: '2.1em', bottom: '2.2em' }}>
         <p className="m-0 uppercase" style={{ ...small, fontSize: '0.98em', letterSpacing: '0.22em', fontWeight: 700 }}>Postcard</p>
-        <div className="mt-[0.9em] min-h-0 flex-1" style={{ fontSize: '0.82em', lineHeight: 1.36 }}>{children}</div>
+        {/* What you wrote. No smaller than 8px on a small card, said here so the field, the plane and Home's card all break its lines alike. */}
+        <div className="mt-[0.9em] min-h-0 flex-1" style={{ fontSize: 'max(0.82em, 8px)', lineHeight: 1.36 }}>{children}</div>
         <p className="m-0 mt-[0.4em] border-b pb-[0.2em] whitespace-nowrap" style={{ ...small, borderColor: rule }}>From: you, {dayjs(day).format('D MMM YYYY')}</p>
       </div>
       <span aria-hidden className="absolute w-px" style={{ left: '50%', top: '2.3em', bottom: '2.2em', background: rule }} />
       {/* The stamp in its box, and the postmark struck across its corner. */}
       <div aria-hidden className="absolute" style={{ right: '2.1em', top: '2.1em', width: '9em', transform: 'rotate(1.2deg)' }}><IssueStamp {...issue} /></div>
-      <div aria-hidden className="absolute" style={{ right: '7.6em', top: '4.4em', width: '8.6em', transform: 'rotate(-6deg)' }}><Postmark at={day} color={c.ink} /></div>
+      <div aria-hidden className="absolute" style={{ right: '7.6em', top: '4.4em', width: '8.6em', transform: 'rotate(-6deg)' }}><Postmark at={day} color={ink} /></div>
       <div className="absolute" style={{ left: '18em', right: '2.4em', bottom: '2.2em' }}>
         {[WHOSE[issue.period], 'Top of Home', dayjs(lands).format('dddd D MMMM')].map((one) => (
-          <p key={one} className="m-0 border-b whitespace-nowrap" style={{ borderColor: rule, fontFamily: TYPE.hand, fontSize: '1.42em', lineHeight: 1.22, paddingLeft: '0.2em', color: dark ? '#b9cdf6' : '#26365f' }}>{one}</p>
+          <p key={one} className="m-0 border-b whitespace-nowrap" style={{ borderColor: rule, fontFamily: TYPE.hand, fontSize: '1.42em', lineHeight: 1.22, paddingLeft: '0.2em', color: paper.hand }}>{one}</p>
         ))}
       </div>
     </div>
@@ -84,8 +85,9 @@ export function PostcardFace({ day, lands, issue, children }: { day: string; /**
 /** The card's other side, as a postcard's is: the issue's picture, whole, inside a thin border. Folded, it is the plane's wings. */
 function PostcardBack({ issue }: { issue: Issue }): React.JSX.Element {
   const art = issue.picture ?? paintingFor(`issue:${issue.period}:${issue.from}`)
+  const { rim } = usePrinted()
   return (
-    <div className="absolute inset-0 overflow-hidden" style={{ background: '#f3ead4', ...CUT }}>
+    <div className="absolute inset-0 overflow-hidden" style={{ background: rim, ...CUT }}>
       <img src={smallCopy(art.src, 1280)} alt="" draggable={false} className="absolute object-cover" style={{ inset: '0.95em', width: 'calc(100% - 1.9em)', height: 'calc(100% - 1.9em)' }} />
       <div className="absolute inset-0" style={{ backgroundImage: TOOTH, backgroundSize: '160px', opacity: 0.28 }} />
     </div>
@@ -239,14 +241,14 @@ const lineThrough = (points: Point[]): ((f: number) => { x: number; y: number; y
 
 /** A run of the plane: out (the card folds where it lies, goes once round the page and lands at `to`, where it stays) or in (it comes in, lands and unfolds to the card). Points are from the element it is put in. */
 export type Run = { mode: 'out' | 'in'; from: Point; via: Point[]; to: Point; em: number; /** Landed before: simply there. */ landed?: boolean }
-export const RUN_SECONDS = { out: 6, in: 3.8 } as const
+export const RUN_SECONDS = { out: 4.8, in: 3.8 } as const
 /** How large the plane is beside its card in the air and at rest, and how it lies there. */
 export const FLOWN = 0.4
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k
 
 /**
- * The fold, the flight and the landing on one clock (0 to 1), so they cannot drift apart. It leaves the hand fast after a
- * small pull back, leans into its turns, rises and sinks a little, lifts its nose as it comes down, touches and slides to
+ * The fold, the flight and the landing on one clock (0 to 1), so they cannot drift apart. Sent, it is thrown after a small
+ * pull back and flies as one move that starts and ends at rest. It leans a little into its turns, rises and sinks a little, lifts its nose as it comes down, touches and slides to
  * a stop. It never takes a click. Reduce motion: the caller never runs it, and shows it landed.
  */
 export function PlaneRun({ run, face, issue, onDone }: { run: Run; face: ReactNode; issue: Issue; onDone?: () => void }): React.JSX.Element {
@@ -261,24 +263,24 @@ export function PlaneRun({ run, face, issue, onDone }: { run: Run; face: ReactNo
   const out = run.mode === 'out'
   const line = useMemo(() => lineThrough([run.from, ...run.via, run.to]), [run])
   const pose = (v: number): Pose => {
-    const THROWN = 0.42
-    const fold = out ? Math.min(1, v / 0.4) : 1 - Math.min(1, Math.max(0, (v - 0.5) / 0.5))
+    const THROWN = 0.525
+    const fold = out ? Math.min(1, v / 0.5) : 1 - Math.min(1, Math.max(0, (v - 0.5) / 0.5))
     const q = Math.min(1, Math.max(0, out ? (v - THROWN) / (1 - THROWN) : v / 0.5))
-    const f = 1 - Math.pow(1 - q, 1.9)
+    const f = out ? ease(q) : 1 - Math.pow(1 - q, 1.9)
     const at = line(f)
     const air = (out ? seg(f, 0, 0.16) : 1) * (1 - seg(f, 0.74, 0.97))
     const wave = Math.sin(f * Math.PI * 5)
     // Held up on its side as it is shut and its wings come down, then laid over to be thrown.
     const held = seg(fold, 0.48, 0.7) * (1 - seg(fold, 0.8, 1))
     const size = out ? lerp(lerp(1, 0.7, seg(fold, 0.5, 1)), FLOWN, seg(f, 0, 0.3)) : lerp(1, FLOWN, seg(fold, 0, 0.9))
-    const pull = out ? run.em * 2.2 * seg(v, 0.365, THROWN) * (1 - seg(f, 0, 0.06)) : 0
+    const pull = out ? run.em * 1.1 * seg(v, 0.456, THROWN) * (1 - seg(f, 0, 0.14)) : 0
     const straight = out ? seg(f, 0, 0.08) : seg(fold, 0.3, 1)
     const flare = seg(f, 0.8, 0.9) * (1 - seg(f, 0.93, 1))
     return {
       fold, x: at.x - pull, y: at.y + pull * 0.2, size: size * (1 + 0.16 * air + 0.03 * wave * air), ink: out ? 1 : seg(v, 0, 0.06),
       high: run.em * ((air * 9 + wave * air * 1.2) + 2.4 * held + 0.5 * seg(fold, 0, 0.1) * (1 - seg(fold, 0.9, 1))),
       yaw: at.yaw * straight, pitch: -(5 * wave * air + 13 * flare),
-      roll: 52 * held + 12 * seg(fold, 0.85, 1) - Math.max(-40, Math.min(40, at.bend * 1.15)) * air
+      roll: 52 * held + 12 * seg(fold, 0.85, 1) - Math.max(-14, Math.min(14, at.bend * 0.4)) * air
     }
   }
   const back = useMemo(() => <PostcardBack issue={issue} />, [issue.period, issue.from, issue.picture?.src]) // eslint-disable-line react-hooks/exhaustive-deps

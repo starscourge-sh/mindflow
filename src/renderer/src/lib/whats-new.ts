@@ -89,7 +89,7 @@ export const NEWS: News[] = [
     show: { view: 'settings', settings: 'Appearance', find: 'Count in a session', at: '[data-setting]', text: 'Turn it on, then start a session.' } },
   { id: 'mac-calendar', release: 'planning', day: '2026-10-10', lead: 'Your Mac’s calendar.', text: 'Turn it on, and the day’s events show in Today’s report and the week, read only, after macOS asks you once.',
     show: { view: 'settings', settings: 'What comes back to you', find: 'calendar', at: '[data-setting]', text: 'Turn it on; macOS asks once.' } },
-  { id: 'digest', release: 'planning', day: '2026-10-10', lead: 'A weekly digest.', text: 'On Sundays, your week’s digest arrives at the top of Home: what you caught, kept and finished, a few pages on the week, and a notification in the evening.',
+  { id: 'digest', release: 'planning', day: '2026-10-10', lead: 'A weekly digest.', text: 'On Sundays, your week’s digest arrives at the top of Home: what you wrote, added, read, remembered and finished, on one page, and a notification in the evening.',
     show: { view: 'settings', settings: 'What comes back to you', find: 'Your digest, on Home', at: '[data-setting]', text: 'On by default. Nothing is sent anywhere.' } },
   { id: 'close-day', release: 'planning', day: '2026-10-10', lead: 'Close the day.', text: `Each evening ${APP_NAME} offers a short look back: what got done, where each open task goes, a line for today’s page and the first task for tomorrow.`, keys: ['⌘K'],
     show: { view: 'settings', settings: 'What comes back to you', find: 'Close the day', at: '[data-setting]', text: 'Pick when it is offered, or press ⌘K and choose “Close the day”.' } },

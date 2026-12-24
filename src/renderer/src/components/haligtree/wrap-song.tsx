@@ -14,7 +14,7 @@ import { TYPE } from './wrap-look'
  * piece's name runs through it as a marquee, the work in italic as print sets it, its maker after. When a piece leads
  * into the next the pill opens by itself for a few seconds, so the name of what you are hearing is never hidden, never
  * pushed. Pressed, the music mutes: the note is struck through (the line drawn across, never swapped) and the pill
- * says so; pressed again it comes back. It is the same switch as Settings › Sound's “Music in your digest”.
+ * says so; pressed again it comes back.
  *
  * Drawn in the page's own inks (`--wp-ink`, `--wp-quiet`, set on the card), a soft fill when pointed at or reached by keys, never a ring (the app's own key ring on buttons is turned off here: `!outline-none`, the fill is the focus).
  */

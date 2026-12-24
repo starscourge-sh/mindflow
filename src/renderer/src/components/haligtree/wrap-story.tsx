@@ -1,8 +1,9 @@
-import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { AnimatePresence, motion, type Transition } from 'motion/react'
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { chime } from '@/lib/sound'
 import { isKey, keySaid } from '@/lib/keys'
+import { arrivesOn, CARD_MOST } from '@/lib/letters'
 import { EASE, still } from '@/lib/motion'
 import { CAM, ENTER, MORPH, MOVE } from './welcome-reel'
 import { useSurface } from '@/lib/use-alive'
@@ -42,9 +43,10 @@ import { pictureOfElement, pictureOfThing } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapTicket } from './wrap-stamp'
-import { CARD_SHADOW, FLOWN, H as CARD_H, PlaneRun, PostcardFace, RUN_SECONDS, W as CARD_W, type Run } from './postcard'
+import { CARD_SHADOW, H as CARD_H, PlaneRun, PostcardFace, RUN_SECONDS, W as CARD_W, type Run } from './postcard'
 import { DayLeaf, Press, Slip } from './digest-form'
 import { Postmark } from './memory-postcard'
+import { LetterPin, nudgeOf, RESTS } from './letter-pin'
 import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
@@ -656,106 +658,11 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
   )
 }
 
-/**
- * The day the next digest of this kind comes out (dueWraps' own windows: a week's on its Sunday, a month's from its second
- * to last day, a year's from 20 December): the day a postcard written at the end of this digest lands on Home.
- */
-export const arrivesOn = (f: Pick<Facts, 'period' | 'to'>): string => {
-  const next = nextOf(f)
-  if (f.period === 'month') return dayKey(dayjs(next.end).subtract(1, 'day'))
-  if (f.period === 'year') return `${dayjs(next.start).year()}-12-20`
-  const first = dayjs(next.start)
-  return dayKey(first.add((7 - first.day()) % 7, 'day'))
-}
-
 type Sent = { id: string; body: string; at: string }
 /** What was sent from each digest this session, so turning back to its page shows the card sent, never a blank one. */
 const sentFrom = new Map<string, Sent>()
 /** Every postcard sent from each digest this session, each with its pin on the line, after “Write another” too. */
 const postedFrom = new Map<string, Sent[]>()
-/**
- * Where the plane's run ends, from the day's point on the line: its nose at the pin's needle, from where it goes into the
- * pin and is gone (the owner, 18 Dec: "plan should disappear into pin"). `em` is the card's.
- */
-const RESTS = (em: number): [number, number] => [-(CARD_W / 2) * FLOWN * em, -0.9 * em]
-/** Pins sent from one digest all go in at its day: each after the first a little to one side, then the other. */
-const nudgeOf = (n: number): number => (n === 0 ? 0 : (n % 2 ? -1 : 1) * Math.ceil(n / 2) * 0.75)
-
-/**
- * One pin's drawing, in its own units: the needle's tip is 0,0, where it goes into the paper; 1 unit is this many em. A
- * real map pin's size beside the day it marks, its head as large as the words under it (the owner, 18 Dec: "dont like the
- * fact that the pin is so tine").
- */
-const PIN_U = 0.1
-/** It leans this far from upright, toward the top right, away from the plane resting short of it. */
-const PIN_LEAN = 24
-/** The head's middle, from the tip, as it stands pushed home; and how far the press takes it down the needle. */
-const PIN_HEAD = [25 * Math.sin((PIN_LEAN * Math.PI) / 180), -25 * Math.cos((PIN_LEAN * Math.PI) / 180)] as const
-const PIN_PRESS = 2.4
-/** Along the needle, toward the tip, `by` units. */
-const toTip = (by: number): [number, number] => [-Math.sin((PIN_LEAN * Math.PI) / 180) * by, Math.cos((PIN_LEAN * Math.PI) / 180) * by]
-
-/**
- * A map pin in the paper, drawn while looking at one (the owner, 17 Dec: "make sure the pin looks more realistic than the
- * last one"; the last was a flat red map marker): a glass-bead head lit from the top left as the page is, with its bright
- * spot, a darker rim and a little warm light thrown back up from the paper; a short steel needle going in at a lean; and
- * its shadow on the paper, the needle's from the tip out to the head's soft round one, down and to the right as the
- * plane's falls. It comes down from above, larger and its shadow wide and soft, meets the paper, and is pushed in with a
- * small press: the head goes down the needle and its shadow draws in under it. `still`: simply in.
- */
-function LetterPin({ day, at, nudge = 0, still: calm }: { day: string; at: string; /** Ems to one side of the day's point. */ nudge?: number; still: boolean }): React.JSX.Element {
-  const raw = useId().replace(/[^a-zA-Z0-9]/g, '')
-  const id = (name: string): string => `pin-${raw}-${name}`
-  const box = { position: 'absolute', left: `${-14 * PIN_U}em`, top: `${-36 * PIN_U}em`, width: `${48 * PIN_U}em`, height: `${40 * PIN_U}em`, overflow: 'visible' } as const
-  const [hx, hy] = PIN_HEAD
-  const [px, py] = toTip(PIN_PRESS)
-  const [ox, oy] = toTip(PIN_PRESS * 1.3)
-  // Its shadow: the head stands about 22 units over the paper; each unit of height throws it 0.34 right and 0.6 down.
-  const [sx, sy] = [hx + 7.3, hy + 13]
-  const time: Transition = { duration: 0.8, times: [0, 0.55, 0.74, 1], ease: ['easeIn', 'easeOut', 'easeInOut'] }
-  const go = calm ? false : undefined
-  return (
-    <span aria-hidden data-wrap-letter-pin data-day={day} className="pointer-events-none absolute size-0" style={{ left: `calc(${at} + ${nudge}em)`, top: 0 }}>
-      <motion.svg viewBox="-14 -36 48 40" style={box} initial={go ?? { opacity: 0, x: '0.6em', y: '0.9em', filter: 'blur(3px)' }} animate={{ opacity: [0, 0.7, 1, 1], x: ['0.6em', '0em', '0em', '0em'], y: ['0.9em', '0em', '0em', '0em'], filter: ['blur(3px)', 'blur(0px)', 'blur(0px)', 'blur(0px)'] }} transition={time}>
-        <defs>
-          <filter id={id('soft')} x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="1" /></filter>
-          <filter id={id('fine')} x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="0.5" /></filter>
-        </defs>
-        <g fill="rgb(28 16 6)">
-          <line x1="0" y1="0" x2={sx + px * 1.6} y2={sy + py * 1.6} stroke="rgb(28 16 6)" strokeOpacity="0.32" strokeWidth="1.1" strokeLinecap="round" filter={`url(#${id('fine')})`} />
-          <motion.ellipse cx={sx} cy={sy} rx="5.8" ry="5" opacity="0.3" filter={`url(#${id('soft')})`} initial={go ?? { x: 0, y: 0 }} animate={{ x: [0, 0, ox * 1.6, px * 1.6], y: [0, 0, oy * 1.6, py * 1.6] }} transition={time} />
-          {/* Where it went in: the paper a touch darker round the needle. */}
-          <motion.ellipse cx="0.3" cy="0.3" rx="1.6" ry="1.1" filter={`url(#${id('fine')})`} initial={go ?? { opacity: 0 }} animate={{ opacity: [0, 0, 0.45, 0.4] }} transition={time} />
-        </g>
-      </motion.svg>
-      <motion.div className="absolute size-0" style={{ left: 0, top: 0, transformOrigin: '0 0' }} initial={go ?? { scale: 1.22, opacity: 0 }} animate={{ scale: [1.22, 1, 1, 1], opacity: [0, 1, 1, 1] }} transition={time}>
-        <svg viewBox="-14 -36 48 40" style={box}>
-          <defs>
-            <radialGradient id={id('lit')} cx="0.34" cy="0.3" r="0.75"><stop offset="0" stopColor="#fff" stopOpacity="0.55" /><stop offset="0.35" stopColor="#fff" stopOpacity="0.08" /><stop offset="0.6" stopColor="#fff" stopOpacity="0" /></radialGradient>
-            <radialGradient id={id('rim')} cx="0.4" cy="0.36" r="0.7"><stop offset="0.55" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity="0.45" /></radialGradient>
-            <radialGradient id={id('back')} cx="0.62" cy="0.82" r="0.4"><stop offset="0" style={{ stopColor: 'var(--wp-page)' }} stopOpacity="0.3" /><stop offset="1" style={{ stopColor: 'var(--wp-page)' }} stopOpacity="0" /></radialGradient>
-            {/* Steel has no colour of the page's: bright on the side to the light, dark on the far one. */}
-            <linearGradient id={id('steel')} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#eef0f2" /><stop offset="0.45" stopColor="#a7adb4" /><stop offset="1" stopColor="#5c6168" /></linearGradient>
-            <filter id={id('glint')} x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="0.5" /></filter>
-          </defs>
-          <path d="M-0.25 0 L0.25 0 L0.8 -19 L-0.8 -19 Z" fill={`url(#${id('steel')})`} transform={`rotate(${PIN_LEAN})`} />
-          <motion.g initial={go ?? { x: 0, y: 0 }} animate={{ x: [0, 0, ox, px], y: [0, 0, oy, py] }} transition={time}>
-            <g transform={`translate(${hx.toFixed(2)} ${hy.toFixed(2)})`}>
-              <circle data-pin-head r="7" style={{ fill: 'var(--wp-red)' }} />
-              <circle r="7" fill={`url(#${id('rim')})`} />
-              <circle r="7" fill={`url(#${id('lit')})`} />
-              <circle r="7" fill={`url(#${id('back')})`} />
-              <ellipse cx="-2.6" cy="-3" rx="1.7" ry="1.2" fill="#fff" opacity="0.85" transform="rotate(-35 -2.6 -3)" filter={`url(#${id('glint')})`} />
-            </g>
-          </motion.g>
-        </svg>
-      </motion.div>
-    </span>
-  )
-}
-/** One side of a postcard holds this much; the card on the page is no bigger (main/future-notes.ts MOST_WORDS). */
-const CARD_MOST = 280
-
 /** Told by a page while it is being written on (`useWriting`): the digest never turns it away under the person's words. */
 const WrapWriting = createContext<(by: 1 | -1) => void>(() => {})
 /** `on`: the page's field has the caret, or holds words not yet sent. Its turn waits for as long as that is true. */
