@@ -7,7 +7,7 @@ import { EASE, still } from '@/lib/motion'
 import { CAM, ENTER, MORPH, MOVE } from './welcome-reel'
 import { useSurface } from '@/lib/use-alive'
 import { call, useLive, haligtree, splitTags, type Counts, type GoalAttention, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
-import { spanBefore } from '@/lib/span-before'
+import { spanBefore, spanOf, type Period, type Span } from '../../../../main/span-before'
 import { meets, readCaps, useHas } from '@/lib/needs'
 import { useShelf } from '@/lib/books'
 import { pictureIn } from './collection-header'
@@ -222,14 +222,6 @@ const ROLE = {
 export const openWrap = (id: string, from?: WrapFrom): void => void window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: from ? { id, from } : id }))
 /** ⌘K's rows for each span, by name: Not now on Home's cover says which one opens it again. */
 export const WRAP_ROW = { week: 'Your week’s digest', month: 'Your month’s digest', year: 'Your year’s digest' } as const
-
-type Period = 'week' | 'month' | 'year'
-type Span = { period: Period; from: string; to: string }
-const spanOf = (id: string): Span => {
-  const [period, at] = id.split(':') as [Period, string]
-  const from = dayjs(period === 'month' ? `${at}-01` : period === 'year' ? `${at}-01-01` : at).startOf(period)
-  return { period, from: dayKey(from), to: dayKey(from.endOf(period)) }
-}
 
 /** Articles read in the reader in the span (main/read-time.ts): finished only with their end reached and half their reading time spent. */
 type Reads = { total: number; finished: number; left: { title: string; minutes: number; needs: number }[] }

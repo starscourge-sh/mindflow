@@ -8,10 +8,10 @@ import { gate, plain } from './haligtree'
 import { ask } from './reader'
 import { timesShown } from './shown-days'
 import { LEARN_TAG } from './name'
-import { ownLines } from './gem-worth'
 import { LINK_ADDRESS } from './link-facts'
 import { clip } from './clip'
 import { ownWords } from './kept-things'
+import { aboutYou, counted, feelingsIn, firstLine, journalDays, lastLine, linksIn, linksOf, mine, parse, stillKnew, wordsIn, type AboutYou, type Links } from './span-words'
 import { feltIn } from './feeling-words'
 import { wordsBetween, wordsOf, writtenBetween } from './word-count'
 
@@ -26,9 +26,6 @@ const kindOfSite = (words: string): string => (/youtu/i.test(words) ? 'From a vi
  *
  * `from` and `to` are local days ("2026-11-01", "2026-11-30"), both inside the span.
  */
-
-/** Words too common to say anything about a month: never "the word that came most". */
-const STOP = new Set(`the and for are but not you all any can had her was one our out has his how its may new now old see two way who did get let put say she too use that with have this will your from they know want been good much some time very when come here just like long make many more only over such take than them well were what into also each then there their about would these other which could after first never where those being while again under might every because before should thing things think really still going today tomorrow yesterday something nothing anything everything though through without within around another always often once even back away down made said says does done doing came come went goes gone onto upon just maybe perhaps quite rather same seem seems whose whom whether itself myself yourself himself herself ourselves themselves cannot could would should shall must ought last next little less least most much lots enough every both either neither none several few week weeks month months year years days day morning evening night tonight one two three four five six seven eight nine ten first second third left right line lines kept keep part parts page pages note notes`.split(/\s+/))
 
 export type WrapBook = {
   /** Words you typed or spoke in the span, in any note, quick capture or page of the Journal (word-log.ts); a paste, a quote and an import left out. */
@@ -85,7 +82,7 @@ export type WrapBook = {
    * where two themes met, the two that are linked together most ("your #sistine notes linked to your #word-origins
    * notes 6 times") and how many times themes crossed in all. For "Your kind of curious" and the index of themes.
    */
-  links: { chain: { n: number; names: string[] }; linked: number; meeting: { a: string; b: string; n: number } | null; crossings: number }
+  links: Links
   /** The same idea written several times in the span (book-repeats.ts), the notes oldest first: null with fewer than two. */
   again: { n: number; notes: { id: string; title: string; at: string }[] } | null
   /** The one note put in front of you most in the span, by the app (a hint, the Feed) or by you opening it: null under three. */
@@ -94,46 +91,6 @@ export type WrapBook = {
   known: { card: { prompt: string; days: number }; kept: number; of: number } | null
 }
 
-/**
- * Patterns in your own words, each counted from the entries and shown with the lines it rests on, so you can check it
- * (the owner, 7 Dec). No diagnoses and no labels, and no model writes any of it: words counted, weeks counted, tasks counted.
- */
-export type AboutYou = {
-  /** Words your journal came back to in three or more different weeks, with the weeks counted and a line each came from. */
-  returning: { word: string; weeks: number; days: number; line: string; day: string }[]
-  /** Words written on three or more days of the span against the tasks closed (and still open) with that word in them. */
-  doing: { word: string; wrote: number; closed: number; open: string | null; line: string; day: string }[]
-  /** The same weeks a year before against now: days written a week and words an entry; and a line from then. */
-  lastYear: { then: { days: number; words: number }; now: { days: number; words: number }; line: string; day: string } | null
-}
-
-const parse = (text: string | null): unknown => {
-  try {
-    return JSON.parse(text ?? 'null')
-  } catch {
-    return null
-  }
-}
-/**
- * The person's own words in a text: none from the app's own lessons (tagged #learn-haligtree), and never the guide's
- * teaching lines (its opening lines up to its first "Try it:", and every "Try it" line), the rule the gem picker keeps
- * (gem-worth.ts ownLines). Wrapped never copies out a line the app wrote to teach itself.
- */
-const mine = (text: string, title: string | null = ''): string => (tagsIn(`${title ?? ''} ${text}`).includes(LEARN_TAG) ? '' : ownLines(text.split('\n')).join('\n'))
-const wordsIn = (text: string): string[] => text.split(/\s+/).filter((word) => /\p{L}|\p{N}/u.test(word))
-/** A sentence's worth of a page: its first line with words in it, cut at a sentence's end where one falls early. */
-const firstLine = (text: string): string => {
-  const line = text.split('\n').map((one) => one.trim()).find((one) => /\p{L}/u.test(one)) ?? ''
-  const stop = line.search(/[.!?](\s|$)/)
-  return (stop > 24 && stop < 200 ? line.slice(0, stop + 1) : line).trim()
-}
-/** The last sentence with words in it. */
-const lastLine = (text: string): string => {
-  const lines = text.split('\n').map((one) => one.trim()).filter((one) => /\p{L}/u.test(one))
-  const line = lines.at(-1) ?? ''
-  const sentences = line.match(/[^.!?]+[.!?]+(\s|$)/g)
-  return (sentences && sentences.length > 1 && line.length > 200 ? sentences.at(-1)! : line).trim()
-}
 /** The longest run of days in `days` (sorted day keys), and its first and last day. */
 const runOf = (days: string[]): { n: number; from: string; to: string } => {
   let best = { n: 0, from: days[0] ?? '', to: days[0] ?? '' }
@@ -146,30 +103,6 @@ const runOf = (days: string[]): { n: number; from: string; to: string } => {
   }
   return best
 }
-/**
- * The words of the app itself and of keeping notes in it, never what the person thinks about (the 3 Dec critique:
- * "book", "read", "list", "open", "look" and "tasks" came top, the app's own vocabulary).
- */
-const TOOLING = new Set(['book', 'books', 'read', 'reads', 'reading', 'list', 'lists', 'open', 'opened', 'look', 'looks', 'looking', 'task', 'tasks', 'todo', 'todos', 'review', 'reviews', 'card', 'cards', 'gem', 'gems', 'inbox', 'capture', 'captures', 'captured', 'journal', 'digest', 'haligtree', 'app', 'apps', 'link', 'links', 'click', 'clicked', 'button', 'page', 'want', 'wants', 'need', 'needs', 'used', 'using', 'add', 'added', 'adding', 'make', 'makes', 'made', 'file', 'files', 'folder', 'folders', 'save', 'saved', 'tag', 'tags', 'item', 'items', 'write', 'wrote', 'written', 'writing', 'thing', 'stuff', 'idea', 'ideas', 'also'])
-/** One key for the forms of a word ("reading", "reads" and "read"; "books" and "book"), so they are counted together. */
-const stemOf = (word: string): string => word.replace(/(?:ings?|ed|es|s)$/, '') || word
-const counted = (words: string[]): { word: string; n: number }[] => {
-  const counts = new Map<string, number>()
-  // Each stem's forms and how often each came, so the word shown is the form you wrote most.
-  const forms = new Map<string, Map<string, number>>()
-  for (const raw of words) {
-    const word = raw.toLowerCase().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '').replace(/['’]s$/, '')
-    if (word.length < 4 || STOP.has(word) || TOOLING.has(word) || !/^\p{L}+$/u.test(word)) continue
-    const stem = word.length > 5 ? stemOf(word) : word
-    counts.set(stem, (counts.get(stem) ?? 0) + 1)
-    const seen = forms.get(stem) ?? new Map<string, number>()
-    seen.set(word, (seen.get(word) ?? 0) + 1)
-    forms.set(stem, seen)
-  }
-  const said = (stem: string): string => [...(forms.get(stem) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? stem
-  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([stem, n]) => ({ word: said(stem), n }))
-}
-
 export type JournalInsight = {
   /** The weekday written on most, and on how many of the days written. */
   weekday: { name: string; n: number } | null
@@ -191,20 +124,13 @@ function journalInsight(entries: { day: string; text: string }[], from: string, 
   const [best] = [...tally].sort((a, b) => b[1] - a[1])
   const sizes = entries.map((one) => ({ day: one.day, words: wordsIn(one.text).length }))
   const fullest = [...sizes].sort((a, b) => b.words - a.words)[0] ?? null
-  const feelings = new Map<string, { n: number; line: string; day: string; lifts: boolean }>()
   const days = entries.map((one) => ({ day: one.day, felt: feltIn(one.text) }))
-  for (const one of days)
-    for (const { word, sentence, lifts } of one.felt) {
-      const was = feelings.get(word)
-      feelings.set(word, { n: (was?.n ?? 0) + 1, line: was?.line ?? clip(sentence, 160), day: was?.day ?? one.day, lifts })
-    }
-  const felt = [...feelings].map(([word, one]) => ({ word, ...one })).sort((a, b) => b.n - a.n).filter((one) => (one.word !== 'good' && one.word !== 'low') || one.n >= 3)
+  const felt = feelingsIn(entries)
   const lean = { lifts: felt.filter((one) => one.lifts).reduce((n, one) => n + one.n, 0), weighs: felt.filter((one) => !one.lifts).reduce((n, one) => n + one.n, 0) }
   // The same span a year before, read the same way.
   const [then0, then1] = [dayjs(from).subtract(1, 'year').format('YYYY-MM-DD'), dayjs(to).subtract(1, 'year').format('YYYY-MM-DD')]
-  const before = (db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""')`).all(then0, then1) as { day: string; body: string }[])
-    .map((one) => mine(plain(parse(one.body)))).filter((text) => /\p{L}/u.test(text))
-  const thenWords = before.flatMap((text) => feltIn(text).map((one) => one.word))
+  const before = journalDays(db, then0, then1)
+  const thenWords = before.flatMap(({ text }) => feltIn(text).map((one) => one.word))
   const thenTally = new Map<string, number>()
   for (const word of thenWords) thenTally.set(word, (thenTally.get(word) ?? 0) + 1)
   const thenWord = [...thenTally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
@@ -224,112 +150,6 @@ function journalInsight(entries: { day: string; text: string }[], from: string, 
   }
 }
 
-/** The lines of a day's words that hold a word, as sentences (a stem of it, in any form). */
-const lineWith = (text: string, stem: string): string => {
-  const hit = text.split(/(?<=[.!?])\s+|\n+/).map((one) => withoutTags(one).trim()).filter((one) => one.length >= 20 && (one.toLowerCase().match(/\p{L}+/gu) ?? []).some((word) => word.length > 3 && (word.length > 5 ? stemOf(word) : word) === stem))
-  return clip(hit.sort((a, b) => Math.abs(a.length - 90) - Math.abs(b.length - 90))[0] ?? '', 180)
-}
-/** Words a journal is full of without being about them ("Read: chapter 15", "Glad of: the answer"): never a theme you keep returning to. */
-const FILLER = new Set(['chapter', 'chapters', 'answer', 'answers', 'lecture', 'lectures', 'lecturer', 'before', 'early', 'later', 'started', 'finished', 'finish', 'began', 'begin', 'again', 'together', 'people', 'person', 'always', 'enough', 'actually', 'which', 'learnt', 'learned', 'wrote', 'writing', 'reading', 'coffee', 'minute', 'minutes', 'hour', 'hours'])
-/** The words of a text worth counting: five letters or more, not the common words, the filler nor the app's own. */
-const stems = (text: string, least = 5): Set<string> => {
-  const out = new Set<string>()
-  for (const raw of text.toLowerCase().match(/\p{L}+/gu) ?? []) {
-    const word = raw.replace(/['’]s$/, '')
-    if (word.length < least || STOP.has(word) || TOOLING.has(word) || FILLER.has(word)) continue
-    out.add(word.length > 5 ? stemOf(word) : word)
-  }
-  return out
-}
-
-/**
- * Patterns across your journal and your tasks (work list 9, the owner's 7 Dec shape): what you keep coming back to, what
- * you write about against what you did, and this span against the same one a year ago. Journal days are the pages
- * you wrote; nothing here is private beyond the journal itself, which stays on this Mac and is read by no model and no
- * outside tool. Null when turned off in Settings, or when the book has too little to say.
- */
-function aboutYou(from: string, to: string): AboutYou | null {
-  const db = database()
-  const on = db.prepare("select value from settings where key = 'aboutYou'").get() as { value: string } | undefined
-  if (on && JSON.parse(on.value) === false) return null
-  // Journal days from “Start fresh…” on only: a word the old book kept returning to is not one you return to now.
-  const pages = (db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(sinceFresh(db, '0000-00-00'), to) as { day: string; body: string }[])
-    .map((one) => ({ day: one.day, text: mine(plain(parse(one.body))) })).filter((one) => /\p{L}/u.test(one.text))
-  const inSpan = pages.filter((one) => one.day >= from)
-
-  // 1. What you keep returning to: a word in three or more different weeks of your journal, and in this span.
-  const weeksOf = new Map<string, Set<string>>()
-  const daysOf = new Map<string, string[]>()
-  for (const one of pages) {
-    const week = dayKey(dayjs(one.day).startOf('week'))
-    for (const stem of stems(one.text)) {
-      weeksOf.set(stem, (weeksOf.get(stem) ?? new Set()).add(week))
-      ;(daysOf.get(stem) ?? daysOf.set(stem, []).get(stem)!).push(one.day)
-    }
-  }
-  /** A word as you most often write it, its capital kept ("Dorian", never "dorian"); a tie goes to the small one. */
-  const asWritten = (stem: string, among: { text: string }[]): string => {
-    const forms = new Map<string, number>()
-    for (const page of among) for (const word of page.text.match(/\p{L}+/gu) ?? []) {
-      const low = word.toLowerCase()
-      if (low.length > 3 && (low.length > 5 ? stemOf(low) : low) === stem) forms.set(word, (forms.get(word) ?? 0) + 1)
-    }
-    return [...forms].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0], 'en', { caseFirst: 'upper' }))[0]?.[0] ?? stem
-  }
-  const nowStems = new Set(inSpan.flatMap((one) => [...stems(one.text)]))
-  const returning = [...weeksOf].filter(([stem, weeks]) => weeks.size >= 3 && nowStems.has(stem))
-    .sort((a, b) => b[1].size - a[1].size || (daysOf.get(b[0])?.length ?? 0) - (daysOf.get(a[0])?.length ?? 0) || a[0].localeCompare(b[0])).slice(0, 3)
-    .flatMap(([stem, weeks]) => {
-      const days = daysOf.get(stem) ?? []
-      // The line is the latest one that holds it, so what you see is what you wrote most recently.
-      const day = [...days].reverse().find((one) => lineWith(pages.find((page) => page.day === one)?.text ?? '', stem))
-      const line = day ? lineWith(pages.find((page) => page.day === day)!.text, stem) : ''
-      const word = asWritten(stem, pages)
-      return line && day ? [{ word, weeks: weeks.size, days: days.length, line, day }] : []
-    })
-
-  // 2. What you wrote about against what you did: words on three or more journal days of the span, and the tasks closed with that word.
-  const closed = db.prepare(`select t.title, count(*) n from task_done d join tasks t on t.id = d.task_id where date(d.done_at, 'localtime') between ? and ? and t.status != 'dropped' and t.private = 0 group by t.id`).all(from, to) as { title: string; n: number }[]
-  // Not one in Maybe (held): after Start fresh the old book's tasks are put away, never "still open" in a digest.
-  const open = db.prepare("select title from tasks where status = 'open' and held_at is null and private = 0").all() as { title: string }[]
-  const closedBy = new Map<string, number>()
-  for (const one of closed) for (const stem of stems(withoutTags(one.title), 4)) closedBy.set(stem, (closedBy.get(stem) ?? 0) + one.n)
-  const openBy = new Map<string, string>()
-  for (const one of open) for (const stem of stems(withoutTags(one.title), 4)) if (!openBy.has(stem)) openBy.set(stem, withoutTags(one.title).trim())
-  const wroteBy = new Map<string, string[]>()
-  for (const one of inSpan) for (const stem of stems(one.text, 4)) (wroteBy.get(stem) ?? wroteBy.set(stem, []).get(stem)!).push(one.day)
-  const doing = [...wroteBy].filter(([stem, days]) => days.length >= 3 && (closedBy.has(stem) || openBy.has(stem)))
-    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, 3)
-    .flatMap(([stem, days]) => {
-      const day = [...days].reverse().find((one) => lineWith(inSpan.find((page) => page.day === one)?.text ?? '', stem))
-      const line = day ? lineWith(inSpan.find((page) => page.day === day)!.text, stem) : ''
-      const word = asWritten(stem, inSpan)
-      return line && day ? [{ word, wrote: days.length, closed: closedBy.get(stem) ?? 0, open: closedBy.has(stem) ? null : openBy.get(stem) ?? null, line, day }] : []
-    })
-
-  // 3. This time last year: the same span a year before, as days written on and words an entry.
-  const [then0, then1] = [dayjs(from).subtract(1, 'year').format('YYYY-MM-DD'), dayjs(to).subtract(1, 'year').format('YYYY-MM-DD')]
-  const before = pages.filter((one) => one.day >= then0 && one.day <= then1)
-  const figures = (list: { text: string }[]): { days: number; words: number } => ({ days: list.length, words: list.length ? Math.round(list.reduce((n, one) => n + wordsIn(one.text).length, 0) / list.length) : 0 })
-  const fullest = [...before].sort((a, b) => wordsIn(b.text).length - wordsIn(a.text).length)[0]
-  const lastYear = fullest && inSpan.length ? { then: figures(before), now: figures(inSpan), line: clip(firstLine(fullest.text), 180), day: fullest.day } : null
-
-  return returning.length || doing.length || lastYear ? { returning, doing, lastYear } : null
-}
-
-/** The ids a note's words link to (its `noteLink` chips), in order, each once. */
-const linksIn = (body: unknown): string[] => {
-  const found = new Set<string>()
-  const walk = (node: unknown): void => {
-    if (!node || typeof node !== 'object') return
-    const one = node as { type?: string; attrs?: { id?: unknown }; content?: unknown[] }
-    if (one.type === 'noteLink' && typeof one.attrs?.id === 'string') found.add(one.attrs.id)
-    for (const kid of one.content ?? []) walk(kid)
-  }
-  walk(body)
-  return [...found]
-}
-
 const hasTable = (name: string): boolean => !!database().prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name)
 
 /** How many times a note was put in front of you again in all its life: a day the app showed it (shown-days.ts), a day you opened it. */
@@ -341,48 +161,6 @@ function backCounter(db: ReturnType<typeof database>): (id: string) => number {
     if (hasTable('note_open_days')) for (const row of db.prepare('select id, count(*) as n from note_open_days group by id').all() as { id: string; n: number }[]) add(row.id, row.n)
   } catch { /* an older book without them: no one went back to anything */ }
   return (id) => times.get(id) ?? 0
-}
-
-/**
- * How the things kept in the span link to one another, from their own links (`noteLink`). `chain`: the longest run of
- * notes each linking on to the next, followed one way and never round a loop. `meeting`: the two themes whose notes
- * linked across most. Names are the notes' own (private ones are never read in).
- */
-function linksOf(items: { id: string; name: string; body: unknown }[], themes: { name: string; ids: string[] }[]): WrapBook['links'] {
-  const ids = new Set(items.map((one) => one.id))
-  const out = new Map(items.map((one) => [one.id, linksIn(one.body).filter((to) => to !== one.id)]))
-  const named = new Map(items.map((one) => [one.id, one.name]))
-  const memo = new Map<string, string[]>()
-  const going = new Set<string>()
-  const longest = (id: string): string[] => {
-    const known = memo.get(id)
-    if (known) return known
-    if (going.has(id)) return []
-    going.add(id)
-    let best: string[] = []
-    for (const to of out.get(id) ?? []) if (ids.has(to)) { const run = longest(to); if (run.length > best.length) best = run }
-    going.delete(id)
-    const run = [id, ...best]
-    memo.set(id, run)
-    return run
-  }
-  let chain: string[] = []
-  if (items.length <= 5000) for (const one of items) { const run = longest(one.id); if (run.length > chain.length) chain = run }
-  const themesOf = new Map<string, string[]>()
-  for (const theme of themes) for (const id of theme.ids) (themesOf.get(id) ?? themesOf.set(id, []).get(id)!).push(theme.name)
-  const met = new Map<string, number>()
-  for (const [from, to] of out) for (const target of to) for (const a of themesOf.get(from) ?? []) for (const b of themesOf.get(target) ?? []) {
-    if (a === b) continue
-    const key = [a, b].sort().join('\u0000')
-    met.set(key, (met.get(key) ?? 0) + 1)
-  }
-  const [top] = [...met].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
-  return {
-    chain: { n: chain.length >= 2 ? chain.length : 0, names: chain.length >= 2 ? chain.map((id) => named.get(id) ?? '').filter(Boolean) : [] },
-    linked: [...out.values()].filter((to) => to.length > 0).length,
-    meeting: top && top[1] >= 2 ? { a: top[0].split('\u0000')[0], b: top[0].split('\u0000')[1], n: top[1] } : null,
-    crossings: [...met.values()].reduce((sum, n) => sum + n, 0)
-  }
 }
 
 export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
@@ -487,12 +265,8 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   // Close the day's answers, read only if their table is there (journal.ts makes it at start).
   const table = (name: string): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name)
   const answers = table('journal') ? db.prepare('select day, question, answer from journal where day >= ? and day <= ? order by day').all(from, to) as { day: string; question: string; answer: string }[] : []
-  // A day in the journal is its page or its answers to Close the day: a night that answered "What went well today?" was
-  // written in the journal, so "You wrote in your journal on 8 days" never sits two pages from "22 nights of" it.
-  const byDay = new Map(days.map((one) => [one.day, mine(plain(parse(one.body)))]))
-  for (const one of answers) if (/\p{L}/u.test(one.answer)) byDay.set(one.day, `${byDay.get(one.day) ?? ''}\n${one.answer.trim()}`.trim())
-  const journalDays = [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([day, text]) => ({ day, text })).filter((one) => /\p{L}/u.test(one.text))
-  const journalWord = counted(journalDays.flatMap((one) => wordsIn(one.text))).find((one) => one.n >= 2) ?? null
+  const journaled = journalDays(db, from, to)
+  const journalWord = counted(journaled.flatMap((one) => wordsIn(one.text))).find((one) => one.n >= 2) ?? null
   const used = counted(mostWritten.flatMap((one) => one.typed.split(' '))).filter((one) => one.n >= 2).slice(0, 12)
   // The sentence the top word sits in, nearest a quotable length (about ninety letters), from something open: every word of it one you wrote.
   const usedLine = used[0] ? mostWritten.flatMap((one) => {
@@ -505,7 +279,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   // How what was kept links together, from the notes' own links; never a private note's.
   const nameOf = (one: { title: string | null; body: string | null }): string => clip(withoutTags((one.title ?? '').trim()), 80) || clip(firstLine(plain(parse(one.body))), 80)
   const shared = [...notes, ...gemsOnly].filter((one) => !one.private)
-  const links = linksOf(shared.map((one) => ({ id: one.id, name: nameOf(one), body: parse(one.body) })), themes)
+  const links = linksOf(shared.map((one) => ({ id: one.id, name: nameOf(one), to: linksIn(parse(one.body)) })), themes)
 
   // The same idea written again and again (book-repeats.ts, asked of the reading thread): the span's own notes that say
   // nearly the same as two or more others. The biggest run of the span's own, shown oldest first.
@@ -537,19 +311,8 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   }
 
   // What you still knew: the card you got right after the longest wait in the span, and how many you got right after a week or more.
-  let known: WrapBook['known'] = null
-  try {
-    const gaps = 'select item_id, grade, reviewed_at, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) as gap from review_log'
-    const long = db.prepare(`select n.prompt as prompt, gem_name(n.title, n.body) as title, label('', n.body) as answer, g.gap as gap from (${gaps}) g join nuggets n on n.id = g.item_id
-      where g.grade > 1 and g.gap is not null and g.gap >= 7 and g.reviewed_at >= ? and g.reviewed_at <= ? and n.private = 0 and n.archived_at is null order by g.gap desc limit 1`).get(since, until) as { prompt: string | null; title: string; answer: string | null; gap: number } | undefined
-    if (long) {
-      const kept = (db.prepare(`select count(distinct g.item_id) as n from (${gaps}) g join nuggets n on n.id = g.item_id where g.grade > 1 and g.gap >= 7 and g.reviewed_at >= ? and g.reviewed_at <= ? and n.private = 0 and n.archived_at is null`).get(since, until) as { n: number }).n
-      const of = (db.prepare('select count(distinct item_id) as n from review_log where reviewed_at >= ? and reviewed_at <= ?').get(since, until) as { n: number }).n
-      // A fill-in card is said by its whole sentence, never with the blank (as Review's "still knew it" does).
-      const prompt = (long.prompt?.includes('_____') ? long.answer?.trim() || long.prompt : long.prompt || long.title || '').replace(/\s+/g, ' ').trim()
-      if (prompt) known = { card: { prompt: clip(prompt, 200), days: Math.round(long.gap) }, kept, of }
-    }
-  } catch { /* a book that never reviewed: nothing to know */ }
+  const { card, kept, of } = stillKnew(db, since, until)
+  const known: WrapBook['known'] = card && { card, kept, of }
   return {
     links, again, back, known,
     nights: { well: nightly('well'), learned: nightly('learned') },
@@ -575,15 +338,15 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     keptFrom,
     themes,
     journal: {
-      days: journalDays.length,
-      run: runOf(journalDays.map((one) => one.day)),
+      days: journaled.length,
+      run: runOf(journaled.map((one) => one.day)),
       word: journalWord,
-      first: journalDays[0] ? { day: journalDays[0].day, line: firstLine(journalDays[0].text) } : null,
-      last: journalDays.length > 1 ? { day: journalDays.at(-1)!.day, line: lastLine(journalDays.at(-1)!.text) } : null,
-      written: journalDays.map((one) => one.day),
-      insight: journalInsight(journalDays, from, to)
+      first: journaled[0] ? { day: journaled[0].day, line: firstLine(journaled[0].text) } : null,
+      last: journaled.length > 1 ? { day: journaled.at(-1)!.day, line: lastLine(journaled.at(-1)!.text) } : null,
+      written: journaled.map((one) => one.day),
+      insight: journalInsight(journaled, from, to)
     },
-    about: aboutYou(from, to)
+    about: aboutYou(db, from, to)
   }
 }
 

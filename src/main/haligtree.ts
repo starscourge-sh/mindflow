@@ -78,7 +78,7 @@ import { asHtml, deckPackage } from './anki-export'
 import { ALERT_AT, againAlerts, dueAlerts } from './task-alerts'
 import { eventFromBin, eventToBin, eventsInBin, forgetEvents } from './events'
 import { forgetPractices, practiceFromBin, practiceTables, practiceToBin, practicesInBin } from './practices'
-import { goalWork } from './goal-work'
+import { goalTouched, goalsInSpan, goalWork } from './goal-work'
 import type { Nudge } from './nudge'
 import { isTagWord, nameWithoutTags, tagWritten, tagsIn, withoutTags } from './tag-words'
 import { tagLine } from './tags-off-name'
@@ -1009,7 +1009,7 @@ export const startLook = (): { startPage: string; sidebarShown: string[]; sideba
  * Undo): a quarter of what held main on the owner's book (23 Dec).
  */
 let settled: { of: ReturnType<typeof database>; writes: number; all: Settings } | null = null
-function settings(): Settings {
+export function settings(): Settings {
   // In the middle of a write that may yet be taken back whole, they are read as they stand and not kept.
   if (database().isTransaction) return readSettings()
   if (settled?.of !== database() || settled.writes !== writes()) {
@@ -3706,20 +3706,8 @@ export function registerHaligtree(): void {
   // step's Log and each focus session ended on one, newest first, every line named by its task. The goal's page lists
   // them in its log beside its own logs (the owner, 6 Dec: "task updates are also goal logs").
   handle('goal:trail', (id: string) => db.prepare(`select * from (${goalWork('?1')}) order by at desc`).all(String(id)))
-  // Each goal under way in a span (a digest's "Your goals this week"), with what it got in it, its own logs and its
-  // steps' work alike, and when it was last touched at all. Under way: not settled, or reached within the span.
-  handle('goals:attention', (from: string, to: string) => db.prepare(`select n.id, n.title, n.goal_at as goalAt, n.created_at as createdAt, n.closed_how as closedHow,
-      (select count(*) from (${goalWork('n.id')}) where kind = 'done' and at between ?1 and ?2) as done,
-      (select count(*) from tasks t where t.goal_id = n.id and t.status != 'dropped' and coalesce(t.goal_linked_at, t.created_at) between ?1 and ?2) as added,
-      (select count(*) from tasks t where t.goal_id = n.id and t.status != 'dropped') as steps,
-      (select count(*) from (${goalWork('n.id')}) where kind = 'session' and at between ?1 and ?2) as sessions,
-      (select coalesce(sum(ms), 0) from (${goalWork('n.id')}) where kind = 'session' and at between ?1 and ?2) as ms,
-      (select count(*) from glosses g where g.item_id = n.id and g.created_at between ?1 and ?2)
-        + (select count(*) from (${goalWork('n.id')}) where kind = 'thought' and at between ?1 and ?2) as logs,
-      ${goalTouched('n.id')} as touched
-    from nuggets n where n.tier = 'goal' and n.archived_at is null and n.created_at <= ?2
-      and (n.closed_at is null or (n.closed_how = 'made it' and n.closed_at between ?1 and ?2))
-    order by n.goal_at is null, n.goal_at, n.created_at`).all(String(from), String(to)))
+  // Each goal under way in a span (a digest's "Your goals this week"), with what it got in it (goal-work.ts).
+  handle('goals:attention', (from: string, to: string) => goalsInSpan(db, String(from), String(to)))
   handle('goal:steps', (id: string) => db.prepare("select id, title, status, due_at as dueAt, span_end as spanEnd from tasks where goal_id = ? and status != 'dropped' order by due_at is null, due_at, created_at").all(String(id)))
   // Its colour, one of GOAL_COLORS.
   handle('goal:color:set', (id: string, color: string) => {
@@ -6631,16 +6619,6 @@ function freeGoalColor(): string {
   const count = (color: string): number => worn.find((one) => one.color === color)?.n ?? 0
   return [...GOAL_COLORS].sort((a, b) => count(a) - count(b))[0]
 }
-
-/**
- * When a goal was last worked on, as SQL for the goal whose id is `id`: its own newest log, or the newest thing done on a
- * task that is a step toward it (made a step, a thought in its log, a focus session ended on it, ticked done). Its
- * tasks' updates are its logs (the owner, 6 Dec), so a goal worked on only through its tasks is never called untouched.
- */
-export const goalTouched = (id: string): string => `nullif(max(
-    coalesce((select max(created_at) from glosses where item_id = ${id}), ''),
-    coalesce((select max(coalesce(goal_linked_at, created_at)) from tasks where goal_id = ${id} and status != 'dropped'), ''),
-    coalesce((select max(at) from (${goalWork(id)})), '')), '')`
 
 /** An open goal, as the menu bar, nudges and milestones read it. */
 export type OpenGoal = { id: string; title: string; goalAt: string; goalFrom: string; private: number; createdAt: string; lastLog: string | null; beacon: 'always' | 'sometimes' | 'off' | null }

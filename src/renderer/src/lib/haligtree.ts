@@ -23,7 +23,7 @@ import type { LogEntry } from '../../../main/session-log'
 import type { Pin as GiphyPin, Settings } from '../../../main/haligtree'
 import type { FutureNote, FutureStamp } from '../../../main/future-notes'
 import { wearBarHidden } from './bar-hidden'
-import { spanBefore } from './span-before'
+import { spanBefore } from '../../../main/span-before'
 export type { GiphyMedia, GiphyPin, GiphyWhy, LogEntry, MomentKind, Mood, Scene, Settings }
 
 /**

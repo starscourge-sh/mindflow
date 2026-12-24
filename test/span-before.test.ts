@@ -1,7 +1,7 @@
 // A digest opened before its month is over compares like with like: as many days of the month before, never all of it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spanBefore } from '../src/renderer/src/lib/span-before.ts'
+import { spanBefore } from '../src/main/span-before.ts'
 
 test('a digest compares with as much of the span before as has passed of this one', () => {
   // Opened on 16 December: the first 16 days of November.

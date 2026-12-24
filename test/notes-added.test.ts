@@ -17,7 +17,7 @@ test('notes caught are the ones you added here: no import, no task, nothing in t
     create table tasks (id text primary key, status text not null default 'open', origin_capture_id text);
     create table task_done (task_id text, done_at text);
     create table review_log (item_id text, reviewed_at text, grade integer);
-    create table sessions (id text, started_at text, ended_at text, abandoned_at text, paused_ms integer, over_state text, over_ms integer);
+    create table sessions (id text, task_id text, kind text, started_at text, ended_at text, abandoned_at text, paused_ms integer, over_state text, over_ms integer);
     insert into captures (id) values ('thought');
     insert into captures (id, status) values ('kept', 'filed'), ('done with', 'resolved'), ('binned', 'discarded'), ('became a task', 'resolved');
     insert into tasks (id, origin_capture_id) values ('the task', 'became a task'), ('one made from a line', 'kept');

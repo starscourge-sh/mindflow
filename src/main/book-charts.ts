@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { bookName } from './clean-title.ts'
-import { ADDED_NOTE, SITE, freshSince, sessionMs, sinceFresh, spanBounds, workOf } from './counts.ts'
+import { ADDED_NOTE, FOCUSED, SITE, freshSince, sessionMs, sinceFresh, spanBounds, workOf } from './counts.ts'
 import { dated, dayKey, dayjs } from './dates.ts'
 import { bookNamer } from './find-files.ts'
 import { LINK_ADDRESS } from './link-facts.ts'
@@ -30,7 +30,7 @@ export type Days = { from: string; to: string }
 type Put = (at: Date, n: number) => void
 
 /** A month's or a year's hours (any span's), and the same days of the one before it, as its digest compares (span-before.ts). */
-function weekHours(db: DatabaseSync, span: Days, prior: Days): WeekHours {
+export function weekHours(db: DatabaseSync, span: Days, prior: Days): WeekHours {
   const bounds = ({ from, to }: Days): [string, string] => [sinceFresh(db, dayjs(from).startOf('day').toISOString()), dayjs(to).endOf('day').toISOString()]
   const fresh = freshSince(db)
   const hours = (first: string, fill: (from: string, to: string, put: Put) => void): HoursOf => {
@@ -44,8 +44,7 @@ function weekHours(db: DatabaseSync, span: Days, prior: Days): WeekHours {
     return { now: read(span), before: day && day <= prior.from ? read(prior) : null, since: day && day > span.from ? day : null }
   }
   const rows = <T>(sql: string, from: string, to: string): T[] => db.prepare(sql).all(from, to) as T[]
-  // The digest's focus: a session on a task that is gone counts nowhere, and one given up in no total (session-log.ts).
-  const SESSIONS = `from sessions s left join tasks t on t.id = s.task_id where (t.id is not null or s.kind = 'focus') and s.ended_at is not null and s.abandoned_at is null and s.started_at >= ?`
+  const SESSIONS = `${FOCUSED} and s.started_at >= ?`
   // A note from an earlier day, opened and left open ten seconds, once a day (lib/notes.ts STAYS).
   const OPENED = `from note_open_days o join captures on captures.id = o.id where date(captures.captured_at, 'localtime') < o.day and captures.status != 'discarded' and captures.archived_at is null and o.at >= ?`
   return {
@@ -110,6 +109,51 @@ type Row = {
 /** A part being counted: its kids by key, who its gems name, and the gems themselves for the last step. */
 type Tally = Omit<KeptPart, 'kids'> & { kids: Map<string, Tally>; who: Map<string, number>; gems: { row: Row; place: string }[] }
 
+/** What a note was kept from, as `sourceOf` reads it. */
+export type Source = { kind: FromKind; key: string; name: string; place: string; more?: Omit<Partial<KeptPart>, 'kids'> }
+/** What `sourceOf` reads of a note: `who` its attribution, `url` its page, `origin` the note it was lifted from, `body` only when it links into a file. */
+export type SourceRow = Pick<Row, 'id' | 'kind' | 'who' | 'medium' | 'url' | 'pageName' | 'origin' | 'place' | 'body'>
+/** Those columns, as SQL on `captures`. */
+export const SOURCE_ROW = `id, kind, attribution as who, medium, coalesce(nullif(page_url, ''), ${LINK_ADDRESS}) as url, window_title as pageName, origin_id as origin,
+      case when json_valid(fields) then json_extract(fields, '$.location') end as place,
+      case when instr(body, '.pdf#') > 0 or instr(body, '.epub#') > 0 then body end as body`
+/**
+ * What each note was kept from, only as it was recorded: its mark in a PDF or an EPUB, the web page it was lifted from,
+ * the work it names, the person it names, the note of yours it was lifted from. Nothing is guessed. The one answer for
+ * “Where your gems came from” and the report's “Where your new notes came from”.
+ */
+export function sourceOf(db: DatabaseSync): (row: SourceRow) => Source {
+  const marks = new Map((db.prepare("select gem_id as id, src, page from pdf_highlights where gem_id is not null").all() as { id: string; src: string; page: number }[]).map((one) => [one.id, one]))
+  const what = new Map((db.prepare("select name, what from source_pages where field = 'medium' and what != ''").all() as { name: string; what: string }[]).map((one) => [personKey(workOf(one.name).replace(/\s*\(\d{4}\)$/, '')), one.what]))
+  const titles = new Map((db.prepare('select src, title from pdf_titles').all() as { src: string; title: string }[]).map((one) => [one.src, one.title]))
+  const namer = bookNamer(db)
+  const names = new Map((db.prepare(`select id, label(title, body) as name from captures where private = 0 and id in (select origin_id from captures where origin_id is not null)`).all() as { id: string; name: string }[]).map((one) => [one.id, one.name]))
+  return (row) => {
+    const lifted = ['passage', 'quote', 'link'].includes(row.kind)
+    const link = lifted && row.body ? FILE_LINK.exec(row.body) : null
+    const mark = marks.get(row.id)
+    const src = mark?.src ?? link?.[1]
+    if (src) {
+      const hash = new URLSearchParams(link?.[2].replace(/&amp;/g, '&') ?? '')
+      const [file, page] = [hash.get('name') ?? '', mark?.page || Number(hash.get('page'))]
+      return { kind: /\.epub$/i.test(src) ? 'book' : 'pdf', key: src, name: file ? bookName(src, file, titles.get(src)) : namer(src), place: page ? `Page ${page}` : '', more: { file: { src, name: file } } }
+    }
+    const medium = row.medium?.trim() ?? ''
+    const who = row.who?.trim() ?? ''
+    const site = (lifted && row.url && siteAt(row.url)) || (medium && SITE.test(medium) ? siteSaid(SITE.exec(medium)![0]) : '')
+    if (site) return { kind: 'web', key: site, name: site, place: row.pageName?.replace(/^\(\d+\+?\)\s+/, '').trim() ?? '' }
+    if (medium) {
+      // “Self-Reliance (1841)” is Self-Reliance: a year is not in its name.
+      const work = workOf(medium).replace(/\s*\(\d{4}\)$/, '') || medium
+      return { kind: WATCHED.test(what.get(personKey(work)) ?? '') ? 'film' : 'book', key: personKey(work), name: work, more: { page: { field: 'medium', name: medium } },
+        place: row.place ? (/^\d+$/.test(row.place) ? `Page ${row.place}` : row.place) : medium.slice(work.length).replace(/^[\s,:-]+/, '').replace(/^\((\d{4})\)$/, '$1') }
+    }
+    if (who && who !== 'Unattributed') return { kind: 'person', key: personKey(who), name: who, place: '', more: { page: { field: 'attribution', name: who } } }
+    if (row.origin && names.has(row.origin)) return { kind: 'own', key: row.origin, name: names.get(row.origin) || 'A note of yours', place: '', more: { note: row.origin } }
+    return lifted || row.kind === 'word' ? { kind: 'none', key: '', name: '', place: '' } : { kind: 'own', key: 'whole', name: 'Whole notes', place: '' }
+  }
+}
+
 export function bookCharts(db: DatabaseSync, glance: (body: string) => string): {
   week: (span: Days, prior: Days) => WeekHours
   kept: (stamp: number) => KeptFlow
@@ -130,38 +174,8 @@ export function bookCharts(db: DatabaseSync, glance: (body: string) => string): 
     }
     const count = (at: string, ...path: Tally[]): void => froms.forEach((from, i) => at >= from && path.forEach((one) => (one.n[i] += 1)))
 
-    // What each gem was kept from, only as it was recorded: its mark in a PDF or an EPUB, the web page it was lifted
-    // from, the work it names, the person it names, the note of yours it was lifted from. Nothing is guessed.
-    const marks = new Map((db.prepare("select gem_id as id, src, page from pdf_highlights where gem_id is not null").all() as { id: string; src: string; page: number }[]).map((one) => [one.id, one]))
-    const what = new Map((db.prepare("select name, what from source_pages where field = 'medium' and what != ''").all() as { name: string; what: string }[]).map((one) => [personKey(workOf(one.name).replace(/\s*\(\d{4}\)$/, '')), one.what]))
-    const titles = new Map((db.prepare('select src, title from pdf_titles').all() as { src: string; title: string }[]).map((one) => [one.src, one.title]))
-    const namer = bookNamer(db)
-    const names = new Map((db.prepare(`select id, label(title, body) as name from captures where private = 0 and id in (select origin_id from captures where remembered_at is not null and origin_id is not null)`).all() as { id: string; name: string }[]).map((one) => [one.id, one.name]))
+    const from = sourceOf(db)
     const KINDS: Record<FromKind, string> = { pdf: 'PDFs', book: 'Books', own: 'Your own words', web: 'Web pages', person: 'People', film: 'Films and songs', none: 'No source kept' }
-    const from = (row: Row): { kind: FromKind; key: string; name: string; place: string; more?: Omit<Partial<KeptPart>, 'kids'> } => {
-      const lifted = ['passage', 'quote', 'link'].includes(row.kind)
-      const link = lifted && row.body ? FILE_LINK.exec(row.body) : null
-      const mark = marks.get(row.id)
-      const src = mark?.src ?? link?.[1]
-      if (src) {
-        const hash = new URLSearchParams(link?.[2].replace(/&amp;/g, '&') ?? '')
-        const [file, page] = [hash.get('name') ?? '', mark?.page || Number(hash.get('page'))]
-        return { kind: /\.epub$/i.test(src) ? 'book' : 'pdf', key: src, name: file ? bookName(src, file, titles.get(src)) : namer(src), place: page ? `Page ${page}` : '', more: { file: { src, name: file } } }
-      }
-      const medium = row.medium?.trim() ?? ''
-      const who = row.who?.trim() ?? ''
-      const site = (lifted && row.url && siteAt(row.url)) || (medium && SITE.test(medium) ? siteSaid(SITE.exec(medium)![0]) : '')
-      if (site) return { kind: 'web', key: site, name: site, place: row.pageName?.replace(/^\(\d+\+?\)\s+/, '').trim() ?? '' }
-      if (medium) {
-        // “Self-Reliance (1841)” is Self-Reliance: a year is not in its name.
-        const work = workOf(medium).replace(/\s*\(\d{4}\)$/, '') || medium
-        return { kind: WATCHED.test(what.get(personKey(work)) ?? '') ? 'film' : 'book', key: personKey(work), name: work, more: { page: { field: 'medium', name: medium } },
-          place: row.place ? (/^\d+$/.test(row.place) ? `Page ${row.place}` : row.place) : medium.slice(work.length).replace(/^[\s,:-]+/, '').replace(/^\((\d{4})\)$/, '$1') }
-      }
-      if (who && who !== 'Unattributed') return { kind: 'person', key: personKey(who), name: who, place: '', more: { page: { field: 'attribution', name: who } } }
-      if (row.origin && names.has(row.origin)) return { kind: 'own', key: row.origin, name: names.get(row.origin) || 'A note of yours', place: '', more: { note: row.origin } }
-      return lifted || row.kind === 'word' ? { kind: 'none', key: '', name: '', place: '' } : { kind: 'own', key: 'whole', name: 'Whole notes', place: '' }
-    }
     const kept = (row: Row, at: string, among: Map<string, Tally>, up: string, over: Tally[]): void => {
       const source = from(row)
       const kind = part(among, up, source.kind, KINDS[source.kind])
@@ -179,10 +193,7 @@ export function bookCharts(db: DatabaseSync, glance: (body: string) => string): 
     const notes = new Map<string, Tally>()
     // Every note caught, by where it is today: the base “everything caught” has (counts.ts `went`: the Bin and what became
     // a task in it, an import and what was put away out), each in one place. A gem, by when it was marked, as counted there.
-    const rows = db.prepare(`select id, kind, status, captured_at as at, remembered_at as marked, attribution as who, medium, private,
-      coalesce(nullif(page_url, ''), ${LINK_ADDRESS}) as url, window_title as pageName, origin_id as origin, folder_id as folder, closed_at as closed,
-      case when json_valid(fields) then json_extract(fields, '$.location') end as place,
-      case when remembered_at is not null and (instr(body, '.pdf#') > 0 or instr(body, '.epub#') > 0) then body end as body,
+    const rows = db.prepare(`select ${SOURCE_ROW}, status, captured_at as at, remembered_at as marked, private, folder_id as folder, closed_at as closed,
       imported_at is null or source = 'Meeting' as mine,
       kind = 'todo' or (status = 'resolved' and exists (select 1 from tasks where tasks.origin_capture_id = captures.id)) as task
       from captures where archived_at is null`).all() as Row[]
