@@ -108,6 +108,8 @@ export function HowItDecides({ id, back }: { id: string; back: { again: string; 
             <p>A new card: its first grade sets how long it lasts. Good brings it back {back.good}, Hard {back.hard}, Easy {back.easy} and Again {back.again}.</p>
           )}
           {why.fitted && <p>How long a new card lasts is fitted to your own reviews (Settings, Review).</p>}
+          {/* The method by its name (the owner, 24 Dec: “i dont want people including me feeling like the app is a black box”). */}
+          <p>The days are worked out on this computer by FSRS, an open method anyone can read. It sees your answers and their dates, never the words on the card.</p>
         </div>
       )}
     </details>

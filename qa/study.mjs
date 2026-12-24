@@ -413,7 +413,7 @@ try {
   check('the suggested grade is marked', await has('[data-suggested]'))
   await h.evaluate(() => document.querySelector('[data-how] summary')?.click())
   await wait(900)
-  check('How it decides says the target and this card’s days', (await text('[data-how]')).includes('Haligtree aims for you to still know 90%') && (await text('[data-how]')).includes('Good brings it back'), (await text('[data-how]')).slice(0, 160))
+  check('How it decides says the method’s name, the target and this card’s days', (await text('[data-how]')).includes('FSRS') && (await text('[data-how]')).includes('Haligtree aims for you to still know 90%') && (await text('[data-how]')).includes('Good brings it back'), (await text('[data-how]')).slice(0, 160))
   for (const [theme, brutal, name] of [['paper', false, 'typed-how-paper'], ['github', false, 'typed-how-dark'], ['paper', true, 'typed-how-brutal']]) {
     if (theme !== 'paper' || brutal) {
       await look(theme, brutal)
