@@ -253,7 +253,7 @@ export function ImportDoneCard(): React.JSX.Element {
               {done.undone !== undefined ? (
                 <>
                   <Button variant="ghost" size="lg" onClick={() => (chime('tap'), close())}>Done</Button>
-                  <Button size="lg" data-autofocus="" data-redo-import="" onClick={redoIt}>Put them back</Button>
+                  <Button size="lg" data-autofocus="" data-redo-import="" onClick={redoIt}>{done.undone === 1 ? 'Put it back' : 'Put them back'}</Button>
                 </>
               ) : done.folder || done.writing ? (
                 <>

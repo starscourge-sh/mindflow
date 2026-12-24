@@ -223,6 +223,10 @@ try {
   check('a packed (.anki21b) export comes in, its picture unpacked and kept', /haligtree:\/\/assets\/[a-f0-9]{64}\.png/.test(packedCard || ''), packedCard)
   check('importing the same deck again from File adds nothing twice', (await gems()).length === 8, `${(await gems()).length}`)
 
+  // Its card is put away, as anyone does before going on: its “Undo import” is that import's alone.
+  await h.keyboard.press('Escape')
+  await waitFor(() => h.evaluate(() => !document.querySelector('[data-import-done]')))
+
   // The shared shelf matches your own decks: its topics on the app's tree, a ⋯ menu, and a right-click with Delete deck.
   await c.go('review')
   await h.evaluate(() => document.querySelector('[data-review-tab="decks"]')?.click())
