@@ -90,9 +90,9 @@ export function WordNetSheet(): React.JSX.Element | null {
             const words = (
               <>
                 <span className="wn-soft">{sense.pos}</span>
-                <p>{sense.gloss}</p>
+                <p>{/[\w)]$/.test(sense.gloss) ? `${sense.gloss}.` : sense.gloss}</p>
                 {/* What it is near to, under the one in hand alone: under all of three they buried the meanings. */}
-                {at === picked && <>{near('Near it', sense.synonyms)}{near('Broader', sense.broader)}{near('Narrower', sense.narrower)}</>}
+                {at === picked && <>{near('Near it', [...new Set([...sense.synonyms, ...sense.broader])])}{near('Kinds of it', sense.narrower)}</>}
               </>
             )
             return many
