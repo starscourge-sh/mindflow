@@ -55,7 +55,7 @@ import { Apart } from '@/lib/apart'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { clip, quoted } from '../../../../main/clip'
 import { readable } from '../../../../main/page-address'
-import { Act, MenuRows, NewButton, Empty, NoMatch, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, typing, pin, Stepper, showTopTitle, quietly, guarded, askClearWho } from './ui'
+import { Act, MenuRows, NewButton, Empty, NoMatch, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, typing, pin, Stepper, useBarName, quietly, guarded, askClearWho } from './ui'
 import { Term } from './term'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
@@ -103,7 +103,7 @@ import { Signed } from './signature'
 import { DictionaryEntry, useNoteLocked, usePageLooks } from './page-looks'
 import { SessionFooter } from './session-footer'
 import { NoteSize } from '@/components/count/note-size'
-import { keepTitle, useHere, usePane } from '@/lib/split'
+import { useHere, usePane } from '@/lib/split'
 import { ShowAgain, TaskDetail, useTaskNow, useTickOff } from './tasks-view'
 import { useTaskTime } from './task-time'
 import { MadeChip, MadeCue, SnoozedChip, TASK_KIND, TaskStateMenu, becameSaid, doneTasks, emptyFor, fromSaid, showsTask, taskEntry, taskGroups, taskRow, useMadeShown, useSources, useTaskState, type Row } from './everything'
@@ -420,20 +420,12 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     setListOut(false)
     setPropsOut(false)
   }, [boardShown])
-  // Split, each pane keeps its own note's name; the top bar shows the front one's.
   const inPane = usePane()
-  const sayTitle = (title: string | null): void => void (keepTitle(inPane, title) && showTopTitle(title))
-  // The note's name over the page, not its first heading, which the hidden note reports.
-  const onBoard = useRef(false)
-  onBoard.current = boardShown
-  // Never a private note's: titles show in a screen share.
+  // The bar names the note as its tab does (its own title, a vault note's, before its first line), and over its board by
+  // that name, never by the first heading the hidden note reports. Never a private note's: titles show in a screen share.
   const opened = all.find((one) => one.id === open?.id)
   const label = opened && !opened.private ? opened.label : null
-  useEffect(() => {
-    if (!boardShown) return
-    sayTitle(label)
-    return () => sayTitle(null)
-  }, [boardShown, label])
+  const onTitleOut = useBarName(open?.id, (line) => (boardShown ? label : line && !opened?.private ? label || line : null))
   const [cursor, setCursor] = useListKeys(shown.length, {
     onOpen: (index) => pick(shown[index].id),
     opened: shown.findIndex((one) => one.id === (coming ?? open?.id ?? task?.id)),
@@ -1075,7 +1067,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             {room.on && <RoomFoot editor={drawn} title={meta.label} id={open.id} proof />}
             {/* Over its words: the event it is for, a word's dictionary entry, why a note made by a link is empty. */}
             <CaptureLead capture={meta} onOpen={onOpen} />
-            {(titled || titling) && <PageTitle meta={meta} titled={titled} titling={titling} board={boardShown} onLeave={() => setTitling(false)} />}
+            {(titled || titling) && <PageTitle meta={meta} titled={titled} titling={titling} board={boardShown} into={() => editor} onLeave={() => setTitling(false)} />}
             {past ? (
               <PastNote past={{ body: past.body, key: `${open.id}-${past.key}` }} powers={powers} />
             ) : first !== null ? (
@@ -1087,8 +1079,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               kind="note"
               {...powers}
               caretOnOpen
-              // The bar names the note as its tab does (its own title, a vault note's, before its first line).
-              onTitleOut={(line) => !onBoard.current && sayTitle(line && !meta.private ? label || line : null)}
+              onTitleOut={onTitleOut}
               defaultContent={(open.body as JSONContent | string | null) ?? ''}
               onOpenNote={(link, heading) => follow(link, (type, id) => (type === 'capture' ? pick(id) : onOpen?.(type, id)), heading)}
               after={<ReadsIn apart reading={!later}>
@@ -1125,10 +1116,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
 
 /**
  * Its own title, as a page of Writing showed it, in its page and in a window of its own: wraps as a heading does, so a
- * long title is never cut off at the edge; Enter ends it. Over a board, on the board's own left edge, not the reading
+ * long title is never cut off at the edge; Enter goes on into the words under it. Over a board, on the board's own left edge, not the reading
  * column's. Cleared, the first line names the note again.
  */
-export function PageTitle({ meta, titled, titling, board = false, onLeave }: { meta: CaptureMeta; titled: boolean; titling: boolean; board?: boolean; onLeave: () => void }): React.JSX.Element {
+export function PageTitle({ meta, titled, titling, board = false, into, onLeave }: { meta: CaptureMeta; titled: boolean; titling: boolean; board?: boolean; into: () => Editor | null; onLeave: () => void }): React.JSX.Element {
   return (
     <div className={`${board ? 'px-3 @[40rem]/page:px-6' : 'note-column'} mb-2 shrink-0`}>
       {/* The note's own field: kept for the next note, a title half typed was saved on that one. */}
@@ -1142,6 +1133,7 @@ export function PageTitle({ meta, titled, titling, board = false, onLeave }: { m
         onKey={(event) => event.key === 'Escape' && (event.preventDefault(), (event.target as HTMLElement).blur())}
         autoFocus={titling}
         placeholder={meta.label || 'New note'}
+        into={into}
         onLeave={onLeave}
         onSave={(title) => void (title !== (titled ? meta.title : '') && window.api.captures.save(meta.id, { title }))}
       />
@@ -1403,7 +1395,7 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
         <RemindMe table="captures" id={capture.id} at={capture.remindAt} inbox={inInbox} />
         {/* Out of sight, apart from the exits: whatever became of it, once kept, it can be put away. Not from the Inbox:
             Archive is for kept notes that have served their turn (the owner, 19 Dec). One archived before shows its way back. */}
-        {(!inInbox || !!capture.archivedAt) && <Prop icon={capture.archivedAt ? ArchiveRestore : Archive} active={!!capture.archivedAt} onClick={capture.archivedAt ? bringBackLine('captures', capture.id, capture.label).run : () => void archive('captures', [capture.id], true)} tip={capture.archivedAt ? 'Back where it came from' : 'Out of sight, back any time'}>
+        {(!inInbox || !!capture.archivedAt) && <Prop icon={capture.archivedAt ? ArchiveRestore : Archive} active={!!capture.archivedAt} onClick={capture.archivedAt ? bringBackLine('captures', capture.id, capture.private ? '' : capture.label).run : () => void archive('captures', [capture.id], true)} tip={capture.archivedAt ? 'Back where it came from' : 'Out of sight, back any time'}>
           {capture.archivedAt ? 'Bring back' : 'Archive'}
         </Prop>}
       </Island>

@@ -48,7 +48,7 @@ export function Sticker({ label, onClick, small = false, words, ...marks }: { la
   )
 }
 
-export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string, focus?: string) => void; /** Notes still open in the Inbox. */ inbox: number; /** Quiet lines under the day's one thing: the Inbox, the Feed. */ more?: ReactNode; /** A digest out and not yet opened: the day's one thing while it is (wrap-story.tsx useDigestCall). */ digest?: DigestCall | null }): React.JSX.Element {
+export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string, focus?: string) => void; /** Notes still open in the Inbox. */ inbox: number; /** Quiet lines under the day's one thing: the Inbox, the Feed; `inboxSaid` when that one thing is the Inbox, its count said there. */ more?: (inboxSaid: boolean) => ReactNode; /** A digest out and not yet opened: the day's one thing while it is (wrap-story.tsx useDigestCall). */ digest?: DigestCall | null }): React.JSX.Element {
   const settings = useLive(haligtree.settings, null as Settings | null)
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const due = useLive(haligtree.dueCount, null as number | null, [], NO_TASKS)
@@ -158,7 +158,7 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
           <div data-brief-more className="col-span-2 flex flex-col gap-1.5 border-t border-foreground/[0.06] pt-3 empty:hidden @[44rem]/page:col-span-1 @[44rem]/page:col-start-2">
             {/* The day's own thing, while the digest has the card: one line, still one click. */}
             {digest && <p className="text-control text-(--mf-muted-strong)"><span className="font-semibold text-foreground">Also today</span> <button type="button" data-brief-also onClick={() => (chime('open'), call.run())} className="cursor-pointer underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">{call.title}</button></p>}
-            {more}
+            {more?.(!digest && !reviews && inbox > 0)}
           </div>
         )}
       </div>

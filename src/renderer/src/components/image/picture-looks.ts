@@ -4,6 +4,7 @@ import { lookStep } from "@/lib/picture-step"
 import { closeHistory } from "@tiptap/pm/history"
 
 import { chime } from "@/lib/sound"
+import { undoIn } from "@/lib/undo-in"
 import { refuse, toast, whyFailed } from "@/components/haligtree/ui"
 import { host } from "@/lib/host"
 import { startCaption } from "@/extensions/caption"
@@ -49,7 +50,7 @@ export function labelAt(editor: Editor, at: number): void {
   chime(on ? "on" : "off")
   // A label needs words: with none yet, the caret goes where they are written.
   if (on && !node.attrs.caption) startCaption(editor, at)
-  else toast(on ? "Its caption reads as a label" : "Its caption is plain again", () => (editor.chain().focus().undo().run(), chime("undo")))
+  else toast(on ? "Its caption reads as a label" : "Its caption is plain again", undoIn(editor, () => (editor.chain().focus().undo().run(), chime("undo"))))
 }
 
 export function bleedAt(editor: Editor, at: number): void {
@@ -67,7 +68,7 @@ export function bleedAt(editor: Editor, at: number): void {
   }).setNodeSelection(at).run()
   chime(on ? "on" : "off")
   toast(on ? (others ? "This picture runs across the margin now, in place of the other" : "This picture runs across the margin") : "Back inside the page's column",
-    () => (editor.chain().focus().undo().run(), chime("undo")))
+    undoIn(editor, () => (editor.chain().focus().undo().run(), chime("undo"))))
 }
 
 /**
@@ -80,7 +81,7 @@ export async function cutoutAt(editor: Editor, at: number): Promise<void> {
   const node = editor.state.doc.nodeAt(at)
   if (node?.type.name !== "image") return
   const set = (next: Record<string, unknown>, where = at): void => setLook(editor, where, next)
-  if (node.attrs.cutoutOn) return void (set({ cutoutOn: false, sticker: false }), chime("off"), toast("The whole picture is back", () => (editor.chain().focus().undo().run(), chime("undo"))))
+  if (node.attrs.cutoutOn) return void (set({ cutoutOn: false, sticker: false }), chime("off"), toast("The whole picture is back", undoIn(editor, () => (editor.chain().focus().undo().run(), chime("undo")))))
   let src = String(node.attrs.src ?? "")
   if (node.attrs.cutout) return void (set({ cutoutOn: true, sticker: true, paintedOn: false }), chime("reveal"))
   // Seconds on this Mac: the picture says it is being cut from the click on. Lines typed above it meanwhile move it.

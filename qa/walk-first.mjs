@@ -180,7 +180,7 @@ try {
     await shot('07-ready')
     const said = await welcome()
     console.log(`  ready: ${said.slice(0, 600)}`)
-    check('Ready counts the notes written in the welcome', /Your first (two|2) notes are in it/i.test(said), said.slice(0, 300))
+    check('Ready names what was written in the welcome: the first note, and the line with a day in it as the task it is', /Your first note and your first task are in it/i.test(said), said.slice(0, 300))
     // Its last card whole at every size, its shadow too: the box that holds it ends past the card, never on its foot
     // (cut along a straight line there, 22 Dec).
     const cards = []

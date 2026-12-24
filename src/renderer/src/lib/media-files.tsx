@@ -3,6 +3,7 @@ import { AudioLines } from 'lucide-react'
 import { FileText } from '@/components/ui/icons'
 import { readBytes } from '@/extensions/image-drop'
 import { refuse, toast, waiting, whyFailed } from '@/components/haligtree/ui'
+import { bookSaid } from './book-length'
 import { call, haligtree } from './haligtree'
 import { readingActions } from './reading-shelf'
 import { notes, smallPicture } from './notes'
@@ -190,7 +191,7 @@ export async function looseFiles(query: string, most: number): Promise<Loose[]> 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const all = await call<Media[]>('media:list').catch(() => [] as Media[])
   const found = all.filter((one) => !one.uses.length && !one.gone && !one.deck && words.every((word) => `${one.name} ${one.near}`.toLowerCase().includes(word))).slice(0, most)
-  return Promise.all(found.map(async (one) => ({ src: one.src, kind: one.kind, name: one.name, size: one.size, icon: await iconOf(one), label: looseLabel(one), word: KIND_WORD[one.kind] ?? 'File' })))
+  return Promise.all(found.map(async (one) => ({ src: one.src, kind: one.kind, name: one.name, size: one.size, icon: await iconOf(one), label: looseLabel(one), word: one.kind === 'pdf' ? bookSaid(one.src) : KIND_WORD[one.kind] ?? 'File' })))
 }
 
 let wanted: string | null = null

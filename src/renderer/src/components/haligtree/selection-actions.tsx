@@ -12,7 +12,7 @@ import { PHRASE, TERM } from '@/components/pdf/look-up'
 import { haligtree } from '@/lib/haligtree'
 import { host, keepPicked, once, remembers, setRemembers, type Origin } from './keep-as'
 import { markKept } from '@/extensions/kept'
-import { Bookmark, Camera, HardDrive as Save, Inbox, ListTodo } from '@/components/ui/icons'
+import { Camera, HardDrive as Save, Inbox, ListTodo, Search } from '@/components/ui/icons'
 import { Copy, FileOutput, Sparkles } from 'lucide-react'
 import { pickedBlocks, sharePicture } from '@/lib/note-picture'
 import { WritingHelp, helpWith } from './writing-help'
@@ -244,7 +244,7 @@ function LinesButton({ editor, origin, button }: { editor: Editor; origin: Origi
       <TooltipTrigger asChild>
         <button type="button" className={button} aria-label="Look up" data-look-up
           onClick={() => lookUpIn(editor, from, to, words, origin.captureId)}>
-          <Bookmark /> <span className="tiptap-button-text">Look up</span>
+          <Search /> <span className="tiptap-button-text">Look up</span>
         </button>
       </TooltipTrigger>
       <TooltipContent><TipText text={`Look it up\nIts meaning and Wikipedia, here; Keep puts it in Lookups, a question kept as asked`} /></TooltipContent>

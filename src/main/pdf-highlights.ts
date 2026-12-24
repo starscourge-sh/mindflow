@@ -173,9 +173,9 @@ export function registerPdfHighlights(): void {
     const name = /assets\/([a-f0-9]{64}\.(?:pdf|epub))$/i.exec(String(src))?.[1] ?? (/^https?:/.test(String(src)) ? encodeURIComponent(String(src)) : null)
     if (!name) return []
     const like = `%${name}%`
-    const rows = db.prepare(`select 'capture' as type, id, ${LABEL} as title, captured_at as at, body from captures where status != 'discarded' and body like ?
-      union all select tier as type, id, gem_name(title, body) as title, created_at as at, body from nuggets where binned_at is null and superseded_by is null and body like ?
-      order by at desc`).all(like, like) as { type: string; id: string; title: string; at: string; body: string | null }[]
+    const rows = db.prepare(`select 'capture' as type, id, ${LABEL} as title, private, captured_at as at, body from captures where status != 'discarded' and body like ?
+      union all select tier as type, id, gem_name(title, body) as title, private, created_at as at, body from nuggets where binned_at is null and superseded_by is null and body like ?
+      order by at desc`).all(like, like) as { type: string; id: string; title: string; private: number; at: string; body: string | null }[]
     return rows.map(({ body, ...row }) => ({ ...row, ...citedIn(body, name) }))
       .sort((a, b) => (a.pages[0] ?? 0) - (b.pages[0] ?? 0))
   })
@@ -301,7 +301,7 @@ export async function libraryRows(): Promise<LibraryRow[]> {
 export const libraryCount = async (): Promise<number> => (await ask('pdfs', [bookStamp()])).length
 
 const whenPlaceKept: (() => void)[] = []
-export const PDF_PAGES = 'create table if not exists pdf_pages (src text not null, page integer not null, day text not null, primary key (src, page)) without rowid'
+export const PDF_PAGES = 'create table if not exists pdf_pages (src text not null, page integer not null, day text not null, primary key (src, page))'
 /** A book read from its first page to this one by a day, for the sandbox's own: a page read before that day keeps its day. */
 export const readUpTo = (src: string, page: number, day: string): void =>
   void database().prepare('insert or ignore into pdf_pages (src, page, day) with recursive read(page) as (select 1 union all select page + 1 from read where page < ?) select ?, page, ? from read').run(page, src, day)

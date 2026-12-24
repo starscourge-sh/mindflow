@@ -1476,7 +1476,7 @@ try {
     const viaSearch = async (thing) => {
       await h.keyboard.press('Meta+k'); await wait(600)
       await h.keyboard.type(thing.words, { delay: 20 }); await wait(1200)
-      const hits = await h.locator(`div[aria-label="Search"] [data-drag-open$=":${thing.id}"]`).count()
+      const hits = await h.locator(`div[aria-label="Search"] [data-drag-open$=":${thing.id}"]`).allInnerTexts()
       await h.keyboard.press('Escape'); await wait(400)
       return hits
     }
@@ -1495,7 +1495,7 @@ try {
     // Before: the tag's page holds both notes, ⌘K finds the note, the sidebar's fold holds the page.
     const tagBefore = await tagPage()
     check('archive walk: before, the tag\'s page lists both notes', !!tagBefore && tagBefore.includes(note) && tagBefore.includes(sibling), JSON.stringify(tagBefore))
-    check('archive walk: before, ⌘K finds the note by its words', (await viaSearch(things[0])) > 0)
+    check('archive walk: before, ⌘K finds the note by its words', (await viaSearch(things[0])).length > 0)
     check(`archive walk: before, the sidebar's fold of “${folder.name}” holds the page`, await sideFold())
 
     // Archived, each from its own list. The note first leaves the Inbox, moved to Writing: an Inbox note is kept or
@@ -1548,7 +1548,12 @@ try {
     await keys('g', 'y')
     const onHome = (await rows('[data-page="home"]')).filter((id) => archived.some((one) => one.id === id))
     check('archive walk: Home shows none of them', (await page()) === 'home' && !onHome.length, `${await page()}: ${onHome.join(', ')}`)
-    for (const thing of archived) check(`archive walk: ⌘K no longer finds ${thing.name} (“${thing.words}”)`, (await viaSearch(thing)) === 0)
+    // By its name a note put away is still found, and its row says where it lies: ⌘K said “Nothing called that yet.” of it
+    // and offered to make it again (24 Dec). Never as one of the kept ones.
+    for (const thing of archived) {
+      const hits = await viaSearch(thing)
+      check(`archive walk: ⌘K has ${thing.name} (“${thing.words}”) only as one in the Archive`, hits.every((said) => /In the Archive/.test(said)) && (thing.type === 'task' || thing === things[2] || hits.length > 0), JSON.stringify(hits))
+    }
     const tagAfter = await tagPage()
     check('archive walk: the tag\'s page lists the note kept and not the one archived', !!tagAfter && tagAfter.includes(sibling) && !tagAfter.includes(note), JSON.stringify(tagAfter))
 

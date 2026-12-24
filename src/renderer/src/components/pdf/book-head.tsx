@@ -3,7 +3,7 @@ import { labelFor, pageAndCount } from "./pdf-labels"
 import { call } from "@/lib/haligtree"
 import type { PdfCover } from "./pdf-cover"
 import { Grows } from "@/components/haligtree/ui"
-import { lengthOf } from "@/lib/book-length"
+import { bookSaid, lengthOf } from "@/lib/book-length"
 
 /** What the library knows of a book: the reader's Details and the shelf's panel both show it. */
 export type Book = { src: string; name: string; title: string; author: string; pages: number | null; page: number | null; /** The page its ribbon lies on, laid by hand: where it opens. */ ribbon?: number | null; readAt: string | null; addedAt: string; highlights: number; gems: number; bytes: number | null; /** At your pace, the day you finish it (main/pace.ts); null until two days of reading say. */ finishBy?: string | null; /** How many notes and gems hold it (main/find-files.ts). */ held?: number }
@@ -29,7 +29,7 @@ const day = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateStr
  * own tone, its title on it, never a broken picture.
  */
 export function BookHead({ cover, title, author, pages, chapters, bytes, src }: { cover: PdfCover | null | undefined; title: string; author?: string; pages?: number | null; /** An EPUB's chapters, its one steady length. */ chapters?: number | null; bytes?: number | null; /** Its file, to say what kind of book it is. */ src?: string }): React.JSX.Element {
-  const what = [src && /\.epub$/i.test(src) ? "EPUB" : "PDF", lengthOf(!!src && /\.epub$/i.test(src), pages, chapters), bytes ? sizeOf(bytes) : null].filter(Boolean).join(" · ")
+  const what = [bookSaid(src ?? ""), lengthOf(!!src && /\.epub$/i.test(src), pages, chapters), bytes ? sizeOf(bytes) : null].filter(Boolean).join(" · ")
   return (
     <div className="book-head" data-book-head>
       <span className="book-head-cover" style={{ aspectRatio: cover?.aspect ?? 3 / 4 }} data-cover={cover?.image ? "image" : cover === null ? "drawn" : "waiting"}>

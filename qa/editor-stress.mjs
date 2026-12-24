@@ -441,7 +441,7 @@ async function everyRow(kind, spec, title, { skip = null, step = '2.' } = {}) {
     if (skip?.test(name)) continue
     if (LEAVES.test(name)) { console.log(`LEFT ${kind} › “${name}”: leaves the app`); continue }
     if (!nest) { await useRow(kind, spec, name, { step }); continue }
-    if (name === 'Color') { await useRow(kind, spec, name, { sub: 'colour', step }); await useRow(kind, spec, name, { sub: 'background', step }); continue }
+    if (/^Colou?r$/.test(name)) { await useRow(kind, spec, name, { sub: 'colour', step }); await useRow(kind, spec, name, { sub: 'background', step }); continue }
     // A list of its own: each of its rows; Turn into's first only (the turn parts walk every target). A row in it that
     // opens a list of its own again (“Turn into” under a mention's “Paragraph ›”) is walked on the line itself.
     let inner = []
@@ -1660,7 +1660,7 @@ try {
       return {
         under: name(under), block: block && view?.dom.contains(block) ? `${name(block)} “${(block.textContent ?? '').trim().slice(0, 24)}”` : 'outside the note',
         grip: g ? { left: Math.round(g.left), top: Math.round(g.top), height: Math.round(g.height), tight: grip.hasAttribute('data-tight'), seam: grip.hasAttribute('data-seam'), level: level ? `“${(level.textContent ?? '').trim().slice(0, 24)}”` : null } : 'none shown',
-        picked: [...(ed?.querySelectorAll('.mf-picked') ?? [])].map((one) => `“${(one.textContent ?? '').trim().slice(0, 20)}”`),
+        picked: [...(ed?.querySelectorAll('.mf-block-picked') ?? [])].map((one) => `“${(one.textContent ?? '').trim().slice(0, 20)}”`),
         selection: sel ? `${sel.constructor.name} ${sel.from}-${sel.to}` : null,
       }
     }, [ED, x, y]).then((one) => console.log(`DEBUG ${label}: ${JSON.stringify(one)}`)) : null
@@ -2014,7 +2014,7 @@ try {
           }
           const after = await find(specOf(a))
           if (after) await debugAt('after the pick, over the first picked line', after.x + 20, after.y)
-          const picked = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.querySelectorAll('.mf-picked').length ?? 0, ED)
+          const picked = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.querySelectorAll('.mf-block-picked').length ?? 0, ED)
           if (picked < 2) throw new Error(`two lines were not picked: ${picked} wear the picked box after a click on one grip and ⇧ and a click on the next`)
         }
         await dragStep(N, `“${a.words}” and “${b.words}” picked together and carried to the top`, specOf(a), aim(top, 'above'), (o) => moveIn(o, [a.key, b.key], top.key, 'above'), { carried: [a.words, b.words], restore: true, pick })

@@ -195,7 +195,7 @@ export function ImportDoneCard(): React.JSX.Element {
                   <button type="button" data-missing-toggle="" className="flex w-full items-center gap-2 text-left text-sm" onClick={() => (chime(showMissing ? 'fold' : 'slide'), setShowMissing(!showMissing))}>
                     <ImageOff className="size-4 shrink-0 text-[var(--tt-color-text-orange)]" />
                     <span className="flex-1"><b className="font-semibold">{num(lost)} {lost === 1 ? "picture couldn't" : "pictures couldn't"} be found</b> in the folder; {lost === 1 ? 'its name stands' : 'their names stand'} in {lost === 1 ? 'its' : 'their'} place.</span>
-                    <span className="flex shrink-0 items-center gap-0.5 font-medium">{showMissing ? 'Hide' : 'Show them'}<ChevronRight className={`size-3.5 transition-transform duration-150 ${showMissing ? 'rotate-90' : ''}`} /></span>
+                    <span className="flex shrink-0 items-center gap-0.5 font-medium">{showMissing ? 'Hide' : lost === 1 ? 'Show it' : 'Show them'}<ChevronRight className={`size-3.5 transition-transform duration-150 ${showMissing ? 'rotate-90' : ''}`} /></span>
                   </button>
                   <AnimatePresence initial={false}>
                     {showMissing && (

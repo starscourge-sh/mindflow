@@ -35,7 +35,7 @@ export const sources = {
   /** Beside a page being written: the people it names and word gems sharing its tags. */
   margin: (id: string, names: string[]) => call<Margin>('margin', id, names),
   graph: () => call<SourceGraph>('sources:graph'),
-  missing: () => call<{ type: string; id: string; kind: string; label: string; at: string }[]>('sources:missing')
+  missing: () => call<{ type: string; id: string; kind: string; label: string; private: number; at: string }[]>('sources:missing')
 }
 
 /** A source page's step focus: which field and the name, "attribution:Marcus Aurelius". */

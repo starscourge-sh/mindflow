@@ -18,7 +18,7 @@ type Made = { key: string; undo: string }
 
 export const events = {
   between: (from: string, to: string) => call<Occurrence[]>('events', from, to),
-  one: (key: string) => call<(Occurrence & { linked: { id: string; title: string }[] }) | null>('event', key),
+  one: (key: string) => call<(Occurrence & { linked: { id: string; title: string; private: 0 | 1 }[] }) | null>('event', key),
   add: (patch: EventPatch) => call<Made>('event:add', patch),
   save: (key: string, patch: EventPatch, scope?: Scope) => call<Made | null>('event:save', key, patch, scope),
   drop: (key: string, scope?: Scope) => call<{ undo: string } | null>('event:drop', key, scope),
@@ -31,7 +31,7 @@ export const events = {
   setCalendar: (patch: Partial<Calendar> & { binned?: boolean }) => call<{ id: string; was: (Calendar & { binned: boolean }) | null } | null>('calendar:set', patch),
   moveEvents: (from: string, to: string, ids?: string[]) => call<string[]>('calendar:move-events', from, to, ids),
   link: (key: string, capture: string) => call<boolean>('event:note:link', key, capture),
-  ofNote: (capture: string) => call<(Occurrence & { linked: { id: string; title: string }[] }) | null>('event:of-note', capture),
+  ofNote: (capture: string) => call<(Occurrence & { linked: { id: string; title: string; private: 0 | 1 }[] }) | null>('event:of-note', capture),
   join: (url: string) => call<boolean>('event:join', url),
   taskRemind: (id: string) => call<number | null>('task:remind', id),
   setTaskRemind: (id: string, before: number | null) => call<boolean>('task:remind:set', id, before)

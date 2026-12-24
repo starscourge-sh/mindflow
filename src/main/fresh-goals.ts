@@ -224,6 +224,67 @@ export function putRowsAway(db: DatabaseSync, at: string, before?: string): numb
   return n
 }
 
+/** Where each kind of row above is put back, by its key; and the two marks a tag wears. */
+const PLACES: Record<string, string> = { ...Object.fromEntries(ROWS.map((one) => [one.table, one.key])), source_pages: "field || ':' || key" }
+const MARKS: Record<string, string> = { 'tag_meta.deck': 'deck = 0', 'tag_meta.exam_at': 'exam_at is null' }
+
+/** Those still away whose place is free: a day with a page written since keeps the newer one, and the old one stays put away. */
+function rowsAway(db: DatabaseSync): { kind: string; id: string; was: string; at: string }[] {
+  const has = (table: string): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(table)
+  if (!has(AWAY)) return []
+  const from = `select a.kind, a.id, a.was, a.at from ${AWAY} a where a.back_at is null and a.kind =`
+  return [
+    ...Object.entries(PLACES).filter(([table]) => has(table)).map(([table, key]) => `${from} '${table}' and not exists (select 1 from ${table} where ${key} || '@' || a.at = a.id)`),
+    ...(has('tag_meta') ? Object.entries(MARKS).map(([kind, free]) => `${from} '${kind}' and exists (select 1 from tag_meta where tag = json_extract(a.was, '$.tag') and ${free})`) : [])
+  ].flatMap((sql) => db.prepare(sql).all() as { kind: string; id: string; was: string; at: string }[])
+}
+
+/** How many wait to be brought back, and when the last of them went. */
+export function rowsWaiting(db: DatabaseSync): { n: number; at: string | null } {
+  const rows = rowsAway(db)
+  return { n: rows.length, at: rows.reduce<string | null>((last, one) => (!last || one.at > last ? one.at : last), null) }
+}
+
+/**
+ * Every one of them back where it was, whole (24 Dec: Settings said all of it waits “until you bring it back”, and nothing
+ * in the app could bring the Journal, the Calendar's own events or a person's page back). Run inside the caller's
+ * transaction. Gives back which came, for Undo.
+ */
+export function rowsBack(db: DatabaseSync, now: string): string[] {
+  const back: string[] = []
+  for (const one of rowsAway(db)) {
+    const row = JSON.parse(one.was) as Record<string, string | number | null>
+    if (one.kind === 'tag_meta.deck') db.prepare('update tag_meta set deck = 1 where tag = ?').run(row.tag)
+    else if (one.kind === 'tag_meta.exam_at') db.prepare('update tag_meta set exam_at = ? where tag = ?').run(row.exam_at, row.tag)
+    else {
+      const names = (db.prepare(`select name from pragma_table_info('${one.kind}')`).all() as { name: string }[]).map(({ name }) => name).filter((name) => name in row)
+      // Two put away for the same day, at two fresh starts: the first to come has the place, the other waits on.
+      if (!db.prepare(`insert or ignore into ${one.kind} (${names.map((name) => `"${name}"`).join(', ')}) values (${names.map(() => '?').join(', ')})`).run(...names.map((name) => row[name])).changes) continue
+    }
+    db.prepare(`update ${AWAY} set back_at = ? where kind = ? and id = ?`).run(now, one.kind, one.id)
+    back.push(`${one.kind} ${one.id}`)
+  }
+  return back
+}
+
+/** Undo of the above: those rows out of sight again, as they now read. */
+export function rowsAgain(db: DatabaseSync, came: string[]): void {
+  for (const one of came) {
+    const [kind, id] = [one.slice(0, one.indexOf(' ')), one.slice(one.indexOf(' ') + 1)]
+    const mine = db.prepare(`select was, at from ${AWAY} where kind = ? and id = ? and back_at is not null`).get(kind, id) as { was: string; at: string } | undefined
+    if (!mine) continue
+    let was = mine.was
+    if (kind in MARKS) db.prepare(`update tag_meta set ${kind === 'tag_meta.deck' ? 'deck = 0' : 'exam_at = null'} where tag = ?`).run((JSON.parse(was) as { tag: string }).tag)
+    else if (kind in PLACES) {
+      const key = `${PLACES[kind]} || '@' || ? = ?`
+      const row = db.prepare(`select * from ${kind} where ${key}`).get(mine.at, id)
+      if (row) was = JSON.stringify(row)
+      db.prepare(`delete from ${kind} where ${key}`).run(mine.at, id)
+    } else continue
+    db.prepare(`update ${AWAY} set was = ?, back_at = null where kind = ? and id = ?`).run(was, kind, id)
+  }
+}
+
 /**
  * Once, for a book that ran Start fresh before it put these away (18 Dec 2026): what it would have put away, made before
  * that fresh moment, goes now, as if that Start fresh had done it. The setting 'freshRows' marks it done for that fresh

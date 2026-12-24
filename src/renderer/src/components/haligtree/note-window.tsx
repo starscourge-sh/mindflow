@@ -295,7 +295,7 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
           tools={boardShown ? <span ref={setTools} className="contents" /> : undefined} size={past ? undefined : <NoteSize editor={editor} body={capture.body} />} />
         {/* As on the Inbox's page: the event it is for, a word's dictionary entry, why a new note is empty (captures-view.tsx). */}
         <CaptureLead capture={meta} onOpen={away} />
-        {(isTitled(meta) || titling) && <PageTitle meta={meta} titled={isTitled(meta)} titling={titling} board={boardShown} onLeave={() => setTitling(false)} />}
+        {(isTitled(meta) || titling) && <PageTitle meta={meta} titled={isTitled(meta)} titling={titling} board={boardShown} into={() => editor} onLeave={() => setTitling(false)} />}
         {past ? (
           <PastNote past={past} powers={powers} />
         ) : rereading ? <NoteWaiting title={meta.label} /> : (

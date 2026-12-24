@@ -1,5 +1,6 @@
 import { useLive, haligtree, type SpanSession, type Task } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
+import { hoursSaid } from '@/lib/day-plan'
 import { sessionMs } from '@/lib/session-words'
 import { SectionHead } from './ui'
 import { dayjs, dayKey, num } from '../../../../main/dates'
@@ -11,12 +12,6 @@ import { dayjs, dayKey, num } from '../../../../main/dates'
  * week's review as the biggest gaps.
  */
 
-/** "45m", "2h", "1h 30m": short, for a block. */
-export const shortSaid = (minutes: number): string => {
-  const m = Math.max(0, Math.round(minutes))
-  const [h, rest] = [Math.floor(m / 60), m % 60]
-  return !h ? `${rest}m` : rest ? `${h}h ${rest}m` : `${h}h`
-}
 const OVER = 'var(--tt-color-text-orange)'
 const UNDER = 'var(--tt-color-text-green)'
 /** Past its length by more than a few minutes is over; anything else is under. */
@@ -31,7 +26,7 @@ export type FocusOf = (task: Pick<Task, 'id' | 'recurrence' | 'dueAt'>) => numbe
 /**
  * The focus each task had in these sessions, to set beside its length. A repeating task is one task that moves on to its
  * next day, and its length is for one time of it: so only that day's focus counts, where a week of ten minutes a day
- * read “planned 10m · did 1h” (23 Dec).
+ * read “planned 10 min · did 1 h” (23 Dec).
  */
 export const focusOf = (sessions: SpanSession[]): FocusOf => (task) => sessions
   .filter((one) => one.taskId === task.id && (!task.recurrence || (!!task.dueAt && dayKey(one.startedAt) === dayKey(task.dueAt))))
@@ -50,15 +45,15 @@ export function plannedVsDid(tasks: Task[], focus: FocusOf, from: string, to: st
   return { planned: rows.reduce((sum, row) => sum + row.planned, 0), did: rows.reduce((sum, row) => sum + row.did, 0), rows }
 }
 
-/** " · did 3h", coloured by how it went; nothing at all before any focus time, so a zero is never shown in bold. */
+/** "did 3 h", coloured by how it went; nothing at all before any focus time, so a zero is never shown in bold. */
 const Did = ({ planned, did }: { planned: number; did: number }): React.JSX.Element | null =>
-  did > 0 ? <> · <span className="font-semibold" style={{ color: overBy(planned, did) ? OVER : UNDER }}>did {shortSaid(did)}</span></> : null
+  did > 0 ? <span className="font-semibold" style={{ color: overBy(planned, did) ? OVER : UNDER }}>did {hoursSaid(did)}</span> : null
 
-/** "planned 2h · did 3h", the did part coloured by how it went. */
-export function PlanDid({ planned, did, className = '' }: { planned: number; did: number; className?: string }): React.JSX.Element {
+/** "planned 2 h · did 3 h", the did part coloured by how it went. */
+export function PlanDid({ planned, did, block = false, className = '' }: { planned: number; did: number; /** On the Calendar's own block, whose height is the length planned: too narrow for both, it says the focus alone, whole. */ block?: boolean; className?: string }): React.JSX.Element {
   return (
     <span data-plan-did data-over={overBy(planned, did) || undefined} className={`tabular-nums ${className}`}>
-      planned {shortSaid(planned)}<Did planned={planned} did={did} />
+      <span className={block && did > 0 ? 'hidden @[13rem]:inline' : undefined}>planned {hoursSaid(planned)}{did > 0 && ' · '}</span><Did planned={planned} did={did} />
     </span>
   )
 }
@@ -72,7 +67,7 @@ export function PlannedTotal({ tasks, from, to, span, lead = false }: { tasks: T
     <>
       {lead && <span aria-hidden>·</span>}
       <span data-plan-total className="shrink-0 px-2 text-body text-foreground tabular-nums">
-        Planned {shortSaid(planned)}<Did planned={planned} did={did} /> {span}
+        Planned {hoursSaid(planned)}{did > 0 && ' · '}<Did planned={planned} did={did} /> {span}
       </span>
     </>
   )
@@ -104,7 +99,7 @@ export function PlannedVsDid({ monday, heading }: { monday: string; /** Its head
                 <li key={task.id} data-gap={task.id} className="flex items-baseline gap-3 text-body">
                   <span dir="auto" className="min-w-0 flex-1 truncate text-foreground">{taskName(task.title).text}</span>
                   <PlanDid planned={plan} did={done} className="shrink-0 text-control text-foreground/85" />
-                  <span className="w-16 shrink-0 text-right font-semibold tabular-nums" style={{ color: overBy(plan, done) ? OVER : UNDER }}>{done > plan ? '+' : '−'}{shortSaid(Math.abs(done - plan))}</span>
+                  <span className="min-w-20 shrink-0 text-right font-semibold tabular-nums" style={{ color: overBy(plan, done) ? OVER : UNDER }}>{done > plan ? '+' : '−'}{hoursSaid(Math.abs(done - plan))}</span>
                 </li>
               ))}
             </ul>

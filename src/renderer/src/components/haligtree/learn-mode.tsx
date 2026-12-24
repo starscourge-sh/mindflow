@@ -5,7 +5,7 @@ import { useToolKeys } from '@/lib/tool-keys'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { chime } from '@/lib/sound'
-import { haligtree, type Due, type Item } from '@/lib/haligtree'
+import { call, haligtree, type Due, type Item } from '@/lib/haligtree'
 import { sameAnswer } from '../../../../main/study'
 import { judge, meaningGrade, useStudyAi } from '@/lib/study-ai'
 import { useLive } from '@/lib/haligtree'
@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ProgressBar } from './progress-bar'
 import { AskedSide, ItsAnswer } from './card-sides'
-import { Flip } from './review-view'
+import { Flip } from './flip'
 import { WithPictures } from './with-pictures'
 import { behindOf } from '@/lib/answer-picture'
 import { Kbd, toast, typing } from './ui'
@@ -56,8 +56,11 @@ export function LearnMode({ onDone }: { onDone: () => void }): React.JSX.Element
   const [said, setSaid] = useState<{ ok: boolean; picked?: string } | null>(null)
   const [typed, setTyped] = useState('')
   const started = useRef(Date.now())
-  useEffect(() => void haligtree.round('new').then((found) => {
+  // The cards beside each in its deck: what its wrong answers are drawn from.
+  const [beside, setBeside] = useState<Record<string, Due[]>>({})
+  useEffect(() => void haligtree.round('new').then(async (found) => {
     const some = found.slice(0, 8)
+    setBeside(await call<Record<string, Due[]>>('review:beside', some.map((one) => one.id)))
     setCards(some)
     setSteps(some.map((card) => ({ card, kind: some.length > 1 ? 'choice' : 'written' })))
   }), [])
@@ -75,15 +78,16 @@ export function LearnMode({ onDone }: { onDone: () => void }): React.JSX.Element
     // cloze note's blanks, a reversed pair) gave two buttons of the same words under one key, and
     // the round stuck on them.
     const right = answerLine(step.card)
-    // Others from its own deck first, then cards of its own kind, and only then the rest: drawn from any of the round's
-    // cards, a Matrix question was offered David, a Leonardo quote and "Sfumato" (R1, 13 Dec), which no one could pick.
-    const deckOf = (one: Due): string | null => (one as Due & { deck?: string | null }).deck ?? null
-    const near = (one: Due): number => (deckOf(one) && deckOf(one) === deckOf(step.card) ? 0 : one.tier === step.card.tier && one.kind === step.card.kind ? 1 : 2)
-    const others = [...new Set(cards.filter((one) => one.id !== step.card.id).sort(() => Math.random() - 0.5).sort((a, b) => near(a) - near(b)).map((one) => answerLine(one)))]
-      .filter((one) => one && one !== right)
+    // Others from its own deck, and only where it has none, cards of its own kind and then the rest of the round: drawn
+    // from any of the round's, a Matrix question was offered David, a Leonardo quote and "Sfumato" (R1, 13 Dec), which no
+    // one could pick. Two choices that could both be right beat four with two that could not.
+    const lines = (some: Due[]): string[] => [...new Set(some.map(answerLine))].filter((one) => one && one !== right)
+    const near = (one: Due): number => (one.tier === step.card.tier && one.kind === step.card.kind ? 0 : 1)
+    const own = lines([...(beside[step.card.id] ?? [])].sort(() => Math.random() - 0.5))
+    const others = own.length ? own : lines(cards.filter((one) => one.id !== step.card.id).sort(() => Math.random() - 0.5).sort((a, b) => near(a) - near(b)))
     const pool = [right, ...others.slice(0, 3)]
     return pool.sort(() => Math.random() - 0.5)
-  }, [step, cards])
+  }, [step, cards, beside])
 
   const answer = (ok: boolean, picked?: string): void => {
     if (!step || said) return

@@ -4,6 +4,9 @@
  * sort carries on. The pill shows one of the two, `onTop`.
  */
 
+import type { DatabaseSync } from 'node:sqlite'
+import { withoutTags } from './tag-words.ts'
+
 /** A plain timer, as SQL on the sessions table: no task, not a bare session, no break and no rounds. */
 export const PLAIN = "(task_id = '' and coalesce(kind, '') = '' and rounds is null)"
 /** Rounds, or a break: what you focus on, and nothing kept of it once it goes. */
@@ -37,6 +40,20 @@ export function onTop<T extends Running>(rows: T[], at: number): (T & { nextEnd:
   if (!top) return null
   const ends = under.map(due).filter((end): end is number => end !== null && end > at)
   return { ...top, nextEnd: ends.length ? Math.min(...ends) : null }
+}
+
+/**
+ * A task renamed: its sessions that wore its name wear the new one. A session keeps what it was for (“Working on”, yours
+ * to change as it starts), which is the task's name unless you wrote another; left as it stood, one session had two names
+ * once its task was renamed, the old one in Stats and the day's line, the new one in the timer and “Go again” (24 Dec).
+ */
+export function sessionsRenamed(db: DatabaseSync, task: string, was: string, is: string): void {
+  const plainly = (name: string): string => withoutTags(name).replace(/\s+/g, ' ').trim()
+  const [from, to] = [plainly(was) || was.trim(), plainly(is) || is.trim()]
+  if (from === to) return
+  const set = db.prepare('update sessions set goal = ? where task_id = ? and goal = ?')
+  for (const { goal } of db.prepare('select distinct goal from sessions where task_id = ? and goal is not null').all(task) as { goal: string }[])
+    if (plainly(goal) === from) set.run(to, task, goal)
 }
 
 /** Every session running, as a pill shows one: with its task's name, and any `more` columns this book is known to have. */

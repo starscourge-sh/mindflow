@@ -45,7 +45,7 @@ import { IMPORT_WORDS } from '@/components/haligtree/welcome-import'
 import { BackToTop, Empty, Island, Kbd, Remembered, Strip, StripSlot, typing, useListKeys, useSmooth, quietly } from './components/haligtree/ui'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/ui/tooltip'
 import { cn } from '@/lib/cn'
-import { Count, Rolling, Toaster, Typed, refuse, sayNow, toast, whyFailed } from './components/haligtree/ui'
+import { Count, Rolling, Toaster, Typed, refuse, sayNow, toast, useBarName, whyFailed } from './components/haligtree/ui'
 import { beam } from './components/haligtree/beam'
 import { Reader } from './components/haligtree/reader'
 import { OptionsMenu, PointMenu, type Section } from './components/haligtree/options-menu'
@@ -912,6 +912,10 @@ export default function App(): React.JSX.Element {
   // A capture opened from the list on the right. Edits save to it as they
   // happen; Cmd+Enter puts it down and brings back the box you had.
   const [editing, setEditing] = useState<{ id: string; body: JSONContent } | null>(null)
+  // Named as its tab and lists name it: a vault note by its own title, not a first line that says something else. A
+  // private one says none, as in the main window: a title shows in a screen share.
+  const edited = editing ? captures.find((one) => one.id === editing.id) : undefined
+  const onTitleOut = useBarName(editing?.id, (line) => (line && !edited?.private ? edited?.label || line : null), setTopTitle)
   // Read only until unlocked. A kept note's lock is kept with it (lib/notes.ts `setNoteLock`), so it is locked here and
   // in the main window alike; a draft not yet kept has a lock of its own, for the draft only.
   const [draftLocked, setDraftLocked] = useState(false)
@@ -2666,12 +2670,7 @@ export default function App(): React.JSX.Element {
               onLockedKey={lockedKey}
               outline={outline}
               autofocus={!quietOpen.current}
-              // Named as its tab and lists name it: a vault note by its own title, not a first line that says something else.
-              // A private one says none, as in the main window: a title shows in a screen share.
-              onTitleOut={(line) => {
-                const one = captures.find((each) => each.id === editing?.id)
-                setTopTitle(line && !one?.private ? one?.label || line : null)
-              }}
+              onTitleOut={onTitleOut}
               onGone={(gone) => void (editorRef.current === gone && (editorRef.current = null))}
               onReady={(editor) => {
                 quietOpen.current = false

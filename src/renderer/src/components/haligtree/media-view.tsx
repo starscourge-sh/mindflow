@@ -437,7 +437,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   )
   // The last few opened or added, any kind, two lines of as many as fit: a book counts from when it was last read.
   const recentAcross = Math.max(1, Math.floor((width + RECENT_GAP) / (RECENT_CARD + RECENT_GAP)))
-  const recentAll = useMemo(() => (inFolders ? [...shown].sort(fileOrder(facts).opened) : []), [inFolders, shown, facts])
+  const recentAll = useMemo(() => (inFolders ? shown.filter((one) => !one.gone).sort(fileOrder(facts).opened) : []), [inFolders, shown, facts])
   const recent = recentAll.slice(0, recentAcross * 2)
   const recentWhen = (one: Media): string => ((opened) => (opened && opened >= one.at ? `Opened ${whenInLine(opened)}` : `Added ${whenInLine(one.at)}`))(facts.opened(one))
   // "Show all": every file in Table, the last opened first.

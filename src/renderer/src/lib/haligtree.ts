@@ -45,7 +45,7 @@ export type BackupStatus = {
 export type Recent = { type: string; id: string; title: string; kind: string; status: string; private: number; at: string }
 /** A page a week (`week:` and its Monday) or a month (`month:2026-10`). */
 export type PeriodPage = { period: string; exists: boolean; fields: Record<string, string>; body: unknown }
-export type PinnedQuestion = { id: string; title: string; pinnedAt: string; clues: number }
+export type PinnedQuestion = { id: string; title: string; pinnedAt: string; private: number; clues: number }
 
 
 /** One thing in the Bin as its preview shows it (bin:peek). */
@@ -135,6 +135,8 @@ export type KeptNote = ItemBase & {
   type: 'capture'
   /** Marked to remember: when; null for a question never marked. */
   rememberedAt: string | null
+  /** When it was written or caught (`createdAt` is when it was marked, which Gems sorts by). */
+  capturedAt: string
   /** Held in quick capture's list of questions: since when. */
   questionPinnedAt?: string | null
   /** 1 when its title is its own name, not its first line. */
@@ -146,6 +148,8 @@ export type KeptNote = ItemBase & {
 export type AnyKept = Item | KeptNote
 /** A kept note, told from a card or a goal. */
 export const isNote = (one: AnyKept): one is KeptNote => (one as KeptNote).type === 'capture'
+/** The day it was written or caught, whatever day it was marked. */
+export const writtenAt = (one: AnyKept): string => (isNote(one) ? one.capturedAt : one.createdAt)
 /** A question: a note of that kind. */
 export const isQuestion = (one: AnyKept): boolean => isNote(one) && one.kind === 'question'
 /** How it is opened and sent: a note as 'capture', a card, deck or goal as its tier. */
@@ -304,7 +308,7 @@ export type Made = { id: string; number: number; existed: boolean; resolved?: st
 /** What to say after making a task: the usual words, or that it joined one. */
 export const taskSaid = (made: Made | null | undefined, fresh: string): string =>
   made?.existed ? 'Already on your list, so this was linked to that task instead of adding it twice' : made?.filed ? `${fresh} in ${made.filed.name}` : fresh
-export type TaskFull = Task & { /** Where to pick up, said as its last session ended. */ pickup?: string | null; notes: unknown; done: { at: string; recap: string | null }[]; linked: { id: string; tier: string; kind: string; title: string }[] }
+export type TaskFull = Task & { /** Where to pick up, said as its last session ended. */ pickup?: string | null; notes: unknown; done: { at: string; recap: string | null }[]; linked: { id: string; tier: string; kind: string; title: string; private: number }[] }
 
 export type Session = { id: string; startedAt: string; endedAt: string | null; recap: string | null; goal?: string | null; plannedMs?: number | null; pausedMs: number; pausedAt: string | null; /** Abandoned: kept in the log, counted in no total. */ abandonedAt?: string | null; /** One of the task's practice's sessions (1): its log line says it already. */ practice?: number } & Overrun
 /** A session ended on a day, with its task and what was logged in it. */
@@ -778,7 +782,7 @@ export const haligtree = {
   startRounds: (goal: string, plan: { rounds: number; workMs: number; breakMs: number; longMs: number }) => call<string>('rounds:start', goal, plan),
   nextRound: (id: string, next: { round: number; phase: string; ms: number }) => call<boolean>('rounds:next', id, next),
   /** The Bin: discarded captures, tasks closed without doing, and gems and the rest put in it. */
-  bin: () => call<{ type: string; id: string; title: string; kind: string; at: string; line: string | null }[]>('bin:list'),
+  bin: () => call<{ type: string; id: string; title: string; kind: string; at: string; line: string | null; private?: number }[]>('bin:list'),
   /** One thing in the Bin, to look inside: its words, tags and dates, read only. */
   binPeek: (type: string, id: string) => call<BinPeek | null>('bin:peek', type, id),
   toBin: (id: string) => call('bin:put', id),

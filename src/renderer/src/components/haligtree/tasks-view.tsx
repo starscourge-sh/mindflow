@@ -84,7 +84,7 @@ import { TaskLog } from './task-log'
 import { LiveDot, SessionDot, TaskSpent, heldStill, useTaskTime, type TaskTime } from './task-time'
 import { SiteBlockField } from './site-block-field'
 import { TaskSites } from './task-sites'
-import { FileText, Globe } from 'lucide-react'
+import { FileText, Footprints, Globe } from 'lucide-react'
 import { siteAt, siteSaid as siteName, throughOf } from '../../../../main/site-hosts'
 import { RoutineNumbers, TaskFocusNumbers } from './focus-stats'
 import { GlossButton, GlossLine } from './gloss-line'
@@ -101,6 +101,7 @@ import { ISLANDS, privateLine } from '@/lib/one-or-many'
 import { ProgressBar } from './progress-bar'
 import { SessionFooter } from './session-footer'
 import { Example } from './example'
+import { useFreshAway } from '@/lib/fresh-away'
 import { exampleTasks } from '@/lib/examples'
 import { GHOST, GhostText } from './ghost'
 import { cn } from '@/lib/cn'
@@ -1326,6 +1327,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Upcoming's own are what end its example: a task with no day, put in Later, flipped it to the plain empty page while
   // Upcoming still held nothing, a new painting with it (the owner, 18 Dec).
   const example = !keep && !writing && !unloaded(real) && !unloaded(held) && !real.some((task) => task.status === 'open' && (mode === 'routines' ? !!task.recurrence : mode === 'later' ? homeOf(task) === 'later' : mode === 'upcoming' ? homeOf(task) === 'upcoming' : true)) && !held.length
+  const freshAway = useFreshAway()
   /** An open task on this page, out of Maybe: what “I have 15 min” and “Move every open task to Maybe” act on. */
   const openHere = !example && real.some((task) => task.status === 'open' && !task.heldAt)
   /** The page's one painting, the same behind its example and its empty page: they picked by their own words, so one page showed two. */
@@ -2770,7 +2772,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         {/* What is hidden until a later day, on the tabs that leave it out: a box to tick, never one more tab (the same as the notes' list has). */}
         {!listsHidden && !example && !reading && <div data-snoozed-row className="list-words mt-3 empty:hidden"><SnoozedChip /></div>}
         {!listShown ? null : rows.length ? (
-          <Example on={example} seed={scene} tryIt={TRY_TASKS[mode]}>
+          <Example on={example} seed={scene} tryIt={`${TRY_TASKS[mode]}${freshAway.tasks ? ' Yours from before are under Projects, in “Archived”, nothing lost.' : ''}`}>
           {/* data-task-list: the box of its rows, inside which a carried task aims at the list, never the split (split-drop.tsx). */}
           <div ref={listIn} data-task-list="" {...rowsHover.handlers} className="relative isolate">
           <Highlight light={rowsHover.light} className="bg-accent/25" />
@@ -3699,7 +3701,7 @@ function StartFocus({ taskId, title }: { taskId: string; title: string }): React
         chime('windup')
         setOpen(true)
       }}>{again ? 'Start a new focus session' : 'Start a focus session'}</Prop>
-      <Prop icon={Timer} tip="A five minute focus round: just begin, then see" onClick={() => tryFive({ id: taskId, title })}>Try it for {TRY_MINUTES} minutes</Prop>
+      <Prop icon={Footprints} tip="A five minute focus round: just begin, then see" onClick={() => tryFive({ id: taskId, title })}>Try it for {TRY_MINUTES} minutes</Prop>
     </>
   )
   return (
@@ -4141,9 +4143,9 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
             {task.linked.map((item) => (
               <motion.li key={item.id} className="overflow-hidden" initial={{ height: still() ? 'auto' : 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: still() ? 'auto' : 0, opacity: 0 }} transition={{ duration: 0.2, ease: EASE }}>
                 {/* Each one opens, as everything listed in a panel does. */}
-                <button type="button" data-for-this={item.id} disabled={!onOpen} onClick={() => onOpen?.(item.tier, item.id)} className="-mx-1.5 my-0.5 flex w-[calc(100%+0.75rem)] items-center gap-2 rounded-md px-1.5 py-0.5 text-left enabled:cursor-pointer enabled:hover:bg-accent">
+                <button type="button" data-for-this={item.id} data-private={item.private ? '' : undefined} disabled={!onOpen} onClick={() => onOpen?.(item.tier, item.id)} className="-mx-1.5 my-0.5 flex w-[calc(100%+0.75rem)] items-center gap-2 rounded-md px-1.5 py-0.5 text-left enabled:cursor-pointer enabled:hover:bg-accent">
                   {item.tier === 'task' ? <Square className="size-4 text-muted-foreground" /> : <Sign type={item.tier} kind={item.kind} className="size-4 text-muted-foreground" />}
-                  <span className="truncate">{(item.tier === 'task' ? taskName(item.title).text : item.title) || 'New note'}</span>
+                  <span className="private-text truncate">{(item.tier === 'task' ? taskName(item.title).text : item.title) || 'New note'}</span>
                   <span className="text-xs text-muted-foreground">{typeSaid(item.tier)}</span>
                 </button>
               </motion.li>

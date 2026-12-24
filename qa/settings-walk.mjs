@@ -762,10 +762,16 @@ try {
         window.__past.most = Math.max(window.__past.most, past)
         window.__past.wide.add(card.offsetWidth)
       }
-      if (window.__past.frames++ < 600) requestAnimationFrame(look)
     }
-    requestAnimationFrame(look)
+    // Read once the frame is painted, as an eye sees it: in the frame's own callback the box has not yet been told the
+    // size of what it holds, and a card right on the page read as 234px too tall for it (24 Dec).
+    const painted = new MessageChannel()
+    painted.port1.onmessage = look
+    const each = () => { painted.port2.postMessage(0); if (window.__past.frames++ < 600) requestAnimationFrame(each) }
+    requestAnimationFrame(each)
   })
+  // One reading at the whole width first.
+  await wait(300)
   await h.keyboard.press('Alt+Meta+Backslash')
   await until(() => h.evaluate(() => document.querySelectorAll('[data-split-area] [data-pane]').length === 2), 5000)
   await wait(600)

@@ -542,7 +542,7 @@ try {
   const onLine = await openGrip('Alpha line.')
   if (shots) await shot('grip-menu-line')
   check('everyday: a line\'s grip menu groups its rows in "Change" and "Copy and move" islands, Copy, Duplicate and Move to… among them, and Delete alone at the foot, last, in red',
-    onLine.islands.includes('Change') && onLine.islands.includes('Copy and move') && ['Copy', 'Duplicate', 'Move to…', 'Turn into', 'Color'].every((one) => onLine.rows.includes(one)) && onLine.foot.join() === 'Delete' && onLine.lastIsFoot && onLine.red, JSON.stringify(onLine))
+    onLine.islands.includes('Change') && onLine.islands.includes('Copy and move') && ['Copy', 'Duplicate', 'Move to…', 'Turn into'].every((one) => onLine.rows.includes(one)) && onLine.rows.some((one) => /^Colou?r$/.test(one)) && onLine.foot.join() === 'Delete' && onLine.lastIsFoot && onLine.red, JSON.stringify(onLine))
   await h.keyboard.press('Escape'); await wait(200)
   // A bullet's menu copies as a line's does: "Copy link to block" and "Copy as synced" there too (13 Dec frames: missing on a list item).
   const onItem = await openGrip('Gamma point.')
@@ -569,10 +569,10 @@ try {
   made = await outline()
   check('everyday: "Turn into" › "Heading 1" makes the line a heading, its words kept', made.includes('heading1:Beta line.'), JSON.stringify(made))
   await openGrip('Beta line.')
-  await h.locator('.tiptap-block-menu[data-state="open"] [role="menuitem"]', { has: h.locator('.tiptap-slash-menu-title', { hasText: /^Color$/ }) }).first().hover(); await wait(250)
+  await h.locator('.tiptap-block-menu[data-state="open"] [role="menuitem"]', { has: h.locator('.tiptap-slash-menu-title', { hasText: /^Colou?r$/ }) }).first().hover(); await wait(250)
   await h.locator('.tiptap-block-colors [data-background="yellow"]').first().click(); await wait(300)
   const tinted = await h.evaluate((sel) => JSON.stringify(document.querySelector(sel).editor.getJSON().content.find((one) => one.type === 'heading')?.attrs ?? {}), sel)
-  check('everyday: "Color" › a yellow background tints that block', /yellow/.test(tinted), tinted)
+  check('everyday: "Colour" › a yellow background tints that block', /yellow/.test(tinted), tinted)
   await h.keyboard.press('Escape'); await wait(200)
   const onTable = await openGrip('Gibbon')
   if (shots) await shot('grip-menu-table')
@@ -799,13 +799,14 @@ try {
     const at = await h.locator('.mf-column-grip').boundingBox()
     if (at) { await h.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 8 }); await h.mouse.down(); await h.mouse.up(); await wait(400) }
     const tint = await h.evaluate((sel) => {
-      const col = document.querySelector(`${sel} .mf-column:is(.mf-picked, .ProseMirror-selectednode)`)
+      const col = document.querySelector(`${sel} .mf-column:is(.mf-block-picked, .ProseMirror-selectednode)`)
       if (!col) return null
       const room = Number(/0px 0px 0px ([\d.]+)px/.exec(getComputedStyle(col).boxShadow)?.[1] ?? 0)
-      return { room, gap: col.nextElementSibling ? col.nextElementSibling.getBoundingClientRect().left - col.getBoundingClientRect().right : null }
+      // One wash in the box and round it: a list row's own fill once lay over it, and the box stood darker than its room.
+      return { room, over: getComputedStyle(col).backgroundColor, gap: col.nextElementSibling ? col.nextElementSibling.getBoundingClientRect().left - col.getBoundingClientRect().right : null }
     }, sel)
     await shot('column-picked')
-    check('a column picked by its handle wears its tint with room round the words, short of the next column, and nothing moves', !!tint && tint.room >= 8 && (tint.gap === null || tint.room < tint.gap / 2) && (await edges()) === before, JSON.stringify(tint))
+    check('a column picked by its handle wears one tint with room round the words, short of the next column, and nothing moves', !!tint && tint.room >= 8 && tint.over === 'rgba(0, 0, 0, 0)' && (tint.gap === null || tint.room < tint.gap / 2) && (await edges()) === before, JSON.stringify(tint))
     await h.keyboard.press('Escape'); await wait(200)
   }
   // The picture's bar, kept short (the owner, 16 Dec: "surely size and justification can be grouped into submenus and
@@ -860,7 +861,8 @@ try {
       whileOpen.at(-1)?.hide === true && !whileOpen.some((one, i) => one.file && i > whileOpen.findIndex((x) => x.hide)) && afterPick.some((one) => one.file),
       JSON.stringify({ whileOpen: whileOpen.map((one) => one.hide ? 'hide' : 'show'), afterPick: afterPick.map((one) => one.hide ? 'hide' : 'show') }))
   }
-  await h.locator(`${sel} p`, { hasText: 'Two pictures side by side.' }).first().click(); await wait(400)
+  // On its words, at the line's start: its middle is empty room, under the second picture's bar.
+  await h.locator(`${sel} p`, { hasText: 'Two pictures side by side.' }).first().click({ position: { x: 40, y: 12 } }); await wait(400)
   const lookAfter = ((await lookUps()) ?? []).slice(lookBefore)
   check('Look Up: a click back in the words takes the badge away', process.platform !== 'darwin' || lookAfter.at(-1)?.hide === true, JSON.stringify(lookAfter.slice(-2)))
 

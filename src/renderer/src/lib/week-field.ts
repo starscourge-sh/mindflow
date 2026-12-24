@@ -21,6 +21,7 @@ export type FieldShape = {
   /** Squares along its length: a day's hours, or a year's weeks. */ hours?: number
   /** How tall the tallest column is, in squares. */ tall?: number
   /** How it is first looked at (turned, tipped), and how far round in a narrow box. */ start?: [number, number]; narrow?: number
+  /** Seen from above from the first, not turned to it as it opens. */ flat?: boolean
   /** How close one column is brought: from above, and in 3D. */ close?: [number, number]
   /** The names along the front that always show, and how near the chosen one another may stand. */ marked?: (at: number) => boolean; apart?: number
   /** Squares that are not there (a day still to come), and the one that is today. */ skip?: (at: number) => boolean; ring?: number
@@ -46,7 +47,7 @@ const smooth = (a: number, b: number, x: number): number => { const k = clamp((x
 
 export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, {
   dayName, hourName, onPick, onView,
-  hours: HOURS = 24, tall: TALL = 5.6, start: [YAW, PITCH] = [0.5, 0.6], narrow = 0.92, close = [1.5, 1.75], marked = (h) => h % 3 === 0, apart: ROOM = 3, skip = () => false, ring = -1, lens = 1, fits = false, turn = Infinity
+  hours: HOURS = 24, tall: TALL = 5.6, start: [YAW, PITCH] = [0.5, 0.6], narrow = 0.92, close = [1.5, 1.75], marked = (h) => h % 3 === 0, apart: ROOM = 3, skip = () => false, ring = -1, lens = 1, fits = false, turn = Infinity, flat = false
 }: FieldShape & {
   dayName: (day: number) => string; hourName: (hour: number, small: boolean) => string; onPick: (at: number, held: boolean) => void; onView: (view: View) => void
 }): WeekField {
@@ -59,7 +60,7 @@ export function weekField(stage: HTMLElement, canvas: HTMLCanvasElement, {
   const start = { yaw: YAW, pitch: PITCH }
   const turned = (yaw: number): number => clamp(yaw, start.yaw - turn, start.yaw + turn)
   // Everything that moves goes after its goal and never past it.
-  const view = { yaw: start.yaw, pitch: start.pitch, flat: 0, ...whole }
+  const view = { ...(flat ? ABOVE : start), flat: flat ? 1 : 0, ...whole }
   type Way = keyof typeof view
   const ways = Object.keys(view) as Way[]
   const goal = { ...view }

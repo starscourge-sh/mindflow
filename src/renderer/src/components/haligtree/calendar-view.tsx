@@ -432,10 +432,11 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // A narrow header (beside the sidebar on a small window) says the month and day short, so neither is cut.
   const short = mode !== 'week' || first.month() === last.month() ? anchor.format('MMM YYYY') : title
   // Narrow, the days alone: the week's number is the part to spare.
-  const said = (narrow: boolean): string => few ? (narrow ? `${FEW} days` : `${FEW} days · ${rangeSaid(first, last)}`) : mode === 'week' ? (narrow ? rangeSaid(first, last) : `Week ${weekNumber(first)} · ${rangeSaid(first, last)}`)
+  const said = (narrow: boolean): string => few ? (narrow ? rangeSaid(first, last) : `${FEW} days · ${rangeSaid(first, last)}`) : mode === 'week' ? (narrow ? rangeSaid(first, last) : `Week ${weekNumber(first)} · ${rangeSaid(first, last)}`)
     : mode === 'day' ? (narrow ? anchor.format('ddd D') : `${anchor.format('dddd D MMM')} · Week ${weekNumber(anchor)}`)
     // Narrow, beside the late count, "Weeks 44 – 49" was cut to "Weeks 4…", "Mon, Nov 9" to "Mon, No…" and "3 days · Nov 9 – 11"
-    // to "3 days · …": the short forms keep their numbers whole (the month is in the title above, the dates on the days' heads).
+    // to "3 days · …": the short forms keep their numbers whole. Three days say which three, as a week does: "1 late  3 days"
+    // read as three days of something (24 Dec).
     : weeksSaid(anchor, narrow)
   // In Month the heading follows the run as it scrolls, drawn on its own (month-plan.tsx, `Passing`): the page is drawn again only once it rests.
   // This Calendar's own: a second Calendar beside it names its own month.
@@ -1963,7 +1964,7 @@ function Block({ task, day, at, length, lane, lifted, did, carry, start, onPick,
   const up = { at: at >= was.current.at, end: at + length >= was.current.end }
   useEffect(() => void (was.current = { at, end: at + length }), [at, length])
   const time = (minute: number, which: 'at' | 'end' = 'at'): React.ReactNode => lifted ? <Rolling text={hm(atMinute(day, minute))} eager up={up[which]} /> : hm(atMinute(day, minute))
-  const plan = task.estimate && (done > 0 || day <= dayKey()) ? <PlanDid planned={task.estimate} did={done} className={short ? 'hidden shrink-0 truncate text-meta @[12rem]:inline' : 'hidden truncate text-meta leading-tight @[5rem]:block'} /> : null
+  const plan = task.estimate && (done > 0 || day <= dayKey()) ? <PlanDid block planned={task.estimate} did={done} className={short ? 'hidden shrink-0 truncate text-meta @[12rem]:inline' : 'hidden truncate text-meta leading-tight @[5rem]:block'} /> : null
   return (
     <RowMenu items={() => taskMenu(task, { open: () => onPick(task.id), now: taskNow })}>
       <div role="button" tabIndex={0} data-cal-block={task.id} onClick={(event) => clickOpens(event) && onPick(task.id, event.currentTarget)} onDoubleClick={(event) => event.stopPropagation()} data-landed={(landed?.id === task.id && landed.due === task.dueAt) || undefined} data-cal-start={at} data-cal-length={length} aria-label={`${name}, ${clock(atMinute(day, at))}, ${lengthSaid(length)}`}

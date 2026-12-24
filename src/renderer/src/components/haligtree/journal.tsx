@@ -11,16 +11,22 @@ import { unloaded, useLive } from '@/lib/haligtree'
 
 const call = <T,>(channel: string, ...args: unknown[]): Promise<T> => window.api.haligtree(channel, ...args) as Promise<T>
 
-/** Close the day's two questions, each kept as you leave its box (or press ↵). */
-export function JournalQuestions({ day, heading, className = '' }: { day: string; heading: string; /** Each question's section, as the page lays it out (Close the day: its name left, its box right). */ className?: string }): React.JSX.Element {
+/**
+ * Close the day's two questions, each kept as you leave its box (or press ↵). `given`: only those the day has an answer
+ * to, on the day's own page: ⌘K found a day by its answers, and the day it opened had them nowhere (24 Dec).
+ */
+export function JournalQuestions({ day, heading, given = false, className = '' }: { given?: boolean; day: string; heading: string; /** Each question's section, as the page lays it out (Close the day: its name left, its box right). */ className?: string }): React.JSX.Element {
   const [answers, setAnswers] = useState<Partial<Record<Question, string>>>({})
   const [kept, setKept] = useState<Partial<Record<Question, string>>>({})
+  // Those answered as the page came: one emptied here keeps its box, to be written in again.
+  const [had, setHad] = useState<Question[]>([])
   // What was kept for the day comes in under anything typed before it arrived, and never from a day since left.
   useEffect(() => {
     let here = true
     setAnswers({})
     setKept({})
-    void call<Partial<Record<Question, string>>>('journal:day', day).then((had) => here && (setAnswers((was) => ({ ...had, ...was })), setKept(had)))
+    setHad([])
+    void call<Partial<Record<Question, string>>>('journal:day', day).then((had) => here && (setAnswers((was) => ({ ...had, ...was })), setKept(had), setHad((Object.keys(QUESTIONS) as Question[]).filter((one) => had[one]?.trim()))))
     return () => void (here = false)
   }, [day])
   const keep = (question: Question, typed?: string): void => {
@@ -30,7 +36,7 @@ export function JournalQuestions({ day, heading, className = '' }: { day: string
   }
   return (
     <>
-      {(Object.keys(QUESTIONS) as Question[]).map((question) => (
+      {(given ? had : (Object.keys(QUESTIONS) as Question[])).map((question) => (
         <section key={question} data-close-journal={question} className={className}>
           <h3 className={heading}>{QUESTIONS[question]}</h3>
           {/* The Journal's one place to write (WRITE_BOX), its name the question above it. Written in the one editor: ↵ or

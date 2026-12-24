@@ -132,7 +132,7 @@ const plainOf = (editor: Editor, line = false): string =>
  * to keep, ↑ for what came before, Escape to put it away) and takes it by `preventDefault`; Escape goes to Vim first
  * while Vim has a use for it (leaving insert mode, cancelling a half-typed command).
  */
-export function PlainField({ value, placeholder, label, line = false, journal = false, className = "", autoFocus = false, vimStart = "normal", style, handle, onChange, onSave, writes, onLeave, onKey, onEditor, ...rest }: {
+export function PlainField({ value, placeholder, label, line = false, journal = false, className = "", autoFocus = false, vimStart = "normal", style, handle, onChange, onSave, writes, onLeave, onKey, into, onEditor, ...rest }: {
   value: string
   /** A field summoned to write in (a thought, a log) starts Vim in insert mode, as quick capture does; a page's field in normal. */
   vimStart?: "normal" | "insert"
@@ -152,6 +152,8 @@ export function PlainField({ value, placeholder, label, line = false, journal = 
   /** The caret gone elsewhere (not into its own menus): a field that closes when left empty. */
   onLeave?: () => void
   onKey?: (event: KeyboardEvent) => void
+  /** The words a line stands over (a note's, under its title): ↵ takes the caret on into them, as it does in a page of any writing app. */
+  into?: () => Editor | null
   /** The editor its words are written in, once it is there: for a caller that asks more of it than its words (extensions/words-field.ts: its Vim mode, its undo). */
   onEditor?: (editor: Editor) => void
 } & { [data: `data-${string}`]: string | boolean | undefined }): React.JSX.Element {
@@ -162,6 +164,8 @@ export function PlainField({ value, placeholder, label, line = false, journal = 
   changed.current = onChange
   const keyed = useRef(onKey)
   keyed.current = onKey
+  const under = useRef(into)
+  under.current = into
   const made = useRef(onEditor)
   made.current = onEditor
   const save = (text: string): void => {
@@ -266,7 +270,16 @@ export function PlainField({ value, placeholder, label, line = false, journal = 
           }
           keyed.current?.(event)
           // ↵ ends a line, unless the caller took it: one that asked only for Esc (a note's title) left ↵ doing nothing.
-          if (line && event.key === "Enter" && !event.defaultPrevented && !half) return (one?.commands.blur(), true)
+          // Over a note's words it goes on into them: only left, the words typed next were read as the page's keys, and
+          // “Typed on the right.” after a title opened Questions (24 Dec).
+          if (line && event.key === "Enter" && !event.defaultPrevented && !half) {
+            const words = under.current?.()
+            if (words && !words.isDestroyed && words.isEditable && words.view.dom.checkVisibility()) {
+              words.commands.focus("start")
+              if (vim?.enabled && vim.mode === "insert") words.commands.enterInsertMode()
+            } else one?.commands.blur()
+            return true
+          }
           return event.defaultPrevented
         }}
         onGone={(gone) => void (editor.current === gone && (editor.current = null))}

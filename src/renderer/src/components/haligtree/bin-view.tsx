@@ -12,6 +12,7 @@ import { hoverNote } from './note-preview'
 import { Button } from '@/components/ui/button'
 import { FoldItem, MenuRows, Page, Stepper, Tags, Tip, toast, typing, useListKeys, VirtualList } from './ui'
 import { taskName } from '@/lib/tasks'
+import { opensWith } from '@/lib/note-facts'
 import { useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { useHere } from '@/lib/split'
@@ -43,7 +44,7 @@ import { menuOpen } from '@/lib/menu-keys'
  * (Quick Look), ↑ ↓ step through either, and pointing at a title shows the
  * card an @ link shows.
  */
-type Binned = { type: string; id: string; title: string; kind: string; at: string; line?: string | null }
+type Binned = { type: string; id: string; title: string; kind: string; at: string; line?: string | null; private?: number }
 
 const KIND_SAID: Record<string, string> = { media: 'File', capture: 'Capture', task: 'Task', question: 'Question', goal: 'Goal', card: 'Card', event: 'Event', calendar: 'Calendar', practice: 'Practice' }
 
@@ -177,7 +178,7 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
       if (!n) return
       chime('away')
       setPicked([])
-      toast(n === 1 ? `${quoted(list[0].title || 'New note', 41)} is deleted for good` : `${num(n)} deleted for good`, undefined, 'info')
+      toast(n === 1 ? `${list[0].private ? 'A private note' : quoted(list[0].title || 'New note', 41)} is deleted for good` : `${num(n)} deleted for good`, undefined, 'info')
     })
   }
   const empty = (): void => {
@@ -315,7 +316,8 @@ function Inside({ one, onRestore, onForget, large = false }: { one: Binned; onRe
           <span className="font-medium text-foreground/85">{kindSaid(one)}</span>
           {!!peek?.tags.length && <Tags tags={peek.tags} max={6} go={false} />}
         </p>
-        <h2 className={`private-text font-semibold leading-snug ${large ? 'text-2xl' : 'text-xl'} ${name.line ? 'text-muted-foreground' : 'text-foreground'}`}>{name.text}</h2>
+        {/* A name of its own only: with none, its first line stood here and again right under it as its words. */}
+        {!(peek && words && opensWith(peek.body, name.text)) && <h2 className={`private-text font-semibold leading-snug ${large ? 'text-2xl' : 'text-xl'} ${name.line ? 'text-muted-foreground' : 'text-foreground'}`}>{name.text}</h2>}
         {peek?.attribution && <p className="private-text text-body text-muted-foreground">{peek.attribution}</p>}
         {/* An event or a practice: when it was set for, and the rest of what it held, a line each. */}
         {!!peek?.facts?.length && <div data-bin-facts className="flex flex-col gap-0.5 text-body text-foreground">{peek.facts.map((fact) => <p key={fact}>{fact}</p>)}</div>}
@@ -488,7 +490,7 @@ function Rows({ list, narrow = false, onRestore, onForget, cursor = -1, chosen =
           ask: onForget && (() => onAsk?.([key])),
           pick: onToggle && { picked, all: !onSelectAll, toggle: () => onToggle(key), selectAll: onSelectAll ?? (() => undefined), clear: () => undefined }
         })}>
-        <motion.li key={key} data-row data-id={one.id} data-bin-row={one.type} data-picked={picked || undefined} data-run={runAt(list, index, (each) => chosen.includes(keyOf(each)))} data-cursor={index === cursor || undefined}
+        <motion.li key={key} data-row data-id={one.id} data-bin-row={one.type} data-private={one.private ? '' : undefined} data-picked={picked || undefined} data-run={runAt(list, index, (each) => chosen.includes(keyOf(each)))} data-cursor={index === cursor || undefined}
           onClick={onClick ? (event) => !(event.target as Element).closest('button') && onClick(one, event) : undefined}
           data-looked={key === looked || undefined}
           className={`group/bin ${TABLE_ROW} overflow-hidden ${picked ? PICKED : index === cursor ? TABLE_CURSOR : ''}`}

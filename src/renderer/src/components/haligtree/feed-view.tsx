@@ -446,7 +446,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
   // words, who said them, their tags and your thoughts on them; the rest step out, and the line says how many are left.
   const [query, setQuery] = useState('')
   const searching = !!query.trim() && !thread
-  const posts = searching ? day.filter((post) => matches([post.title, post.text, post.who ?? '', post.tags.join(' '), post.gloss?.body ?? '', ...(post.insight?.sources.map((one) => one.title) ?? [])].join(' '), query)) : day
+  const posts = searching ? day.filter((post) => matches([post.title, post.text, post.own ?? '', post.who ?? '', post.tags.join(' '), post.gloss?.body ?? '', ...(post.insight?.sources.map((one) => one.title) ?? [])].join(' '), query)) : day
   // J and K move a cursor between posts, L likes, R replies, Enter opens; on a quiz card, Space shows the answer and 1 to 4 grade it, as in Review.
   const [cursor, setCursor] = useState(-1)
   // Whether the cursor was put on its post by keys (J, K, the arrows, search's steps) or by a click on it. A review card
@@ -836,6 +836,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
           </p>
           {quote ? (
             // The quote is its own way in: a click anywhere on it opens the note it is, as a title does.
+            <>
             <figure data-feed-quote role="link" tabIndex={0} aria-label={`Open the quote${post.who ? ` by ${post.who}` : ''}`}
               onClick={(event) => !(event.target as HTMLElement).closest('a, button') && window.getSelection()?.isCollapsed !== false && heroOpen(heroAround(event, 'li'), onOpen)}
               onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), onOpen())}
@@ -852,6 +853,8 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
                 </button>
               )}
             </figure>
+            {post.own && <p data-feed-own className="private-text mt-1 line-clamp-3 text-body leading-relaxed whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground/90">{post.own}</p>}
+            </>
           ) : (
             <>
               <button type="button" data-feed-title onClick={(event) => heroOpen(heroAround(event, 'li'), onOpen)} className="private-text w-fit rounded-sm text-left text-body font-semibold hyphens-auto [overflow-wrap:break-word] text-foreground underline-offset-2 hover:underline">{title}</button>

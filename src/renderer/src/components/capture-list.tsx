@@ -206,7 +206,7 @@ const backToInbox = async (id: string): Promise<void> => {
  * gem?"), and a task is a kind, picked under Kind. Kept in Writing: remembering it, the way back, and the Bin.
  * Otherwise out of the Inbox: the way back, and the Bin.
  */
-export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'> & Partial<Pick<CaptureMeta, 'archivedAt' | 'label' | 'rememberedAt'>>, { onBack }: {
+export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'> & Partial<Pick<CaptureMeta, 'archivedAt' | 'label' | 'rememberedAt' | 'private'>>, { onBack }: {
   /** That way out undone: back on it. */ onBack?: (id: string) => void
 } = {}): Way[] => {
   const back = onBack && ((): void => onBack(capture.id))
@@ -217,7 +217,7 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
   const bin: Way = { id: 'discarded', label: 'Move to the Bin', tint: 'red', danger: true, run: () => void moveToBin([{ type: 'capture', id: capture.id, status: capture.status }]) }
   // Archived, it is put away: it is brought back first, where it came from, or binned. Nothing is made of it and it is
   // sent nowhere else from here (the owner, 19 Dec: "why am i getting such options on an archived item?").
-  if (capture.archivedAt && capture.status !== 'discarded') return [bringBackLine('captures', capture.id, capture.label), bin]
+  if (capture.archivedAt && capture.status !== 'discarded') return [bringBackLine('captures', capture.id, capture.private ? '' : capture.label), bin]
   if (capture.status !== 'open') return [
     // Kept in Writing, a note is yours to remember; it stays where it is.
     ...(capture.status === 'filed' ? [rememberLine(capture.id, !!capture.rememberedAt)] : []),
@@ -337,7 +337,7 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { after = () =>
   if (all.every((each) => !!each.archivedAt && each.status !== 'discarded')) return plain([
     ...head,
     // Its two ways out together, so “Where it went” is never a heading-less line of one.
-    { island: 'Where it went', rows: [...(one ? [bringBackLine('captures', capture.id, capture.label)] : [{ id: 'back', label: `Bring back ${num(n)}`, run: then(() => archive('captures', ids, false)) }]), binItem(refs, one ? undefined : after)] },
+    { island: 'Where it went', rows: [...(one ? [bringBackLine('captures', capture.id, capture.private ? '' : capture.label)] : [{ id: 'back', label: `Bring back ${num(n)}`, run: then(() => archive('captures', ids, false)) }]), binItem(refs, one ? undefined : after)] },
     { island: NOTE_ISLANDS.look, rows: one ? openItems('capture', capture.id, true) : [] },
     { island: NOTE_ISLANDS.copy, rows: [one && copyLinkItem(capture.id, capture.label)] },
     ...(pick ? ['separator' as const, ...pickLines(refs.length || n, pick)] : [])

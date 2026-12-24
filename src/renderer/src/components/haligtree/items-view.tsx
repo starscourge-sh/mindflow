@@ -38,7 +38,7 @@ import { KINDS, asksFor, byKind, kindOf, type CaptureType } from '../capture-kin
 import { age, fieldOf, kindItem } from '../capture-list'
 import { headword, letterOf } from '@/lib/headword'
 import { exitMany, follow, forget, noteLinkText, recallOffered, rememberLine } from '@/lib/capture-links'
-import { KEPT_NOTES, NO_TASKS, isNote, keptTable, keptType, splitTags, unloaded, unread, useLastAsked, useLive, haligtree, whenInLine, type ItemBase, type KeptNote, type KeptWhole, type Settings } from '@/lib/haligtree'
+import { KEPT_NOTES, NO_TASKS, isNote, keptTable, keptType, writtenAt, splitTags, unloaded, unread, useLastAsked, useLive, haligtree, whenInLine, type ItemBase, type KeptNote, type KeptWhole, type Settings } from '@/lib/haligtree'
 import { exampleIdeas, exampleQuestions } from '@/lib/examples'
 /** After "Start fresh", every one put away: the ghost example still shows the page, and says where the person's went. */
 const ARCHIVED = ' Yours are in the Archive, nothing lost: bring any back from there.'
@@ -51,7 +51,7 @@ import { BesideContext, useShowInList } from '@/lib/show-in-list'
 import { editorOf, readAgain, useSameWords } from '@/lib/same-words'
 import { canMoveTier, isGemNow, moveTier } from './gem-or-card'
 import { openLine } from './study'
-import { AskKey, Empty, NewButton, NoMatch, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, typing, pin, Stepper, Typed, showTopTitle, askClearWho, namedByApp } from './ui'
+import { AskKey, Empty, NewButton, NoMatch, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, typing, pin, Stepper, Typed, useBarName, askClearWho, namedByApp } from './ui'
 import { DictionaryEntry, useNoteLocked, usePageLooks } from './page-looks'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
@@ -984,7 +984,7 @@ const itemMenu = (item: KeptWhole | KeptNote): (MenuItem | { label: string; item
   ...itemOpens(item),
   item.kind !== 'word' && queueMenu(item.id),
   // Archived, its way back is the Archive's own “Bring back”, where it came from, its folder with it.
-  item.archivedAt ? bringBackLine(keptTable(item), item.id, item.title) : { label: 'Archive', hint: 'Out of sight, back any time', run: () => void archive(keptTable(item), [item.id], true) },
+  item.archivedAt ? bringBackLine(keptTable(item), item.id, item.private ? '' : item.title) : { label: 'Archive', hint: 'Out of sight, back any time', run: () => void archive(keptTable(item), [item.id], true) },
   itemExport(item)
 ]
 
@@ -1148,21 +1148,10 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
   const name = titled ? item.title : item.line || 'New note'
   const [tools, setTools] = useState<HTMLElement | null>(null)
   useEffect(() => setPropsOut(false), [boardShown])
-  // The page's name over the board, not its first heading, which the hidden page reports.
-  const onBoard = useRef(false)
-  onBoard.current = boardShown
-  useEffect(() => {
-    if (!boardShown || item.private) return
-    showTopTitle(name)
-    return () => showTopTitle(null)
-  }, [boardShown, name, item.private])
-  // What the bar names the page by once its first line is out of sight: nothing while a title of its own stands over
-  // the words (always in sight, above the scrolling page), else its title, else that line. Given a title while the line
-  // is out, the bar is told at once: the editor tells only when its line changes, and the bar kept the old first line
-  // beside the tabs under the new title (13 Dec frames, "Give it a title").
-  const lineOut = useRef<string | null>(null)
-  const barName = (line: string | null): string | null => (!line || item.private ? null : titled ? item.title : line)
-  useEffect(() => void (lineOut.current && !onBoard.current && showTopTitle(barName(lineOut.current))), [titled, item.title, item.private]) // eslint-disable-line react-hooks/exhaustive-deps
+  // What the bar names the page by: over its board, its name; once its first line is out of sight, its title, else that
+  // line, never a first heading that says something else (an imported page's file name); nothing while a title of its own
+  // stands over the words (always in sight, above the scrolling page). Never a private one's.
+  const onTitleOut = useBarName(item.id, (line) => (item.private ? null : boardShown ? name : line && (titled ? item.title : line)))
   const onShown = place?.onShown
   useEffect(() => {
     onShown?.(boardShown)
@@ -1240,7 +1229,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
     </>
   ) : undefined
   // A new page with no name starts in its words: its first line is its name. A tag opens its page: everything carrying it.
-  const powers = notePowers({ table: 'captures', id: item.id, locked, kind: item.kind, fields: item.fields, text: name, body: item.body, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })
+  const powers = notePowers({ table: 'captures', id: item.id, locked, kind: item.kind, fields: item.fields, text: name, body: item.body, created: writtenAt(item), updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })
 
   return (
     <div data-open={item.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
@@ -1301,9 +1290,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
           // A gem's page is a canvas under its quote: one quiet line says where your words go, and a press anywhere
           // in the empty page under it puts the caret there (extensions/body-hint.ts, 25 Nov).
           {...(gem ? { bodyHint: 'What you make of it, in your own words' } : {})}
-          // Its first line gone under the bar, the bar names the page as its tab does: by its own title when it has one
-          // (an imported page's file name), never by a first heading that says something else.
-          onTitleOut={(line) => ((lineOut.current = line), !onBoard.current && showTopTitle(barName(line)))}
+          onTitleOut={onTitleOut}
           defaultContent={((restored ? restored.body : item.body) as JSONContent | string | null) ?? ''}
           onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
           after={<ReadsIn apart reading={!later} data-apart="foot">
@@ -1388,7 +1375,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
 
       {(!boardShown || propsOut) && <Props fold={!boardShown}>
         {/* The note's properties head its details, as Linear's issues have them. */}
-        <PropertyStrip panel table="captures" id={item.id} kind={item.kind} fields={item.fields} text={item.title} created={item.createdAt} updated={item.updatedAt} sourced={!!(item.attribution?.trim() || item.medium?.trim())} cited={!!item.medium?.trim()} />
+        <PropertyStrip panel table="captures" id={item.id} kind={item.kind} fields={item.fields} text={item.title} created={writtenAt(item)} updated={item.updatedAt} sourced={!!(item.attribution?.trim() || item.medium?.trim())} cited={!!item.medium?.trim()} />
         {gem && <KindFields table="captures" id={item.id} kind={item.kind} onOpen={onOpen} />}
         <Aliases table="captures" id={item.id} />
 
@@ -1451,7 +1438,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
             {item.pinnedAt ? 'In Favorites' : 'Add to Favorites'}
           </Prop>
           <RemindMe table="captures" id={item.id} at={item.remindAt} />
-          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('captures', item.id, item.title).run : () => void archive('captures', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Out of sight, back any time'}>
+          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('captures', item.id, item.private ? '' : item.title).run : () => void archive('captures', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Out of sight, back any time'}>
             {item.archivedAt ? 'Bring back' : 'Archive'}
           </Prop>
         </Island>

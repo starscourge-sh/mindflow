@@ -68,7 +68,8 @@ export function bookMenu(one: Book, { details, put, held: told, shelf }: { detai
       canSplit() && { label: "Open in a new tab", keys: "⌘-click", run: () => openNewTab("pdf", focus, at ? String(at) : undefined) },
       canSplit() && { label: "Open to the side", keys: "⌥-click", run: () => (chime("open"), openPdf(one.src, one.name, at, undefined, true)) }
     ] },
-    ...(shelf ? [{ island: "On your shelf", rows: shelf }] : []),
+    // Right after the ways to open it: folded to one line (“Open in…”) they join the group below, which is about the book
+    // itself; under “On your shelf” that line read as something done to the shelf (24 Dec).
     { island: "This book", rows: [
       { label: "Book details", hint: "Its panel on the Books page", run: details ?? (() => (chime("open"), showBook(one.src))) },
       // Its picker is the main window's (put-book.tsx): a note's own window has none.
@@ -76,6 +77,7 @@ export function bookMenu(one: Book, { details, put, held: told, shelf }: { detai
       !shelf && !!one.page && !!one.pages && one.page < one.pages && { label: "Mark as finished", hint: "Off Continue reading", run: () => markFinished(one) }
     ] },
     { island: "Share", rows: [{ label: "Copy link", hint: "Paste it into any note to link to this book", run: () => copyBookLink(one) }] },
+    ...(shelf ? [{ island: "On your shelf", rows: shelf }] : []),
     "separator",
     { label: "Move to the Bin", keys: "⌫", danger: true, disabled: !!held, hint: held ? `${plural(held, "note")} ${held === 1 ? "holds" : "hold"} it: take it out ${held === 1 ? "of that note" : "of them"} first` : undefined, run: () => void binFiles([one.src]) }
   ]

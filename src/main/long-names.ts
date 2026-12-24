@@ -6,6 +6,7 @@ import { writeMarkdown } from './backup'
 import { markdown } from './haligtree'
 import { caps, shaped } from './understand'
 import { meets } from './needs'
+import { sessionsRenamed } from './running'
 import { clock } from './dates'
 import { transcriptLines, type MeetingLine } from './meeting-doc'
 
@@ -92,6 +93,7 @@ function rename(one: Renamed): Was | null {
     const kept = (notes?.content ?? []).filter((block) => block.content?.length)
     const wrote = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [text(row.title)] }, ...kept] })
     db.prepare('update tasks set title = ?, notes = ? where id = ?').run(one.to, wrote, one.id)
+    sessionsRenamed(db, one.id, row.title, one.to)
     return { kind: 'task', id: one.id, title: row.title, body: row.notes, aliases: null, named: 0, to: one.to, wrote }
   }
   const row = db.prepare(`select number, title, body, named, aliases, ${LABEL} as name from captures where id = ?`).get(one.id) as { number: number; title: string; body: string | null; named: number; aliases: string | null; name: string } | undefined
@@ -144,6 +146,7 @@ function putBack(list: Was[]): void {
       // Its description goes back only if untouched since; else the long words stay in it, above what was added.
       const notes = one.wrote === undefined || now.notes === one.wrote ? one.body : now.notes
       db.prepare('update tasks set title = ?, notes = ? where id = ?').run(one.title, notes, one.id)
+      sessionsRenamed(db, one.id, now.title, one.title)
     } else if (one.named) {
       // A note named for itself (a meeting's): its name and heading go back, and whatever was written in it since stays.
       const now = db.prepare('select number, title, body, aliases from captures where id = ?').get(one.id) as { number: number; title: string; body: string | null; aliases: string | null } | undefined

@@ -14,7 +14,7 @@ import { LISTS } from "./columns"
  * Blocks picked as blocks, as Notion picks them (the user, 15 Nov: "notion even lets you select which you want to drag
  * and where"): a click on a block's grip picks it, ⇧ and the grip or ⇧↑ ⇧↓ from a picked block pick a run, and a box
  * drawn from the margin picks every block it touches. Each picked block wears its own soft box (haligtree-editor.scss
- * `.mf-picked`), a list's items each their own. Picked, they answer ⌫, ⌘C, ⌘X (the editor's own, on the pick), ⌘D,
+ * `.mf-block-picked`), a list's items each their own. Picked, they answer ⌫, ⌘C, ⌘X (the editor's own, on the pick), ⌘D,
  * Tab and ⇧Tab, and the grip's menu acts on them all; carried by any one's grip, they go together (lib/block-carry.tsx).
  * Esc, Enter or a click in the words lets go.
  *
@@ -207,7 +207,7 @@ export const PickedBlocks = Extension.create({
             const { selection, doc } = state
             if (!(selection instanceof NodeRangeSelection)) return null
             if (last && last.doc === doc && last.from === selection.from && last.to === selection.to) return last.set
-            const set = DecorationSet.create(doc, pickedBlocks(selection).map(({ pos, node }) => Decoration.node(pos, pos + node.nodeSize, { class: "mf-picked" })))
+            const set = DecorationSet.create(doc, pickedBlocks(selection).map(({ pos, node }) => Decoration.node(pos, pos + node.nodeSize, { class: "mf-block-picked" })))
             last = { doc, from: selection.from, to: selection.to, set }
             return set
           },

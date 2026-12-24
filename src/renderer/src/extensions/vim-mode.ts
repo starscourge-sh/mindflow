@@ -2505,6 +2505,16 @@ export const VimMode = Extension.create<VimModeOptions>({
               (event.shiftKey && /^(Arrow|Home$|End$|Page)/.test(event.key)) ||
               ((event.metaKey || event.ctrlKey) && keySaid(event).toLowerCase() === "a")
 
+            // Picked backwards with Shift (⇧←, ⇧⌘←, ⇧↑), the character the block stands on is in the pick, as it is in
+            // vim's visual mode: the caret itself stands before it, so a whole line picked from its end and made a task
+            // was “gives him Milton to rea” (24 Dec).
+            const { $head, empty } = view.state.selection
+            if (before.mode === "normal" && event.shiftKey && empty && /^(ArrowLeft|ArrowUp|Home|PageUp)$/.test(event.key) &&
+              $head.parent.isTextblock && $head.parentOffset < $head.parent.content.size) {
+              view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, $head.pos + ($head.nodeAfter?.isText ? 1 : $head.nodeAfter?.nodeSize ?? 1))))
+              return false
+            }
+
             // Words selected some other way - a drag, a double-click, Shift
             // and an arrow, Cmd-A, a box drawn from the margin - are a visual
             // selection, as a drag is in vim with the mouse on, so Backspace

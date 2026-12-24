@@ -58,7 +58,9 @@ export async function dragSeen(h, from, path, { at = null, up = true, shot = nul
   })
   await h.mouse.down()
   let last = { x: 0, y: 0 }
-  for (const [dx, dy] of path) {
+  for (const [at, spot] of path.entries()) {
+    // A spot read once the thing is in the hand (a function of where it was taken): lifted out, what stood under it moves up.
+    const [dx, dy] = typeof spot === 'function' ? await spot(grab) : spot
     // Several moves to each spot, as a hand gives them, a frame or so apart.
     const steps = 8
     for (let i = 1; i <= steps; i++) {
@@ -67,7 +69,7 @@ export async function dragSeen(h, from, path, { at = null, up = true, shot = nul
     }
     last = { x: dx, y: dy }
     await h.waitForTimeout(settle)
-    if (shot) await h.screenshot({ path: `${shot}-${path.indexOf(path.find((one) => one[0] === dx && one[1] === dy))}.png` }).catch(() => {})
+    if (shot) await h.screenshot({ path: `${shot}-${at}.png` }).catch(() => {})
   }
   if (shot) await h.screenshot({ path: `${shot}.png` }).catch(() => {})
   await h.waitForTimeout(hold)
@@ -520,7 +522,7 @@ export async function carryWalk(h, go, check) {
     }, [folderRow(mover), inInto])
     if (!spots || spots.ren === null || spots.page === null || !inView({ y: spots.ren }) || !inView({ y: spots.page })) check('Everyday user: a folder and a page inside another open folder are both in sight in the sidebar', false, JSON.stringify({ pair, spots }))
     else {
-      await dragSeen(h, folderRow(mover), [[0, -8], [10, spots.page - spots.ren]], { at: { x: 100, y: 12 }, up: false, hold: 450, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/folder-into-folder` })
+      await dragSeen(h, folderRow(mover), [[0, -8], async (grab) => [10, (await h.evaluate((sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? 0, inInto)) + 12 - grab.y]], { at: { x: 100, y: 12 }, up: false, hold: 450, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/folder-into-folder` })
       // Lit three ways: a place (the folder's group, data-drop-hot or data-queue-hot), or, carried among its own level's
       // folders, the row that would take it in (sortable's data-nest-hot, round the folder's group). The owner's "youtube"
       // and "app ideas" are both at the top, so the second lit "app ideas" with its rows, and the run read "nothing"

@@ -462,6 +462,15 @@ try {
     const maybe = await h.locator('h2, button').filter({ visible: true, hasText: /^Maybe\s*\d/ }).count()
     await check('Tasks’ “All” has no “Maybe” of the old book', maybe === 0, `${maybe} Maybe headings`)
     await check('Tasks’ “All” has no “Done” of the old book', done === 0, `${done} Done headings: "${await h.locator('[data-done-fold]').first().textContent().catch(() => '')}"`)
+    // Each empty page says where the person's own went (24 Dec: only Gems and Questions did, so Tasks, Goals and Review
+    // showed nothing but made-up rows, as if theirs were lost).
+    const said = {}
+    for (const [id, mark] of [['alltasks', '[data-example-line]'], ['goals', '[data-example-line]'], ['review', '[data-first-ways], [data-example-line]']]) {
+      await c.go(id); await wait(700)
+      if (id === 'review') { await h.locator('[data-chips="review"] [data-chip="decks"]').first().click(); await wait(700) }
+      said[id] = (await h.locator(`[data-page="${id}"]`).locator(mark).filter({ visible: true }).first().textContent({ timeout: 3000 }).catch(() => '')) ?? ''
+    }
+    await check('Tasks, Goals and Review say where yours from before went', /under Projects, in “Archived”/.test(said.alltasks) && /under “On ice”/.test(said.goals) && /from before are in the Archive/.test(said.review), JSON.stringify(Object.fromEntries(Object.entries(said).map(([id, one]) => [id, one.slice(-110)]))))
     // A first-timer acts from the example card itself: a real button named for the page under its sentence, never
     // underlined words inside it (the owner, 18 Dec, Goals' “set a goal” read as text), and pressing it makes the thing.
     const card = (id) => h.evaluate((id) => {
@@ -576,6 +585,20 @@ try {
     await check('the book they are in was kept', !pdf.includes('aaaa') && n('select count(*) from media_added where src = ?', pdf) === 1, pdf)
     await h.keyboard.press('Meta+z'); await wait(1200)
     await check('⌘Z puts both away again', markOf() === 'null' && waits() === 1 && (await row.count()) === 1, JSON.stringify({ now: markOf(), passageWaits: waits() }))
+  }
+  // The old Journal and events wanted back too: Settings, where they were put away, says how many wait and brings them
+  // back whole, with ⌘Z (24 Dec: it said all of it waits “until you bring it back”, and nothing could).
+  {
+    await c.go('settings'); await wait(900)
+    const row = h.locator('[data-fresh-rows]').first()
+    await row.scrollIntoViewIfNeeded({ timeout: 8000 }).catch(() => undefined)
+    const waits = () => n("select count(*) from fresh_away where kind in ('day_pages', 'journal', 'events', 'milestones') and back_at is null")
+    const [was, says] = [waits(), (await row.innerText().catch(() => 'no row')).replace(/\s+/g, ' ')]
+    await shot('rows-waiting')
+    await row.locator('[data-fresh-rows-back]').click({ timeout: 5000 }).catch(() => undefined); await wait(1200)
+    const now = waits()
+    await h.keyboard.press('Meta+z'); await wait(1200)
+    await check('Settings brings the old Journal and events back, and ⌘Z puts them away again', was > 0 && /Still put away:/.test(says) && now === 0 && waits() === was, JSON.stringify({ was, now, after: waits(), says }))
   }
 } catch (error) {
   await check('the run finished', false, error.message.split('\n')[0])

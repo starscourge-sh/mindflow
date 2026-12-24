@@ -8,6 +8,7 @@ import { isKey } from '@/lib/keys'
 import { openItems } from '@/lib/open-ways'
 import { itemName } from '@/lib/tasks'
 import { EXAMPLE } from '@/lib/examples'
+import { bookSaid } from '@/lib/book-length'
 import { clock } from '@/lib/clock'
 import { dayName, daysFromToday } from '../../../../main/dates'
 import { NoteList, type Entry } from './note-list'
@@ -28,7 +29,7 @@ const dayHead = (iso: string): string => {
 /** What it is, said first on the quiet line under its name. */
 const kindSaid = (one: Opened): string =>
   one.type === 'capture' ? kindOf(one.kind).label
-    : ({ nugget: 'Gem', question: 'Question', goal: 'Goal', pdf: 'PDF', web: 'Web page' } as Record<string, string>)[one.type] ?? 'Note'
+    : one.type === 'pdf' ? bookSaid(one.id) : ({ nugget: 'Gem', question: 'Question', goal: 'Goal', web: 'Web page' } as Record<string, string>)[one.type] ?? 'Note'
 // A made-up book has no file to draw a cover from: the drawing a real one shows until its cover is ready.
 const iconOf = (one: Opened): Entry['icon'] =>
   one.type === 'pdf' ? (one.id.startsWith(EXAMPLE) ? FileText : pdfDrawing(one.id)) : one.type === 'web' ? BookOpen : openedIcon(one)

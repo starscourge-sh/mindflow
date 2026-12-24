@@ -5752,11 +5752,12 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   }
 }
 
-// Picked blocks (extensions/picked-blocks.ts), each its own soft box as Notion draws them: the accent's quiet wash and
+// Picked blocks (extensions/picked-blocks.ts; a name of their own, never a list row's `.mf-picked`, whose fill lay over
+// this one and left the box darker than its two sides), each its own soft box as Notion draws them: the accent's quiet wash and
 // a slight corner, 4px. A callout's box keeps its own 8px corner, a table stays square (DESIGN.md, Shapes). Laid over
 // a block's own fill (a callout's tint, a colour), never instead of it; a table's cells wear it, over their own.
 .tiptap.ProseMirror.haligtree-editor {
-  .mf-picked {
+  .mf-block-picked {
     border-radius: 4px;
     // A hair inside its own line, so blocks picked one under another read as boxes of their own, never one band.
     background-image: linear-gradient(var(--tt-selection-color), var(--tt-selection-color));
@@ -5768,23 +5769,23 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   // The boxes are the pick: the band TipTap's Selection draws over the words once the note lets go of the keys (to the
   // grip's menu), and the page's own selection over them once a menu line takes the keys, stay off inside them, so the
   // words never wear a second, darker band. (The page's rule, paragraph-node.scss, is as specific: the class is said twice.)
-  .mf-picked .selection {
+  .mf-block-picked .selection {
     background: none;
   }
 
-  .mf-picked.mf-picked ::selection {
+  .mf-block-picked.mf-block-picked ::selection {
     background-color: transparent;
   }
 
   // A list's item takes in its bullet or number, which sits outside its own box, so every picked box starts at the
   // words' one left edge, as a task's (its tick inside it) and a line's do.
-  :is(ul:not([data-type="taskList"]), ol) > li.mf-picked {
+  :is(ul:not([data-type="taskList"]), ol) > li.mf-block-picked {
     --pick-left: calc(-1em - 0.5rem);
   }
 
   // A little room between the words and the box's two sides (the owner, 16 Dec: "could do with a little padding"),
   // drawn outside the block, so nothing on the page moves as it is picked.
-  :is(p, h1, h2, h3, h4, h5, h6, li, blockquote).mf-picked {
+  :is(p, h1, h2, h3, h4, h5, h6, li, blockquote).mf-block-picked {
     box-shadow:
       var(--pick-left, -0.5rem) 0 0 -1px var(--tt-selection-color),
       0.5rem 0 0 -1px var(--tt-selection-color);
@@ -5792,23 +5793,24 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
 
   // A column picked by its grip, the same: room on all four sides, short of the rule in the gap beside it. One shown
   // as a card has its own.
-  .mf-columns:not([data-look="cards"]) > .mf-columns-row > .mf-column:is(.mf-picked, .ProseMirror-selectednode) {
+  .mf-columns:not([data-look="cards"]) > .mf-columns-row > .mf-column:is(.mf-block-picked, .ProseMirror-selectednode) {
     box-shadow: 0 0 0 0.625rem var(--tt-selection-color);
+    background-size: 100% 100%;
   }
 
   // A callout is drawn by its own view, whose holder takes the mark.
-  .node-callout.mf-picked {
+  .node-callout.mf-block-picked {
     border-radius: 0.875rem;
   }
 
   // A rule among picked blocks is also a node caught in the selection (extensions/selected-nodes.ts), whose own wash
   // (paragraph-node.scss) lay over its box: a second, darker band on it alone. Its box is the pick. A picture keeps
   // its ring, which is drawn on the picture, where the box cannot show.
-  .mf-picked.ProseMirror-selectednode {
+  .mf-block-picked.ProseMirror-selectednode {
     background-color: transparent;
   }
 
-  .tableWrapper.mf-picked {
+  .tableWrapper.mf-block-picked {
     border-radius: 0;
     background-image: none;
 
@@ -5830,7 +5832,7 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
 }
 
 .ProseMirror[data-carrying] {
-  .mf-picked,
+  .mf-block-picked,
   .ProseMirror-selectednode,
   .ProseMirror-selectednoderange {
     outline: none !important;

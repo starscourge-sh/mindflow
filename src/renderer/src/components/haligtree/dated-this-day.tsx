@@ -15,7 +15,7 @@ import { dayjs } from '../../../../main/dates'
  * A note dated by when it is about, not when it was written (main/dated.ts): a year, years, a month or a day, set
  * from its menu ("Date it…"). "On this day" on the Day page gathers them, under the Journal's own pages from a week, a month and years before.
  */
-type DatedNote = { type: string; id: string; title: string; kind: string; dated: string; from: string; to: string; day: boolean; excerpt?: string }
+type DatedNote = { type: string; id: string; title: string; kind: string; dated: string; from: string; to: string; day: boolean; private?: number; excerpt?: string }
 
 /** How long before `day` a page was written, said as a person says it: "A week ago", "A month ago", "A year ago", "3 years ago". */
 function agoSaid(then: string, day: string): string {
@@ -62,7 +62,7 @@ export function DatedThisDay({ day, onOpen, className = '' }: { day: string; onO
         const gone = year - then
         return (
           <EntryRow key={`${one.type}:${one.id}`} onPick={() => onOpen?.(one.type, one.id)}
-            entry={{ id: one.id, type: one.type, title: itemName(one.type, one.title ?? '').text || 'New note', tags: itemName(one.type, one.title ?? '').tags, icon: ICON[one.type] ?? signOf(one.type, one.kind, one.id), sub: `${dayjs(one.from).format('D MMMM YYYY')}${gone > 0 ? `, ${gone === 1 ? 'a year' : `${gone} years`} ago` : gone < 0 ? `, ${-gone} years on` : ''}` }} />
+            entry={{ id: one.id, type: one.type, title: itemName(one.type, one.title ?? '').text || 'New note', private: !!one.private, tags: itemName(one.type, one.title ?? '').tags, icon: ICON[one.type] ?? signOf(one.type, one.kind, one.id), sub: `${dayjs(one.from).format('D MMMM YYYY')}${gone > 0 ? `, ${gone === 1 ? 'a year' : `${gone} years`} ago` : gone < 0 ? `, ${-gone} years on` : ''}` }} />
         )
       })}
     </Island></div>

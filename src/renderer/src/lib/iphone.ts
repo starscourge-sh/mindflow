@@ -5,6 +5,7 @@ import { closeHistory } from '@tiptap/pm/history'
 import { plural } from '../../../main/dates'
 import { call } from './haligtree'
 import { chime } from './sound'
+import { undoIn } from './undo-in'
 import { refuse, toast } from '@/components/haligtree/ui'
 import { saveImage } from '@/extensions/image-drop'
 
@@ -68,7 +69,7 @@ export async function fromIphone(editor: Editor, at?: number): Promise<void> {
       // one at a time, and only then the picture (picture-looks.ts setLook).
       editor.chain().focus().command(({ tr }) => (closeHistory(tr), true)).insertContentAt(Math.min(place, editor.state.doc.content.size), sources.map((src) => ({ type: 'image', attrs: { src } }))).run()
       chime('noted')
-      toast(sources.length === 1 ? 'Added from your iPhone' : `Added ${plural(sources.length, 'page')} from your iPhone`, () => editor.commands.undo())
+      toast(sources.length === 1 ? 'Added from your iPhone' : `Added ${plural(sources.length, 'page')} from your iPhone`, undoIn(editor, () => void editor.commands.undo()))
     } catch (cause) {
       stop()
       refuse(`Not added: ${cause instanceof Error && cause.message ? cause.message : 'the picture could not be kept'}`)

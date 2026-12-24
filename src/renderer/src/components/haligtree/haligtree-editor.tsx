@@ -114,7 +114,7 @@ import { markdownToDocument, markdownToDocumentGently } from "@/lib/markdown-doc
 import { liftBlocks } from "@/lib/lift-blocks"
 import { FootnoteKit } from "@/extensions/footnotes"
 import { Citation } from "@/extensions/citation"
-import { LongDocument } from "@/extensions/long-document"
+import { COLUMN_LEAST, LongDocument } from "@/extensions/long-document"
 import { LINES, LineNumbers } from "@/extensions/line-numbers"
 import { codeColours } from "@/extensions/code-colours"
 import { Typewriter } from "@/extensions/typewriter"
@@ -385,7 +385,7 @@ import { TableControls } from "@/components/table/table-controls"
 import { BlockMenu, type BlockTarget } from "@/components/turn-into/block-menu"
 import { SpellingMenu, misspeltSoon, passedOn, rightClickOnWords, type Misspelling } from "@/components/turn-into/spelling"
 import { clickedAt, lookUpIn, noteOfEditor, type Clicked } from "@/components/turn-into/clicked"
-import { BookOpenText, Plus } from "lucide-react"
+import { Plus, Search } from "lucide-react"
 import { FLOAT } from "@/lib/float"
 import { cn } from "@/lib/cn"
 import { hideForMenus, menuShowing } from "@/lib/menu-showing"
@@ -904,7 +904,7 @@ function kindProps(kind: EditorKind | undefined): HaligtreeEditorProps {
  * Every other note is its editor from the first frame, as before.
  */
 function Opening(props: HaligtreeEditorProps): React.JSX.Element {
-  const { documentId, defaultContent, shape = "document", handles = true, className = "", style, belowTitle, stripFirst, lineNumbers, readOnly = false, outline = true } = props
+  const { documentId, defaultContent, shape = "document", handles = true, className = "", style, belowTitle, stripFirst, lineNumbers, outline = true } = props
   const [first] = useState(() => longDoc(defaultContent, shape, documentId ?? undefined))
   const [made, setMade] = useState(!first)
   useEffect(() => (made ? undefined : afterPaint(() => setMade(true))), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -912,7 +912,7 @@ function Opening(props: HaligtreeEditorProps): React.JSX.Element {
   // The wrapper and scroller as Surface draws them for a note's page (has-handles, the scroller's padding), so its
   // words stand where the editor's will.
   return <FirstScreen doc={first} documentId={documentId} style={style} strip={belowTitle} stripFirst={stripFirst}
-    numbered={(lineNumbers ?? (shape === "document" && handles)) && !readOnly} outline={outline} railHead={railHead}
+    numbered={lineNumbers ?? (shape === "document" && handles)} outline={outline} railHead={railHead}
     wrapperClass={["relative haligtree-editor-wrapper", handles ? "has-handles" : "", className].filter(Boolean).join(" ")}
     contentClass="haligtree-editor-content relative p-3 overflow-auto" />
 }
@@ -1938,8 +1938,8 @@ function Surface({
       FindAndReplace.configure({ injectCSS: false }),
       // Columns never narrower than a few words: a table with many of them
       // grows past the page and scrolls sideways, rather than crushing each.
-      // A column is never narrower than about 18 letters: ten columns squeezed long words onto five lines; past the page, the table scrolls.
-      TableDrawnFirst.configure({ resizable: true, cellMinWidth: 160 }),
+      // A column is never narrower than about 17 letters: ten columns squeezed long words onto five lines; past the page, the table scrolls.
+      TableDrawnFirst.configure({ resizable: true, cellMinWidth: COLUMN_LEAST }),
       TableKit.configure({ table: false }),
       OutdentLists,
       UnwrapBareLists,
@@ -3049,7 +3049,7 @@ function Surface({
           <div data-look-menu role="menu" className={cn(FLOAT, "fixed z-[95] min-w-36 rounded-float p-1 text-sm")} style={{ left: lookAt.x, top: lookAt.y }}>
             <button type="button" role="menuitem" autoFocus className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:bg-accent"
               onClick={() => (lookUpIn(editor, lookAt.from, lookAt.to, lookAt.words), setLookAt(null))}>
-              <BookOpenText className="size-4 text-muted-foreground" /> Look up
+              <Search className="size-4 text-muted-foreground" /> Look up
             </button>
           </div>,
           document.body,

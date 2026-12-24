@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { onTop } from '../src/main/running.ts'
+import { onTop, sessionsRenamed } from '../src/main/running.ts'
 
 // Someone times their tea while they work, or starts working while the tea is on: whichever runs out is the one shown,
 // so it rings. It ran out in silence under the other before (22 Dec).
@@ -28,4 +29,16 @@ test('one with no length, or held, never runs out; nothing running shows nothing
   assert.equal(onTop([run('open', 0, null), run('tea', 5, 60)], at(10))?.nextEnd, null)
   assert.equal(onTop([run('held', 0, 25, new Date(at(3)).toISOString()), run('tea', 5, 60)], at(30))?.name, 'tea')
   assert.equal(onTop([], at(0)), null)
+})
+
+// An everyday user renames “Draft the talk #work” after two sessions on it: its line on the day and Stats say the new
+// name, as the timer does; what they wrote themselves for one session (“Only the opening”) stays theirs (24 Dec).
+test('a renamed task’s sessions wear its new name, and one named by hand keeps its own', () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec("create table sessions (id text, task_id text, goal text); insert into sessions values ('a','t','Draft the talk'),('b','t','Only the opening'),('c','u','Draft the talk'),('d','t',null)")
+  const names = (): unknown[] => db.prepare('select goal from sessions order by id').all().map((row) => (row as { goal: string | null }).goal)
+  sessionsRenamed(db, 't', 'Draft the talk #work', 'Write the talk #work')
+  assert.deepEqual(names(), ['Write the talk', 'Only the opening', 'Draft the talk', null])
+  sessionsRenamed(db, 't', 'Write the talk #work', 'Draft the talk #work')
+  assert.deepEqual(names(), ['Draft the talk', 'Only the opening', 'Draft the talk', null], 'and ⌘Z puts it back')
 })
