@@ -62,7 +62,7 @@ import { meetingSignals } from './in-meeting'
 import { awayWhy, inMeeting, quietSaid, seenSaid } from './meeting-away'
 import type { MomentSource } from './moment-source'
 import { keepPins, warmGiphy } from './giphy'
-import { YEAR, daysBetween, daysLeft, leftSaid } from './goal-days'
+import { CHEER_WAIT, YEAR, daysBetween, daysLeft, leftSaid } from './goal-days'
 import { hintedTimes } from './study-ai'
 import { LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
 import { lineCardsSoon, syncLineCards } from './line-cards'
@@ -3670,14 +3670,21 @@ export function registerHaligtree(): void {
   // `at`: an undo of a reopen, settled again on the day it first was.
   // 'on ice' is a pause, kept the same way: closed since it was put there, so
   // every open list (the strip, the stickies, the nudges) leaves it out.
+  let cheering: NodeJS.Timeout | undefined
   handle('goal:close', (id: string, how: 'made it' | 'missed' | 'let go' | 'on ice', at?: string | null) => {
     if (!['made it', 'missed', 'let go', 'on ice'].includes(how)) return null
     const done = db.prepare("update nuggets set closed_at = ?, closed_how = ? where id = ? and tier = 'goal'").run(at || now(), how, id).changes > 0
     goalLog('close', id, `${how}${done ? '' : ' (no row changed)'}`)
     goalsTold()
     // Reached, from any way in (its page, its card on the desktop, a menu): confetti over the whole screen (index.ts),
-    // never for an undo putting back how it was settled (`at`).
-    if (done && how === 'made it' && !at) app.emit('haligtree:goal-made')
+    // never for an undo putting back how it was settled (`at`). It waits until “Undo” has gone, and a slip taken back by
+    // then plays nothing (the owner, 24 Dec: "with a grace period if the completion was a misclick").
+    if (done && how === 'made it' && !at) {
+      clearTimeout(cheering)
+      cheering = setTimeout(() => {
+        if (db.isOpen && db.prepare("select 1 from nuggets where id = ? and closed_how = 'made it' and binned_at is null").get(id)) app.emit('haligtree:goal-made')
+      }, CHEER_WAIT)
+    }
     return write(done)
   })
   // Off ice: open again, its day moved out by the days it was on ice, so the

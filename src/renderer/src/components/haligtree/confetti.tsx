@@ -7,7 +7,7 @@ import wasm from '@lottiefiles/dotlottie-web/dotlottie-player.wasm?url'
 import confetti from '@/assets/lottie/confetti.lottie?url'
 
 /**
- * A goal reached: confetti over the whole screen, once, with the done sound (the owner, 6 Dec: "Confetti - Full
+ * A goal reached: confetti over the whole screen, once, with the cheer of a thing achieved (the owner, 6 Dec: "Confetti - Full
  * Screen.lottie for when a goal is achieved"). Drawn in the glow's see-through window, which takes no clicks
  * (focus-pill.tsx ScreenGlow). It says when it has fallen (`onOver`) and is gone. With Reduce motion, a still flourish
  * along the top of the screen fades in and out instead.
@@ -16,7 +16,7 @@ export function Confetti({ onOver }: { onOver: () => void }): React.JSX.Element 
   const canvas = useRef<HTMLCanvasElement>(null)
   const calm = still()
   useEffect(() => {
-    chime('done')
+    chime('cheer')
     if (calm) return
     let player: { destroy: () => void } | null = null
     let gone = false

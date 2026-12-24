@@ -14,6 +14,9 @@ const dayKey = (date?: ConfigType): string => dayjs(date).format('YYYY-MM-DD')
 const noon = (day: string): Dayjs => dayjs(day).hour(12)
 const num = (n: number): string => n.toLocaleString('en')
 
+/** How long a goal ticked as reached can still be taken back, in ms: its notice's “Undo” stays this long, and the confetti waits for it. */
+export const CHEER_WAIT = 4000
+
 /** Whole calendar days from one day to another: 1 from today to tomorrow. */
 export const daysBetween = (from: string, to: string): number => Math.round(noon(to).diff(noon(from), 'hour') / 24)
 

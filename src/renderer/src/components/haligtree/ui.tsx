@@ -1393,7 +1393,7 @@ export const news = (text: string, undo?: () => void, tone: ToastTone = 'info', 
 
 /** A notice with Undo for a change still being saved: said at once, so a quick ⌘Z takes back this change and not the one
  *  before; its Undo waits for the save first. */
-export const sayNow = (saved: Promise<unknown>, text: string, undo: () => void, tone?: ToastTone): void => toast(text, () => void saved.then(undo), tone)
+export const sayNow = (saved: Promise<unknown>, text: string, undo: () => void, tone?: ToastTone, ms?: number): void => toast(text, () => void saved.then(undo), tone, undefined, undefined, ms)
 
 /** Open what a toast made: in the main window's page, or to the side (⌥-click), as rows open. */
 const openMade = (made: Made, aside = false): void => {

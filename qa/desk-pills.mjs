@@ -392,12 +392,20 @@ try {
   check('a goal with no day has no ring', !pressing.rings.some((one) => one.key === `goal:${someday}`))
   // Past its day, answered on its own card, and a click elsewhere at once: the card folded inside the four seconds it says
   // “Made it.” with its Undo, and the goal was left open, to ask again (22 Dec).
+  await electron.evaluate(({ app }) => { globalThis.__made = []; app.on('haligtree:goal-made', () => globalThis.__made.push(Date.now())) })
   await notch.click(ringOf(late)); await wait(800)
   await notch.locator('[data-goal-card] button', { hasText: /^\s*Made it\s*$/ }).click(); await wait(300)
   const answered = await notch.evaluate(() => document.querySelector('[data-beacon-said]')?.innerText ?? '')
   await electron.evaluate(({ BrowserWindow }, id) => void BrowserWindow.fromId(id).emit('blur'), at.id); await wait(1200)
   const over = (await v('items', 'goal')).find((one) => one.id === late)
   check('a late goal answered “Made it” on its card, the card folded at once: the goal is ended', /Made it/.test(answered) && !(await isOpen()) && over?.closedHow === 'made it', JSON.stringify({ answered, how: over?.closedHow ?? 'still open' }))
+  // The confetti waits until “Undo” has gone; one ticked by a slip and taken back in time plays nothing (the owner, 24 Dec).
+  const early = await electron.evaluate(() => globalThis.__made.length)
+  await wait(4200)
+  const once = await electron.evaluate(() => globalThis.__made.length)
+  await v('goal:close', someday, 'made it'); await wait(1500); await v('goal:reopen', someday); await wait(3600)
+  const slip = await electron.evaluate(() => globalThis.__made.length)
+  check('a goal reached plays its confetti once “Undo” has gone, and one taken back in time plays none', early === 0 && once === 1 && slip === 1, JSON.stringify({ early, once, slip }))
 
   // 9. The “+”: it says “New note”; pressed, a note out on the desktop to type in. Folded with a goal open, both fold at once.
   // The goal just ended takes its ring with it and the “+” moves up a place: pointed at once it stands still.
