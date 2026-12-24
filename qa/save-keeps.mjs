@@ -86,6 +86,29 @@ try {
   check('the editor shows both', (await shown('written-elsewhere')) && (await shown('mine-words')))
   const versions = book('select count(*) as n from versions where item_id = ?', id)[0].n
   console.log(`  (versions kept of it: ${versions})`)
+
+  // --- on to the next note the moment the last word is typed (24 Dec): its words were kept as the next note's, over
+  // everything written there. Long notes, so the next one takes a moment to draw, and back and forth.
+  {
+    const names = ['Leaving probe one', 'Leaving probe two']
+    const pair = []
+    for (const name of names) pair.push(await h.evaluate((body) => window.api.captures.create({ kind: 'note', body }), doc(`${name} begins`, ...Array.from({ length: 250 }, (_, n) => `${name}, line ${n}: the tide goes out twice a day and leaves the boats leaning on the sand`), `${name} ends`)))
+    const wrong = []
+    for (let n = 0; n < 4; n++) {
+      const [at, to] = n % 2 ? [1, 0] : [0, 1]
+      await openAtEnd(pair[at], `${names[at]} begins`, true)
+      await h.keyboard.press('Meta+ArrowDown'); await wait(200)
+      await h.keyboard.type(` leaving${n}`, { delay: 30 })
+      await send('capture', pair[to])
+      await h.waitForFunction(([sel, words]) => [...document.querySelectorAll(sel)].some((one) => one.checkVisibility() && one.textContent.includes(words)), [ED, `${names[to]} begins`], { timeout: 20000 })
+      await wait(1500)
+      if (!kept(pair[at]).includes(` leaving${n}`)) wrong.push(`leaving${n} is not in ${names[at]}`)
+      for (const [one, name] of names.entries()) if (!kept(pair[one]).includes(`${name} begins`) || kept(pair[one]).includes(names[1 - one])) wrong.push(`${name} holds the other's words after leaving${n}`)
+    }
+    check('the last word typed as the next note is opened is kept in its own note, and the next note keeps its own words', !wrong.length, wrong.join('; '))
+    // The note the steps after this write in.
+    await openAtEnd(id, 'Keeps probe last line')
+  }
   // The words each of those saves gained are counted (the word log is handed them as they are kept, as bytes).
   const counted = await v('words:note', id)
   check('the words those saves gained are counted for the note: three, one for each', counted.words === 3, JSON.stringify(counted))

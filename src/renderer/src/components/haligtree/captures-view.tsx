@@ -1098,7 +1098,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                 <NoteFoot id={open.id} editor={editor} related={later} onOpen={(type, id) => (type === 'capture' ? pick(id) : onOpen?.(type, id))} />
               </ReadsIn>}
               onReady={(ready) => (words.ready(ready), setEditor(ready))}
-              onChange={(next) => (words.save(next), readNames(editor))}
+              // Whose words they are goes with them: a note's last ones are handed over as it leaves the page, when the next
+              // note is the open one already, and they were kept as that one's (24 Dec).
+              onChange={(next, from) => (words.save(next, from), readNames(editor))}
               foot={(editor) => <SessionFooter editor={editor} note={`capture-${open.id}`} whole={false} />}
             />
             {/* Proofread when asked from the note's menu in the Inbox; a note kept in Writing is checked as you write, as a
