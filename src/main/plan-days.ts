@@ -1,4 +1,4 @@
-import dayjs, { type Dayjs } from 'dayjs'
+import dayjs from 'dayjs'
 
 /**
  * A goal's plan, worked out day by day, the same in the main process and in the windows: its checkpoints, the steps under
@@ -56,14 +56,16 @@ export type Did = { id: string; day: string; ticked: boolean; min: number }
 /** What of a goal decides which days are its own. */
 export type PlanGoal = { id: string; goalAt: string | null; goalFrom: string | null; createdAt: string; closedAt: string | null; closedHow: string | null }
 
-const at = (day: string): Dayjs => dayjs(day).hour(12)
-const keyOf = (date: Dayjs): string => date.format('YYYY-MM-DD')
+// Days counted straight off the calendar, no clock in it: a year of forty goals asks for the day of the week 60,000 times.
+const at = (day: string): number => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)))
+/** Which day of the week, 0 for Sunday. */
+const weekday = (day: string): number => new Date(at(day)).getUTCDay()
 /** How long a goal or a checkpoint ticked can still be taken back, in ms: its notice's “Undo” stays this long, and what celebrates it waits for it. */
 export const CHEER_WAIT = 4000
 
-export const plusDays = (day: string, n: number): string => keyOf(at(day).add(n, 'day'))
+export const plusDays = (day: string, n: number): string => new Date(at(day) + n * 86_400_000).toISOString().slice(0, 10)
 /** The Monday of a day's week. */
-export const mondayOf = (day: string): string => plusDays(day, -((at(day).day() + 6) % 7))
+export const mondayOf = (day: string): string => plusDays(day, -((weekday(day) + 6) % 7))
 /** The seven days of a week, from its Monday. */
 export const weekDays = (monday: string): string[] => Array.from({ length: 7 }, (_, n) => plusDays(monday, n))
 
@@ -92,7 +94,7 @@ export const ruleOn = (practice: Practice, day: string): Rule & { moved: boolean
 export const lastDay = (goal: PlanGoal, plan: GoalPlan): string | null =>
   goal.goalAt && [goal.goalAt, ...plan.checkpoints.map((one) => one.reached ?? one.day ?? '')].sort().pop()!
 
-const dayOf = (iso: string): string => keyOf(dayjs(iso))
+const dayOf = (iso: string): string => dayjs(iso).format('YYYY-MM-DD')
 /**
  * Whether a practice is asked for on a day: from the day it was made, until its goal's last day (and on through today
  * while the goal is open past it), and never while its goal rests (on ice) or has ended. One kept going goes on.
@@ -114,7 +116,7 @@ export function sessionsOn(goal: PlanGoal, plan: GoalPlan, day: string, did: Map
   return plan.practices.flatMap((practice) => {
     const rule = ruleOn(practice, day)
     const done = did.get(doneKey(practice.id, day))
-    const asked = rule.days.includes(at(day).day()) && runs(goal, plan, practice, day, today)
+    const asked = rule.days.includes(weekday(day)) && runs(goal, plan, practice, day, today)
     return asked || done ? [{ goal: goal.id, practice, day, min: rule.min, moved: rule.moved, extra: !asked, did: done }] : []
   })
 }
@@ -135,7 +137,7 @@ export const weekMinutes = (plan: GoalPlan, monday?: string): number =>
 export const minutesIn = (goal: PlanGoal, plan: GoalPlan, monday: string, today: string): number =>
   weekDays(monday).reduce((sum, day) => sum + plan.practices.reduce((n, one) => {
     const rule = ruleOn(one, day)
-    return n + (rule.days.includes(at(day).day()) && runs(goal, plan, one, day, today) ? rule.min : 0)
+    return n + (rule.days.includes(weekday(day)) && runs(goal, plan, one, day, today) ? rule.min : 0)
   }, 0), 0)
 
 /** Whether a step is done in a practice: the one it was given, or the only one its goal has when nobody said. */
@@ -166,7 +168,7 @@ export function placed(points: Checkpoint[], one: Checkpoint): string[] {
 export function nextSession(practice: Rule & { odd: Record<string, Rule> }, from: string): string | null {
   for (let n = 0; n < 70; n++) {
     const day = plusDays(from, n)
-    if ((practice.odd[mondayOf(day)] ?? practice).days.includes(at(day).day())) return day
+    if ((practice.odd[mondayOf(day)] ?? practice).days.includes(weekday(day))) return day
   }
   return null
 }
