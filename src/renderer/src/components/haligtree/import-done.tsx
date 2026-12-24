@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/button'
 import { EASE, shift, spring } from '@/lib/motion'
 import { ShowMore, useShowMore } from './show-more'
 import { chime } from '@/lib/sound'
+import { call } from '@/lib/haligtree'
 import { num, plural } from '../../../../main/dates'
 import { Orb, StopButton } from './orb'
-import { Rolling } from './ui'
+import { Rolling, toast, whyFailed } from './ui'
 import { hoverNote } from './note-preview'
 import { escapeIsWriting } from '@/lib/menu-keys'
 import { whenDrawn } from '@/lib/when-drawn'
@@ -39,6 +40,14 @@ type ImportDone = {
   missing?: { link: string; title: string; names: string[] }[]
   /** Anything else worth saying: what was already here, skipped, kept private. */
   notes: string[]
+  /** What it made is kept, so “Undo import” can take it out again (main/import-undo.ts). */
+  undo?: boolean
+  /** Taken out: how many went to the Bin. */
+  undone?: number
+  /** How many stayed, worked on since. */
+  stayed?: number
+  /** “Undo last import…” with none to undo. */
+  none?: boolean
 }
 
 const WORDS: Record<Progress['what'], string> = {
@@ -89,6 +98,7 @@ export function ImportProgress(): React.JSX.Element {
 /** "1,240 notes are in.", "1 note is in.", "412 cards are in." for Anki alone, or, when everything was here already, says so. */
 const headline = (done: ImportDone): string => {
   const what = (done.gems ?? 0) + (done.decks ?? 0) === done.made ? ['card is', 'cards are'] : ['note is', 'notes are']
+  if (done.undone !== undefined) return `${plural(done.undone, what[0], what[1])} in the Bin.`
   return done.made === 0 ? 'Nothing new came in.' : `${plural(done.made, what[0], what[1])} in.`
 }
 
@@ -100,10 +110,12 @@ const withThem = (done: ImportDone): string => {
     done.links ? `${plural(done.links, 'link')}` : ''
   ].filter(Boolean)
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]
+  if (done.undone !== undefined) return `The import from ${done.from} is undone.${done.stayed ? ` ${done.stayed === 1 ? 'One' : num(done.stayed)} you have worked on since ${done.stayed === 1 ? 'is' : 'are'} still here.` : ''}`
   return `From ${done.from}${list ? `, with ${list}` : ''}.`
 }
 
 /** Opens one imported note in the main window: an article by its tier, anything else as a capture. */
+const refused = (error: unknown): void => toast(whyFailed(error), undefined, 'error')
 const openLink = (link: string): void =>
   window.api.openInHome('capture', link)
 
@@ -120,6 +132,7 @@ export function ImportDoneCard(): React.JSX.Element {
   useEffect(() => {
     const onDone = (event: Event): void => {
       const detail = (event as CustomEvent<ImportDone>).detail
+      if (detail.none) return void toast('There is no import to undo', undefined, 'warning')
       setShowMissing(false)
       setDone(detail)
       chime(detail.made ? 'wrapped' : 'noted')
@@ -129,6 +142,15 @@ export function ImportDoneCard(): React.JSX.Element {
   }, [])
   useEffect(() => void (done && whenDrawn(() => card.current?.querySelector<HTMLElement>('[data-autofocus]') ?? null, (one) => one.focus())), [done])
   const close = (): void => setDone(null)
+  // The card stays and says what became of it: what was taken out can be put back from the same place.
+  const undoIt = (): void => {
+    chime('undo')
+    void call<{ gone: number; stayed: number } | null>('import:undo').then((was) => was && setDone((now) => now && { ...now, undone: was.gone, stayed: was.stayed }), refused)
+  }
+  const redoIt = (): void => {
+    chime('redo')
+    void call<boolean>('import:redo').then((back) => back && setDone((now) => now && { ...now, undone: undefined, stayed: undefined }), refused)
+  }
   // Put away: what waited for it (an import's "Archive" offer, folder-picker.tsx) may speak now, one float at a time.
   // Told as it changes, not read off the page: the card stays drawn while it leaves (AnimatePresence).
   useEffect(() => {
@@ -190,7 +212,7 @@ export function ImportDoneCard(): React.JSX.Element {
               <p className="mt-1.5 text-body text-foreground/85">{withThem(done)}</p>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-5">
-              {lost > 0 && (
+              {lost > 0 && done.undone === undefined && (
                 <div className="mb-3 rounded-lg border border-[color-mix(in_oklch,var(--tt-color-text-orange),transparent_70%)] bg-[color-mix(in_oklch,var(--tt-color-text-orange),transparent_92%)] px-3 py-2.5">
                   <button type="button" data-missing-toggle="" className="flex w-full items-center gap-2 text-left text-sm" onClick={() => (chime(showMissing ? 'fold' : 'slide'), setShowMissing(!showMissing))}>
                     <ImageOff className="size-4 shrink-0 text-[var(--tt-color-text-orange)]" />
@@ -218,7 +240,7 @@ export function ImportDoneCard(): React.JSX.Element {
                   </AnimatePresence>
                 </div>
               )}
-              {done.notes.length > 0 && (
+              {done.notes.length > 0 && done.undone === undefined && (
                 <ul className="mb-3 space-y-1.5">
                   {done.notes.map((line) => <li key={line} className="flex gap-2 text-sm text-foreground/85"><span aria-hidden className="mt-[0.55em] size-1 shrink-0 rounded-full bg-muted-foreground" />{line}</li>)}
                 </ul>
@@ -227,7 +249,13 @@ export function ImportDoneCard(): React.JSX.Element {
             <div className="flex justify-end gap-2 px-5 pt-1 pb-4">
               {/* Filed into a folder, from any source (a vault, Apple Notes, a Markdown file): the card opens it. A
                   folder of Markdown notes, none of them pages, was offered "Done" alone while Obsidian's offered its folder. */}
-              {done.folder || done.writing ? (
+              {done.undo && done.undone === undefined && <Button variant="ghost" size="lg" data-undo-import="" className="mr-auto -ml-3" onClick={undoIt}>Undo import</Button>}
+              {done.undone !== undefined ? (
+                <>
+                  <Button variant="ghost" size="lg" onClick={() => (chime('tap'), close())}>Done</Button>
+                  <Button size="lg" data-autofocus="" data-redo-import="" onClick={redoIt}>Put them back</Button>
+                </>
+              ) : done.folder || done.writing ? (
                 <>
                   <Button variant="ghost" size="lg" onClick={() => (chime('tap'), close())}>Done</Button>
                   {done.folder

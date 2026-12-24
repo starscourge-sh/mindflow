@@ -120,6 +120,16 @@ try {
   await h.waitForTimeout(500)
   check('Show them lists the note and its pictures', await h.evaluate(() => /Diagram\s*missing\.png, gone\.jpg/.test(document.querySelector('[data-import-done] ul')?.textContent ?? '')))
   await shot('import-missing')
+  // A first-timer who picked the wrong folder: all of it out again, then a change of mind, then out from the menu's card.
+  const here = () => h.evaluate(async () => (await window.api.captures.list()).filter((one) => one.importedAt && one.status !== 'discarded').length)
+  const came = await here()
+  await h.click('[data-undo-import]')
+  check('“Undo import” puts all of it in the Bin, and says how many', await waitFor(() => h.evaluate(() => /241 notes are in the Bin/.test(document.querySelector('[data-import-done]')?.textContent ?? ''))), await h.textContent('[data-import-done]'))
+  await shot('import-undone')
+  check('none of it is left in the book', (await here()) === came - 241, `${came} → ${await here()}`)
+  check('the folder it made is gone too', !(await h.evaluate(async () => (await window.api.haligtree('folders')).some((one) => one.name === 'Markdown'))))
+  await h.click('[data-redo-import]')
+  check('“Put them back” brings every note and the folder back', await waitFor(async () => (await here()) === came && h.evaluate(async () => (await window.api.haligtree('folders')).some((one) => one.name === 'Markdown'))), String(await here()))
   await h.keyboard.press('Escape')
   check('Esc puts it away', await waitFor(() => h.evaluate(() => !document.querySelector('[data-import-done]'))))
   // “Send files to Haligtree” in Finder, on three: one with words, one empty, one gone since. One came in, so one is said.

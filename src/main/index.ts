@@ -150,6 +150,7 @@ import { registerDefine } from './define'
 import { registerPrivateLock } from './private-lock'
 import { findVaultNotes, isVault, keepFile, registerObsidian, vaultChoices, vaultRoots, whyShut } from './obsidian'
 import { bringAppleNotes, notesReader, type NotesFolder } from './apple-notes'
+import { keepImport, lastImport } from './import-undo'
 import { fileIntoGroups, filedSaid, folderFinder, importFolder, registerNoteImports, type ImportKind } from './note-imports'
 import { assetsDir, known, lookAhead, registerPictures, smallCopy } from './pictures'
 import { coveredPicture, engraving } from './engraved'
@@ -5069,6 +5070,12 @@ async function vaultFolders(root: string): Promise<NotesFolder[]> {
   return [...[...counts].map(([id, count]): NotesFolder => ({ id, name: id || basename(root), count })), ...shut].sort((a, b) => (a.id ? 1 : 0) - (b.id ? 1 : 0) || a.name.localeCompare(b.name))
 }
 
+/** An import over: what it made is kept for “Undo import” (import-undo.ts), and its card says what came in. */
+function importOver(ids: string[], folders: string[], said: Record<string, unknown>): void {
+  const undo = keepImport(database(), said, ids, folders)
+  inHome('haligtree:import-done', { ...said, undo })
+}
+
 /** The import under way, stopped from its chip: Apple Notes, a vault (chosen folders or the whole folder), or files and Anki decks. */
 let stopping: AbortController | null = null
 
@@ -5087,9 +5094,10 @@ async function importFolders(from: 'Apple Notes' | 'Obsidian', folders: NotesFol
       const got = await bringAppleNotes(notesReader(), folders, signal, (done, total) => importProgress({ done, total, what: 'notes', stop: true }))
       importProgress(null)
       const names = new Map(folders.map((one) => [one.id, one.name]))
-      const groups = fileIntoGroups([...got.byFolder].map(([id, ids]) => ({ path: [names.get(id) ?? 'Notes'], ids })), undefined, 'Apple Notes')
+      const madeFolders: string[] = []
+      const groups = fileIntoGroups([...got.byFolder].map(([id, ids]) => ({ path: [names.get(id) ?? 'Notes'], ids })), madeFolders, 'Apple Notes')
       if (got.denied && !got.made.length) return inHome('haligtree:import-folders', { from: 'Apple Notes', refused: 'denied' })
-      inHome('haligtree:import-done', {
+      importOver(got.made, madeFolders, {
         from: 'Apple Notes',
         folder: groups.length ? importFolder('Apple Notes') : null,
         made: got.made.length,
@@ -5137,7 +5145,7 @@ const keptVaults = (): string[] => {
 const kindOfVault = (root: string, made: Imported[]): ImportKind =>
   existsSync(join(root, '.obsidian')) ? 'Obsidian' : made.some((one) => one.path.split('/').some((part) => withoutNotionId(part.replace(/\.md$/i, '')) !== part.replace(/\.md$/i, ''))) ? 'Notion' : 'Markdown'
 
-async function bringVault(root: string, quiet: boolean, pick?: { folders: string[]; signal: AbortSignal }, stop?: AbortSignal, only?: string[], groups?: string[]): Promise<Imported[]> {
+async function bringVault(root: string, quiet: boolean, pick?: { folders: string[]; signal: AbortSignal }, stop?: AbortSignal, only?: string[], groups: string[] = []): Promise<Imported[]> {
   // Where it came from, so a link to one of its notes not brought in yet can bring it later.
   database().prepare('insert or replace into settings (key, value) values (?, ?)').run(VAULTS_KEPT, JSON.stringify([root, ...keptVaults().filter((one) => one !== root)].slice(0, 8)))
   // “Stop” on the chip, chosen folders or the whole folder: each note already in is whole, and stays.
@@ -5430,7 +5438,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
   // The app's name with the vault's own ("Obsidian vault “Garden”"): the folder name alone ("From Garden") read as
   // another app beside the “Obsidian” button and folder that brought it in (13 Dec, read in a test's frames).
   const vaultKind = kindOfVault(root, made)
-  inHome('haligtree:import-done', {
+  importOver(made.map((one) => one.link), groups, {
     from: vaultKind === 'Markdown' ? basename(root) : `${vaultKind} ${vaultKind === 'Obsidian' ? 'vault' : 'export'} “${basename(root)}”`,
     // Its own folder in Imports, which the card opens (Folders: "the import's last notice opens its folder").
     folder: filed.length ? importFolder(kindOfVault(root, made)) : null,
@@ -5599,6 +5607,8 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
   let gems = 0
   // How many came in to each kind's folder ("Markdown", "Anki", "Files"): files of two kinds go to two.
   const kept = new Map<ImportKind, number>()
+  // What came in and the folders made for it, for “Undo import”.
+  const brought = { ids: [] as string[], folders: [] as string[] }
   const keep = (into: ImportKind, n: number): void => void kept.set(into, (kept.get(into) ?? 0) + n)
   if (stopping || !filePaths.length) return
   const signal = (stopping = new AbortController()).signal
@@ -5620,7 +5630,8 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
           // Filed in Writing under "Anki" too, as every import lands in its kind's folder: a folder a deck, its
           // sub-decks inside it (Biology::Cells is Anki › Biology › Cells). The cards stay on Review's Decks shelf. Each
           // card is put in its folder as it is written: filed after, 30,000 cards were a second pass that held the app.
-          const inFolder = folderFinder('Anki')
+          const inFolder = folderFinder('Anki', brought.folders)
+          const before = (database().prepare('select coalesce(max(rowid), 0) as at from nuggets').get() as { at: number }).at
           const filedDecks = new Set<string>()
           const got = await importApkg(path, {
             signal,
@@ -5630,6 +5641,8 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
             choose: (ask) => askApkg({ ...ask, own }),
             folderOf: (deck) => (filedDecks.add(deck), inFolder(deck.split('::').map((part) => part.trim()).filter(Boolean)))
           })
+          // The deck's own cards alone: something kept by hand while it came in is not the import's.
+          brought.ids.push(...(database().prepare("select id from nuggets where rowid > ? and source like 'anki:%'").all(before) as { id: string }[]).map((one) => one.id))
           total += got.cards
           decked += got.cards
           // Said under the counts; the card's button still opens Decks, where a deck is studied.
@@ -5675,7 +5688,8 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
             continue
           }
           total += got.ids.length
-          const filedDoc = fileIntoGroups([{ path: got.path, ids: got.ids }], undefined, 'Files')
+          const filedDoc = fileIntoGroups([{ path: got.path, ids: got.ids }], brought.folders, 'Files')
+          brought.ids.push(...got.ids)
           if (filedDoc.length) keep('Files', got.ids.length)
           const extra = [got.pictures && plural(got.pictures, 'picture'), got.missing && `${plural(got.missing, 'picture')} left out`].filter(Boolean).join(', ')
           lines.push(`${name}: ${isEpub(name) ? plural(got.ids.length, 'chapter') : 'one page'}${extra ? `, ${extra}` : ''}`)
@@ -5711,7 +5725,8 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
         total += added
         const newIds = (table: 'captures' | 'nuggets'): string[] => (db.prepare(`select id from ${table} where rowid > ?`).all(since[table]) as { id: string }[]).map((one) => one.id)
         const into: ImportKind = anki ? 'Anki' : /\.(md|markdown)$/i.test(name) ? 'Markdown' : 'Files'
-        const filedHere = added ? fileIntoGroups([{ path: [], ids: newIds('nuggets'), captures: newIds('captures') }], undefined, into) : []
+        const filedHere = added ? fileIntoGroups([{ path: [], ids: newIds('nuggets'), captures: newIds('captures') }], brought.folders, into) : []
+        brought.ids.push(...newIds('nuggets'), ...newIds('captures'))
         if (filedHere.length) keep(into, added)
         else if (anki) gems += added
         // Only what waits there: a one-line to-do in it came in as a task (captures.ts `insert`), in Tasks.
@@ -5745,7 +5760,7 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
   const folders = [...kept].sort((a, b) => b[1] - a[1])
   const went = [folders.length ? `${new Intl.ListFormat('en-GB').format(folders.map(([name, n], at) => (at ? `${num(n)} in “${name}”` : `${some(n)} kept in “${name}”`)))}, in Writing.` : '', inbox ? `${some(inbox)} in your Inbox.` : '', gems ? `${some(gems)} in Gems, as cards to review.` : '',
     decked ? `${some(decked)} on Review’s Decks shelf, out of Gems: start a topic when you study it.` : ''].filter(Boolean)
-  if (filePaths.length) inHome('haligtree:import-done', { from: deckFrom || (filePaths.length === 1 ? importName(filePaths[0]) : `${num(filePaths.length)} files`), made: total, inbox, gems, decks: decked, folder: folders.length ? importFolder(folders[0][0]) : null, notes: [...went, ...lines] })
+  if (filePaths.length) importOver(brought.ids, brought.folders, { from: deckFrom || (filePaths.length === 1 ? importName(filePaths[0]) : `${num(filePaths.length)} files`), made: total, inbox, gems, decks: decked, folder: folders.length ? importFolder(folders[0][0]) : null, notes: [...went, ...lines] })
 }
 
 /**
@@ -5987,6 +6002,10 @@ function appMenu(): void {
     view: (id) => sendHome('view', id, undefined, 'window'),
     importVault: () => void importVault(),
     importFiles: () => void importFiles(),
+    lastImport: () => {
+      const last = lastImport(database())
+      inHome('haligtree:import-done', last ? { ...(last.said as object), undo: true, undone: last.undone ? last.taken : undefined } : { none: true })
+    },
     safeKey: chordFor('⌥⌘S'),
     safeMode: () => (toggleSafeMode(), updateTray()),
     readers: readersNow

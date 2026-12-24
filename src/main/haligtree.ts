@@ -29,6 +29,7 @@ import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, k
 import { LOOKUP, MEANING } from './book-words'
 import { fileThings } from './folders'
 import { deleteNoteForGood, forgetBeforeBin, freeOrphan, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
+import { importUndoTables, lastImport, redoImport, sourceBack, undoImport } from './import-undo'
 import { realNotes } from './task-notes'
 import { setStatus } from './task-done'
 import { dissolveSmallGroups, groupsOf, reviveGroups } from './groups'
@@ -1601,6 +1602,7 @@ export function registerHaligtree(): void {
   column('tasks', 'goal_linked_at text')
   // A goal's checkpoints, and what its steps and logs say of them (goal-plan.ts).
   goalPlanTables(db)
+  importUndoTables(db)
   db.exec('create index if not exists tasks_by_goal on tasks(goal_id) where goal_id is not null; create index if not exists tasks_under on tasks(step_of) where step_of is not null')
   // One kind of subtask (item 286): every task's steps become light subtasks under it, words, ticks and order kept, and
   // its steps are cleared, in one write. Safe every start: a task whose steps are gone is never read again.
@@ -2900,6 +2902,8 @@ export function registerHaligtree(): void {
     else if (type === 'media') mediaFromBin(id)
     // A note asked back by an older name of its kind is a note all the same.
     else if (!putBackFromBin(db, 'item', id)) putBackFromBin(db, 'capture', id)
+    // One that went with an undone import: known by its file again (import-undo.ts).
+    sourceBack(db, id)
   }
   // A note's group left with fewer than two notes comes apart as the note goes to the Bin, and is back with it (groups.ts).
   handle('bin:put', (id: string) => {
@@ -2931,6 +2935,10 @@ export function registerHaligtree(): void {
     if (list.some((one) => one.type !== 'capture' && one.type !== 'task')) goalsTold()
     return write(true)
   })
+  // The last import taken out again, all of it at once, and back (import-undo.ts).
+  handle('import:last', () => lastImport(db))
+  handle('import:undo', () => write(atomically(() => undoImport(db))))
+  handle('import:redo', () => write(atomically(() => redoImport(db))))
   // For good: what is in the Bin, and what hangs off it.
   // One thing in the Bin let go for good, the way emptying lets them all go;
   // only one that is in the Bin, never anything still in use.

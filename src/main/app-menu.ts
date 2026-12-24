@@ -17,6 +17,7 @@ type MenuActs = {
   /** A place in the main window, by its id (`sendHome('view', …)`). */
   view: (id: string) => void
   importVault: () => void
+  lastImport: () => void
   importFiles: () => void
   /** Safe mode on or off, and its key: heard only while a Haligtree window is in front, so ⌥⌘S stays “Save All” elsewhere. */
   safeKey?: string
@@ -97,7 +98,10 @@ export function setAppMenu(acts: MenuActs): void {
           submenu: [
             { label: 'From Obsidian or Notion…', click: acts.importVault },
             { label: 'From Apple Notes…', click: () => acts.inHome('haligtree:import-folders', { from: 'Apple Notes' }) },
-            { label: 'Files, Anki Decks or CSV…', click: acts.importFiles }
+            { label: 'Files, Anki Decks or CSV…', click: acts.importFiles },
+            { type: 'separator' },
+            // Its closing card again, where “Undo import” is.
+            { label: 'Undo last import…', click: acts.lastImport }
           ]
         },
         { label: 'Export everything…', click: () => acts.inHome('haligtree:export-all') },
