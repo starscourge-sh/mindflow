@@ -76,17 +76,17 @@ export function VaultPicker(): React.JSX.Element {
           <p data-vault-where className="ims-say">Its notes, tags, links and pictures are copied into {apart ? 'a new book' : asked.apart ? `${asked.here}, the book you have open` : asked.here}. The vault itself is never changed.</p>
           <div className="ims-rows ims-long mf-more" role="radiogroup" aria-label="Vaults">
             {asked.vaults.map((vault, at) => (
-              <button key={vault.path} type="button" role="radio" aria-checked={at === picked} tabIndex={at === picked ? 0 : -1} data-vault={vault.name} className="ims-row"
+              <button key={vault.path} type="button" role="radio" aria-checked={at === picked} tabIndex={at === picked ? 0 : -1} data-vault={vault.name} data-own-focus="" className="ims-row"
                 onClick={() => at !== picked && (chime('tap'), setPicked(at))} onDoubleClick={() => void bring(vault, true)}>
                 <FolderClosed aria-hidden />
-                <span className="ims-main"><b>{vault.name}</b><br /><span className="ims-soft" title={vault.path}>{shortPath(vault.path)}</span></span>
+                <span className="ims-main"><b>{vault.name}</b><span className="ims-soft block truncate" title={vault.path}>{shortPath(vault.path)}</span></span>
                 <span className="ims-soft">{notesIn(vault)}</span>
                 <span aria-hidden className="ims-tick">{at === picked && <Check />}</span>
               </button>
             ))}
           </div>
           <div className="ims-rows">
-            <button type="button" data-vault-other="" className="ims-row" onClick={() => void bring(null)}>
+            <button type="button" data-vault-other="" data-own-focus="" className="ims-row" onClick={() => void bring(null)}>
               <FolderOpen aria-hidden />
               <span className="ims-main">Choose another folder…</span>
               <span className="ims-soft">or a Notion export</span>
@@ -94,7 +94,7 @@ export function VaultPicker(): React.JSX.Element {
           </div>
           {asked.apart && (
             <div className="ims-rows mt-3.5!">
-              <button type="button" role="checkbox" aria-checked={alone} data-vault-apart="" className="ims-row" onClick={() => (chime(alone ? 'off' : 'on'), setAlone(!alone))}>
+              <button type="button" role="checkbox" aria-checked={alone} data-vault-apart="" data-own-focus="" className="ims-row" onClick={() => (chime(alone ? 'off' : 'on'), setAlone(!alone))}>
                 <TickBox />
                 <span className="ims-main">Put them in a new book of their own<br /><span className="ims-soft">Named “{one.name}”, and kept apart from your notes</span></span>
               </button>

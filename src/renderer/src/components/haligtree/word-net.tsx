@@ -59,6 +59,8 @@ export function WordNetSheet(): React.JSX.Element | null {
   if (!word) return null
   const senses = entry?.senses ?? []
   const many = senses.length > 1
+  // One more than fits is shown too: a key to see a single other is longer than it.
+  const more = senses.length > FEW + 1
   const chosen = senses[picked] as Sense | undefined
   const isKept = kept.includes(picked)
   // The term's first line is its name, and its meaning its "Meaning or answer" (the owner, 19 Dec).
@@ -84,7 +86,7 @@ export function WordNetSheet(): React.JSX.Element | null {
       <h2 className="wn-word" style={{ '--wn': `${size}px` } as React.CSSProperties}>{word}</h2>
       {entry === undefined ? <p className="mt-3"><Orb label="Opening WordNet…" /></p> : !senses.length ? <p className="wn-soft mt-3">WordNet has no entry for “{word}”.</p> : (
         <div className="wn-senses mf-more mf-clear" data-all={every ? '' : undefined} data-pick={many ? '' : undefined} role={many ? 'radiogroup' : undefined} aria-label={many ? 'Meanings' : undefined}>
-          {(every ? senses : senses.slice(0, FEW)).map((sense, at) => {
+          {(every || !more ? senses : senses.slice(0, FEW)).map((sense, at) => {
             const words = (
               <>
                 <span className="wn-soft">{sense.pos}</span>
@@ -94,7 +96,7 @@ export function WordNetSheet(): React.JSX.Element | null {
               </>
             )
             return many
-              ? <button key={at} type="button" role="radio" aria-checked={at === picked} data-sense={sense.pos} className="wn-sense" onClick={() => at !== picked && (chime('tap'), setPicked(at))}>{words}</button>
+              ? <button key={at} type="button" role="radio" aria-checked={at === picked} data-sense={sense.pos} data-own-focus="" className="wn-sense" onClick={() => at !== picked && (chime('tap'), setPicked(at))}>{words}</button>
               : <div key={at} data-sense={sense.pos} className="wn-sense">{words}</div>
           })}
         </div>
@@ -102,7 +104,7 @@ export function WordNetSheet(): React.JSX.Element | null {
       {chosen && (
         <div className="wn-foot mf-clear">
           <SheetKey look="main" data-save-word="" disabled={isKept} onClick={save}>{isKept && <Check aria-hidden className="size-3.5" strokeWidth={2.6} />}{isKept ? 'In Lookups' : 'Keep in Lookups'}</SheetKey>
-          {senses.length > FEW && <SheetKey look="bare" data-more-senses="" onClick={() => (chime(every ? 'fold' : 'open'), every && picked >= FEW && setPicked(0), setEvery(!every))}>{every ? `Show the first ${num(FEW)}` : `Show the other ${num(senses.length - FEW)}`}</SheetKey>}
+          {more && <SheetKey look="bare" data-more-senses="" onClick={() => (chime(every ? 'fold' : 'open'), every && picked >= FEW && setPicked(0), setEvery(!every))}>{every ? `Show the first ${num(FEW)}` : `Show the other ${num(senses.length - FEW)}`}</SheetKey>}
         </div>
       )}
       <p className="wn-credit wn-soft mf-clear">WordNet. Copyright 2006 Princeton University.</p>

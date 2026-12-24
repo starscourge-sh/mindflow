@@ -71,7 +71,7 @@ export function DeleteAsk<T extends { type: string; id: string; title: string; p
                   <Icon className="size-4 shrink-0" />
                   <span className="ims-main private-text">{nameOf(each).text}</span>
                   {words[id] !== undefined && <span className="ims-soft">{plural(words[id], 'word')}</span>}
-                  {!one && <button type="button" data-delete-keep="" aria-pressed={staying} className="ims-keep" onClick={() => flip(id)}>{staying ? 'Delete it' : 'Keep'}</button>}
+                  {!one && <button type="button" data-delete-keep="" data-own-focus="" aria-pressed={staying} className="ims-keep" onClick={() => flip(id)}>{staying ? 'Delete it' : 'Keep'}</button>}
                 </div>
               )
             }}

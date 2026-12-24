@@ -165,7 +165,7 @@ const TAKEN = -106
 /** A name in the ticket's large letters, a size down when it is long. */
 const named = (name: string): React.CSSProperties => ({ '--named': name.length > 40 ? '16px' : name.length > 12 ? '23px' : '31px' }) as React.CSSProperties
 
-/** The main key's place: what "Open" opens, its mark for the tests, and its own words for the tip. */
+/** The main key's place: what "Open" opens, its mark for the tests, and its whole name for a screen reader. */
 const opens = (done: ImportDone): { to: string; mark: Record<string, string>; go: () => void } | null =>
   done.folder ? { to: `“${done.folder.name}”, in Writing`, mark: { 'data-open-import-folder': '' }, go: () => window.api.openInHome('folder', done.folder!.id) }
     : done.writing ? { to: 'Writing', mark: { 'data-open-writing': '' }, go: () => window.api.openInHome('view', 'articles') }
@@ -316,8 +316,8 @@ export function ImportDoneCard(): React.JSX.Element {
                     <Grows>
                       <div className="itk-rows">
                         {rows.filter(([, n]) => n).map(([words, n]) => <div key={words}><span className="mf-clear">{words}</span><b>{num(n!)}</b></div>)}
-                        {lost > 0 && <button type="button" data-turn="lost" data-missing-toggle="" aria-label={`${num(lost)} not found: show which`} onClick={() => turn('lost')}><span className="mf-clear">{lost === 1 ? 'Picture' : 'Pictures'} not found</span><b>{num(lost)}</b><ChevronRight aria-hidden className="mf-clear" /></button>}
-                        {lines.length > 0 && <button type="button" data-turn="more" onClick={() => turn('more')}><span className="mf-clear">Worth knowing</span><b>{num(lines.length)}</b><ChevronRight aria-hidden className="mf-clear" /></button>}
+                        {lost > 0 && <button type="button" data-turn="lost" data-own-focus="" data-missing-toggle="" aria-label={`${num(lost)} not found: show which`} onClick={() => turn('lost')}><span className="mf-clear">{lost === 1 ? 'Picture' : 'Pictures'} not found</span><b>{num(lost)}</b><ChevronRight aria-hidden className="mf-clear" /></button>}
+                        {lines.length > 0 && <button type="button" data-turn="more" data-own-focus="" onClick={() => turn('more')}><span className="mf-clear">Worth knowing</span><b>{num(lines.length)}</b><ChevronRight aria-hidden className="mf-clear" /></button>}
                       </div>
                     </Grows>
                     <div className="itk-stub"><span><b data-count={count}><Rolling text={count} eager /></b><small className="mf-clear"><Fades>{under}</Fades></small></span><i aria-hidden className="itk-bars mf-clear" /></div>
@@ -334,17 +334,17 @@ export function ImportDoneCard(): React.JSX.Element {
                                   const [type, id] = one.link.includes(':') ? [one.link.slice(0, one.link.indexOf(':')), one.link.slice(one.link.indexOf(':') + 1)] : ['capture', one.link]
                                   return (
                                     <div className="itk-item">
-                                      <button type="button" data-lost-in="" {...hoverNote(type, id)} onClick={() => (chime('tap'), close(), openLink(one.link))}><strong className="private-text">{one.title || 'New note'}</strong><span>{one.names.join(', ')}</span></button>
+                                      <button type="button" data-lost-in="" data-own-focus="" {...hoverNote(type, id)} onClick={() => (chime('tap'), close(), openLink(one.link))}><strong className="private-text">{one.title || 'New note'}</strong><span>{one.names.join(', ')}</span></button>
                                       <i>{num(one.names.length)}</i>
                                     </div>
                                   )
                                 }}
                               </VirtualList>
-                              {!every && missing.length > FEW && <button type="button" data-missing-more="" className="itk-rest" onClick={() => (chime('open'), setEvery(true))}>Show the other {plural(missing.length - FEW, 'note')}</button>}
+                              {!every && missing.length > FEW && <button type="button" data-missing-more="" data-own-focus="" className="itk-rest" onClick={() => (chime('open'), setEvery(true))}>Show the other {plural(missing.length - FEW, 'note')}</button>}
                             </>
                           ) : lines.map((line) => <div key={line} className="itk-item"><p>{line}</p></div>)}
                         </div>
-                        <div className="itk-stub"><small className="mf-clear">{behind === 'lost' ? <>Each picture’s name<br />stands in its place.</> : null}</small><button type="button" className="itk-over mf-clear" onClick={() => turn('front')}>Turn it back</button></div>
+                        <div className="itk-stub"><small className="mf-clear">{behind === 'lost' ? <>Each picture’s name<br />stands in its place.</> : null}</small><button type="button" data-own-focus="" className="itk-over mf-clear" onClick={() => turn('front')}>Turn it back</button></div>
                       </>
                     )}
                   </div>
@@ -376,7 +376,7 @@ export function ImportDoneCard(): React.JSX.Element {
                 </>
               ) : (
                 <>
-                  {go ? <Tip label={`Open ${go.to}`}><SheetKey look="main" data-autofocus="" {...go.mark} onClick={() => (chime('tap'), close(), go.go())}>Open</SheetKey></Tip> : <SheetKey look="main" data-autofocus="" onClick={() => (chime('tap'), close())}>Done</SheetKey>}
+                  {go ? <SheetKey look="main" data-autofocus="" aria-label={`Open ${go.to}`} {...go.mark} onClick={() => (chime('tap'), close(), go.go())}>Open</SheetKey> : <SheetKey look="main" data-autofocus="" onClick={() => (chime('tap'), close())}>Done</SheetKey>}
                   {!!done.decks && !done.folder && !done.writing && !done.inbox && <SheetKey data-show-new="" onClick={() => (chime('tap'), close(), window.api.openInHome('view', 'review', `:newest:${done.decks}`))}>Show the new cards</SheetKey>}
                   {done.undo && <SheetKey look="bare" data-undo-import="" onClick={undoIt}>Undo import</SheetKey>}
                   <Tip label="Close"><SheetKey look="bare" aria-label="Close" data-import-close="" className="px-2!" onClick={() => (chime('tap'), close())}><X aria-hidden className="size-3.5" /></SheetKey></Tip>

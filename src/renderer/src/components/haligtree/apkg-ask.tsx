@@ -20,7 +20,7 @@ const onPile = (name: string): { words: string; size: number } => {
 
 /** How far off the last new card is at the person's own pace, said once it is a year or more. */
 const farOff = (fresh: number, aDay: number): string | null => {
-  const years = Math.round(fresh / aDay / 365)
+  const years = Math.floor(fresh / aDay / 365)
   return years >= 1 ? `${num(aDay)} a day, so the last one is ${plural(years, 'year')} away` : null
 }
 
@@ -61,7 +61,7 @@ export function ApkgAskSheet(): React.JSX.Element {
   const name = ask.names.join('; ') || 'This deck'
   const pile = onPile(ask.names[0] ?? 'Cards')
   const way = (id: 'hold' | 'all', words: string, line: string): React.JSX.Element => (
-    <button type="button" role="radio" aria-checked={start === id} data-apkg-option={id} className="ims-opt" onClick={() => start !== id && (chime('tap'), setStart(id))}><b>{words}</b>{line}</button>
+    <button type="button" role="radio" aria-checked={start === id} data-own-focus="" data-apkg-option={id} className="ims-opt" onClick={() => start !== id && (chime('tap'), setStart(id))}><b>{words}</b>{line}</button>
   )
   return (
     <AnimatePresence>
@@ -81,7 +81,7 @@ export function ApkgAskSheet(): React.JSX.Element {
         </div>
         {ask.reviewed > 0 && (
           <div className="ims-rows">
-            <button type="button" role="checkbox" aria-checked={studied} data-apkg-option="keep" className="ims-row" onClick={() => (chime(studied ? 'off' : 'on'), setStudied(!studied))}>
+            <button type="button" role="checkbox" aria-checked={studied} data-own-focus="" data-apkg-option="keep" className="ims-row" onClick={() => (chime(studied ? 'off' : 'on'), setStudied(!studied))}>
               <TickBox />
               <span className="ims-main">I’ve already studied this deck in Anki<br /><span className="ims-soft">{studied ? 'Cards you knew well come back later, not all at once' : 'Leave this off if you downloaded it'}</span></span>
             </button>
