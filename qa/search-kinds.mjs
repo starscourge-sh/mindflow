@@ -193,7 +193,7 @@ try {
     let now = await seen()
     for (let i = 0; i < 12 && !now.inside; i++) { await h.waitForTimeout(250); now = await seen() }
     check('an event opened from ⌘K brings its own hour into sight on the Calendar', !!now.inside, JSON.stringify(now))
-    await v('event:remove', early.key).catch(() => {})
+    await v('event:drop', early.key).catch(() => {})
   }
   await viaPalette('journal day', 'Quillonjournalbody', `day:${day}`, 'Quillondaybody', 'What went well today?')
   // The writer who notes beside a line: what they wrote in the margin is found as their other words are. Written

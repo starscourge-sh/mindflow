@@ -1421,14 +1421,20 @@ try {
       await closed.scrollIntoViewIfNeeded(); await closed.click(); await wait(900)
       await more(other).click({ timeout: 4000 }).catch(() => {}); await wait(400)
       await h.locator('[role="menuitem"]', { hasText: 'Make it private' }).last().click({ timeout: 4000 }).catch(() => {}); await wait(800)
-      // Its tab too: the name stood plain there, over a page blurred everywhere else (24 Dec). Not with the pointer on it.
-      await h.mouse.move(900, 500); await wait(300)
-      const tabName = await h.evaluate(() => {
-        const one = document.querySelector('[data-tabs] [data-tab-on] [data-tab-name]')
-        const veiled = one && [one, ...one.querySelectorAll('*'), ...(one.closest('.private-text') ? [one.closest('.private-text')] : [])].some((each) => /blur\(/.test(getComputedStyle(each).filter))
+      // Its tab too (24 Dec): plain while it is open, for its words are on the page, and blurred once another tab is on
+      // show. Not with the pointer on it.
+      const tabName = (which) => h.evaluate((which) => {
+        const one = [...document.querySelectorAll('[data-tabs] [data-tab-name]')].find((each) => (which === 'on') === !!each.closest('[data-tab-on]') && (which === 'on' || each.hasAttribute('data-private')))
+        const veiled = one && [one, ...one.querySelectorAll('*')].some((each) => /blur\(/.test(getComputedStyle(each).filter))
         return { name: !!one, veiled: !!veiled, off: document.documentElement.hasAttribute('data-noblur') }
-      })
-      check('…made private while open: its name is blurred in its tab (plain, if “Blur private notes” is off)', tabName.name && (tabName.veiled || tabName.off), JSON.stringify(tabName))
+      }, which)
+      await h.mouse.move(900, 500); await wait(300)
+      const openTab = await tabName('on')
+      await h.keyboard.press('Meta+t'); await wait(900)
+      const leftTab = await tabName('off')
+      await h.keyboard.press('Meta+w'); await wait(700)
+      check('…made private while open: its name is plain in its tab, as its words are on the page, and blurred there once another tab is on show (plain, if “Blur private notes” is off)',
+        openTab.name && !openTab.veiled && leftTab.name && (leftTab.veiled || leftTab.off), JSON.stringify({ openTab, leftTab }))
       await nested.click(); await wait(900)
       // The keys gone on to the next row: the one they are on shows its name too.
       await h.mouse.move(900, 500); await h.keyboard.press('ArrowDown'); await wait(400)

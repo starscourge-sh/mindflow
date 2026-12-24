@@ -389,12 +389,16 @@ async function versions(label) {
   const before = await snap()
   let seen = 0
   await putAway()
+  // A note put away offers only its ways back and out, in its “…” and in ⌘K alike: no versions until it is brought back.
+  if (await h.locator('[data-open] [data-note-head]').getByRole('button', { name: 'Bring back', exact: true }).last().isVisible().catch(() => false)) {
+    console.log(`NOTE  ${label}: put away, so no version history until it is brought back`); return { problems, seen }
+  }
   const more = h.locator('[data-open] [data-note-head] [aria-label="More"]').last()
   const row = h.locator('[role="menu"][data-state="open"] [data-menu-line="Version history"]').last()
   if (await more.isVisible().catch(() => false)) { await more.click(); await wait(300) }
   if (await row.isVisible().catch(() => false)) { await row.click(); await wait(700) }
   else {
-    // A note whose “…” leaves it out (one in the Inbox or put away, whose menu is only where it goes), or with no “…” in
+    // A note whose “…” leaves it out (one in the Inbox, whose menu is only where it goes), or with no “…” in
     // its head: ⌘K's own “Version history”, which opens the open note's.
     await putAway()
     await h.keyboard.press('Meta+k'); await wait(450); await type('Version history', 10); await wait(700); await h.keyboard.press('Enter'); await wait(800)

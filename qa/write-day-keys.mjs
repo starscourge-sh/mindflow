@@ -108,7 +108,7 @@ try {
   // Two pages no tab is open on: one that has a tab is gone to there, and the blank note rightly waits in its own (the
   // owner had opened Calendar in a tab since: 24 Dec).
   const named = await h.evaluate(() => [...document.querySelectorAll('[data-tabs] [data-tab]')].map((one) => one.dataset.dragTitle))
-  const [first, second] = [['reading', 'Books'], ['calendar', 'Calendar'], ['map', 'Map'], ['questions', 'Questions'], ['queue', 'Queue']].filter(([, name]) => !named.includes(name)).map(([id]) => id)
+  const [first, second] = [['reading', 'Books'], ['calendar', 'Calendar'], ['map', 'Map'], ['questions', 'Questions'], ['queue', 'Reading queue']].filter(([, name]) => !named.includes(name)).map(([id]) => id)
   await go(first); await wait(900)
   await h.keyboard.press('Meta+n')
   await blankUp()
