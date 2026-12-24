@@ -707,7 +707,7 @@ try {
       await moment.getByRole('button', { name: 'Your file', exact: true }).click()
       const said = () => h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).join(' | '))
       await until(async () => /party\.gif/.test(await said()))
-      const picks = (await v('settings')).celebrationPicks ?? {}
+      const picks = (await h.evaluate(() => window.api.haligtree('settings'))).celebrationPicks ?? {}
       check('a 30 MB file for a moment is refused as it is picked, its size and the 25 MB limit said, and not kept', /“party\.gif” is 30 MB.*25 MB/.test(await said()) && !(picks.tasks ?? []).length, JSON.stringify({ said: await said(), picks }))
     } finally {
       await electron.evaluate(() => { globalThis.nativeDialog.showOpenDialog = globalThis.qaRealOpen })

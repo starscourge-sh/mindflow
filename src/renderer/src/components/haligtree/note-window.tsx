@@ -5,6 +5,7 @@ import { ReadsIn } from '@/lib/reads-in'
 import type { Editor, JSONContent } from '@tiptap/core'
 
 import { HaligtreeEditor } from '../haligtree'
+import { PastNote } from './past-note'
 import { useCaptures } from '../capture-list'
 import { CaptureAfter, CaptureLead, CapturePlace, CaptureProps, PageTitle, captureDots, captureHead } from './captures-view'
 import { isTitled } from '@/lib/note-facts'
@@ -274,6 +275,7 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
   // A private note's words never become its window's name: titles show in a screen share.
   useEffect(() => void (!pane && (document.title = (!meta?.private && meta?.label && shownName(meta.label)) || 'Note')), [meta?.label, meta?.private]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!capture || !meta) return pane ? <NoteWaiting title={meta?.label} /> : null
+  const powers = notePowers({ table: 'captures', id, locked, titled: meta.status === 'filed', kind: capture.kind, fields: capture.fields, text: capture.label, body: capture.body, created: capture.capturedAt, updated: capture.editedAt, origin: { captureId: id, from: id }, cites: { who: capture.attribution, where: capture.medium }, onOpen: away })
   return (
     // Drawn once every part of it has read what it shows (lib/reads-in.tsx).
     <ReadsIn className="contents">
@@ -295,13 +297,13 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
         <CaptureLead capture={meta} onOpen={away} />
         {(isTitled(meta) || titling) && <PageTitle meta={meta} titled={isTitled(meta)} titling={titling} board={boardShown} onLeave={() => setTitling(false)} />}
         {past ? (
-          <HaligtreeEditor key={`past-${past.key}`} defaultContent={(past.body as JSONContent | string | null) ?? ''} kind="preview" />
+          <PastNote past={past} powers={powers} />
         ) : rereading ? <NoteWaiting title={meta.label} /> : (
         <div className={boardShown ? 'hidden' : 'contents'}>
         <HaligtreeEditor
           key={`${id}-${rev}`}
           kind="note"
-          {...notePowers({ table: 'captures', id, locked, titled: meta.status === 'filed', kind: capture.kind, fields: capture.fields, text: capture.label, body: capture.body, created: capture.capturedAt, updated: capture.editedAt, origin: { captureId: id, from: id }, cites: { who: capture.attribution, where: capture.medium }, onOpen: away })}
+          {...powers}
           caretOnOpen
           defaultContent={(capture.body as JSONContent | string | null) ?? ''}
           onOpenNote={(to, heading) => (to === id && heading ? headingIn('capture', id, heading) : follow(to, (type, at) => (pane ? pane.onOpen(type, at) : elsewhere(type, at, heading))))}

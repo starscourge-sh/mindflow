@@ -674,7 +674,7 @@ The tortoise question first. Watch the eyes, not the answers, and keep the tea w
 
   // --- the notes themselves ------------------------------------------------------------
   await savePage(start, { title: 'Start here', body: doc(`
-This is someone else's book: their reading, films, questions, tasks and goals. Look around and try anything; your own notes are safe. “Reset”, in the bar at the top, puts it all back.
+This is someone else's book: their reading, films, questions, tasks and goals. Look around and try anything; your own notes are safe. To put it all back, point at the flask at the top and press “Reset”.
 
 ![A clay school tablet from Babylon, covered in cuneiform|300](${tablet})
 

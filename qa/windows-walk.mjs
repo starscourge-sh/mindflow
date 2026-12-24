@@ -442,8 +442,8 @@ try {
     const behind = await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((one) => /drawing=|view=home/.test(one.webContents.getURL())).map((one) => one.getBackgroundColor().toLowerCase().replace(/^#ff(?=.{6}$)/, '#')))
     check("the main window and a drawing's window wear the page's own colour behind it, never near black", behind.length >= 2 && behind.every((one) => one === page), JSON.stringify({ page, behind }))
     // Every window's page names its language (electron.vite.config.ts): without it a long word in a note never breaks
-    // with a hyphen, as only the quick-capture page's did.
-    const spoken = (await Promise.all(electron.windows().filter((one) => /view=|drawing=/.test(one.url())).map(async (one) => {
+    // with a hyphen, as only the quick-capture page's did. (Not the lines a carried card snaps to: a drawing, no words.)
+    const spoken = (await Promise.all(electron.windows().filter((one) => /view=|drawing=/.test(one.url()) && !one.url().startsWith('data:')).map(async (one) => {
       // One just opened has no page yet: its own is waited for, and a window that never gets one is told by its address.
       await one.waitForFunction(() => location.search, null, { timeout: 5000 }).catch(() => null)
       return one.evaluate(() => [location.search, document.documentElement.lang]).then(([search, lang]) => [search || `nothing in ${one.url()}`, lang], () => null)
@@ -1021,7 +1021,23 @@ try {
       await h.locator('[role="menu"][data-state="open"] [data-menu-line="Version history"]').last().click(); await wait(1500)
     }
     const working = () => h.evaluate(() => !/This window stopped/.test(document.body.innerText))
+    // Where a line of the page stands, read on the page and again on an older version of it: it was drawn at another
+    // width and without its properties, so every line jumped as the history opened (24 Dec).
+    const line = () => h.evaluate(() => {
+      const one = [...document.querySelectorAll('[data-open] .ProseMirror p')].find((each) => each.checkVisibility() && /One figure from the ceiling/.test(each.textContent))
+      const at = one?.getBoundingClientRect()
+      return at ? { left: Math.round(at.left), width: Math.round(at.width), newest: /A line added today/.test(one.textContent), properties: !!one.closest('[data-open]').querySelector('[data-kind-property]') } : null
+    })
+    const before = await line()
     await history()
+    const older = await line()
+    check('an older version stands where the page does: the same left edge and width, its properties still over it, the line just added not in it',
+      !!before && !!older && Math.abs(before.left - older.left) <= 1 && Math.abs(before.width - older.width) <= 1 && before.properties === older.properties && before.newest && !older.newest, JSON.stringify({ before, older }))
+    // The slider's right end is the page as it reads now, the line just added in it.
+    await h.locator('[role="slider"][aria-label="Version"]').first().focus(); await h.keyboard.press('End'); await wait(1200)
+    const newest = await line()
+    check('the slider at its right end shows the page as it reads now, with the line just added', !!newest?.newest && /now/i.test(await h.locator('[data-version-said]').first().innerText().catch(() => '')), JSON.stringify(newest))
+    await h.keyboard.press('ArrowLeft'); await wait(900)
     const opened = (await working()) && (await h.locator('[data-version-said]').count()) > 0
     await shot(h, 'versions-open')
     // In one of three panes: which version it is is said, and all of the row stands in the pane. It was wider than the
@@ -1037,7 +1053,7 @@ try {
         inside: [...row.children].every((one) => { const at = one.getBoundingClientRect(); return at.left >= box.left && at.right <= box.right }) }
     })
     check('in a narrow pane the row over an old version says which it is and fits: its slider, “Restore” and the way back all in sight, the page not slid sideways',
-      !!bar && bar.inside && bar.slid === 0 && bar.whole && /^(Latest|Older), .*\d:\d\d/.test(bar.words), JSON.stringify(bar))
+      !!bar && bar.inside && bar.slid === 0 && bar.whole && /^Older, .*\d:\d\d/.test(bar.words), JSON.stringify(bar))
     if (opened) { await h.locator('[aria-label="Back to now"]').first().click(); await wait(1500) }
     const backed = opened && (await working())
     if (backed) { await history(); await h.getByRole('button', { name: 'Restore', exact: true }).first().click(); await wait(1500) }

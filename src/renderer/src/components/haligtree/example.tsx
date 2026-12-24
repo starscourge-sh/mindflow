@@ -55,17 +55,20 @@ export function Example({ on = true, tryIt, acts, children, className, compact =
   // Your first one in, the example fades out over it as the row eases in, never simply gone (the owner, 18 Dec: from
   // Upcoming's example, a task typed in swapped the page at once). Its drawing is kept from its last frame, with the
   // painting it stands on where there is one (`drawn`, called by Framed), and laid over the same place while it fades.
-  const ghost = useRef<{ el: HTMLElement; at: DOMRect } | null>(null)
+  const ghost = useRef<{ el: HTMLElement; at: DOMRect; cut: string } | null>(null)
   const drawn = (): void => {
     const el = (flush ? null : frame.current?.closest<HTMLElement>('[data-rest]')) ?? frame.current
-    if (el) ghost.current = { el, at: el.getBoundingClientRect() }
+    if (!el) return
+    // Only what its page shows of it: laid on the window, a scrolled one faded out over the tabs too (24 Dec).
+    const at = el.getBoundingClientRect(), page = el.closest('[data-page-scroll]')?.getBoundingClientRect() ?? at
+    ghost.current = { el, at, cut: `inset(${Math.max(0, page.top - at.top)}px 0 ${Math.max(0, at.bottom - page.bottom)}px)` }
   }
   useLayoutEffect(() => {
     if (on) return
     const was = ghost.current
     ghost.current = null
     if (!was || was.el.isConnected || still()) return
-    Object.assign(was.el.style, { position: 'fixed', left: `${was.at.left}px`, top: `${was.at.top}px`, width: `${was.at.width}px`, margin: '0', pointerEvents: 'none', zIndex: '1' })
+    Object.assign(was.el.style, { position: 'fixed', left: `${was.at.left}px`, top: `${was.at.top}px`, width: `${was.at.width}px`, margin: '0', pointerEvents: 'none', zIndex: '1', clipPath: was.cut })
     was.el.setAttribute('inert', '')
     document.body.append(was.el)
     void was.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => undefined).then(() => was.el.remove())
@@ -90,7 +93,7 @@ function Framed({ tryIt, acts, children, className, compact = false, flush = fal
   emptied: string[] | null
 }): React.JSX.Element {
   useLayoutEffect(drawn)
-  if (emptied) return <div ref={frame} data-emptied className={cn('flex min-w-0 flex-col', className)}><InboxBinned compact={compact} left={emptied} /></div>
+  if (emptied) return <div ref={frame} data-emptied className={cn('flex min-w-0 flex-col', className)}><InboxBinned compact={compact} left={emptied} title="Nothing here now" /></div>
   return (
     <div ref={frame} data-example-frame className={cn('flex min-w-0 flex-col', !compact && !flush && ROOM_OVER, className)}>
       {/* One look on every page, over a picture or not: a solid line, opaque, so the scenery never shows through its words.

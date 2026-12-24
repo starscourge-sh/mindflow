@@ -18,7 +18,7 @@ import { useAsRead } from '@/lib/as-read'
 import { useSideEnds } from '@/lib/side-ends'
 import { useHere } from '@/lib/split'
 import { doneIn, useKidCounts, yourOrder } from '@/lib/tasks'
-import { BoardCard, CARD_REST, LaneBox, landTicker } from './board-view'
+import { BoardCard, CARD_HERE, CARD_REST, LaneBox, landTicker } from './board-view'
 import { Overlay, SETTLE } from './sortable'
 import { Hand, RoomIn, byHand, offWindow, titleOf } from './carry'
 import { Island, Page, refuse, sayNow, toast, whyFailed } from './ui'
@@ -29,6 +29,7 @@ import { TaskDetail, TaskLine, completeTask, taskMenu, useTaskNow, useTickOff } 
 import { useTaskTime } from './task-time'
 import { openNote, sectionMenu, useFolderNotes, useSectionNaming } from '@/lib/sections'
 import { num } from '../../../../main/dates'
+import { ListSearch } from './note-list'
 
 /**
  * A project seen as a board, as Todoist shows one: a column for what is in no section, one for each section in its
@@ -86,6 +87,13 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
     window.addEventListener('haligtree:undone', letGo)
     return () => window.removeEventListener('haligtree:undone', letGo)
   }, [])
+  // “Find in…”, as on the project's list: only the cards whose names hold every word. Nothing is carried meanwhile, as a
+  // drop would write an order of the cards in sight alone.
+  const [typed, setTyped] = useState('')
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
+  const found = (title: string): boolean => words.every((word) => title.toLowerCase().includes(word))
+  // Its tasks in Maybe have no card; the bar says how many, and the list shows them.
+  const maybe = every.filter((task) => task.projectId === id && !!task.heldAt && !task.light && task.status === 'open' && !task.stepOf).length
   const mine = placing ? real.map((task) => (placing.has(task.id) ? { ...task, ...placing.get(task.id) } : task)) : real
   const byId = new Map(mine.map((task) => [task.id, task]))
   /** Its subtasks counted on its card, light and full, as its row in the list counts them ("1/3"). */
@@ -94,8 +102,8 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
     counts.has(task.id) ? { more: true, extra: <KidsCount id={task.id} kids={counts.get(task.id)} /> } : {}
   const known = new Set(sections.map((one) => one.id))
   // A subtask rides on its task's card (its count in the small line), never a card of its own beside it.
-  const open = mine.filter((task) => task.status === 'open' && !(task.stepOf && byId.get(task.stepOf)?.status === 'open')).sort(yourOrder)
-  const doneAll = mine.filter(doneIn(every)).sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
+  const open = mine.filter((task) => task.status === 'open' && !(task.stepOf && byId.get(task.stepOf)?.status === 'open') && found(task.title)).sort(yourOrder)
+  const doneAll = mine.filter(doneIn(every)).filter((task) => found(task.title)).sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
   const [allDone, setAllDone] = useState(false)
   const done = allDone ? doneAll : doneAll.slice(0, DONE_CAP)
   const lanes: Lane[] = [{ key: NONE, title: 'No section' }, ...sections.map((one) => ({ key: one.id, title: one.name, section: one })), { key: DONE, title: 'Done' }]
@@ -106,12 +114,12 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const placed = useLive(() => projects.boardNotes(id), [] as BoardNote[], [id], undefined, `projects:board-notes:${id}`)
   const [noteHeld, setNoteHeld] = useState<{ id: string; section: string | null } | null>(null)
   useAsRead(placed, noteHeld, () => setNoteHeld(null))
-  const noteOf = new Map(folderNotes.map((one) => [NOTE + one.id, one]))
+  const noteOf = new Map(folderNotes.filter((one) => found(one.title)).map((one) => [NOTE + one.id, one]))
   const columnOf = new Map(placed.filter((one) => noteOf.has(NOTE + one.id)).map((one) => [NOTE + one.id, one.section && known.has(one.section) ? one.section : NONE]))
   if (noteHeld) columnOf.set(NOTE + noteHeld.id, noteHeld.section ?? NONE)
-  const loose = folderNotes.filter((one) => !columnOf.has(NOTE + one.id))
+  const loose = folderNotes.filter((one) => noteOf.has(NOTE + one.id) && !columnOf.has(NOTE + one.id))
   const base = lanes.map((lane) => (lane.key === DONE ? done.map((task) => task.id) : [...[...columnOf].filter(([, key]) => key === lane.key).map(([one]) => one), ...open.filter((task) => sectionOf(task) === lane.key).map((task) => task.id)]))
-  const empty = !sections.length && !open.length && !doneAll.length
+  const empty = !sections.length && !open.length && !doneAll.length && !words.length
 
   // --- folds, kept per project
   const [folds, setFolds] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(`project.folds.${id}`) ?? '[]') } catch { return [] } })
@@ -127,7 +135,9 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const pick = (task: string): void => void haligtree.task(task).then((got) => got && (chime('open'), setOpened(got)))
 
   // --- dragging cards between columns, and columns along
-  const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
+  const carries = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
+  const quiet = useSensors()
+  const sensors = words.length ? quiet : carries
   const [draft, setDraft] = useState<string[][] | null>(null)
   const order = draft ?? base
   const [lifted, setLifted] = useState<{ id: string; title: string; grab: number; top: number } | null>(null)
@@ -342,7 +352,8 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const folderName = useFolders().find((one) => one.id === folder)?.name
   return (
     <>
-      <Page title="project" count={count} unit={['to go', 'to go']} search={actions} aside={!!opened} fit>
+      <Page title="project" count={count} unit={['to go', 'to go']} more={maybe ? `${num(maybe)} in Maybe` : undefined} aside={!!opened} fit
+        search={<>{actions}<ListSearch value={typed} onChange={setTyped} onDone={() => root.current?.focus({ preventScroll: true })} placeholder={`Find in ${name}`} className="w-[max(10rem,var(--search-fit))]" fold /></>}>
         {lead}
         <div data-kind-chips="" className="list-over shrink-0">{said}</div>
         <div ref={root} tabIndex={-1} data-project-board={id} data-own-keys data-no-split className="flex min-h-[18rem] min-w-0 flex-1 flex-col outline-none"
@@ -458,7 +469,7 @@ function TaskCard({ task, lane, home, here, leaving, menu, children }: { task: T
       <div ref={setNodeRef} data-sortable-id={task.id} data-board-card="" data-task-card={task.id} data-board-cursor={here || undefined} {...attributes} {...listeners} tabIndex={-1} role={undefined}
         style={{ transform: transform ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)` : undefined, transition }}
         className={`${leaving ? 'mf-tick-leave ' : ''}group/card relative flex shrink-0 cursor-pointer touch-none items-start gap-2.5 rounded-[6px] px-2.5 py-2 text-control transition-[box-shadow,scale,background-color] duration-150 ease-(--mf-ease) active:scale-[0.97] ${
-          isDragging ? '[&>*:not([data-own-room],[data-drop-room],[data-drop-line])]:invisible' : CARD_REST} ${here ? 'ring-2! ring-ring/70!' : ''}`}>
+          isDragging ? '[&>*:not([data-own-room],[data-drop-room],[data-drop-line])]:invisible' : CARD_REST} ${here ? CARD_HERE : ''}`}>
         {children}
         {isDragging && <RoomIn moves={moves} how={task.id} />}
       </div>
@@ -503,7 +514,7 @@ function NoteCard({ note, lane, home, here, onOpen, menu }: { note: FolderItem; 
         onClick={onOpen}
         style={{ transform: transform ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)` : undefined, transition }}
         className={`group/card relative flex shrink-0 cursor-pointer touch-none items-start gap-2.5 rounded-[6px] px-2.5 py-2 text-control transition-[box-shadow,scale,background-color] duration-150 ease-(--mf-ease) active:scale-[0.97] ${
-          isDragging ? '[&>*:not([data-own-room],[data-drop-room],[data-drop-line])]:invisible' : CARD_REST} ${here ? 'ring-2! ring-ring/70!' : ''}`}>
+          isDragging ? '[&>*:not([data-own-room],[data-drop-room],[data-drop-line])]:invisible' : CARD_REST} ${here ? CARD_HERE : ''}`}>
         <Sign type={note.type} kind={note.kind} id={note.id} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span data-title className="line-clamp-2 text-foreground">{note.title || 'New note'}</span>

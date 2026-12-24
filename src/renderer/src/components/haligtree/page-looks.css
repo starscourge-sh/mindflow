@@ -80,6 +80,8 @@ html[data-motion='off'] .tiptap.ProseMirror [data-margin-words] { transition: no
 .mf-margin-cue {
   position: absolute;
   z-index: 1;
+  /* Set towards the line, where the note it offers will stand. */
+  text-align: right;
   font-family: var(--font-sans);
   font-size: var(--text-meta);
   line-height: var(--text-meta--line-height);

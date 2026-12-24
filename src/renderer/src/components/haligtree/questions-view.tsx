@@ -12,6 +12,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { EASE, shift } from '@/lib/motion'
 
 import { HaligtreeEditor } from '../haligtree'
+import { PastNote } from './past-note'
 import { chime } from '@/lib/sound'
 import { backOf } from '../../../../main/come-back'
 import { NO_TASKS, useLive, haligtree, when, shownName, splitTags, withTagsOf, type Gloss, type KeptFull, type KeptNote, type Settings } from '@/lib/haligtree'
@@ -584,6 +585,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
         {named && (
           <div className="note-column mb-2 shrink-0">
             <PlainField
+              key={item.id}
               line
               data-page-title
               label="The question"
@@ -599,7 +601,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
           </div>
         )}
         {past ? (
-          <HaligtreeEditor key={`past-${past.key}`} defaultContent={(past.body as JSONContent | string | null) ?? ''} kind="preview" />
+          <PastNote past={past} powers={{ ...powers, belowTitle: <>{head}{powers.belowTitle}</> }} />
         ) : (
           <HaligtreeEditor
             key={restored?.rev ?? 0}
@@ -608,7 +610,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
             belowTitle={<>{head}{powers.belowTitle}</>}
             caretOnOpen
             // The bar names the question, as its tab does.
-            onTitleOut={(line) => showTopTitle(line && asked)}
+            onTitleOut={(line) => showTopTitle(line && !item.private ? asked : null)}
             placeholder={named ? 'Write around it, however it asks to be written…' : 'What do you keep circling?'}
             defaultContent={((restored ? restored.body : item.body) as JSONContent | string | null) ?? ''}
             onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
@@ -763,6 +765,14 @@ function Clues({ item, linked, onOpen }: { item: KeptFull; linked: string[]; onO
   )
 }
 
+/** A note's words without the first line that is its name, where the name stands over them: said once, not twice (24 Dec). */
+function underName(body: JSONContent | string | null, name: string): JSONContent | string {
+  const first = typeof body === 'object' ? body?.content?.[0] : undefined
+  const plain = (first?.type === 'paragraph' || first?.type === 'heading') && !!first.content?.length && first.content.every((one) => one.type === 'text' && !one.marks?.some((mark) => mark.type === 'link'))
+  if (!plain || first.content!.map((one) => one.text).join('').trim() !== name.trim()) return body ?? ''
+  return { ...(body as JSONContent), content: (body as JSONContent).content!.slice(1) }
+}
+
 /**
  * The notes and passages a question's words link to, each drawn in full as it is now (the owner, 19 Dec: "its clues
  * are links to the notes and passages themselves, listed in full on its page, never copies"), read only, its name a
@@ -792,7 +802,7 @@ function LinkedClues({ of, ids, onOpen }: { of: string; ids: string[]; onOpen?: 
             </button>
             {note && !gone && (
               <div data-clue-note className="private-text">
-                <HaligtreeEditor key={`${id}-${note.editedAt ?? note.capturedAt}`} defaultContent={(note.body as JSONContent | string | null) ?? ''} kind="preview" />
+                <HaligtreeEditor key={`${id}-${note.editedAt ?? note.capturedAt}`} defaultContent={underName(note.body as JSONContent | string | null, note.label)} kind="preview" />
               </div>
             )}
           </li>

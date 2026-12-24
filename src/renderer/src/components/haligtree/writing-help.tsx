@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AnimatePresence } from 'motion/react'
-import type { Editor } from '@tiptap/core'
+import type { Editor, JSONContent } from '@tiptap/core'
 import type { Mark } from '@tiptap/pm/model'
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
@@ -15,6 +15,7 @@ import { chime } from '@/lib/sound'
 import { call, haligtree } from '@/lib/haligtree'
 import { comboOf } from '@/lib/keys'
 import { capsNow, meets, useHas } from '@/lib/needs'
+import { placeIn, wordsBetween } from '@/lib/words-between'
 import { byKeys, usePop } from '@/lib/motion'
 import { Island, Kbd, POP_ISLANDS, refuse, toast, whyFailed } from './ui'
 import { Orb } from './orb'
@@ -172,13 +173,13 @@ function leave(back = true): void {
 
 /** The note round the words, for "Make a question from it": asked from the picked words and the note they sit in, nothing else. */
 const noteText = (editor: Editor, from: number, to: number): string =>
-  editor.state.doc.textBetween(Math.max(0, from - 1500), Math.min(editor.state.doc.content.size, to + 1500), '\n')
+  wordsBetween(editor.state.doc, Math.max(0, from - 1500), Math.min(editor.state.doc.content.size, to + 1500))
 
 /** Ask for one help on words picked in a note; shown by them while the model writes. */
 export function helpWith(id: Help, editor: Editor, range: { from: number; to: number } = editor.state.selection): void {
   const help = HELPS.find((one) => one.id === id)
   const { from, to } = range
-  const words = editor.state.doc.textBetween(from, to, '\n').trim()
+  const words = wordsBetween(editor.state.doc, from, to).trim()
   // None on a Mac without Apple Intelligence: nothing offers it there, so nothing says it is missing either.
   if (!help || !words || !meets(capsNow(), 'ai')) return
   if (help.edits && !editor.isEditable) return refuse('This note is locked for reading: its words are kept as they are', 'info')
@@ -215,8 +216,8 @@ function lineAt(editor: Editor, from: number, to: number, line: string): { from:
   let found: { from: number; to: number } | null = null
   editor.state.doc.nodesBetween(from, to, (node, pos) => {
     if (found || !node.isTextblock) return !found
-    const at = node.textContent.indexOf(line)
-    if (at >= 0) found = { from: Math.max(from, pos + 1 + at), to: Math.min(to, pos + 1 + at + line.length) }
+    const at = placeIn(node, line)
+    if (at) found = { from: Math.max(from, pos + 1 + at.from), to: Math.min(to, pos + 1 + at.to) }
     return false
   })
   return found
@@ -275,8 +276,17 @@ async function use(): Promise<void> {
   // The new words in place of yours, in one change: one ⌘Z puts yours back, and typing after it is a change of its own.
   const marks = shared(editor, from, to).map((mark) => mark.toJSON())
   const parts = said.text.split(/\n+/).map((one) => one.trim()).filter(Boolean)
-  const text = (line: string): { type: 'text'; text: string; marks: unknown[] } => ({ type: 'text', text: line, marks })
-  const content = parts.length > 1 || words.includes('\n') ? parts.map((line) => ({ type: 'paragraph', content: [text(line)] })) : [text(said.text)]
+  // The links to notes and people among them go back in where the new words still name them.
+  const links: { name: string; node: JSONContent }[] = []
+  editor.state.doc.nodesBetween(from, to, (node) => void (node.type.name === 'noteLink' && links.push({ name: String(node.attrs.text || node.attrs.label || ''), node: node.toJSON() as JSONContent })))
+  const text = (line: string): JSONContent[] => {
+    const next = links.findIndex((one) => one.name && line.includes(one.name))
+    if (next < 0) return line ? [{ type: 'text', text: line, marks }] : []
+    const [{ name, node }] = links.splice(next, 1)
+    const at = line.indexOf(name)
+    return [...text(line.slice(0, at)), node, ...text(line.slice(at + name.length))]
+  }
+  const content = parts.length > 1 || words.includes('\n') ? parts.map((line) => ({ type: 'paragraph', content: text(line) })) : text(said.text)
   editor.chain().focus().command(({ tr }) => (closeHistory(tr), true)).insertContentAt({ from, to }, content).run()
   editor.view.dispatch(closeHistory(editor.state.tr))
   chime('noted')
@@ -323,7 +333,7 @@ addEventListener('pointerdown', (event) => {
 export function WritingHelp({ editor, reading = false }: { editor: Editor; reading?: boolean }): React.JSX.Element | null {
   const has = useHas('ai')
   useEffect(() => (bars.add(editor), () => void bars.delete(editor)), [editor])
-  const picked = (): string => editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ').trim()
+  const picked = (): string => wordsBetween(editor.state.doc, editor.state.selection.from, editor.state.selection.to, ' ').trim()
   const [words, setWords] = useState(picked)
   useEffect(() => {
     const read = (): void => setWords(picked())
@@ -354,7 +364,7 @@ export function WritingHelp({ editor, reading = false }: { editor: Editor; readi
       {(close) => {
         // Read as it opens: the words picked now, and what they are.
         const { from, to } = editor.state.selection
-        const words = editor.state.doc.textBetween(from, to, ' ').trim()
+        const words = wordsBetween(editor.state.doc, from, to, ' ').trim()
         const rows = linesFor(words, { edits: !reading })
         const title = words.split(/\s+/).length === 1 ? 'Picked word' : 'Picked words'
         return <Rows rows={rows} title={title} close={close} pick={(id) => (close(), helpWith(id, editor, { from, to }))} />
@@ -418,7 +428,7 @@ function Rows({ rows, title, pick, close }: { rows: Row[]; title: string; pick: 
 /** The same lines in the right click on picked words (turn-into/clicked.tsx): none on a Mac without Apple Intelligence. */
 export function helpLines(editor: Editor, from: number, to: number): { label: string; hint: string; data: string; run: () => void }[] {
   if (!meets(capsNow(), 'ai')) return []
-  return linesFor(editor.state.doc.textBetween(from, to, ' '), { edits: editor.isEditable })
+  return linesFor(wordsBetween(editor.state.doc, from, to, ' '), { edits: editor.isEditable })
     .map((one) => ({ label: one.label, hint: one.does, data: `help-${one.id}`, run: () => helpWith(one.id, editor, { from, to }) }))
 }
 

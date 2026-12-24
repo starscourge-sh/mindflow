@@ -868,7 +868,7 @@ function TaskAsk({ task, ask, onPick, onClose, className = '' }: { task: Task; a
     )
   return (
     <div data-task-ask="carried" className={box} onClick={(event) => event.stopPropagation()}>
-      <span className={question}>Carried over {num(times)} times. What now?</span>
+      <span data-carried={times} className={question}>Carried over {num(times)} times. What now?</span>
       <span className={answers}>
         {/* Doing it today after all: the count starts again and its day stays (the user, 24 Nov: "what if today is when I
             now decide to complete?"). One way to pick another day, its calendar in place with Tomorrow and Next week on top:
@@ -2932,9 +2932,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                           picked={several.chosen.includes(task.id)}
                           onTick={() => pressTask(task, complete)}
                           onRow={(event) => several.click(event, task.id) || (setCursor(index), pick(task.id))}
-                          more={!!(later || kids.all > 0 || (carried(task) > 0 && !task.heldAt))}
+                          more={!!(later || kids.all > 0 || (carried(task) > 0 && !task.heldAt && !(asks(task.id) && partOf.get(task.id) !== THREE)))}
                           extra={<>
-                              {carried(task) > 0 && !task.recurrence && !task.heldAt && (
+                              {/* Not where the line under it says it and asks (below): “Carried 6×” over “Carried over 6 times”. */}
+                              {carried(task) > 0 && !task.recurrence && !task.heldAt && !(asks(task.id) && partOf.get(task.id) !== THREE) && (
                                 <Tip label="Times it was carried over: left undone past its day, or moved later">
                                   <span data-carried={carried(task)} className="flex items-center gap-1 tabular-nums" style={carried(task) >= carryAsk ? { color: 'var(--tt-color-text-orange)', fontWeight: 500 } : undefined}>
                                     <RotateCw className="size-3" />Carried {num(carried(task))}×
@@ -3005,7 +3006,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           // other way in (tasks already made, moved here). Never the tabs' large empty page, low on the left (25 Nov).
           <div data-project-empty="" className="list-words mt-5 flex flex-col items-start gap-1">
             <p className="text-body font-medium text-foreground">{projectSubs ? `No tasks here yet; ${projectSubs === 1 ? '1 sub-project' : `${num(projectSubs)} sub-projects`} above` : 'No tasks here yet'}</p>
-            <p className="text-meta text-muted-foreground">Type one above and it lands in {projectName}. A task made elsewhere moves here with <Kbd>⇧</Kbd> <Kbd>⌘</Kbd> <Kbd>M</Kbd>, or carried onto it in the sidebar.</p>
+            <p className="text-meta text-muted-foreground">Type one above and it lands in {projectName}. To bring one from elsewhere, pick it and press <Kbd>⇧</Kbd> <Kbd>⌘</Kbd> <Kbd>M</Kbd>, or drag it onto {projectName} in the sidebar.</p>
           </div>
         ) : sought ? (
           // A search with no match says so, as every other list does; never the empty day's picture, which said "Nothing

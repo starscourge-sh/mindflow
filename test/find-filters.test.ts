@@ -40,6 +40,7 @@ for (let at = 1; at <= 200; at++) note(`other${at}`, `Book ${at}, read on page 5
 note('secret', 'What the wall means to me', { rating: 1 }, 300, 1)
 db.prepare("insert into captures (id, body, kind, status, source, fields, captured_at, private) values ('sfumato', 'Sfumato', 'word', 'filed', '', '{}', '2025-06-01', 0)").run()
 db.prepare("insert into tasks (id, number, status, title, notes, created_at) values ('post', 1, 'open', 'Post the letter', '', '2025-06-01')").run()
+db.prepare("insert into captures (id, title, body, kind, status, source, fields, captured_at, archived_at, private) values ('away', 'The Hab on day 31', '', 'note', 'filed', '', '{}', '2025-06-01', '2025-07-01', 0)").run()
 const finder = bookFinder(db, { wordsOf: () => '', known: () => new Map() } as unknown as Parameters<typeof bookFinder>[1])
 const ids = (typed: string, ...more: unknown[]): string[] => finder.find(1, typed, ...(more as [])).map((one: { id: string }) => one.id)
 
@@ -85,4 +86,17 @@ test('the note called Rome is first for “rome”, with 700 newer notes about R
   assert.equal(finder.find(2, 'rome', undefined, { titles: true, most: 1000 }).length, 101)
   // A link written as [[Rome]] points at the note called just that, not at the newest one with the word in its name.
   assert.equal(finder.search('Rome')[0].id, 'rome')
+})
+
+test('a note put away is said to be in the Archive, never “Nothing called that yet”', () => {
+  const [row, ...more] = finder.find(1, 'hab day') as { id: string; line?: string }[]
+  assert.deepEqual([row?.id, row?.line, more.length], ['away', 'In the Archive', 0])
+  assert.deepEqual(ids('wall').sort(), ['best', 'secret'], 'only where nothing at hand has the words')
+})
+
+test('a name with the words together stands before a longer one holding them here and there', () => {
+  note('gatsby', 'The Great Gatsby', {}, 1400)
+  note('shelley', 'A great flood of light into the dark, and the giving of it', {}, 1500)
+  const found = finder.find(3, 'the great g') as { id: string; loose?: boolean }[]
+  assert.deepEqual(found.map((one) => [one.id, !!one.loose]), [['gatsby', false], ['shelley', true]])
 })

@@ -464,10 +464,13 @@ export function Aliases({ table, id }: { table: NoteTable; id: string }): React.
 // --- versions
 
 const whenSaved = (iso: string): string => moment(iso)
+const NOW = -1
 
 /**
  * The versions a note has been, on a slider: drag back through them, read
  * the one you are on in place of the note, and bring it back if you want it.
+ * Its right end is the note as it reads now, and it opens one step before that
+ * (24 Dec: it opened on “The latest version”, without the words just typed).
  * `onShow` gets the words to show (and a key for them), or null for now.
  */
 export function Versions({ table, id, onShow, onRestored, trigger }: {
@@ -480,6 +483,7 @@ export function Versions({ table, id, onShow, onRestored, trigger }: {
   trigger?: (open: () => void) => React.ReactNode
 }): React.JSX.Element {
   const [list, setList] = useState<Version[] | null>(null)
+  /** Its place in `list`, the newest first; NOW, the note as it reads now, one past it. */
   const [at, setAt] = useState(0)
   const close = (): void => {
     setList(null)
@@ -494,6 +498,7 @@ export function Versions({ table, id, onShow, onRestored, trigger }: {
   }
   const show = (versions: Version[], index: number): void => {
     setAt(index)
+    if (index === NOW) return onShow(null), onRestored()
     void notes.version(versions[index].id).then((body) => onShow(body, `v${versions[index].id}`))
   }
   const open = (): void =>
@@ -533,25 +538,25 @@ export function Versions({ table, id, onShow, onRestored, trigger }: {
     return (
       <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={open}><AliveIcon icon={ClockIcon} size={14} /> Versions</Button>
     )
-  const version = list[at]
+  const version = at === NOW ? null : list[at]
   return (
     <div data-head-looking className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
-      {/* Oldest on the left, as time reads; the newest version is where it starts. */}
-      <Slider aria-label="Version" className="w-32 shrink-0 @max-[34rem]/head:w-20" min={0} max={Math.max(1, list.length - 1)} step={1} disabled={list.length < 2}
+      {/* Oldest on the left, as time reads, and now on the right. */}
+      <Slider aria-label="Version" className="w-32 shrink-0 @max-[34rem]/head:w-20" min={0} max={list.length} step={1}
         value={[list.length - 1 - at]} onValueChange={([value]) => {
           const index = list.length - 1 - value
           if (index === at) return
           chime('page')
           // A light trackpad tap a version; the oldest and the newest, firmly.
-          stepTap(value, 0, list.length - 1)
+          stepTap(value, 0, list.length)
           show(list, index)
         }} />
       {/* Said in words, so typing into a page that will not change is never a puzzle. */}
       <span data-version-said className="truncate tabular-nums"><strong className="font-semibold text-foreground">
-        <span className="@max-[34rem]/head:hidden">{at === 0 ? 'The latest version' : 'An older version, to read'}</span>
-        <span className="hidden @max-[34rem]/head:inline">{at === 0 ? 'Latest' : 'Older'}</span>
-      </strong>,<span className="@max-[34rem]/head:hidden"> saved</span> <Rolling text={whenSaved(version.savedAt)} by="word" /></span>
-      <Button variant="ghost" size="sm" onClick={() => void notes.restore(table, id, version.id).then((undo) => {
+        <span className="@max-[34rem]/head:hidden">{version ? 'An older version, to read' : 'As it reads now'}</span>
+        <span className="hidden @max-[34rem]/head:inline">{version ? 'Older' : 'Now'}</span>
+      </strong>{version && <>,<span className="@max-[34rem]/head:hidden"> saved</span> <Rolling text={whenSaved(version.savedAt)} by="word" /></>}</span>
+      <Button variant="ghost" size="sm" disabled={!version} onClick={() => version && void notes.restore(table, id, version.id).then((undo) => {
         if (undo === null) return
         chime('rewind')
         close()

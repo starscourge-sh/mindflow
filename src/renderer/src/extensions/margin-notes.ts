@@ -10,6 +10,7 @@ import { attributesOnly, restoring } from "@/lib/undo-exact"
 import { WORD_MARK, newNoteId, notesIn, tiedKept, tiedOnOpen, untie, wordAround } from "@/lib/margin-words"
 import { PAGE_LOOK } from "./line-numbers"
 import { vimPluginKey } from "./vim-mode"
+import { blockWords } from "@/lib/words-between"
 import { openWordsField, type WordsField } from "./words-field"
 
 /**
@@ -386,7 +387,7 @@ function column(view: EditorView): { left: number; right: number; width: number;
   const words = box.left + parseFloat(style.paddingLeft)
   if (view.dom.closest("[data-look-margin]") && style.getPropertyValue("--mf-margin-col").trim()) {
     const left = box.left + (parseFloat(style.getPropertyValue("--mf-margin-start")) || 0.5) * rem
-    const width = ((parseFloat(style.getPropertyValue("--mf-margin-col")) || 8) - 0.75) * rem
+    const width = ((parseFloat(style.getPropertyValue("--mf-margin-col")) || 8) - 0.5) * rem
     // To the column's own edge, never on to the words: between them stand a heading's fold and the grip, and a pointer
     // resting there, just before a line's first letter, crossed in and out and the cue blinked on and off (the owner,
     // 17 Dec: "it even happens if my cursor is right behind the 'T'").
@@ -493,7 +494,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
   const takes = (pos: number): boolean => {
     if (pos < 0 || pos >= view.state.doc.content.size) return false
     const node = view.state.doc.nodeAt(pos)
-    return !!node && NOTED.has(node.type.name) && !node.attrs.margin && !!node.textContent.trim() && !overMargin(view, pos) && !covered(view, pos)
+    return !!node && NOTED.has(node.type.name) && !node.attrs.margin && !!blockWords(node).trim() && !overMargin(view, pos) && !covered(view, pos)
   }
   const place = (): void => {
     const host = view.dom.parentElement
@@ -508,7 +509,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     // Resting where the pointer last was, else beside the first line: only in the look's column while it is empty.
     if (at == null && col && !col.free && !state?.count) {
       if (last != null && takes(last)) at = last
-      else view.state.doc.forEach((node, pos) => void (at == null && MARGINABLE.includes(node.type.name) && node.textContent.trim() && !overMargin(view, pos) && (at = pos)))
+      else view.state.doc.forEach((node, pos) => void (at == null && MARGINABLE.includes(node.type.name) && blockWords(node).trim() && !overMargin(view, pos) && (at = pos)))
     }
     const node = at == null ? null : view.state.doc.nodeAt(at)
     const dom = at == null ? null : (view.nodeDOM(at) as HTMLElement | null)
@@ -529,7 +530,6 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     const hostBox = { left: seen.left + box.clientLeft - box.scrollLeft, top: seen.top + box.clientTop - box.scrollTop }
     cue.style.left = `${col.left - hostBox.left}px`
     cue.style.width = `${col.width}px`
-    cue.style.textAlign = col.free ? "right" : ""
     // Its level is a glide (page-looks.css): from line to line it moves with the pointer, never jumps. Shown afresh it
     // fades in where it stands, set there first with no glide from wherever it last was.
     const inside = at != null && at === hovered && under != null && under > at && under < at + node.nodeSize

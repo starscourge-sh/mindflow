@@ -3,7 +3,7 @@
 process.env.TZ = 'Europe/London'
 import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
-const { ago, heldFor, daysAgo, when, short, moment, dated, clock, useTwelveHour, spelled, hourWords, clockInName, weekNumber } = await import('../src/main/dates.ts')
+const { age, ago, heldFor, daysAgo, when, short, moment, dated, clock, useTwelveHour, spelled, hourWords, clockInName, weekNumber } = await import('../src/main/dates.ts')
 
 test('a moment late last night is yesterday, even under 24 hours ago', () => {
   mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-07T09:00:00+01:00') })
@@ -18,6 +18,9 @@ test('a moment late last night is yesterday, even under 24 hours ago', () => {
     assert.equal(heldFor('2026-10-05T23:00:00+01:00'), 'open for 2 days')
     assert.equal(ago('2026-10-04T12:00:00+01:00'), '3 days ago')
     assert.equal(heldFor('2026-09-20T12:00:00+01:00'), 'open for 2 weeks')
+    // A list says the same day in its short form: thirty-four hours read “1d” there and “2 days” on the page (24 Dec).
+    assert.equal(age('2026-10-05T23:00:00+01:00'), '2d')
+    assert.equal(age(lastNight), '11h')
   } finally {
     mock.timers.reset()
   }

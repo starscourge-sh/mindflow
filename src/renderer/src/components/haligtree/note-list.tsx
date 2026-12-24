@@ -200,7 +200,7 @@ export function Cover({
       {picture !== null && (
         <span
           style={paper ? { color: PAPER_INK } : undefined}
-          className={`private-text relative whitespace-pre-line ${paper ? '' : grain ? 'font-medium text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.75),0_0_8px_rgb(0_0_0/0.45)]' : 'text-muted-foreground'} ${large ? 'line-clamp-5 text-meta leading-snug' : 'line-clamp-4 text-[0.6471rem] leading-snug'}`}
+          className={`private-text relative whitespace-pre-line ${paper ? '' : grain ? 'font-medium text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.75),0_0_8px_rgb(0_0_0/0.45)]' : 'text-muted-foreground'} ${large ? 'line-clamp-5 text-meta leading-snug' : 'line-clamp-3 text-[0.6471rem] leading-snug hyphens-auto [overflow-wrap:break-word]'}`}
         >
           {/* A large tile's foot names it: with no more words than its name, the cover says nothing rather than the name twice.
               A question's card says the question itself, never the first words of what it holds (its first line was

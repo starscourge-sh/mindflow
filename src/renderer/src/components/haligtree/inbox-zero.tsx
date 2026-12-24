@@ -46,7 +46,7 @@ export function useJustCleared(open: readonly { id: string }[], all: readonly { 
  * The inbox emptied into the Bin: the quiet page, saying where they went,
  * with the Undo that brings them back while it is still the last move.
  */
-export function InboxBinned({ compact = false, left }: { compact?: boolean; left: string[] }): React.JSX.Element {
+export function InboxBinned({ compact = false, left, title = 'Nothing waiting' }: { compact?: boolean; left: string[]; /** Another page's, whose things wait for nothing. */ title?: string }): React.JSX.Element {
   // Only the move that took these, never an older one from elsewhere.
   const [last] = useState(() => { const one = lastBinned(); return one && left.every((id) => one.ids.includes(id)) ? one : null })
   // ⌘Z here too once the notice has gone; while it is up, the notice's own ⌘Z takes it.
@@ -64,7 +64,7 @@ export function InboxBinned({ compact = false, left }: { compact?: boolean; left
   const notice = useNoticeUndo()
   const waits = !!last && notice === last.undo
   return (
-    <Empty compact={compact} title="Nothing waiting" arrow={!waits}
+    <Empty compact={compact} title={title} arrow={!waits}
       action={(
         <span data-binned-actions aria-hidden={waits || undefined} className={`flex flex-wrap items-center gap-2 transition-opacity duration-200 ${waits ? 'invisible opacity-0' : 'opacity-100'}`}>
           {last && (

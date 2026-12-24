@@ -269,10 +269,14 @@ export async function lockMany(table: NoteTable, ids: string[], on: boolean): Pr
  */
 let lockSaidAt = -Infinity
 export function lockedNotice(unlock: () => void): void {
+  readOnlyNotice('This note is locked', { label: 'Unlock', key: 'U', run: unlock })
+}
+/** Said once for a run of tries on words that cannot be changed: a locked note, an older version being read. */
+export function readOnlyNotice(words: string, action?: { label: string; key: string; run: () => void }): void {
   const now = performance.now()
   const quiet = now - lockSaidAt > 4000
   lockSaidAt = now
-  if (quiet) toast('This note is locked', undefined, 'info', { label: 'Unlock', key: 'U', run: unlock })
+  if (quiet) toast(words, undefined, 'info', action)
 }
 /** The note `table`/`id` says it is locked and refuses, when it is: true when refused. For a change from outside its words. */
 export function refuseLocked(table: NoteTable, id: string, locked = noteLocked(table, id)): boolean {

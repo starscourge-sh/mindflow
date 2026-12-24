@@ -9,10 +9,10 @@
 //   cp -cR <seeded sandbox> <copy>
 //   QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/folders.mjs
 import { loadavg } from 'os'
-import { mkdirSync } from 'fs'
+import { mkdirSync, readFileSync } from 'fs'
 import { pickKind, sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
-import { copiedText } from './pasteboard.mjs'
+import { copiedText, paste } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
@@ -639,6 +639,15 @@ try {
   const fieldGone = await until(async () => !(await h.locator('[data-folder-words]').count()))
   await c.go('articles'); await wait(600)
   check('…and ⌘Z on a later visit takes its first words back for good: the field goes, and nothing writes them in again', emptied && fieldGone && !(await frontOf()), JSON.stringify({ emptied, fieldGone, front: (await frontOf()).slice(-160) }))
+
+  // A picture alone is words enough for a folder: read as nothing for having no letters, it was thrown away on leaving (24 Dec).
+  await h.keyboard.press('Meta+['); await wait(900)
+  await h.locator('[data-folder-head], [data-folder-actions]').first().hover(); await wait(300)
+  await h.locator('[data-folder-words-add]').click(); await wait(500)
+  if (!(await h.evaluate(() => !!document.activeElement?.closest('[data-folder-words]')))) await h.locator('[data-folder-words] .ProseMirror').click()
+  await paste(h, { files: [{ name: 'Screenshot.jpg', type: 'image/jpeg', bytes: [...readFileSync(new URL('./fixtures/long-note-pic.jpg', import.meta.url))] }] }); await wait(1500)
+  await c.go('articles'); await wait(600)
+  check('a folder’s words that are only a picture are kept with it', /"type":"image"/.test(await frontOf()), (await frontOf()).slice(0, 160))
 
   // The sidebar's tree, Notion's way: pointed at, a folder's icon gives way to its fold, "…" and "+" at its right.
   await c.v('folders:file', [{ type: 'capture', id: page }], thesis.id)
@@ -1402,6 +1411,14 @@ try {
       await closed.scrollIntoViewIfNeeded(); await closed.click(); await wait(900)
       await more(other).click({ timeout: 4000 }).catch(() => {}); await wait(400)
       await h.locator('[role="menuitem"]', { hasText: 'Make it private' }).last().click({ timeout: 4000 }).catch(() => {}); await wait(800)
+      // Its tab too: the name stood plain there, over a page blurred everywhere else (24 Dec). Not with the pointer on it.
+      await h.mouse.move(900, 500); await wait(300)
+      const tabName = await h.evaluate(() => {
+        const one = document.querySelector('[data-tabs] [data-tab-on] [data-tab-name]')
+        const veiled = one && [one, ...one.querySelectorAll('*'), ...(one.closest('.private-text') ? [one.closest('.private-text')] : [])].some((each) => /blur\(/.test(getComputedStyle(each).filter))
+        return { name: !!one, veiled: !!veiled, off: document.documentElement.hasAttribute('data-noblur') }
+      })
+      check('…made private while open: its name is blurred in its tab (plain, if “Blur private notes” is off)', tabName.name && (tabName.veiled || tabName.off), JSON.stringify(tabName))
       await nested.click(); await wait(900)
       // The keys gone on to the next row: the one they are on shows its name too.
       await h.mouse.move(900, 500); await h.keyboard.press('ArrowDown'); await wait(400)

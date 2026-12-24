@@ -128,8 +128,10 @@ export function age(at: ConfigType): string {
   // Counting months by the calendar is slow, and a list works this out for
   // every row it draws: under 28 days no month can fit, under 365 no year
   // (with a day spare for a clock change).
-  const from = dayjs(at)
+  // From a day old on, by the calendar, as `ago` and `heldFor` say it: thirty hours read “1d” in a list and “2 days” on
+  // the thing's own page (24 Dec).
   const now = dayjs()
+  const from = now.diff(at, 'hour') >= 24 ? dayjs(at).startOf('day') : dayjs(at)
   const days = now.diff(from, 'day')
   const found = fits(from, now, [...(days < 364 ? [] : ['year' as const]), ...(days < 27 ? [] : ['month' as const]), 'day', 'hour', 'minute'])
   return found ? `${Math.floor(found[0])}${UNIT[found[1]]}` : 'now'

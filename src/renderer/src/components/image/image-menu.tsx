@@ -63,6 +63,9 @@ function overWords(root: HTMLElement, box: DOMRect): boolean {
   return false
 }
 
+/** Whether the bar stands clear: over none of the note's words, nor out over what is above them (its properties, its title). */
+const isClear = (root: HTMLElement, bar: DOMRect): boolean => bar.top >= root.getBoundingClientRect().top && !overWords(root, bar)
+
 function paneOf(editor: Editor | null): "clippingAncestors" | Element[] {
   if (!editor || editor.isDestroyed) return "clippingAncestors"
   const dom = editor.view.dom
@@ -74,6 +77,21 @@ function paneOf(editor: Editor | null): "clippingAncestors" | Element[] {
   if (!found.length) return "clippingAncestors"
   panes.set(editor, found)
   return found
+}
+
+/**
+ * The room the bar has: the pane's, and across no wider than the words' own box where that is cut at its sides (a goal's
+ * and a task's notes, which let the page scroll). Kept in the pane alone, its bin was cut off at the words' edge.
+ */
+function roomOf(editor: Editor | null): "clippingAncestors" | { x: number; y: number; width: number; height: number } {
+  const pane = paneOf(editor)
+  if (!editor || pane === "clippingAncestors") return pane as "clippingAncestors"
+  const rects = pane.map((one) => one.getBoundingClientRect())
+  const box = editor.view.dom.closest<HTMLElement>(".haligtree-editor-wrapper")
+  const across = box && getComputedStyle(box).overflowX === "clip" ? [...rects, box.getBoundingClientRect()] : rects
+  const x = Math.max(...across.map((one) => one.left))
+  const y = Math.max(...rects.map((one) => one.top))
+  return { x, y, width: Math.min(...across.map((one) => one.right)) - x, height: Math.min(...rects.map((one) => one.bottom)) - y }
 }
 
 /**
@@ -94,7 +112,7 @@ function clearOfWords(el: HTMLElement, dom: HTMLElement, editor: Editor): void {
   const root = editor.view.dom
   const bar = el.getBoundingClientRect()
   const head = root.getBoundingClientRect().top
-  if (bar.top >= head && !overWords(root, bar)) return
+  if (isClear(root, bar)) return
   const shape = (dom instanceof HTMLImageElement ? dom : dom.querySelector("img")) ?? dom
   const pic = shape.getBoundingClientRect()
   const pane = paneOf(editor)
@@ -214,8 +232,14 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       placement: "top" as const,
       // Kept inside the pane the note scrolls in, never over what stands above it: quick capture's day at its head,
       // or cut off by the box's edge (the owner, 5 Dec). With no room above the picture there, it goes beneath it.
-      flip: () => ({ fallbackPlacements: ["bottom" as const], padding: 12, boundary: paneOf(editor) }),
-      shift: () => ({ padding: 12, boundary: paneOf(editor) }),
+      flip: () => ({ fallbackPlacements: ["bottom" as const], padding: 12, boundary: roomOf(editor) }),
+      shift: () => ({ padding: 12, boundary: roomOf(editor) }),
+      // In a column narrower than the bar it goes on two lines, never past the column's edge.
+      size: () => ({
+        padding: 12,
+        boundary: roomOf(editor),
+        apply: ({ availableWidth, elements }: { availableWidth: number; elements: { floating: HTMLElement } }) => void (elements.floating.style.maxWidth = `${Math.floor(availableWidth)}px`),
+      }),
       // Clear of a print's tape too, which stands 15px over its top edge.
       offset: 20,
       onHide: () => void (held = null),
@@ -248,8 +272,9 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
           el.style.top = top
           el.style.left = held.left
           held = { ...held, pic, top }
-          // Unless that now covers words (the picture grew as it loaded, or words came above it): then placed afresh.
-          if (!overWords(editor.view.dom, el.getBoundingClientRect())) return
+          // Unless that now covers words, or what stands above the note (the picture grew as it loaded, or words came
+          // above it): then placed afresh. Held over a picture not yet loaded, it cut the note's properties in half.
+          if (isClear(editor.view.dom, el.getBoundingClientRect())) return
           Object.assign(el.style, asked)
         }
         clearOfWords(el, dom, editor)
@@ -297,7 +322,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       ref={bar}
     >
       <EditorContext.Provider value={{ editor }}>
-        <Toolbar variant="floating">
+        <Toolbar variant="floating" className="flex-wrap">
           <ToolbarGroup>
             {/* Size: the size it is now, its three under it. */}
             <span className="relative" data-image-choice="size">

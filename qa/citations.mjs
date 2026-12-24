@@ -191,7 +191,7 @@ try {
       const top = one && getComputedStyle(one).visibility !== 'hidden' ? Math.round(one.getBoundingClientRect().top) : null
       if (top !== null && window.__noticeAt.at(-1)?.[0] !== top) {
         const under = [...document.querySelectorAll('[role="dialog"],[role="menu"],[data-slot="popover-content"],[data-hint-line],[data-composer],[data-float-switch],.tiptap-word-count[data-clear]')].map((el) => { const at = el.getBoundingClientRect(); return `${el.dataset.slot ?? el.getAttribute('role') ?? el.className.slice(0, 20)} ${el.dataset.state ?? ''} ${[at.left, at.top, at.width, at.height].map(Math.round)}` })
-        window.__noticeAt.push([top, document.querySelector('[data-toast-lane]')?.getAttribute('style'), document.documentElement.hasAttribute('data-notice-on-bar'), under])
+        window.__noticeAt.push([top, document.querySelector('[data-toast-lane]')?.getAttribute('style'), !!document.querySelector('[data-under-notice]'), under])
       }
       if (performance.now() < until) requestAnimationFrame(look)
     }

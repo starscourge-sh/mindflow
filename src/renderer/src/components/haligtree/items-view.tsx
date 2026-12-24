@@ -28,6 +28,7 @@ import { Archive, ArrowLeft, ArrowUpRight, Calendar, Check, ChevronRight, FilePl
 
 
 import { HaligtreeEditor } from '../haligtree'
+import { PastNote } from './past-note'
 import { keptDoc } from './haligtree-editor'
 import { Board, useBoard } from './board-view'
 import { firstLineOf } from '@/extensions/tokens'
@@ -1160,8 +1161,8 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
   // is out, the bar is told at once: the editor tells only when its line changes, and the bar kept the old first line
   // beside the tabs under the new title (13 Dec frames, "Give it a title").
   const lineOut = useRef<string | null>(null)
-  const barName = (line: string | null): string | null => (!line ? null : titled ? item.title : line)
-  useEffect(() => void (lineOut.current && !onBoard.current && showTopTitle(barName(lineOut.current))), [titled, item.title]) // eslint-disable-line react-hooks/exhaustive-deps
+  const barName = (line: string | null): string | null => (!line || item.private ? null : titled ? item.title : line)
+  useEffect(() => void (lineOut.current && !onBoard.current && showTopTitle(barName(lineOut.current))), [titled, item.title, item.private]) // eslint-disable-line react-hooks/exhaustive-deps
   const onShown = place?.onShown
   useEffect(() => {
     onShown?.(boardShown)
@@ -1238,6 +1239,8 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
       {facts}
     </>
   ) : undefined
+  // A new page with no name starts in its words: its first line is its name. A tag opens its page: everything carrying it.
+  const powers = notePowers({ table: 'captures', id: item.id, locked, kind: item.kind, fields: item.fields, text: name, body: item.body, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })
 
   return (
     <div data-open={item.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
@@ -1286,20 +1289,14 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
           </div>
         )}
         {past ? (
-          <HaligtreeEditor
-            key={`past-${past.key}`}
-            defaultContent={(past.body as JSONContent | string | null) ?? ''}
-            kind="preview"
-          />
+          <PastNote past={past} powers={powers} />
         ) : rereading ? <NoteWaiting title={name} /> : (
         <div className={boardShown ? 'hidden' : 'contents'}>
         <HaligtreeEditor
           key={restored?.rev ?? 0}
           kind="note"
           backToTop
-          // A new page with no name starts in its words: its first line is its name.
-          // A tag opens its page: everything carrying it.
-          {...notePowers({ table: 'captures', id: item.id, locked, kind: item.kind, fields: item.fields, text: name, body: item.body, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })}
+          {...powers}
           caretOnOpen
           // A gem's page is a canvas under its quote: one quiet line says where your words go, and a press anywhere
           // in the empty page under it puts the caret there (extensions/body-hint.ts, 25 Nov).
@@ -2210,6 +2207,15 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
   const namedSay = useRef<ReturnType<typeof setTimeout>>(undefined)
   const live = useRef({ list, renaming })
   live.current = { list, renaming }
+  const sayNamed = (): void => {
+    const all = namedNow.current.splice(0)
+    if (!all.length) return
+    news(all.length === 1 ? `Named “${all[0].name}” from its notes` : `${plural(all.length, 'group')} named from their notes`, () => {
+      // Back only where the name is still the one given here: a name typed since stays.
+      for (const one of all) void noteGroupsApi.set(one.id, { name: one.was, ifName: one.name })
+      chime('undo')
+    })
+  }
   const offerName = (group: { id: string; name: string }, members: string[], loud = true): void => {
     if (!AUTO.test(group.name)) return
     const apply = (name: string): void => {
@@ -2223,19 +2229,15 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
       // Written only if the group still has the counting name seen here (main/groups.ts `ifName`): a name you typed and
       // kept while the answer was on its way reaches main first, and this one is then dropped (22 Nov, qa/groups.mjs).
       namedByApp(group.id, name)
-      void noteGroupsApi.set(group.id, { name, ifName: now.name })
-      // Named while you were elsewhere: said once, with Undo, for every group named in the same moment.
-      namedNow.current.push({ id: group.id, name, was: now.name })
-      clearTimeout(namedSay.current)
-      namedSay.current = setTimeout(() => {
-        const all = namedNow.current.splice(0)
-        if (!all.length) return
-        news(all.length === 1 ? `Named “${all[0].name}” from its notes` : `${plural(all.length, 'group')} named from their notes`, () => {
-          // Back only where the name is still the one given here: a name typed since stays.
-          for (const one of all) void noteGroupsApi.set(one.id, { name: one.was, ifName: one.name })
-          chime('undo')
-        })
-      }, 400)
+      void noteGroupsApi.set(group.id, { name, ifName: now.name }).then((took) => {
+        // Dropped for a name you typed: nothing to say. “Named “CHOOSING” from its notes” stood over a group that read
+        // “Read together” (24 Dec).
+        if (!took) return
+        // Named while you were elsewhere: said once, with Undo, for every group named in the same moment.
+        namedNow.current.push({ id: group.id, name, was: now.name })
+        clearTimeout(namedSay.current)
+        namedSay.current = setTimeout(sayNamed, 400)
+      })
     }
     const local = naming(members)
     if (!AUTO.test(local)) return apply(local)
@@ -2358,7 +2360,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     const groups: Record<string, string[]> = {}
     for (const [group, keys] of Object.entries(layout.groups)) if (!apart.has(group)) groups[group] = keys.flatMap(open)
     const names = [...apart].map((id) => info.get(id)?.name).filter(Boolean)
-    commit({ top: layout.top.flatMap(open), groups }, 'separate', apart.size === 1 ? `Ungrouped ${names[0] ?? 'the group'}` : `Ungrouped ${num(apart.size)} groups`)
+    commit({ top: layout.top.flatMap(open), groups }, 'separate', apart.size === 1 ? `Ungrouped ${names[0] ? `“${names[0]}”` : 'the group'}` : `Ungrouped ${num(apart.size)} groups`)
   }
   const menu = (ids: string[], groupsOnly = false): RowItem[] => {
     const these = inOrder(ids)

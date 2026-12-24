@@ -261,10 +261,12 @@ export function KeptRing({ top, parts, start }: { top: { name: string; many: str
                       <Row type={opens(one) ? 'button' : undefined} data-kept-row={one.part.id} data-lit={lit === one || undefined} data-dim={(lit && lit !== one) || undefined}
                         onPointerMove={() => over !== one.part.id && setOver(one.part.id)} onFocus={() => setOver(one.part.id)} onBlur={() => setOver(null)} onClick={() => go(one)} className="mf-kept-row mf-kept-part">
                         {kind && Icon ? <span aria-hidden className="mf-kept-icon"><Icon className="size-4" style={{ color: inked(kind, one.hue) }} /></span> : <i aria-hidden style={{ background: one.hue }} />}
-                        <span className="min-w-0 text-foreground [overflow-wrap:anywhere]"><span className="line-clamp-2">{one.part.name}</span>{small && <small className="line-clamp-2">{small}</small>}</span>
+                        <span className="line-clamp-2 min-w-0 text-foreground [overflow-wrap:anywhere]">{one.part.name}</span>
                         <em><Fades>{num(one.n[s])}</Fades></em>
                         <b><Fades>{percent(one.n[s], whole)}</Fades></b>
                         {opens(one) ? <ChevronRight aria-hidden className="size-3.5" /> : <span />}
+                        {/* Under its name and the figures both: beside them in a narrow list it was cut, “Nothing says wher…” (24 Dec). */}
+                        {small && <small className="line-clamp-2">{small}</small>}
                       </Row>
                     </li>
                   )

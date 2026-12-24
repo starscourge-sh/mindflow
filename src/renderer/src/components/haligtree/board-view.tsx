@@ -43,6 +43,7 @@ import { markRoom } from '@/extensions/block-room'
 import { followGhost } from '@/extensions/note-link'
 import { ISLANDS } from '@/lib/one-or-many'
 import { watchInView } from '@/lib/in-view'
+import { blockWords } from '@/lib/words-between'
 
 /**
  * A note seen as a board: each heading a list, side by side, each item under
@@ -573,11 +574,11 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
    */
   const study = (lane: number, at: number): void => {
     const node = shape.lanes[lane].cards[at].node
-    const line = node.firstChild?.textContent ?? ''
+    const line = blockWords(node.firstChild)
     const foot = footOf(line)
     let term = line.slice(0, line.length - foot.cut).trim()
     const under: string[] = []
-    node.forEach((child, _, index) => void (index > 0 && under.push(child.textBetween(0, child.content.size, '\n', '\n').trim())))
+    node.forEach((child, _, index) => void (index > 0 && under.push(blockWords(child).trim())))
     let answer = under.filter(Boolean).join('\n')
     const split = term.split(/\s*::\s*/)
     if (!answer && split.length === 2 && split[0] && split[1]) [term, answer] = split
@@ -840,7 +841,7 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
     order[lane].map((id) => {
       const [, l, i] = id.split(':').map(Number)
       return { id, card: shape.lanes[l].cards[i], at: i }
-    }).filter((one) => one.card && (!query || one.card.node.textContent.toLowerCase().includes(query.toLowerCase())))
+    }).filter((one) => one.card && (!query || blockWords(one.card.node).toLowerCase().includes(query.toLowerCase())))
 
   /** An empty card above or below this one, open to write in; left empty, it goes again. */
   const fresh = useRef<string | null>(null)
@@ -858,7 +859,7 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
   /** The card's words become a note of their own, and the card a link to it. */
   const toNote = async (lane: number, at: number): Promise<void> => {
     const card = shape.lanes[lane].cards[at]
-    const title = card.node.firstChild?.textContent.trim() || 'New note'
+    const title = blockWords(card.node.firstChild).trim() || 'New note'
     const before = editor.getJSON()
     // Said with why, and what to do, when it cannot be made.
     const made = await window.api.captures.create({ body: { type: 'doc', content: card.node.toJSON().content ?? [{ type: 'paragraph' }] }, origin: id })
@@ -874,7 +875,7 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
   }
   /** A date on a card makes it a task on that day, linked back to this note. */
   const dated = async (lane: number, at: number, day: Date): Promise<void> => {
-    const text = shape.lanes[lane].cards[at].node.firstChild?.textContent.trim()
+    const text = blockWords(shape.lanes[lane].cards[at].node.firstChild).trim()
     if (!text) return void (chime('nope'), toast('Write something on the card first', undefined, 'info'))
     const due = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9).toISOString()
     // Said with why when it cannot be made; a task made here is taken back out by Undo, one already on the list is left.
@@ -1176,8 +1177,13 @@ function Head({ editor, at }: { editor: Editor; at: number[] }): React.JSX.Eleme
  */
 const LANE_PANEL = 'bg-foreground/[0.035] ring-1 ring-inset ring-foreground/[0.08]'
 
+/** A list the keys stand on: its own fill a step deeper, never a frame round it (24 Dec, the no-outlines rule). */
+const LANE_HERE = 'bg-foreground/[0.09]! ring-foreground/20!'
+
 /** A card's own fill: the page's paper, a step lighter on a dark page (main.css). */
 const CARD_FILL = 'bg-(--board-card)'
+/** The card the keys stand on, the same way; a project's board wears it too. */
+export const CARD_HERE = 'bg-[color-mix(in_oklab,var(--foreground)_9%,var(--board-card))]! ring-foreground/25!'
 /** A card at rest: the page's paper, a soft shadow and a hairline, a step deeper under the pointer. A project's board (project-board.tsx) draws its cards so too. */
 export const CARD_REST = `${CARD_FILL} shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent)] ring-1 ring-foreground/[0.07] hover:bg-[color-mix(in_oklab,var(--foreground)_4%,var(--board-card))]`
 
@@ -1251,7 +1257,7 @@ export function LaneBox({ id, title, count, folded, here, renaming, onFold, onRe
       // folds one (17 Dec, their "LONG TERM"). A click anywhere on it unfolds it.
       <RowMenu list items={menu}>
         <section ref={setNodeRef} data-sortable-id={id} data-lane="" data-folded="" style={style} data-board-cursor={here || undefined}
-          className={`flex w-9 shrink-0 flex-col items-center self-start rounded-[8px] fade-in-0 animate-in duration-200 ${panel} ${here ? 'ring-2! ring-ring/60!' : ''}`}>
+          className={`flex w-9 shrink-0 flex-col items-center self-start rounded-[8px] fade-in-0 animate-in duration-200 ${panel} ${here ? LANE_HERE : ''}`}>
           {isDragging && <RoomIn moves={false} how={id} />}
           <Tip label={`Unfold ${name}  F`} side="right">
             <button type="button" onClick={onFold} {...attributes} {...listeners} tabIndex={-1} aria-label={`Unfold ${name}`}
@@ -1266,7 +1272,7 @@ export function LaneBox({ id, title, count, folded, here, renaming, onFold, onRe
     )
   return (
     <section ref={setNodeRef} data-sortable-id={id} data-lane="" style={style}
-      className={`group/lane flex max-h-full ${LANE_W} shrink-0 flex-col rounded-[8px] fade-in-0 animate-in duration-200 ${panel} ${here ? 'ring-2! ring-ring/60!' : ''}`} data-board-cursor={here || undefined}>
+      className={`group/lane flex max-h-full ${LANE_W} shrink-0 flex-col rounded-[8px] fade-in-0 animate-in duration-200 ${panel} ${here ? LANE_HERE : ''}`} data-board-cursor={here || undefined}>
       {isDragging && <RoomIn moves={false} how={id} />}
       {/* The heading is the list's handle: drag it to move the list; its chevron and ⋯ answer a click, a right click opens its menu where it was clicked. */}
       <RowMenu list items={renaming ? [] : menu}>
@@ -1377,7 +1383,7 @@ function CardBox({ id, place, lane, editor, card, here, editing, disabled, onPic
       className={`group/card relative flex shrink-0 cursor-pointer touch-none flex-col overflow-hidden rounded-[6px] text-control transition-[box-shadow,scale,background-color] duration-150 ease-(--mf-ease) active:scale-[0.97] ${
         // Carried away: the place it left stays open as a faint slot in the list's colour, the size of the card.
         isDragging ? '[&>*:not([data-own-room],[data-drop-room],[data-drop-line])]:invisible' : CARD_REST
-      } ${here ? 'ring-2! ring-ring/70!' : ''}`}>
+      } ${here ? CARD_HERE : ''}`}>
       {cover && !editing && <Decoded src={small(cover, 640)} data-card-cover="" className="h-20 w-full shrink-0 bg-accent/40 object-cover" />}
       <div className="flex min-w-0 items-start gap-2 py-1.5 pr-1 pl-2">
         {task && (

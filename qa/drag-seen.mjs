@@ -511,7 +511,9 @@ export async function carryWalk(h, go, check) {
     }, [[60, 840]])
     const mover = pair?.mover, into = pair?.into
     const inInto = `[data-side-tab-tree] [data-folder-group][data-folder-name="${into}"] [data-side-thing]`
-    if (mover) { await h.locator(folderRow(mover)).first().scrollIntoViewIfNeeded().catch(() => {}); await h.waitForTimeout(400) }
+    // The page it goes to in the middle of the list, as a person would have it: near an end the list scrolls under the
+    // hand, and with a digest's ticket out under it the ends are close (24 Dec: it moved 88 points on, and nothing lit).
+    if (mover) { await h.locator(inInto).first().evaluate((one) => one.scrollIntoView({ block: 'center' })).catch(() => {}); await h.waitForTimeout(400) }
     const spots = mover && await h.evaluate(([ren, page]) => {
       const top = (sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? null
       return { ren: top(ren), page: top(page) }

@@ -5,6 +5,7 @@ import { makeTask } from '@/lib/tasks'
 import { comboOf } from '@/lib/keys'
 import { liftFrom } from '@/lib/fly-home'
 import { writeMeaning } from '@/lib/notes'
+import { blockWords, wordsBetween } from '@/lib/words-between'
 import { refuse, toast, whyFailed } from './ui'
 import { markKept, type Spot } from '@/extensions/kept'
 import { sortOut } from '../../../../main/day-lines'
@@ -131,7 +132,7 @@ async function keepAsNote(kind: Exclude<Kind, 'capture'>, words: string, origin:
     // The words exactly as they stand in the note: what finds them there again.
     let passage: string | null = null
     try {
-      passage = at && at.to > at.from ? at.editor.state.doc.textBetween(at.from, at.to, '\n').trim() : null
+      passage = at && at.to > at.from ? wordsBetween(at.editor.state.doc, at.from, at.to).trim() : null
     } catch {
       // The note changed under it: the passage keeps its own words only.
     }
@@ -163,7 +164,7 @@ async function keepAsNote(kind: Exclude<Kind, 'capture'>, words: string, origin:
 /** The selected words kept as they are, at once. */
 export function keepPicked(kind: Kind, editor: Editor, origin: Origin, remember?: boolean): void {
   const { from, to } = editor.state.selection
-  const text = editor.state.doc.textBetween(from, to, '\n').trim()
+  const text = wordsBetween(editor.state.doc, from, to).trim()
   if (text) void keep(kind, text, origin, null, { editor, from, to }, remember)
 }
 
@@ -194,7 +195,7 @@ function onKey(event: KeyboardEvent): void {
     // In the box, ⌘↵ on the whole note still sends the note.
     const box = !/[?&](view|note|drawing)=/.test(location.search)
     const { from, to } = editor.state.selection
-    if (box && editor.state.doc.textBetween(from, to, '\n').trim() === editor.state.doc.textContent.trim()) return
+    if (box && wordsBetween(editor.state.doc, from, to).trim() === blockWords(editor.state.doc).trim()) return
   }
   event.preventDefault()
   event.stopImmediatePropagation()

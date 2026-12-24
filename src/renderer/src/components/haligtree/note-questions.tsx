@@ -5,6 +5,7 @@ import { call, haligtree } from '@/lib/haligtree'
 import { frontPane, usePane } from '@/lib/split'
 import { openNoteIn } from '@/lib/notes'
 import { capsNow, meets } from '@/lib/needs'
+import { placeIn } from '@/lib/words-between'
 import { Orb } from './orb'
 import { CloseBeside, toast, refuse, whyFailed } from './ui'
 import { DraftFoot, DraftList, type CardDraft } from './card-drafts'
@@ -112,8 +113,8 @@ function showLine(pane: string, from: string): void {
   let found: { from: number; to: number } | null = null
   editor.state.doc.descendants((node, pos) => {
     if (found || !node.isTextblock) return !found
-    const at = node.textContent.indexOf(needle)
-    if (at >= 0) found = { from: pos + 1 + at, to: pos + 1 + Math.min(node.textContent.length, at + from.length) }
+    const at = placeIn(node, from) ?? placeIn(node, needle)
+    if (at) found = { from: pos + 1 + at.from, to: pos + 1 + at.to }
     return false
   })
   if (!found) return refuse('That line is not in the note any more')

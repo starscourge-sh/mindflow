@@ -1027,7 +1027,7 @@ async function partHome() {
     await shot('feed-end')
     for (let i = 0; i < 60; i++) { await h.mouse.wheel(0, -2500); await wait(40) }
     await wait(500)
-    return [!/That's all for today/.test(end) && `the Feed's foot says “${end.slice(0, 60)}”`, ...out]
+    return [!/That's all for (today|now)/.test(end) && `the Feed's foot says “${end.slice(0, 60)}”`, ...out]
   }, { scope: FEED })
 
   /** Back to the Feed's own list: out of a post's page (its ← , as Esc does) and back from anywhere a button went. */

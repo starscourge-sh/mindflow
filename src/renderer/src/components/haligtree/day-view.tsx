@@ -7,6 +7,7 @@ import type { JSONContent } from '@tiptap/core'
 import { MeetingItems } from './meeting-items'
 
 import { HaligtreeEditor, TAGS } from '../haligtree'
+import { PastNote } from './past-note'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
 import { isKey } from '@/lib/keys'
 import { dayOf, notes, type Day } from '@/lib/notes'
@@ -161,7 +162,11 @@ export function DayView({ onOpen, start, onScale, onView }: {
           </div>
         )}
         {data?.day === day && past && (
-          <HaligtreeEditor key={`past-${past.key}`} defaultContent={(past.body as JSONContent | string | null) ?? ''} kind="preview" />
+          // On the same sheet, under the same caption: only the words are the older ones.
+          <div className={`list-out mt-3 min-h-24 ${WRITE_BOX} !cursor-auto [--mf-padding:0.25rem_1.25rem]`}>
+            {day === today && <p className={WRITE_LABEL}>{caption}</p>}
+            <PastNote past={past} kind="day" powers={{ host: window.api, tokens: TAGS, toolbar: false }} />
+          </div>
         )}
         {data?.day === day && !past && (
           // The words on a sheet of their own, a shade lighter than the page, its edges the banner's: plainly the place to

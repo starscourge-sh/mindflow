@@ -2159,7 +2159,9 @@ export function Home(): React.JSX.Element {
     // the sidebar's tree (the owner, 12 Dec, a gem in reading-list).
     // Its folder read from the note itself first: a passage kept a moment ago opened at Writing's top, since the lists had
     // not heard of its folder yet, and as they did the page took it for moved away and opened the note beside it (24 Dec).
-    const read = type === 'capture' ? peekRead<{ folderId?: string | null }>('capture', id) : undefined
+    const read = type === 'capture' ? peekRead<{ folderId?: string | null; archivedAt?: string | null }>('capture', id) : undefined
+    // Put away: on the Archive's page, never in a list it has left.
+    if (read?.archivedAt) return { id: 'archived', focus: id }
     const kept = type !== 'capture' ? undefined : read ? read.folderId : keptCaptures[id]
     if (kept) return { id: 'folders', folder: kept, focus: id, tab: tabOfKind(type) }
     // A question opens on Questions, its own section (the owner, 20 Dec), from wherever it is reached.

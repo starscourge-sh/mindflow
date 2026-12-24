@@ -93,6 +93,77 @@ try {
   const counted = await v('words:note', id)
   check('only the two words typed here count as written: not the one from elsewhere, nor the pasted ones', kept(id).includes('four words pasted in') && counted.words === 2, JSON.stringify(counted))
 
+  // --- on to the next note the moment the last word is typed (24 Dec): its words were kept as the next note's, over
+  // everything written there. Long notes, so the next one takes a moment to draw, and back and forth.
+  {
+    const names = ['Leaving probe one', 'Leaving probe two']
+    const pair = []
+    for (const name of names) pair.push(await h.evaluate((body) => window.api.captures.create({ kind: 'note', body }), doc(`${name} begins`, ...Array.from({ length: 250 }, (_, n) => `${name}, line ${n}: the tide goes out twice a day and leaves the boats leaning on the sand`), `${name} ends`)))
+    const wrong = []
+    for (let n = 0; n < 4; n++) {
+      const [at, to] = n % 2 ? [1, 0] : [0, 1]
+      await openAtEnd(pair[at], `${names[at]} begins`, true)
+      await h.keyboard.press('Meta+ArrowDown'); await wait(200)
+      await h.keyboard.type(` leaving${n}`, { delay: 30 })
+      await send('capture', pair[to])
+      await h.waitForFunction(([sel, words]) => [...document.querySelectorAll(sel)].some((one) => one.checkVisibility() && one.textContent.includes(words)), [ED, `${names[to]} begins`], { timeout: 20000 })
+      await wait(1500)
+      if (!kept(pair[at]).includes(` leaving${n}`)) wrong.push(`leaving${n} is not in ${names[at]}`)
+      for (const [one, name] of names.entries()) if (!kept(pair[one]).includes(`${name} begins`) || kept(pair[one]).includes(names[1 - one])) wrong.push(`${name} holds the other's words after leaving${n}`)
+    }
+    check('the last word typed as the next note is opened is kept in its own note, and the next note keeps its own words', !wrong.length, wrong.join('; '))
+    // The note the steps after this write in.
+    await openAtEnd(id, 'Keeps probe last line')
+  }
+
+  // --- written on without a pause, and a name half typed (24 Dec)
+  {
+    const quick = await h.evaluate((body) => window.api.captures.create({ kind: 'note', body }), doc('Keeps probe hurried line'))
+    await openAtEnd(quick, 'Keeps probe hurried line')
+    const from = Date.now()
+    for (let n = 0; Date.now() - from < 5500; n++) await h.keyboard.type(` hurried${n}`, { delay: 30 })
+    const meanwhile = kept(quick)
+    check('written on without a pause: the words are in the book meanwhile, not only once you stop', meanwhile.includes(' hurried5 '), meanwhile.slice(-120))
+
+    // A title half typed, then the key to the next note: it is that note's title, and the next note keeps its own.
+    const names = ['Keeps probe older name', 'Keeps probe newer name']
+    const pair = []
+    for (const title of names) pair.push(await h.evaluate(async ([title, body]) => { const id = await window.api.captures.create({ kind: 'note', body }); await window.api.captures.save(id, { status: 'filed', title }); return id }, [title, doc(`Words under ${title}`)]))
+    const titles = () => pair.map((one) => book('select title from captures where id = ?', one)[0].title)
+    const title = () => h.locator('[data-open] [data-page-title] .ProseMirror').filter({ visible: true }).first()
+    const inTitle = async (words) => {
+      await title().click(); await h.keyboard.press('Meta+ArrowRight')
+      if (await title().evaluate((one) => one.getAttribute('data-vim-mode') === 'normal')) await h.keyboard.press('a')
+      await h.keyboard.type(words, { delay: 20 })
+    }
+    const opened = () => h.evaluate(() => [...document.querySelectorAll('[data-open]')].find((one) => one.checkVisibility())?.getAttribute('data-open'))
+    await openAtEnd(pair[1], `Words under ${names[1]}`)
+    await inTitle(' halftyped')
+    await h.keyboard.press('Alt+Meta+ArrowDown'); await wait(1500)
+    const next = await opened()
+    const strays = book("select id, title from captures where title like '%halftyped%'").map((one) => one.id)
+    check('a title half typed, then on to the next note by the key: it is kept as that note’s own, and no other is renamed', next !== pair[1] && strays.join() === pair[1] && titles()[0] === names[0], JSON.stringify({ moved: next !== pair[1], strays: strays.map((one) => pair.indexOf(one)), titles: titles() }))
+    // ↵ ends a title: kept, and the caret out of it.
+    await openAtEnd(pair[0], `Words under ${names[0]}`)
+    await inTitle(' ended'); await h.keyboard.press('Enter'); await wait(700)
+    const caretIn = await h.evaluate(() => !!document.activeElement?.closest('[data-page-title]'))
+    check('↵ ends a note’s title: kept, the caret out of it', !caretIn && titles()[0] === `${names[0]} ended`, JSON.stringify({ caretIn, title: titles()[0] }))
+
+    // Words kept out of a note keep the names linked in them: a gem of them, and a task.
+    const named = await h.evaluate(([to, doc]) => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [...doc.content, { type: 'paragraph', content: [{ type: 'noteLink', attrs: { id: to, label: 'Mary Shelley' } }, { type: 'text', text: ' gives him Milton to read' }] }] } }), [quick, doc('Keeps probe names line')])
+    await openAtEnd(named, 'gives him Milton to read')
+    await h.keyboard.press('Shift+Meta+ArrowLeft'); await wait(400)
+    await h.keyboard.press('Control+Meta+KeyI'); await wait(1200)
+    const gems = book("select title, body from captures where remembered_at is not null and id != ? and body like '%gives him Milton to read%'", named)
+    check('a line that names someone, kept as a gem: the name is in it', gems.length === 1 && /Mary Shelley/.test(gems[0].body + gems[0].title), JSON.stringify(gems).slice(0, 300))
+    await openAtEnd(named, 'gives him Milton to read')
+    await h.keyboard.press('Shift+Meta+ArrowLeft'); await wait(500)
+    await h.locator('button[aria-label="Task"], [data-make-tasks]').filter({ visible: true }).first().click({ timeout: 5000 }).catch(() => {}); await wait(1200)
+    const made = book("select title from tasks where title like '%gives him Milton to read%'").map((one) => one.title)
+    check('the same line made a task: the name is in it', made.length === 1 && made[0].startsWith('Mary Shelley gives him'), JSON.stringify(made))
+    await openAtEnd(id, 'Keeps probe last line')
+  }
+
   // --- a card written on a line, then taken out
   await h.keyboard.press('Meta+ArrowDown')
   await h.keyboard.press('Enter')
@@ -262,6 +333,15 @@ try {
         await sendThought(words, 0, true)
         const n = await settle(() => thoughts(words))
         check('thought bar, ↵ pressed twice in a row: kept exactly once', n === 1, `${n} copies`)
+        // Half a thought, the next note, and back: it is there again, and never on the other note.
+        await field.click(); await h.keyboard.type('Half a thought', { delay: 25 })
+        const said = () => field.evaluate((one) => one.textContent ?? '')
+        await send('capture', id); await wait(900)
+        const elsewhere = await said()
+        await send('capture', firstNote); await wait(900)
+        const again = await said()
+        check('half a thought written, the next note and back: it is still there, on its own note only', again === 'Half a thought' && !elsewhere.includes('Half'), JSON.stringify({ elsewhere, again }))
+        await field.click(); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace')
         await h.keyboard.press('Escape')
       }
     }

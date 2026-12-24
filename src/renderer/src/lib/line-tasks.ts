@@ -4,6 +4,7 @@ import { TextSelection, type Transaction } from '@tiptap/pm/state'
 import { canJoin } from '@tiptap/pm/transform'
 import { chime } from './sound'
 import { haligtree } from './haligtree'
+import { blockWords } from './words-between'
 import { num, plural } from '../../../main/dates'
 import { docList, tasksSaid, type ListTask } from '../../../main/day-lines'
 import { refuse, toast } from '@/components/haligtree/ui'
@@ -25,7 +26,7 @@ export function linesIn(editor: Editor, from: number, to: number): NoteLine[] {
   doc.nodesBetween(from, to, (node, pos, parent) => {
     if (node.type.name === 'codeBlock') return false
     if (!node.isTextblock) return true
-    const text = node.textContent.trim()
+    const text = blockWords(node, ' ').trim()
     const item = parent?.type.name === 'taskItem'
     const $at = doc.resolve(pos)
     let depth = 0

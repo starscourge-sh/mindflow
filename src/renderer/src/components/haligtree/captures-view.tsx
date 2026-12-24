@@ -16,6 +16,7 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import { motion } from 'motion/react'
 
 import { HaligtreeEditor } from '../haligtree'
+import { PastNote } from './past-note'
 import { PlainField } from './presets'
 import { ASKS, KINDS, byKind, kindOf, type CaptureType } from '../capture-kinds/capture-kind-picker'
 import { SourceFoot, pageIn } from './source-page'
@@ -694,6 +695,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // A note kept in Writing (filed) is written there: the quiet room, the folder it was written from in its margin, and
   // who it names beside it, as a page of Writing had them before every note was one kind (18 Dec).
   const writingNote = meta?.status === 'filed'
+  const powers = open && meta ? notePowers({ table: 'captures', id: open.id, titled: writingNote, locked: openLocked, kind: meta.kind, fields: meta.fields, text: meta.label, body: open.body, created: meta.capturedAt, updated: meta.editedAt, origin: { captureId: open.id, from: open.id }, cites: { who: meta.attribution, where: meta.medium }, onOpen: (type, id) => onOpen?.(type, id) }) : undefined
   // A note kept in Writing with a title of its own shows it over its words, as a page of Writing always did; named by
   // its first line it shows none until “Give it a title”. Cleared, the first line names it again.
   const titled = !!meta && isTitled(meta)
@@ -1075,26 +1077,18 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             <CaptureLead capture={meta} onOpen={onOpen} />
             {(titled || titling) && <PageTitle meta={meta} titled={titled} titling={titling} board={boardShown} onLeave={() => setTitling(false)} />}
             {past ? (
-              <HaligtreeEditor
-                key={`past-${open.id}-${past.key}`}
-                defaultContent={(past.body as JSONContent | string | null) ?? ''}
-                kind="preview"
-              />
+              <PastNote past={{ body: past.body, key: `${open.id}-${past.key}` }} powers={powers} />
             ) : first !== null ? (
-              <HaligtreeEditor
-                key={`first-${open.id}`}
-                defaultContent={(first as JSONContent | string | null) ?? ''}
-                kind="preview"
-              />
+              <PastNote past={{ body: first, key: `${open.id}-first` }} powers={powers} />
             ) : (
             <div className={boardShown ? 'hidden' : 'contents'}>
             <HaligtreeEditor
               key={`${open.id}-${rev}`}
               kind="note"
-              {...notePowers({ table: 'captures', id: open.id, titled: writingNote, locked: openLocked, kind: meta.kind, fields: meta.fields, text: meta.label, body: open.body, created: meta.capturedAt, updated: meta.editedAt, origin: { captureId: open.id, from: open.id }, cites: { who: meta.attribution, where: meta.medium }, onOpen: (type, id) => onOpen?.(type, id) })}
+              {...powers}
               caretOnOpen
               // The bar names the note as its tab does (its own title, a vault note's, before its first line).
-              onTitleOut={(line) => !onBoard.current && sayTitle(line && (label || line))}
+              onTitleOut={(line) => !onBoard.current && sayTitle(line && !meta.private ? label || line : null)}
               defaultContent={(open.body as JSONContent | string | null) ?? ''}
               onOpenNote={(link, heading) => follow(link, (type, id) => (type === 'capture' ? pick(id) : onOpen?.(type, id)), heading)}
               after={<ReadsIn apart reading={!later}>
@@ -1103,7 +1097,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                 <NoteFoot id={open.id} editor={editor} related={later} onOpen={(type, id) => (type === 'capture' ? pick(id) : onOpen?.(type, id))} />
               </ReadsIn>}
               onReady={(ready) => (words.ready(ready), setEditor(ready))}
-              onChange={(next) => (words.save(next), readNames(editor))}
+              // Whose words they are goes with them: a note's last ones are handed over as it leaves the page, when the next
+              // note is the open one already, and they were kept as that one's (24 Dec).
+              onChange={(next, from) => (words.save(next, from), readNames(editor))}
               foot={(editor) => <SessionFooter editor={editor} note={`capture-${open.id}`} whole={false} />}
             />
             {/* Proofread when asked from the note's menu in the Inbox; a note kept in Writing is checked as you write, as a
@@ -1135,7 +1131,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
 export function PageTitle({ meta, titled, titling, board = false, onLeave }: { meta: CaptureMeta; titled: boolean; titling: boolean; board?: boolean; onLeave: () => void }): React.JSX.Element {
   return (
     <div className={`${board ? 'px-3 @[40rem]/page:px-6' : 'note-column'} mb-2 shrink-0`}>
+      {/* The note's own field: kept for the next note, a title half typed was saved on that one. */}
       <PlainField
+        key={meta.id}
         line
         data-page-title
         label="Title"

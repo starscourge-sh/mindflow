@@ -2117,16 +2117,18 @@ body {
    screen, clear while you point at it, have the keyboard on it, or have it
    open. Search shows them plainly; you typed the words. */
 /* A private task's name is the same: every list names it by [data-task-title], so that is what blurs. */
-[data-private] :is(.private-text, [data-task-title]) {
+/* The mark on the words themselves counts as one round them: a private note's name stood plain in its tab, in the reading
+   queue and in Settings' own sample. */
+:is([data-private] :is(.private-text, [data-task-title]), .private-text[data-private]) {
   filter: blur(2.5px);
   transition: filter 150ms var(--mf-ease);
 }
 /* Shown plainly for a while, by choice: the switch in the prompt's app menu. */
 :root[data-reveal] [data-private] :is(.private-text, [data-task-title]),
-[data-private]:hover :is(.private-text, [data-task-title]),
-[data-private]:focus-within :is(.private-text, [data-task-title]),
-[data-private][data-cursor] :is(.private-text, [data-task-title]),
-[data-private][data-open] :is(.private-text, [data-task-title]) {
+:root[data-reveal] .private-text[data-private],
+[data-private]:is(:hover, :focus-within, [data-cursor], [data-open]) :is(.private-text, [data-task-title]),
+.private-text[data-private]:is(:hover, :focus-within),
+[data-tab]:hover .private-text[data-private] {
   filter: none;
 }
 
@@ -2177,6 +2179,7 @@ body {
 /* The sidebar's fade is taller (below): stopped by the shorter one's room, the row of the page you are on stood half
    faded out at the foot (22 Dec). */
 .mf-fade-end.mf-fade-clear { scroll-padding-bottom: 4.5rem; }
+.mf-fade-end.mf-fade-clear:not(.snap-y) { scroll-padding-top: 1.5rem; }
 /* All of it in view (lib/fade-fits.ts marks it): no fade at either edge, whatever the scroll last left behind. The
    fades' own lengths are held at nothing (an important value outranks what an animation gives), never the scroller's
    whole animation: that also stopped any other it wore, so the sidebar's list, all in view in a new book, never rose
@@ -2216,6 +2219,15 @@ html[data-card-focus] [data-cursor] {
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--mf-fade-end)), transparent calc(100% - var(--mf-fade-end) * 0.5));
 }
 @keyframes mf-fade-clear { from { --mf-fade-end: 4.5rem; } to { --mf-fade-end: 0px; } }
+/* And at its top once it is scrolled, as every other list's: a row was sliced through its name under “Search…” (24 Dec).
+   Not in the rail of icons, which stops on whole ones. */
+.mf-fade-end.mf-fade-clear:not(.snap-y) {
+  animation-name: mf-fade-clear, mf-less;
+  animation-timing-function: steps(1, jump-end), linear;
+  animation-timeline: scroll(self), scroll(self);
+  animation-range: normal, 0 1.5rem;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--mf-less), #000 calc(100% - var(--mf-fade-end)), transparent calc(100% - var(--mf-fade-end) * 0.5));
+}
 /* Any box with the round ↓ "More below" (ui.tsx MoreBelow): while it shows, the box's foot is empty paper from its
    foot to a little above the ↓, and fades out over the rows above that, so the ↓ never stands on a row's words or a
    panel's field (13 Dec frames: "Kepler ↓ awn" in the sidebar, an event's end time "03:2↓" in the Calendar's side
@@ -2667,7 +2679,7 @@ input[type='number']::-webkit-outer-spin-button {
 
 /* "Blur private notes" off, a choice in Settings: private words show plainly. A window you have left keeps its full
    strength (only quick capture dims, by its own “When you click away”); hint words arriving follow Motion. */
-:root[data-noblur] [data-private] :is(.private-text, [data-task-title]) { filter: none; }
+:root[data-noblur] :is([data-private] :is(.private-text, [data-task-title]), .private-text[data-private]) { filter: none; }
 :root[data-nodim][data-blurred='on'] body { opacity: 1; }
 
 /* An orb with words for a real wait, bare, in place: no chip around it
@@ -3942,9 +3954,12 @@ html[data-accent-try='own'] [data-tile-accent] { background: var(--sw-accent) !i
     height: auto;
     overflow: clip visible;
   }
+  /* No fade of its own: the pane is what scrolls here, and the fade's mask cut off all that hangs past the words' box (a
+     picture's bar and its choices under it). */
   .note-pane > :first-child .haligtree-editor-wrapper:not(.is-line, .is-plain) .haligtree-editor-content {
     height: auto;
     overflow: clip visible;
+    mask-image: none;
   }
   /* Its contents rail stays half way down the pane as the words go by. The box it is placed in is the whole note's
      height here, so half way down that was half way down the note: the rail scrolled with the words and ended over the
@@ -3977,6 +3992,7 @@ html[data-accent-try='own'] [data-tile-accent] { background: var(--sw-accent) !i
 [data-grow] .haligtree-editor-wrapper:not(.is-line, .is-plain) .haligtree-editor-content {
   height: auto;
   overflow: clip visible;
+  mask-image: none;
 }
 /* A task's description takes only its words and a line more, its Subtasks right under it: grown to fill the column it
    left a third of the page empty between "Add a description…" and "Subtasks" (the owner, 13 Dec). */
@@ -4304,9 +4320,9 @@ html:not([data-light]) {
 /* A notice standing over the thought bar (ui.tsx, useClearSpot): the bar fades away under it and back as it goes, so its
    words are never cut at the notice's edge ("A though", 13 Dec, the long run). Never while it is being typed in. */
 .mf-composer { transition: opacity 200ms var(--mf-ease); }
-:root[data-notice-on-bar] .mf-composer:not(:focus-within) { opacity: 0; pointer-events: none; }
+.mf-composer[data-under-notice]:not(:focus-within) { opacity: 0; pointer-events: none; }
 [data-float-switch] { transition-property: left, translate, opacity; }
-:root[data-notice-on-switch] [data-float-switch] { opacity: 0; pointer-events: none; }
+[data-float-switch][data-under-notice] { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .mf-composer { transition: none; } }
 :root[data-writer-shown]:not([data-in-room]) [data-day-write] [data-word-aim] { display: none; }
 /* With the aim's bar gone, so is the room kept over the words for it: the caption sits the same small gap over the first line, aim or not. */
@@ -4394,7 +4410,7 @@ html:not([data-light]) {
 /* The words run the room's whole height and the room scrolls them: the page's own editor kept the pane's height and
    scrolled inside it, so in the room the words stopped two thirds down the window, cut off above the foot. */
 [data-room] .haligtree-editor-wrapper:not(.is-line, .is-plain),
-[data-room] .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content { height: auto; max-height: none; overflow: visible; flex: none; }
+[data-room] .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content { height: auto; max-height: none; overflow: visible; flex: none; mask-image: none; }
 /* A page to write on, not a strip round the words: the paper (Settings › Paper) runs on down the room. */
 /* As tall as the room leaves (its padding and the caption above): taller, an empty page scrolled away from its own words. */
 [data-room] .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content { min-height: calc(54vh - 3rem); }
