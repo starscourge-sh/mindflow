@@ -96,12 +96,10 @@ export function ThoughtBar({ id, clue = false, className }: {
       const was = editing
       setEditing(null)
       if (text === was.body) return
-      void haligtree.editGloss(was.id, text).then((done) => {
-        if (!done) return
-        chime('noted')
-        // The new words show in place; ⌘Z puts the old ones back.
-        quietly(guarded([{ type: 'gloss', id: was.id }], () => void haligtree.editGloss(was.id, was.body)))
-      })
+      const saving = haligtree.editGloss(was.id, text)
+      void saving.then((done) => done && chime('noted'))
+      // The new words show in place; ⌘Z puts the old ones back.
+      quietly(guarded([{ type: 'gloss', id: was.id }], () => void haligtree.editGloss(was.id, was.body), saving))
       return
     }
     const back = (): void => putBack(field, setWords, text)
