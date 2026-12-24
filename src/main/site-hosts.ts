@@ -69,6 +69,10 @@ export const siteSaid = (site: string): string => {
   return /^(?:[a-z0-9-]+\.)*(?:x|twitter)\.com$/i.test(bare) ? 'twitter.com' : /^x(?: \(formerly twitter\))?$/i.test(bare) ? 'Twitter' : bare
 }
 
+/** The names of the sites most often kept closed, where a name reads better than an address; any other goes by its address. */
+const NAMES: Record<string, string> = { 'youtube.com': 'YouTube', 'twitter.com': 'Twitter', 'instagram.com': 'Instagram', 'facebook.com': 'Facebook', 'tiktok.com': 'TikTok', 'reddit.com': 'Reddit', 'threads.net': 'Threads', 'linkedin.com': 'LinkedIn' }
+export const siteName = (site: string): string => NAMES[siteSaid(site)] ?? siteSaid(site)
+
 /** The site an address is on, as a person says it (x.com is twitter.com); '' when it is no web address. */
 export const siteAt = (href: string): string => siteSaid(URL.parse(href)?.hostname ?? '')
 

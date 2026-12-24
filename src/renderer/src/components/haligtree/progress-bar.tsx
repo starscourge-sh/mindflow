@@ -26,7 +26,7 @@ const watch = (done: () => void): (() => void) => {
   seen.observe(root, { attributes: true, attributeFilter: ['data-bars'] })
   return () => seen.disconnect()
 }
-const style = (): BarStyle => (STYLES.includes(root.dataset.bars as BarStyle) ? (root.dataset.bars as BarStyle) : 'line')
+export const barStyle = (): BarStyle => (STYLES.includes(root.dataset.bars as BarStyle) ? (root.dataset.bars as BarStyle) : 'line')
 
 // Awake: the window is shown and looked at (focused, or the pointer over it,
 // as a beacon is read without being clicked). Only then does a blade hum or
@@ -204,7 +204,7 @@ export function ProgressBar({
   /** A card with room for it: the saber keeps its whole hilt although the bar is an edge one (the dinosaur and the rest stay as an edge draws them). */
   hilt?: boolean
 }): React.JSX.Element {
-  const chosen = useSyncExternalStore(watch, style)
+  const chosen = useSyncExternalStore(watch, barStyle)
   const kind = as ?? chosen
   const at = Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0))
   // Arriving lit from nothing: dark for a frame, then out to where it is.
