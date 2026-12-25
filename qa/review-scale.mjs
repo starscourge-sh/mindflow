@@ -473,7 +473,7 @@ try {
   await verify(`${who} imports the deck in under a minute (${fmt(imported.ms)} ms)`, imported.ms > 0 && imported.ms < 60000, imported.ms)
   await verify(`while ${LANG ? '1,500' : '30,000'} cards come in, the window never stops answering for over a second (frames ${imported.frames.max} ms, main ${imported.ping.max} ms over ${imported.ping.n} pings)`,
     imported.frames.max < 1000 && imported.ping.max < 1000, JSON.stringify({ frames: imported.frames, ping: imported.ping }))
-  await verify(`the sheet asks about the past reviews of ${fmt(deck.reviewed)} cards`, new RegExp(`past reviews for ${fmt(deck.reviewed)} cards`).test(imported.sheet), imported.sheet.slice(0, 300))
+  await verify(`the sheet asks whether the deck of ${fmt(deck.reviewed)} studied cards was studied by you`, /already studied this deck in Anki/.test(imported.sheet), imported.sheet.slice(0, 300))
   await verify(`the notice says ${fmt(deck.cards)} cards came in${deck.pictures ? `, with ${deck.pictures} pictures` : ''}`,
     new RegExp(`^${fmt(deck.cards)} cards are in`).test(imported.notice) && (!deck.pictures || new RegExp(`${deck.pictures} pictures`).test(imported.notice)), imported.notice.slice(0, 300))
   await closeNotice()
