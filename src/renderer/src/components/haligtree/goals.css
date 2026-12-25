@@ -280,7 +280,10 @@ button.g-when:is(:hover, :focus-visible) { color: var(--g-ink); text-decoration:
 .g-row { position: relative; min-height: 2.7059rem; margin: 0 calc(-1 * var(--g-over)); padding: 0.7647rem var(--g-over); border-radius: 0.5294rem; font-size: 0.8765rem; line-height: 1.25rem; cursor: pointer; outline: none; transition: background-color 0.12s; }
 .g-row:is(:hover, :focus-visible, [data-cursor], :has([data-state='open'])) { background: color-mix(in srgb, var(--g-ink) 5%, transparent); }
 .g-row[data-open] { background: color-mix(in srgb, var(--g-ink) 9%, transparent); }
-.g-row[data-picked] { background: color-mix(in srgb, var(--tt-brand-color-400) 14%, transparent); }
+/* Picked rows are one run, as in every list (main.css .mf-picked): the fill runs on over the line between them. */
+.g-row[data-picked] { --pick-join: 1px; background: var(--pick-fill); }
+.g-goal:has(> .g-row[data-picked]),
+[data-sortable-id]:has(+ [data-sortable-id] > .g-goal > .g-row[data-picked]) > .g-goal { border-bottom-color: transparent; }
 .g-row > .g-plus { top: 0.6rem; }
 .g-c-name { display: flex; align-items: flex-start; gap: 0.5294rem; min-width: 0; }
 .g-row .g-tick { margin-top: 0.0625rem; }
