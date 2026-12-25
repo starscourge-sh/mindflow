@@ -29,6 +29,7 @@
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { checks } from './harness.mjs'
+import { reachGrip } from './grip-lib.mjs'
 import { paste } from './pasteboard.mjs'
 import { CALM_HOUR, sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -695,6 +696,33 @@ try {
     const chip = h.locator('[data-split-area] [data-pane] .ProseMirror a.tiptap-note-link[data-note="person:Mary Shelley"]').first()
     await until(async () => (await chip.count()) > 0, 12000)
     await chip.scrollIntoViewIfNeeded().catch(() => {})
+    // Its first words carried up over the picture above them (the owner, 25 Dec: "wtf"): the picture goes down out of the
+    // way and the line stands over it, as wide as the page's words. It stood still, the line drawn across its middle.
+    {
+      const at = () => h.evaluate(() => {
+        const page = [...document.querySelectorAll('[data-split-area] .ProseMirror')].find((one) => one.checkVisibility() && one.textContent.includes('satchel'))
+        const box = (one) => { const r = one?.getBoundingClientRect(); return r && r.width ? { top: r.top, bottom: r.bottom, left: r.left, width: r.width } : null }
+        const words = [...page.children].find((one) => one.textContent.startsWith('Hiding beside'))
+        return { words: box(words), art: box([...page.children].find((one) => one.matches('img') || one.querySelector?.('img:not(.tiptap-note-link img)'))), line: box(document.querySelector('[data-drop-line]')) }
+      })
+      await until(async () => (await at()).art?.top > 0, 6000); await wait(500)
+      const rest = await at()
+      await h.mouse.move(rest.words.left + 40, rest.words.top + 12, { steps: 4 })
+      const grip = await reachGrip(h, { top: rest.words.top - 20, bottom: rest.words.top + 50 })
+      await h.mouse.down()
+      const over = { x: rest.art.left + 40, y: rest.art.top + (rest.art.bottom - rest.art.top) * 0.25 }
+      for (let i = 1; i <= 16; i++) { await h.mouse.move(grip.x + ((over.x - grip.x) * i) / 16, grip.y + ((over.y - grip.y) * i) / 16); await wait(30) }
+      // A hand is never quite still: a few small moves over the picture, then a rest.
+      for (const by of [3, -2, 4, 0]) { await h.mouse.move(over.x + by, over.y + by); await wait(60) }
+      // Then off its left side, level with it: leaving it wiped its slide (image-look.tsx), and it sprang back under the line.
+      await wait(400)
+      for (let i = 1; i <= 8; i++) { await h.mouse.move(over.x + ((rest.art.left - 6 - over.x) * i) / 8, over.y); await wait(30) }
+      await wait(500)
+      const held = await at()
+      if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/over-picture.png` })
+      await h.keyboard.press('Escape'); await h.mouse.up(); await wait(500)
+      check('Words carried up over a picture: it makes way for them, and the line stands over it, as wide as the words', !!held.line && held.art.top > rest.art.top + 40 && held.line.top < held.art.top && held.line.width > rest.words.width * 0.9, JSON.stringify({ rest, held }))
+    }
     const from = await chip.boundingBox().catch(() => null)
     const before = (await panes()).length
     let seen = null

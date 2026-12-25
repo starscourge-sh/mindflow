@@ -8,7 +8,7 @@ import { small } from "@/lib/small-picture"
 import { createRoot } from "react-dom/client"
 import { NodeSelection } from "@tiptap/pm/state"
 import type { Editor } from "@tiptap/react"
-import { animate, motion, useMotionTemplate, useMotionValue, useFollowValue } from "motion/react"
+import { animate, motion, useMotionValue, useFollowValue } from "motion/react"
 import { useFollowLabel, useTilt } from "@/components/haligtree/tilt"
 import { Check, ScanText } from "lucide-react"
 import { AliveIcon } from "@/components/ui/alive-icon"
@@ -271,11 +271,8 @@ function PictureTilt({ editor }: { editor: Editor }): React.ReactNode {
   const name = useFollowLabel({ wrap: true, most: 3 })
   const [caption, setCaption] = useState<string | null>(null)
   const on = useRef<HTMLImageElement | null>(null)
-  // Where that picture lies flat: the pointer is read against this, never the
-  // tipped picture, whose corners swing out from under it and would flicker.
   const area = useRef<DOMRect | null>(null)
   const faded = useRef<HTMLElement | null>(null)
-  const transform = useMotionTemplate`perspective(700px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale(${tilt.grow})`
   const fade = (line: HTMLElement | null): void => {
     if (faded.current === line) return
     if (faded.current) delete faded.current.dataset.following
@@ -293,21 +290,9 @@ function PictureTilt({ editor }: { editor: Editor }): React.ReactNode {
     const dom = page
     if (!dom) return
     let typed = 0
-    // A picture never tilts toward the pointer: the one look kept when “Tilt pictures in notes” went (cut list #54).
-    const tips = (): boolean => false
-    const resting = (): boolean => Math.abs(tilt.x.get()) < 0.01 && Math.abs(tilt.y.get()) < 0.01 && Math.abs(tilt.grow.get() - 1) < 0.0005
-    // Written on the picture in the frame the springs moved in: one transform, nothing measured.
-    const unsubscribe = transform.on("change", (value) => {
-      if (on.current) on.current.style.transform = resting() || !tips() ? "" : value
-    })
-    // Flat at once, not on its spring: a press means the picture is about to
-    // be selected, lifted into Look or dragged, each from its real place.
-    const snap = (): void => {
-      tilt.flat()
-      for (const value of [tilt.x, tilt.y, tilt.glow]) value.jump(0)
-      tilt.grow.jump(1)
-      if (on.current) on.current.style.transform = ""
-    }
+    // Nothing here ever writes on the picture: it is a block of the note, and what is carried slides it out of its way
+    // by its own transform (carry.tsx makeWay). Wiped here as the pointer crossed it, a picture stood still under the
+    // line that said where the words would land (the owner, 25 Dec).
     const lineUnder = (img: HTMLImageElement): HTMLElement | null => {
       const next = img.nextElementSibling
       return next instanceof HTMLElement && next.classList.contains("mf-caption") && next.textContent?.trim() ? next : null
@@ -316,41 +301,32 @@ function PictureTilt({ editor }: { editor: Editor }): React.ReactNode {
       const { selection } = editor.state
       return selection instanceof NodeSelection && editor.view.nodeDOM(selection.from) === img
     }
-    // Its box with the tip taken off for a moment.
-    const flatRect = (img: HTMLImageElement): DOMRect => {
-      const tipped = img.style.transform
-      img.style.transform = ""
-      const box = img.getBoundingClientRect()
-      img.style.transform = tipped
-      return box
-    }
     const inside = (event: PointerEvent): boolean => {
       const box = area.current
       return !!box && event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom
     }
     const onMove = (event: PointerEvent): void => {
-      if (!tips() && !following.current) {
-        if (on.current) (snap(), name.hide(), fade(null))
+      if (!following.current) {
+        if (on.current) (tilt.flat(), name.hide(), fade(null))
         on.current = null
         area.current = null
         return
       }
       // Still its place while the pointer is over the picture or what lies
-      // under it (a corner tipped away shows its line or the page), never over
-      // something on top of it, such as its toolbar.
+      // under it, never over something on top of it, such as its toolbar.
       const under = event.target instanceof Node && !!on.current && event.target.contains(on.current)
       const img = on.current && inside(event) && under ? on.current
         : event.target instanceof HTMLImageElement && dom.contains(event.target) && whole(event.target) && !event.target.closest("[data-type='emoji'], .tiptap-bookmark-image") ? event.target : null
       if (img !== on.current) {
-        if (on.current) snap()
+        if (on.current) tilt.flat()
         on.current = img
         area.current = null
       }
       if (!img) return
-      area.current ??= flatRect(img)
+      area.current ??= img.getBoundingClientRect()
       if (chosen(img) || performance.now() - typed < TYPED || document.activeElement?.closest(".mf-caption") || dom.classList.contains("dragging")) return tilt.flat()
-      // Leant even when the picture stays flat: the same rules (a mouse, no
-      // button held, Motion on) then decide whether its caption follows.
+      // The rules a tilt goes by (a mouse, no button held, Motion on) decide
+      // whether its caption follows; the picture itself never tilts (cut list #54).
       if (!tilt.lean(event, area.current!)) return
       const line = following.current ? lineUnder(img) : null
       if (!line) return void (name.hide(), fade(null))
@@ -372,7 +348,7 @@ function PictureTilt({ editor }: { editor: Editor }): React.ReactNode {
     // scroll that carries the picture: a list scrolling elsewhere leaves it be.
     const onScroll = (event: Event): void => {
       if (!on.current || !(event.target instanceof Node) || !event.target.contains(on.current)) return
-      snap()
+      tilt.flat()
       on.current = null
       area.current = null
     }
@@ -382,28 +358,25 @@ function PictureTilt({ editor }: { editor: Editor }): React.ReactNode {
       // What is typed can move the picture: measured again on the next move.
       area.current = null
     }
-    // A press may resize or move it: measured again on the next move. It settles flat on its
-    // spring, as when the pointer leaves: snapped flat at once, a click looked like a jolt.
-    // A drag still starts from its real place (dragstart snaps).
+    // A press may resize or move it: measured again on the next move.
     const onPress = (): void => {
       if (on.current) tilt.flat()
       area.current = null
     }
     window.addEventListener("pointermove", onMove)
     window.addEventListener("pointerout", onOut)
-    dom.addEventListener("dragstart", snap)
+    dom.addEventListener("dragstart", tilt.flat)
     window.addEventListener("scroll", onScroll, true)
     dom.addEventListener("keydown", onKey, true)
     window.addEventListener("pointerdown", onPress, true)
     return () => {
       window.removeEventListener("pointermove", onMove)
       window.removeEventListener("pointerout", onOut)
-      dom.removeEventListener("dragstart", snap)
+      dom.removeEventListener("dragstart", tilt.flat)
       window.removeEventListener("scroll", onScroll, true)
       dom.removeEventListener("keydown", onKey, true)
       window.removeEventListener("pointerdown", onPress, true)
-      unsubscribe()
-      snap()
+      tilt.flat()
       on.current = null
       area.current = null
     }

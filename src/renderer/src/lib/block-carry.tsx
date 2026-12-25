@@ -584,6 +584,16 @@ function handAt(one: Held): { left: number; top: number } | null {
  */
 const aimY = (one: Held): number => one.y
 
+/** What holds the blocks at a place (the note's column, a column of a row, a list): where its words start and how wide they run. */
+const columnAt = (view: EditorView, at: number): { left: number; width: number } | null => {
+  const $at = view.state.doc.resolve(at)
+  const holder = $at.depth ? view.nodeDOM($at.before()) : view.dom
+  if (!(holder instanceof HTMLElement)) return null
+  const [box, pad] = [holder.getBoundingClientRect(), getComputedStyle(holder)]
+  const left = box.left + parseFloat(pad.paddingLeft || '0')
+  return { left, width: Math.max(0, box.right - parseFloat(pad.paddingRight || '0') - left) }
+}
+
 /**
  * The thin line for a place between blocks, as they rest (`gapLine`), as wide as what holds them (the note's column, a
  * column of a row, a list). Read off the note's own blocks at that place, a row of columns one block with all its
@@ -600,13 +610,9 @@ function lineAt(one: Held, at: number): { top: number; left: number; width: numb
   }
   const above = index > 0 ? rest(at - parent.child(index - 1).nodeSize) : null
   const below = index < parent.childCount ? rest(at) : null
-  const holder = $at.depth ? view.nodeDOM($at.before()) : view.dom
-  if (!(holder instanceof HTMLElement) || (!above && !below)) return null
-  const box = holder.getBoundingClientRect()
-  const pad = getComputedStyle(holder)
-  const [left, right] = [box.left + parseFloat(pad.paddingLeft || '0'), box.right - parseFloat(pad.paddingRight || '0')]
-  const top = gapLine(above, below)
-  return { top, left: left + 12, width: Math.max(0, right - left - 20) }
+  const column = columnAt(view, at)
+  if (!column || (!above && !below)) return null
+  return { top: gapLine(above, below), left: column.left + 12, width: Math.max(0, column.width - 20) }
 }
 
 /**
@@ -923,8 +929,9 @@ function point(one: Held, again = false): void {
       // going down as one piece when the room is over it, and its column closes over the place it leaves.
       const me = one.laid.findIndex((each) => each.piece.el === one.me)
       const away = !!one.column && (next.at < one.column.start || next.at > one.column.end)
-      // At the level it would land: beside the block it goes before or after.
-      const by = restBox(next.by.el)
+      // At the level it would land, as wide as what holds that place: beside a small picture, the line was only as wide
+      // as the picture (the owner, 25 Dec).
+      const by = columnAt(one.view, next.at) ?? restBox(next.by.el)
       if (away && one.column) one.room = leaveColumn(one, one.column, next.at, by, quiet, now)
       else {
         // A copy leaves no place to close over: its block stays.
