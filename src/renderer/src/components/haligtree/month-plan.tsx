@@ -1042,7 +1042,8 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
           </Tip>
         )}
         {wide && beside && more}
-        {tucked && <button {...counted} className={`${MORE_LOOK} -mr-1 ml-auto`}>+{num(total)}</button>}
+        {/* Two figures give up the count's own padding, and past 99 it says so: “+11” was cut to “+1” (25 Dec). Its label says the number whole. */}
+        {tucked && <button {...counted} className={`${MORE_LOOK} -mr-1 ml-auto ${total > 9 ? 'px-0!' : ''}`}>{total > 99 ? '99+' : `+${num(total)}`}</button>}
         {sky && !tucked && <Tip label={`${SKY_WORD[sky.sky][0].toUpperCase()}${SKY_WORD[sky.sky].slice(1)}${sky.said ? `: ${sky.said}` : ', set by you'}`}><span data-day-weather={sky.sky} className="ml-auto grid shrink-0"><SkyMark sky={sky.sky} size={14} /></span></Tip>}
         {/* Narrow, the draft stands on the date's own row, beside it: under it there is no room, and it pushed the date up out of the day. */}
         {!wide && isValidElement<{ style?: React.CSSProperties }>(draft) && cloneElement(draft, { style: { ...draft.props.style, flexShrink: 1, minWidth: 0, marginTop: 0 } })}
