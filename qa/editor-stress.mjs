@@ -647,6 +647,11 @@ try {
 
   if (ONLY.includes('move')) {
     const PLAIN = { words: 'Plain words' }
+    // Every offer that comes to the note while its blocks are carried, for the check at the end.
+    await h.evaluate(() => {
+      const seen = window.__offers = []
+      window.__offersWatch = setInterval(() => { const kind = document.querySelector('[data-note-offer]')?.dataset.noteOffer ?? ''; if (kind !== (seen.at(-1)?.kind ?? '')) seen.push({ kind, at: Math.round(performance.now()) }) }, 40)
+    })
     // Over the note's first block, whatever it is now, held left of its words: over a quote's words is into the quote.
     const overFirst = async () => h.evaluate((ED) => {
       const view = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.view
@@ -689,6 +694,11 @@ try {
       return !!left && !!right && !!plain && left.index > plain.index
     }, { then: { words: 'Left column words' } })
     await shot('moved')
+    // No word changed, only places: “Name it…”, over the words, taking the place of “Tag it…”, under them, slid the page
+    // for a third of a second as a hand reached for a line (25 Dec).
+    const offers = await h.evaluate(() => { clearInterval(window.__offersWatch); return window.__offers })
+    const swaps = offers.flatMap((one, at) => { const was = offers.slice(0, at).findLast((each) => each.kind); return one.kind && was && was.kind !== one.kind && one.at - (offers[at - 1].kind ? one.at : offers[at - 1].at) < 600 ? [`${was.kind} → ${one.kind}`] : [] })
+    check('6. while its blocks are carried, the offer on show is never swapped for another', offers.some((one) => one.kind) && swaps.length === 0, `${swaps.join(', ') || 'none'} of ${offers.map((one) => one.kind || '-').join(' ')}`)
     await reopened('move')
   }
 
