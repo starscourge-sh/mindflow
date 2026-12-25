@@ -9,7 +9,7 @@
 //   QA_ARGS=--sandbox QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/meeting-record.mjs
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { checks } from './harness.mjs'
+import { checks, until } from './harness.mjs'
 import { sandbox, CALM_HOUR } from './sandbox-lib.mjs'
 import { makeMeeting } from './meeting-lib.mjs'
 
@@ -96,8 +96,11 @@ try {
   // 5. Tucked to a pill and back.
   await m.click('[aria-label="Tuck it away"]')
   await m.waitForSelector('[data-meeting-card="pill"]')
-  const pill = await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=meeting')).getBounds())
-  check('tucked, the card is a small pill', pill.height < 100 && pill.width < 300, JSON.stringify(pill))
+  // The card glides to it inside its window, which stays as wide and only then is cut down to the pill's height, so nothing jumps.
+  const pill = async () => ({ card: await m.evaluate(() => { const box = document.querySelector('[data-meeting-card]').getBoundingClientRect(); return { width: Math.round(box.width), height: Math.round(box.height) } }),
+    window: await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=meeting')).getBounds().height) })
+  const small = await until(async () => { const at = await pill(); return at.card.height < 60 && at.card.width < 300 && at.window < 130 }, 3000)
+  check('tucked, the card is a small pill, and its window no taller than it needs', small, JSON.stringify(await pill()))
   await film(m, 'pill', 400)
   await m.click('[aria-label="Show the recording\'s controls"]')
   await m.waitForSelector('[data-meeting-card="live"]')
