@@ -80,7 +80,7 @@ function Bars({ over, m }: { over: Over; m: Told }): React.JSX.Element {
   const at = Math.min(last.current, cols.length - 1)
   const share = (at + 0.5) / cols.length
   const open = (i: number): void => (chime('open'), openWrap(cols[i].id))
-  const words = (i: number): string => `${named(cols[i])}${cols[i].to > today ? ', so far' : ''}`
+  const words = (i: number): string => `${named(cols[i])}${cols[i].to >= today ? ', so far' : ''}`
   return (
     <div className="mf-st-chart" data-chart={m.id} role="group" tabIndex={0} aria-label={`${m.name}, ${cols[0].id.startsWith('week:') ? 'by week' : 'by month'}. Arrow keys go from one to the next, Return opens its digest.`}
       onPointerLeave={() => setOn(-1)} onBlur={() => setOn(-1)}
@@ -91,7 +91,7 @@ function Bars({ over, m }: { over: Over; m: Told }): React.JSX.Element {
       }}>
       <div className="mf-st-bars">
         {cols.map((col, i) => (
-          <button key={col.id} type="button" tabIndex={-1} data-bar={col.id} data-n={values[i]} data-now={col.to > today || undefined} data-on={i === on || undefined} data-none={(!values[i] && col.to >= since) || undefined}
+          <button key={col.id} type="button" tabIndex={-1} data-bar={col.id} data-n={values[i]} data-now={col.to >= today || undefined} data-on={i === on || undefined} data-none={(!values[i] && col.to >= since) || undefined}
             aria-label={`${words(i)}: ${said(m, by[i])}`} style={{ '--h': `${(values[i] / top) * 100}%` } as React.CSSProperties} onPointerEnter={() => setOn(i)} onClick={() => open(i)}><i /></button>
         ))}
       </div>

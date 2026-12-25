@@ -156,7 +156,7 @@ export async function goalsYear({ h, check, s }) {
   if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/icon-goal.png` })
   check('a goal’s icon opens the icon menu: its icon and its colour, both landing as they are pressed', worn && menu?.said === 'Its icon | Icons | Emoji | Your own | Its colour' && menu.on === 'rocket', JSON.stringify(menu))
   await h.keyboard.press('Escape')
-  await h.locator(`[data-goal-row="${made.goal}"]`).first().click({ button: 'right' })
+  await h.locator(`[data-open="${made.goal}"] [aria-label="More"]`).last().click()
   await h.getByRole('menuitem', { name: 'Keep on screen' }).hover()
   await h.getByRole('menuitem', { name: /^Always/ }).click()
   check('“Keep on screen” is in the goal’s menu, and keeps it there', await until(async () => (await h.evaluate((id) => window.api.haligtree('item', id), made.goal)).beacon === 'always'))
