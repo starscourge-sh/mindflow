@@ -14,7 +14,7 @@ look ugly and have not gotten the swame love, case in point: the practice notifi
 an artifact of the before and proposed 'after' designs for each?"
 - **The before and after page**: **done 24 Dec**, 29 screens: https://claude.ai/artifact/XKWrcCbW3NkRcW4o7ezLJW. Every notice on the desktop, the recorder, the import sheets, the questions the
   app asks, the sorting sheets, marking a day, what fits, closing the week, a word's meaning, the tour, blocked sites, a stopped window.
-- **Building them into the app**: **needs your OK**. Nothing is built until the owner has said yes to the page.
+- **Building them into the app**: **done 25 Dec**, all 29, on main (“i approve … take the wheel and update all of them”, 24 Dec 23:59).
 
 ## 20 Dec: queued until the owner has more tokens ("add all of this to the work queue, you work on it when i get more tokens")
 
