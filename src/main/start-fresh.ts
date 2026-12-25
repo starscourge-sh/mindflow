@@ -62,8 +62,8 @@ const STATS: { table: string; what: [string, string]; where?: string; /** What m
   { table: 'session_log', what: ['line of focus history', 'lines of focus history'] },
   { table: 'session_blocks', what: ['site kept off in a session', 'sites kept off in sessions'] },
   { table: 'word_days', what: ['day of words written', 'days of words written'], each: 'distinct case when words > 0 then day end' },
-  { table: 'journal_hours', what: ['hour you journaled in, as counted', 'hours you journaled in, as counted'] },
-  { table: 'task_done', what: ['task finished, as counted', 'tasks finished, as counted'] },
+  { table: 'journal_hours', what: ['count of an hour you journaled in', 'counts of hours you journaled in'] },
+  { table: 'task_done', what: ['count of a finished task', 'counts of finished tasks'] },
   { table: 'feed_days', what: ['day of the Feed', 'days of the Feed'] },
   { table: 'shown_days', what: ['day a note was shown to you', 'days notes were shown to you'], each: 'distinct day' },
   { table: 'daily_gems', what: ['day a gem came up', 'days gems came up'] },
@@ -77,20 +77,20 @@ const STATS: { table: string; what: [string, string]; where?: string; /** What m
   { table: 'reading_queue', what: ['thing in the reading queue', 'things in the reading queue'] },
   { table: 'note_opens', what: ['note in “Opened lately”', 'notes in “Opened lately”'] },
   // Links opened (link-opens.ts): a link kept after a fresh start waits in “To read” again, even one opened before it.
-  { table: 'link_opens', what: ['link opened, as counted', 'links opened, as counted'] },
-  { table: 'note_open_days', what: ['day a note was opened, as counted', 'days notes were opened, as counted'], each: 'distinct day' },
+  { table: 'link_opens', what: ['count of an opened link', 'counts of opened links'] },
+  { table: 'note_open_days', what: ['count of a day notes were opened', 'counts of days notes were opened'], each: 'distinct day' },
   { table: 'usage_counts', what: ['usage count', 'usage counts'] },
   { table: 'folder_use', what: ['folder pick remembered', 'folder picks remembered'] },
   // ⌘K's remembered picks (picks.ts): what you open most and lately leads ⌘K before typing; a fresh start forgets it too (the owner, 3 Dec).
   { table: 'picks', what: ['⌘K pick remembered', '⌘K picks remembered'] },
-  { table: 'article_reads', what: ['article read, as counted', 'articles read, as counted'] },
-  { table: 'media_opened', what: ['file opened, as counted', 'files opened, as counted'] },
+  { table: 'article_reads', what: ['count of a read article', 'counts of read articles'] },
+  { table: 'media_opened', what: ['count of an opened file', 'counts of opened files'] },
   { table: 'media_place', what: ['place kept in a video', 'places kept in videos'] },
   { table: 'recall_scores', what: ['recall score', 'recall scores'] },
   // Each time the app was opened, and each day a book was read: Stats counted them from the book's first day, so a
   // fresh start still said "opened 40+ times" (the owner, 1 Dec). Where you are in a book (pdf_reading) goes with the PDFs, below.
   { table: 'app_opens', what: ['time the app was opened', 'times the app was opened'] },
-  { table: 'pdf_pages', what: ['page of a book read, as counted', 'pages of books read, as counted'] }
+  { table: 'pdf_pages', what: ['count of a page read in a book', 'counts of pages read in books'] }
 ]
 
 const has = (db: DatabaseSync, table: string): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(table)

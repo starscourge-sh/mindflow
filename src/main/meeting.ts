@@ -455,10 +455,10 @@ async function keep(from: string, noted: Noted, saved: Saved, found: Record<stri
       quietMic: saved.quietMic ? (saved.micName ?? '') : null
     }
   }
-  const text = (words: string): unknown[] => (words ? [{ type: 'text', text: words }] : [])
   // The meeting block carries the #recording tag itself (haligtree.ts, plain): every meeting under the one tag, shown once.
-  // The paragraph after it is the person's own notes about the meeting.
-  const body = { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: text(title) }, meeting, { type: 'paragraph' }] }
+  // The paragraph after it is the person's own notes about the meeting. Its name is the note's, drawn over it: written
+  // into its words too, the page said it twice (25 Dec).
+  const body = { type: 'doc', content: [meeting, { type: 'paragraph' }] }
   const id = keepMeeting(title, body)
   // Its words are all in: named by what was said, where Apple Intelligence is on (long-names.ts).
   void nameRecording(id)

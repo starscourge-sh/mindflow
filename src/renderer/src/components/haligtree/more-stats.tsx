@@ -111,7 +111,8 @@ export function TagSection(): React.JSX.Element | null {
           </div>
         ))}
       </div>
-      {tags.some((one) => one.waiting) && <p>The faint part of a bar still waits in your Inbox.</p>}
+      {/* Said only where both shades are on show to tell apart; each row says its own count either way. */}
+      {tags.some((one) => one.waiting) && tags.some((one) => one.sorted) && <p>The faint part of a bar still waits in your Inbox.</p>}
     </Section>
   )
 }

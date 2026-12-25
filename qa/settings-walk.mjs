@@ -847,6 +847,7 @@ try {
   const sectionNames = await h.evaluate(() => [...new Set([...document.querySelectorAll('[data-section]')].map((one) => one.getAttribute('data-section')))])
   const offCentre = []
   const lone = []
+  const cutWords = []
   let pickers = 0
   const pageWidths = []
   for (const name of sectionNames) {
@@ -859,6 +860,7 @@ try {
       for (let quiet = 0, tries = 0; quiet < 3 && tries < 40; tries++) { quiet = moving() ? 0 : quiet + 1; await frame() }
       const off = []
       const alone = []
+      const cut = []
       // What a picture draws: its painted boxes, pictures and words, inside the tile.
       const ink = (tile) => {
         const box = tile.getBoundingClientRect()
@@ -907,6 +909,7 @@ try {
           await frame()
           const across = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length
           if (across > 1 && count > across && count % across === 1) alone.push(`${label} at ${width}px: ${count} in rows of ${across}`)
+          for (const words of grid.querySelectorAll('[data-cite-sample], [data-cite-mode-sample]')) if (words.scrollHeight > words.clientHeight + 1) cut.push(`${label} at ${width}px: ${words.scrollHeight - words.clientHeight}px`)
         }
         grid.style.width = was
         await frame()
@@ -917,11 +920,12 @@ try {
         const words = tile.querySelector('[data-words-column]')
         return words ? Math.round((words.getBoundingClientRect().width / words.parentElement.getBoundingClientRect().width) * 1000) / 10 : null
       })
-      return { pickers: grids.length, off, alone, widths }
+      return { pickers: grids.length, off, alone, cut, widths }
     })
     pickers += found.pickers
     offCentre.push(...found.off.map((one) => `${name}: ${one}`))
     lone.push(...found.alone.map((one) => `${name}: ${one}`))
+    cutWords.push(...found.cut)
     if (found.widths.length) pageWidths.push(...found.widths)
   }
   check('…Page width\'s pictures: Narrow, Wide and Full each clearly wider than the one before (by 18% of the little page or more; by eye they were 56, 78, 94)',
@@ -936,6 +940,7 @@ try {
   const coverOff = await h.evaluate(() => localStorage.getItem('pdf-strip-seeks'))
   await coverSwitch.click(); await wait(300)
   check('Appearance: “Pages under a book\'s cover” turns looking through a cover off and on', coverOff === '0' && (await h.evaluate(() => localStorage.getItem('pdf-strip-seeks'))) === '1', String(coverOff))
+  check('…and a citation\'s example is never cut through its last line, at any width', cutWords.length === 0, cutWords.join(' | '))
   check('…and no row of tiles ends with one alone, at any width', pickers > 10 && lone.length === 0, `${lone.length}: ${lone.join(' | ')}`)
 
   check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))

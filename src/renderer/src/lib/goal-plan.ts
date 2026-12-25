@@ -95,10 +95,10 @@ export const spanSaid = (from: string, to: string): string => {
   return `${a.isSame(b, 'month') ? a.date() : a.format('D MMMM')} to ${b.format('D MMMM')}`
 }
 export const weekSaid = (monday: string): string => spanSaid(monday, plusDays(monday, 6))
-/** A day counted from another: "today", "in 5 days", "in 3 weeks", "2 days late". */
+/** A day counted from another: "today", "in 5 days", "in 3 weeks", "in 5 years", "2 days late". */
 export function inDays(day: string, from: string): string {
   const n = noon(day).startOf('day').diff(noon(from).startOf('day'), 'day')
-  return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n < 0 ? `${plural(-n, 'day')} late` : n < 14 ? `in ${n} days` : n < 70 ? `in ${Math.round(n / 7)} weeks` : `in ${Math.round(n / 30.4)} months`
+  return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n < 0 ? `${plural(-n, 'day')} late` : n < 14 ? `in ${n} days` : n < 70 ? `in ${Math.round(n / 7)} weeks` : n < 1096 ? `in ${Math.round(n / 30.4)} months` : `in ${Math.round(n / 365.25)} years`
 }
 /** A day by its name while it is near: "Today", "Tomorrow", "Friday", then "Friday 9 July"; one gone by, how late. */
 export function dayNear(day: string, today: string): string {

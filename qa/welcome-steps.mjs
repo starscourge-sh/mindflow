@@ -152,6 +152,9 @@ try {
   await home()
   await press('Escape')
   check('Esc asks before leaving', !!(await h.$('[data-leave-ask]')))
+  // The question stands where “Continue” does: its brown edge showed over the question's top (25 Dec).
+  await h.waitForTimeout(400)
+  check('“Continue” is out of sight while the question stands over it', (await h.$eval('[data-next]', (one) => getComputedStyle(one).opacity)) === '0')
   await press('Escape')
   check('Esc again stays on the page', !(await h.$('[data-leave-ask]')) && (await where()).id === 'notes')
   await press('Escape')

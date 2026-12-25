@@ -632,6 +632,9 @@ const renamed = await v('item', opened)
 const dayShown = await h.locator('[data-open] [data-goal-for]').first().textContent().catch(() => null)
 check('a goal\'s row has “Change its day…” and “Rename”: the day typed and the name typed are the goal\'s, and its page says the day', renamed?.title === 'A name of my own' && renamed?.goalAt === '2031-12-31' && dayShown === 'For 31 Dec 2031',
   JSON.stringify({ title: renamed?.title, goalAt: renamed?.goalAt, dayShown }))
+// Its row counts the time left in years, as anyone would say it: it read “in 60 months” (25 Dec).
+const farRow = await h.locator('[data-goal-row][data-open]').innerText()
+check('a goal years away says so in years, never in dozens of months', /in \d+ years/.test(farRow) && !/months/.test(farRow), farRow.replaceAll('\n', ' · '))
 // They paste a picture into its notes and click it: its bar stands on the notes, not over “Why it matters” above them, the
 // alignment it says is the one it has, and “Left” puts it at the left (the owner, 20 Dec, a picture in a goal's notes).
 const tallPicture = await h.evaluate(async () => {

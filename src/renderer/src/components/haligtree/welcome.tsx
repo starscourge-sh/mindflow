@@ -532,7 +532,7 @@ export function Welcome(): React.JSX.Element | null {
               <ArrowLeft className="size-[15px]" strokeWidth={2} />
             </button>
           )}
-          <Button data-next data-ready={unnamed ? undefined : ''} aria-disabled={unnamed || undefined} onClick={next} className={GO}>
+          <Button data-next data-ready={unnamed ? undefined : ''} aria-disabled={unnamed || undefined} onClick={next} className={`${GO} ${asking ? 'pointer-events-none opacity-0' : ''}`}>
             {at === 0 ? 'Get started' : at === LAST ? READY_GO : 'Continue'}
           </Button>
           {at < LAST && (

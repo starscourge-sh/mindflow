@@ -1039,9 +1039,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         </Group>
         <Group section="Writing" title="Citations">
           <Setting title="Style" note="How a citation reads in your words, and its entry in the list at the note's foot." more="APA calls the list “References”, MLA “Works Cited”, Chicago “Bibliography”. Every note follows it, and so does “Export as Word”." keywords="citation cite style apa mla chicago references works cited bibliography academic"
-            below={<Choices label="Citation style" min="9rem" options={citeStyleChoices} on={(id) => id === (settings.citeStyle ?? 'apa')} pick={(citeStyle) => set({ citeStyle: citeStyle as Settings['citeStyle'] })} />} />
+            below={<Choices label="Citation style" tall min="9rem" options={citeStyleChoices} on={(id) => id === (settings.citeStyle ?? 'apa')} pick={(citeStyle) => set({ citeStyle: citeStyle as Settings['citeStyle'] })} />} />
           <Setting title="Cite as" note="In the text as “(Shelley, 1831)”, or a small number to a note." more="Footnotes stand at the foot of each page once exported to Word, endnotes at its end; in a note both are listed at its foot, above the works cited." keywords="citation footnote endnote in text in-text parenthetical notes number"
-            below={<Choices label="Cite as" min="9rem" options={citeModeChoices} on={(id) => id === (settings.citeMode ?? 'in-text')} pick={(citeMode) => set({ citeMode: citeMode as Settings['citeMode'] })} />} />
+            below={<Choices label="Cite as" tall min="9rem" options={citeModeChoices} on={(id) => id === (settings.citeMode ?? 'in-text')} pick={(citeMode) => set({ citeMode: citeMode as Settings['citeMode'] })} />} />
           <Setting title="Zotero" note="Every work in your Zotero library, kept here as a source to cite by its title." more="Read from Zotero while it is open, else from its library file; never changed. Or a collection Better BibTeX exported, as Better CSL JSON or BibTeX." keywords="zotero better bibtex bib csl json library import references works">
             <Button variant="outline" size="sm" onClick={() => void fromZotero()}>Bring in</Button>
             <Button variant="outline" size="sm" onClick={() => void fromZotero(undefined, 'file')}>Better BibTeX file…</Button>
@@ -2888,7 +2888,7 @@ function YourProfile({ bio, setBio }: { bio: string; setBio: (bio: string) => vo
   const keepBio = (): void => void (text !== bio && setBio(text.trim()))
   useEffect(() => setText(bio), [bio])
   return (
-    <div data-your-profile className="flex flex-col gap-3">
+    <div data-your-profile className="mt-3 flex flex-col gap-3">
       <div className="flex items-center gap-3">
         <Avatar name="You" size={56} />
         <Button variant="outline" size="sm" data-your-photo className="min-w-[8.5rem]" onClick={() => void pickAvatar('You')}>{photo ? 'Change photo…' : 'Add a photo…'}</Button>

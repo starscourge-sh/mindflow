@@ -123,6 +123,9 @@ try {
   })
   check('stop makes the meeting page with the player', page.player)
   check('every line said is on the page, in order', page.lines.length === made.lines.length && page.lines.every((one, at) => one.text === made.lines[at].text), `${page.lines.length} of ${made.lines.length}`)
+  // Its name is the note's, over the page: written into its words too, the page said it twice (25 Dec).
+  const names = await h.evaluate(() => [...document.querySelectorAll('.ProseMirror h1')].filter((one) => one.getClientRects().length).map((one) => one.textContent))
+  check('its name stands over the page once, never again in its words', names.length === 0, names.join(' / '))
   check('your track is You', page.lines.filter((one, at) => made.lines[at].who === 'you').every((one) => one.who === 'you' && one.name === 'You'))
   // Marco and Thandi: two voices, each line of one under one speaker, never mixed.
   const voiceOf = (who) => [...new Set(page.lines.filter((_, at) => made.lines[at].who === who).map((one) => one.who))]
