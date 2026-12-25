@@ -5694,3 +5694,42 @@ html[data-split-pin] [data-pin-coming] { visibility: visible; }
 [data-goal-log] [data-clue-note] .tiptap.ProseMirror.haligtree-editor > :not(p, h1, h2, h3, h4, ul, ol, blockquote, pre):has(img:not([data-type='emoji'] img)) {
   display: none !important;
 }
+
+/* The welcome's pages 2 and 3 (welcome-write.tsx, welcome-back.tsx): only these two pages read this block. */
+/* A panel is an island on the grain: the page's paper, a hairline ring, a lit top edge and the one panel shadow. */
+[data-welcome-p23] [data-welcome-island] {
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--background) 94%, transparent);
+  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 16%, transparent), inset 0 1px 0 color-mix(in oklab, white 10%, transparent), var(--mf-panel-shadow);
+}
+:root:is(.light, .paper) [data-welcome-p23] [data-welcome-island] {
+  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 16%, transparent), inset 0 1px 0 color-mix(in oklab, white 80%, transparent), var(--mf-panel-shadow);
+}
+/* Words kept as a gem wear the editor's kept wash and underline (haligtree-editor.scss .mf-kept), coming on as they are kept. */
+[data-welcome-p23] [data-kept-words] {
+  border-radius: 0.2em;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.24em;
+  text-decoration-color: transparent;
+  transition: background-color 300ms var(--mf-ease), text-decoration-color 300ms var(--mf-ease);
+}
+[data-welcome-p23] [data-kept-words='on'] {
+  background-color: color-mix(in srgb, var(--tt-color-text-purple) 12%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--tt-color-text-purple) 55%, transparent);
+}
+[data-welcome-p23] [data-kept-mark='gem'] { color: var(--tt-color-text-purple); }
+[data-welcome-p23] [data-kept-mark='card'] { color: var(--mf-muted-strong); }
+/* The caret blinks as the editor's does while it waits for the next letter. */
+[data-welcome-p23] [data-welcome-caret] { animation: welcome-p23-caret 1s steps(1, end) infinite; }
+@keyframes welcome-p23-caret { 50% { opacity: 0; } }
+/* A study card is cut paper: square corners, on the face and on each card of the deck under it (deck-pile's satin, 3px right and 4px down each, a shade deeper further back). */
+[data-welcome-p23] [data-finish-face] { border-radius: 0; }
+[data-welcome-p23] [data-welcome-deck-card] {
+  z-index: calc(-1 * var(--n));
+  background: var(--mf-metal-bg);
+  border: 1px solid color-mix(in oklab, var(--foreground) 18%, transparent);
+  box-shadow: inset 0 1px 1px color-mix(in oklab, white 40%, transparent), 0 2px 6px -2px color-mix(in oklab, black 30%, transparent);
+  transform: translate(calc(var(--n) * 3px), calc(var(--n) * 4px));
+  filter: brightness(calc(1 - var(--n) * 0.05));
+}

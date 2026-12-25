@@ -1,4 +1,4 @@
-import { motion } from 'motion/react'
+import { motion, type MotionProps } from 'motion/react'
 import { Check, ChevronDown, FileText, Folder } from 'lucide-react'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 import { useShelf } from '@/lib/books'
@@ -6,94 +6,67 @@ import { spring } from '@/lib/motion'
 import { SECTIONS } from './places'
 import { DRAWINGS, GRADIENTS, GrainFill, PAINTED } from './grain'
 import { ProgressBar, type BarStyle } from './progress-bar'
-import { AccentSwatches, Choices, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, barChoices, leatherChoices } from './settings-show'
-import { CoverChoice } from './settings-looks'
+import { Choices, barChoices, leatherChoices } from './settings-show'
 import { Switch } from '@/components/ui/switch'
 
 /**
- * The welcome's Make it yours, after the book is named: a short run of pages, each a choice or two, with a live
- * miniature of the person's own book beside it that changes as they pick, as Dia's and Arc's setup does. Every pick
- * writes the very setting Settings writes (the same pieces: the accent swatches, Covers, Progress bars), so there is
- * never a second copy of a setting, the sidebar's three choices included.
+ * The welcome's Your look (welcome-look.tsx): every look choice, each beside a live miniature of the person's own book
+ * that changes as they pick, as Dia's and Arc's setup does. Every pick writes the very setting Settings writes (the same
+ * pieces: the theme tiles, the accent swatches, Leather, Covers, the sidebar's three, Progress bars), so there is never
+ * a second copy of a setting.
  */
 
-const set = (patch: Partial<Settings>): void => void haligtree.setSettings(patch)
-const useSettings = (): Settings | null => useLive(haligtree.settings, null as Settings | null)
+export const set = (patch: Partial<Settings>): void => void haligtree.setSettings(patch)
 
-/** A step's group: its name over its choice, set as Settings sets a row's title. */
-function Group({ name, line, children }: { name: string; line?: string; children: React.ReactNode }): React.JSX.Element {
+/** Make it yours's rows rise in one after another, as the mock-up's do; motion off, every one is simply there. */
+export type RiseIn = Pick<MotionProps, 'initial' | 'animate' | 'transition'>
+export const riseIn = (still: boolean, n: number): RiseIn => ({
+  initial: still ? false : { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.45, ease: [0.2, 0.7, 0.2, 1], delay: 0.1 + n * 0.06 }
+})
+export const useSettings = (): Settings | null => useLive(haligtree.settings, null as Settings | null)
+
+/** A choice's group: its name over its one line and its choice, set as Settings sets a row's title. */
+export function Group({ name, line, children }: { name: string; line?: string; children: React.ReactNode }): React.JSX.Element {
   return (
     <div data-yours-group={name} className="flex flex-col">
-      <p className="text-[0.9375rem] font-semibold text-foreground">{name}</p>
-      {line && <p className="text-[0.875rem] leading-snug text-muted-foreground">{line}</p>}
+      <p className="text-[0.90625rem] leading-[1.125rem] font-semibold text-foreground">{name}</p>
+      {line && <p className="text-[0.8125rem] leading-[1.0625rem] text-muted-foreground">{line}</p>}
       {children}
     </div>
   )
 }
 
-const GAP = 'flex w-[min(32rem,100%)] flex-col gap-[clamp(1rem,3vh,1.75rem)]'
+// --- the choices ------------------------------------------------------------
 
-// --- the steps' choices ------------------------------------------------------------
+/** The dark frame's leather (Settings' own four); any but Clean turns the dark frame on, as Settings' does. */
+export function LeatherChoice({ settings }: { settings: Settings }): React.JSX.Element {
+  const leather = settings.darkFrame === false ? 'off' : (settings.frameLeather ?? 'pebbled')
+  return <Choices label="Leather" min="6rem" options={leatherChoices} on={(id) => id === leather} pick={(id) => set({ frameLeather: id as Settings['frameLeather'], ...(id !== 'off' ? { darkFrame: true } : {}) })} />
+}
 
-/** Accent and leather: the colour this book wears, and whether its frame wears leather. */
-export function ColourChoices(): React.JSX.Element | null {
-  const settings = useSettings()
-  const book = useShelf()?.books.find((one) => one.current)
-  if (!settings) return null
-  const leather = settings.frameLeather ?? 'pebbled'
+/** Torn edges: a cover torn round its edge beside its switch. */
+export function TornChoice({ settings }: { settings: Settings }): React.JSX.Element {
   return (
-    <div className={GAP}>
-      {book && (
-        <Group name="Accent" line="Links, ticks, the caret and what is chosen.">
-          <AccentSwatches book={book} className="mt-2 -ml-1.5" />
-        </Group>
-      )}
-      <Group name="Leather" line="The dark frame wears leather, like a notebook's cover. The pages stay clean.">
-        <Choices label="Leather" min="9rem" options={leatherChoices} on={(id) => id === leather} pick={(id) => set({ frameLeather: id as Settings['frameLeather'], ...(id !== 'off' ? { darkFrame: true } : {}) })} />
-      </Group>
-    </div>
+    <label data-yours-torn className="flex cursor-pointer items-center gap-3">
+      <span className="relative h-9 w-12 shrink-0"><GrainFill cover={PAINTED[3]} shade="none" deep={3} /></span>
+      <span className="flex flex-1 flex-col">
+        <span className="text-[0.90625rem] leading-[1.125rem] font-semibold text-foreground">Torn edges</span>
+        <span className="text-[0.8125rem] leading-[1.0625rem] text-muted-foreground">Every cover torn round its edge, as if pulled from an old book.</span>
+      </span>
+      <Switch aria-label="Torn edges" checked={settings.coverTorn !== false} onCheckedChange={(coverTorn) => set({ coverTorn })} />
+    </label>
   )
 }
 
-/** The sidebar: Settings' own three choices (settings-show.tsx), its look, its side and its style. */
 // The bars' samples run on their own (the dinosaur's ground slides by): an idle loop, as a floating card is, not a
 // demo playing while the page's words are read ([data-float], qa/welcome-read.mjs).
 const idleBars = barChoices.map((one) => ({ ...one, show: <span data-float className="contents">{one.show}</span> }))
 
-export function SidebarChoices(): React.JSX.Element | null {
-  const settings = useSettings()
-  if (!settings) return null
-  return (
-    <div className={GAP}>
-      <Group name="Look"><SidebarLookChoice settings={settings} quiet /></Group>
-      <Group name="Side"><SidebarSideChoice settings={settings} set={set} /></Group>
-      <Group name="Style"><SidebarStyleChoice settings={settings} set={set} /></Group>
-    </div>
-  )
-}
-
-/** Covers (Settings' own choice), torn edges, and how a bar fills. */
-export function CoverChoices(): React.JSX.Element | null {
-  const settings = useSettings()
-  if (!settings) return null
-  return (
-    <div className={GAP}>
-      <Group name="Covers" line="What a note with no picture of its own wears on its card.">
-        <CoverChoice settings={settings} set={set} three />
-      </Group>
-      <label data-yours-torn className="-mt-2 flex cursor-pointer items-center gap-3">
-        <span className="relative h-9 w-12 shrink-0"><GrainFill cover={PAINTED[3]} shade="none" deep={3} /></span>
-        <span className="flex flex-1 flex-col">
-          <span className="text-[0.9375rem] font-semibold text-foreground">Torn edges</span>
-          <span className="text-[0.875rem] leading-snug text-muted-foreground">Every cover torn round its edge, as if pulled from an old book.</span>
-        </span>
-        <Switch aria-label="Torn edges" checked={settings.coverTorn !== false} onCheckedChange={(coverTorn) => set({ coverTorn })} />
-      </label>
-      <Group name="Progress bars" line="How every bar that fills is drawn, from goals to Getting started.">
-        <Choices label="Progress bars" min="5.75rem" options={idleBars} on={(id) => id === (settings.progressBars ?? 'line')} pick={(progressBars) => set({ progressBars: progressBars as Settings['progressBars'] })} />
-      </Group>
-    </div>
-  )
+/** How a bar fills: Settings' four, each sample filling as it does there. */
+export function BarsChoice({ settings }: { settings: Settings }): React.JSX.Element {
+  return <Choices label="Progress bars" min="5.75rem" options={idleBars} on={(id) => id === (settings.progressBars ?? 'line')} pick={(progressBars) => set({ progressBars: progressBars as Settings['progressBars'] })} />
 }
 
 // --- the book, small -------------------------------------------------------------
@@ -104,10 +77,10 @@ const GROUND = PAINTED.find((one) => one.url.includes('norham')) ?? PAINTED[0]
 /** The little book, on a painted ground: a real object on a canvas, never a bare box on the page. */
 export function BookOnGround({ big = false }: { big?: boolean }): React.JSX.Element {
   return (
-    <div data-book-ground="" className={`relative isolate overflow-hidden rounded-[18px] p-[5%] shadow-(--mf-panel-shadow) ${big ? 'w-[min(56rem,100%,calc((100vh-21rem)*1.45))]' : 'w-full'}`}>
+    <div data-book-ground="" className={`relative isolate overflow-hidden rounded-[18px] shadow-(--mf-panel-shadow) ${big ? 'w-[min(56rem,100%,calc((100vh-21rem)*1.45))] p-[5%]' : 'flex aspect-[620/330] w-full items-center justify-center'}`}>
       {/* Tinted toward the accent, as Arc tints its canvas to the colour a profile is given. */}
       <GrainFill cover={GROUND} large tint="var(--primary)" shade="none" />
-      <div className="relative flex justify-center"><BookMini big={big} /></div>
+      <div className={`relative flex justify-center ${big ? '' : 'w-[69%]'}`}><BookMini big={big} /></div>
     </div>
   )
 }

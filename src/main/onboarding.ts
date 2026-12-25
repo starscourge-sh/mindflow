@@ -26,6 +26,8 @@ type Progress = { marks: Marks; hidden: boolean; doneAt: string | null }
  * started and the importer offered.
  */
 export type Setup = { use: 'study' | 'work' | 'writing' | 'life' | null; from: string[]; space: string | null; exam: string | null; goal: string | null; goalBy: string | null
+  /** Who you said you are on the welcome's “You are” row (welcome-book.tsx): students, researchers, writers, readers, the curious, too many apps. `use` follows from it. */
+  who?: string | null
   /** What Haligtree made from them (welcome-you.tsx, applySetup), so each is made once and can be taken back. */
   made?: { sidebarWas?: string[] | null; sidebarFor?: Setup['use']; examTag?: string | null; goalId?: string | null; goalTitle?: string | null; goalBy?: string | null; /** The first capture, from “What's on your mind?” */ firstId?: string | null }
   /** The things made that were undone, left alone from then on. */
