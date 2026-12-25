@@ -487,7 +487,9 @@ export function Welcome(): React.JSX.Element | null {
             initial={quiet ? false : 'enter'} animate={closing ? 'leave' : 'rest'} exit={quiet ? 'gone' : 'leave'}>
             {/* The page's header: none on the first page, whose middle is the welcome itself. */}
             {words.title && <Header words={words} last={at === LAST} />}
-            <div className="relative min-h-0 flex-1">
+            {/* The page's middle, on the header's own left and right edge and a set gap under it, so every page's
+                content starts where its title does. Page 1 has no header: its middle is the whole window's. */}
+            <div className={`relative min-h-0 flex-1 ${words.title ? `${edge(at === LAST)} pt-7` : ''}`}>
               {!(at === 0 && veiled) && <>
                 {id === 'main' && <MainPage {...page} />}
                 {id === 'write' && <WritePage {...page} />}
@@ -564,11 +566,17 @@ export function Welcome(): React.JSX.Element | null {
 /** The footer's one main button, as the app's own: its fill, a light along its top, a soft shadow, a press. Dimmed and still while the book has no name. */
 const GO = 'col-start-2 h-[38px] cursor-pointer rounded-[10px] px-[18px] text-[14.5px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent),0_8px_18px_-8px_color-mix(in_oklab,var(--mf-shadow-ink)_45%,transparent)] hover:bg-[color-mix(in_oklab,var(--primary)_86%,white)] aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:shadow-none aria-disabled:pointer-events-none'
 
+/**
+ * The one left and right edge a page's header and its middle share: 64px from the window's sides, as the mock-up sets
+ * every header; the last page's title stands a little further in (72px), and its middle with it.
+ */
+const edge = (last: boolean): string => (last ? 'pr-16 pl-[72px]' : 'px-16')
+
 /** A page's header: what part of the welcome it is, its title on one line, and its one line under it. */
 function Header({ words, last }: { words: PageWords; last: boolean }): React.JSX.Element {
   return (
     // The last page's title is the welcome's last word: larger, lower and on two lines (the mock-up's Ready page).
-    <header data-welcome-header className={`relative shrink-0 ${last ? 'pt-[74px] pl-[72px]' : 'px-16 pt-[52px]'}`}>
+    <header data-welcome-header className={`relative shrink-0 ${edge(last)} ${last ? 'pt-[74px]' : 'pt-[52px]'}`}>
       <p className="text-[15px] leading-[1.2] font-semibold tracking-[0.011em] text-(--mf-wl-body)">{words.kicker}</p>
       <h1 className={`${last ? 'mt-2.5 max-w-[560px] text-[46px] [text-wrap:balance]' : 'mt-2 text-[40px] whitespace-nowrap'} leading-[1.04] font-[560] tracking-[-0.02em] text-foreground [font-family:var(--mf-display)] [font-variation-settings:'SOFT'_30,'WONK'_1,'opsz'_96]`}>{words.title}</h1>
       {words.line && <p className="mt-2 text-[14.5px] leading-[1.45] font-semibold text-[color-mix(in_oklab,var(--foreground)_64%,var(--background))]">{words.line}</p>}

@@ -30,17 +30,30 @@ const shot = (name) => SHOTS && h.screenshot({ type: 'jpeg', quality: 82, scale:
 // A second press within 400ms is taken as the same press (welcome.tsx, go): a person's beat between them.
 const press = async (key) => { await h.keyboard.press(key); await wait(520) }
 const home = () => h.locator('.mf-welcome').focus()
-/** The page's measures: its title on one line inside the window, and nothing of the page under the footer's top. */
+/**
+ * The page's measures: its title inside the window, on one line (the last page's on two, as the mock-up sets it), and
+ * nothing drawn of the page under the footer's top. What a box clips is not drawn: page 1's Feed scrolls a long list
+ * inside its tile, and its unseen end once read as 312px under the footer.
+ */
 const measure = () => h.evaluate(() => {
   const title = document.querySelector('.mf-welcome [data-welcome-header] h1')
   const box = title?.getBoundingClientRect()
   const size = title ? parseFloat(getComputedStyle(title).fontSize) : 0
+  const lines = document.querySelector('.mf-welcome')?.getAttribute('data-page-id') === 'ready' ? 2 : 1
   const foot = document.querySelector('.mf-welcome footer')?.getBoundingClientRect()
-  const low = [...document.querySelectorAll('.mf-welcome [data-welcome-page] *')].reduce((most, one) => {
+  const page = document.querySelector('.mf-welcome [data-welcome-page]')
+  const shown = (one) => {
+    let bottom = one.getBoundingClientRect().bottom
+    for (let up = one.parentElement; up && page?.contains(up); up = up.parentElement) {
+      if (getComputedStyle(up).overflowY !== 'visible') bottom = Math.min(bottom, up.getBoundingClientRect().bottom)
+    }
+    return bottom
+  }
+  const low = [...(page?.querySelectorAll('*') ?? [])].reduce((most, one) => {
     const r = one.getBoundingClientRect()
-    return r.width && r.height && getComputedStyle(one).visibility !== 'hidden' ? Math.max(most, r.bottom) : most
+    return r.width && r.height && getComputedStyle(one).visibility !== 'hidden' ? Math.max(most, shown(one)) : most
   }, 0)
-  return { title: !title || (box.height < size * 1.6 && box.right <= innerWidth - 16), below: foot ? Math.round(low - foot.top) : 99 }
+  return { title: !title || (box.height < size * 1.25 * lines + size * 0.35 && box.right <= innerWidth - 16), below: foot ? Math.round(low - foot.top) : 99 }
 })
 
 try {
@@ -92,6 +105,12 @@ try {
   check('named, “Continue” is ready', await h.evaluate(() => document.querySelector('.mf-welcome [data-next]')?.getAttribute('aria-disabled') !== 'true'))
   await field.press('Enter')
   check('↵ in the name goes on to Look', await at('look'), JSON.stringify(await where()))
+  // A person's beat before the next key, and the page settled: two presses inside 400ms are one (welcome.tsx, go), and
+  // ⌘[ pressed at once after ↵ was taken as the same press, so the page stayed, and every later step was one off.
+  await wait(900)
+  await shot('5-look')
+  const look = await measure()
+  check('look: its title is on one line and nothing runs under the footer', look.title && look.below <= 0, JSON.stringify(look))
 
   // ⌘[ back and ⌘] on, as anywhere in Haligtree.
   await home()
@@ -107,7 +126,7 @@ try {
     await wait(900)
     await shot(`${PAGES.indexOf(id) + 1}-${id}`)
     const m = await measure()
-    check(`${id}: its title is on one line and nothing runs under the footer`, m.title && m.below <= 0, JSON.stringify(m))
+    check(`${id}: its title is on ${id === 'ready' ? 'two lines' : 'one line'} and nothing runs under the footer`, m.title && m.below <= 0, JSON.stringify(m))
   }
   check('the last page’s button says “Open my book”, and the skip is gone', await h.evaluate(() => document.querySelector('.mf-welcome [data-next]')?.textContent?.trim() === 'Open my book' && !document.querySelector('.mf-welcome [data-skip]')))
   await home()

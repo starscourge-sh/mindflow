@@ -19,6 +19,9 @@
   --wm-gem-ink: var(--tt-color-text-red);
   --wm-select: rgb(120 160 230 / 0.4);
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  /* The mock-up's own line height, the browser's: the app's 1.5 made every line without its own a few pixels taller,
+     so the top row grew past its share and the study card's grades were cut off at the bottom of the card. */
+  line-height: normal;
   letter-spacing: -0.01em;
   color: var(--wm-body);
 }

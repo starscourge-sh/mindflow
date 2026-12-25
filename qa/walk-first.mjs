@@ -59,6 +59,9 @@ try {
     await h.locator('.mf-welcome').focus()
     await h.keyboard.press('Escape')
     check('Esc on page 1 with no name goes to the Book page, the welcome still up', await at('book'), await page())
+    // A person's beat before the next press: two presses inside 400ms are one (welcome.tsx, go). Clicked at once, Back
+    // was taken as the Esc again and did nothing, and every later click met a dimmed “Continue”.
+    await wait(600)
     await press('back')
     check('Back returns to page 1, where they were', await at('main'), await page())
     // The wrong click: “Skip the welcome” before anything was named.
@@ -96,8 +99,28 @@ try {
     await mind.blur()
     await wait(800)
     await shot('05-book')
+    // Pointing at each face says its line under the faces, in a room kept for it: nothing below moves.
+    const before = () => h.evaluate(() => [...document.querySelectorAll('.mf-welcome [data-welcome-page="book"] *')].find((one) => one.textContent === 'Before, you used')?.getBoundingClientRect().top ?? -1)
+    const rest = await before()
+    let moved = 0
+    for (const who of ['students', 'researchers', 'writers', 'readers', 'curious', 'apps']) {
+      await h.hover(`.mf-welcome [data-who="${who}"]`)
+      await wait(250)
+      moved = Math.max(moved, Math.abs((await before()) - rest))
+    }
+    check('pointing at each face in turn moves “Before, you used” by no more than 1px', rest > 0 && moved <= 1, `${moved}px`)
     await press('next')
     check('named, “Continue” goes to Look', await at('look'), await page())
+  })
+
+  await step('book kept', async () => {
+    // Leaving the Book page names the book and keeps the first note: the sidebar, under the welcome, already shows both.
+    const kept = await waitFor(async () => {
+      const name = await h.evaluate(() => document.querySelector('[data-sidebar-book-name]')?.textContent ?? '')
+      const note = (await h.evaluate(() => window.api.captures.list())).find((one) => one.label.includes('Ask Mum'))
+      return name.startsWith('Gypsy’s quiet') && note?.status === 'open' ? { name, note: note.label } : null
+    }, 5000)
+    check('after “Continue”, the sidebar shows the book by the name typed, and the note typed waits in the Inbox', !!kept, JSON.stringify(kept))
   })
 
   await step('on to Ready', async () => {

@@ -145,7 +145,8 @@ export function WritePage({ still }: PageProps): React.JSX.Element {
     <div ref={root} data-welcome-page="write" data-welcome-p23="" className="relative grid h-full w-full grid-cols-[minmax(0,660fr)_minmax(0,356fr)] grid-rows-[minmax(0,1fr)] items-start gap-9">
       <Rise still={still} delay={0.12} className="h-[min(25rem,100%)]">
         {/* The note page, as the editor draws it: the title in the heading face, its source and tag under it, then the words. */}
-        <article data-welcome-island className="h-full overflow-hidden px-[38px] py-[30px]">
+        {/* Not clipped: the selection bar floats over the page's edge as the editor's does, never cut by it. */}
+        <article data-welcome-island className="h-full px-[38px] py-[30px]">
           <h2 className="font-heading text-[1.875rem] leading-[1.2] font-semibold tracking-[-0.012em] text-foreground [font-variation-settings:'SOFT'_50,'WONK'_1]">Why Victor never names the creature</h2>
           <p className="mt-2 flex items-center gap-1.5 text-control text-muted-foreground">Frankenstein, chapters 10 to 16 <TagChip tag="frankenstein" className="pr-2 text-meta" /></p>
           <div className="mt-4 flex flex-col gap-2.5 text-[1rem] leading-[1.65] text-foreground">
@@ -153,17 +154,19 @@ export function WritePage({ still }: PageProps): React.JSX.Element {
             <p>
               He asks Victor for one thing, a companion.{' '}
               <Picked at={line} words={GEM_WORDS} picking={during(t, 600, 3300)} ms={DRAG.first} kept={during(t, 3200)}
-                bar={<Bar keep={keep} card={card} on={during(t, 1800, 3450)} hot="keep" pressed={during(t, 2800, 3200)} />}
-                mark={<Mark on={during(t, 3300)} kind="gem" />} />
+                bar={<Bar keep={keep} card={card} on={during(t, 1800, 3450)} hot="keep" pressed={during(t, 2800, 3200)} />} />
               , and Victor cannot bear to have made one.
+              {/* What the line became, at the end of its paragraph, as the mock-up sets it: by the words it took the room
+                  of an unseen mark, which left a gap before the comma. */}
+              <Mark on={during(t, 3300)} kind="gem" />
             </p>
             <p className="rounded-[9px] bg-accent px-3 py-2"><b className="font-semibold">My take:</b> you can disown a thing. You cannot disown a son.</p>
             <motion.p initial={false} animate={{ opacity: t >= LEAVE ? 0 : 1 }} transition={{ duration: 0.5, ease: EASE }} className="min-h-[1.65em]">
               <Picked at={asked} words={QUESTION.slice(0, typed)} picking={during(t, 7300, 9300)} ms={DRAG.second}
-                bar={<Bar keep={keep} card={card} on={during(t, 8150, 9450)} hot="card" pressed={during(t, 8850, 9200)} />}
-                mark={<Mark on={during(t, 9300)} kind="card" />} />
+                bar={<Bar keep={keep} card={card} on={during(t, 8150, 9450)} hot="card" pressed={during(t, 8850, 9200)} />} />
               {/* The caret, in the brand's colour as every caret in the app, blinking while it waits. */}
               {during(t, 4000, 7200) && <span aria-hidden data-welcome-caret className="ml-px inline-block h-[1.2em] w-[1.5px] translate-y-[0.2em] bg-(--tt-brand-color-400)" />}
+              <Mark on={during(t, 9300)} kind="card" />
             </motion.p>
           </div>
         </article>
@@ -185,7 +188,7 @@ export function WritePage({ still }: PageProps): React.JSX.Element {
  * the left, in step with it), the selection bar comes over the words, and once kept the words wear the editor's kept
  * wash (haligtree-editor.scss .mf-kept) with the kind's mark at their end (extensions/kept.ts).
  */
-function Picked({ at, words, picking, ms, kept = false, bar, mark }: { at: RefObject<HTMLSpanElement | null>; words: string; picking: boolean; ms: number; kept?: boolean; bar: ReactNode; mark: ReactNode }): React.JSX.Element {
+function Picked({ at, words, picking, ms, kept = false, bar }: { at: RefObject<HTMLSpanElement | null>; words: string; picking: boolean; ms: number; kept?: boolean; bar: ReactNode }): React.JSX.Element {
   return (
     <span className="relative inline-block whitespace-nowrap">
       {bar}
@@ -195,18 +198,17 @@ function Picked({ at, words, picking, ms, kept = false, bar, mark }: { at: RefOb
           transition={picking ? { scaleX: { duration: ms / 1000, ease: EASE }, opacity: { duration: 0 } } : { duration: 0.15, ease: EASE }} />
         {words}
       </span>
-      {mark}
     </span>
   )
 }
 
-/** The kind's small mark at the end of words kept, popping in once as the editor's does. */
+/** What words kept became, a small chip at the end of their paragraph (the mock-up's), popping in once as the editor's mark does. */
 function Mark({ on, kind }: { on: boolean; kind: 'gem' | 'card' }): React.JSX.Element {
   const Icon = kind === 'gem' ? GemLine : SquareStack
   return (
-    <motion.span aria-hidden data-kept-mark={kind} className="ml-[0.16em] inline-flex size-[1.15em] translate-y-[0.14em] items-center justify-center"
-      initial={false} animate={on ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.3 }} transition={{ duration: 0.36, ease: EASE }}>
-      <Icon className="size-[0.85em]" />
+    <motion.span aria-hidden data-kept-mark={kind} className="ml-1.5 inline-flex translate-y-[-0.05em] items-center gap-1 rounded-full border border-current/30 bg-current/[0.08] px-1.5 align-middle text-meta leading-[1.45] whitespace-nowrap"
+      initial={false} animate={on ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.6 }} transition={{ duration: 0.36, ease: EASE }}>
+      <Icon className="size-3" />{kind === 'gem' ? 'Gem' : 'Card'}
     </motion.span>
   )
 }

@@ -42,7 +42,8 @@ export function ReadyPage({ still, onSandbox }: PageProps & {
     ...(goal ? [{ id: 'goal', icon: Flag, said: <><b>{goal}</b> counts down on your desktop{left !== null && left >= 0 ? `: ${num(left)} ${left === 1 ? 'day' : 'days'} left.` : '.'}</> }] : [])
   ]
   return (
-    <div data-welcome-page="ready" className="grid w-full grid-cols-[minmax(0,35rem)_minmax(0,1fr)] items-center gap-12">
+    // The rows start just under the title, as the mock-up sets them; centred in the room left, they stood far below it.
+    <div data-welcome-page="ready" className="grid w-full grid-cols-[minmax(0,35rem)_minmax(0,1fr)] items-start gap-12">
       <div className="flex flex-col">
         <div className="text-[0.90625rem] leading-[1.45] text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
           {rows.map((row, i) => {
@@ -66,7 +67,8 @@ export function ReadyPage({ still, onSandbox }: PageProps & {
         )}
       </div>
       {/* Your book, as the reader card draws it everywhere: its name, cover and stamps, standing up as the page comes. */}
-      <motion.div data-ready-book className="flex justify-center"
+      {/* It stands beside the title (one title's height up, 6rem), as in the mock-up, not under it. */}
+      <motion.div data-ready-book className="-mt-24 flex justify-center"
         initial={still ? false : { opacity: 0, y: 16, rotate: -1.5 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 0.7, ease: [0.2, 0.7, 0.2, 1], delay: 0.2 }}>
         {settings && <ReaderCard seed={settings.readerSeed} bare watching />}
       </motion.div>

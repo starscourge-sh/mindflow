@@ -156,14 +156,18 @@ export function BookPage({ still, onReady }: PageProps): React.JSX.Element {
   const rise = (n: number): RiseIn => riseIn(still, n)
 
   return (
-    <div data-welcome-page="book" className="flex min-h-0 w-full flex-1 items-start justify-between gap-12 pr-[4.375rem] pl-16">
-      <div className="mt-[1.375rem] grid w-[min(38.125rem,100%)] grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-[1.375rem]">
+    // The frame sets the page on the header's edge (welcome.tsx); the rows are set close (1rem apart) so all six and the
+    // cover fit under the header at the welcome's smallest window, 1100 by 748, with nothing under the footer.
+    <div data-welcome-page="book" className="flex w-full items-start justify-between gap-10">
+      {/* Wide enough that the six apps under “Before, you used” stand on one line. */}
+      <div className="grid w-[min(40rem,100%)] grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-4">
         <motion.label {...rise(0)} htmlFor="mf-book-name" className={LABEL}>Its name</motion.label>
         <motion.div {...rise(0)} className="relative">
           {/* Written in the pen's hand, as the owner signs a new book inside its cover. */}
           <input id="mf-book-name" data-welcome-book-name autoFocus spellCheck={false} aria-required value={name} placeholder={drawn} maxLength={60}
             onChange={(event) => setTyped(event.target.value)}
-            className={`${INPUT} ${UNDER} h-11 pr-60 text-[1.5625rem] leading-none [font-family:'Haligtree_Signature',cursive] placeholder:text-foreground/35`} />
+            // Room kept on the right for the buttons there: “Keep this name” goes once it has one, and the name takes its room.
+            className={`${INPUT} ${UNDER} h-11 ${named ? 'pr-32' : 'pr-60'} text-[1.5625rem] leading-none [font-family:'Haligtree_Signature',cursive] placeholder:text-foreground/35`} />
           <div className="absolute top-[0.4375rem] right-0 flex items-center gap-1">
             {!named && <Button data-name-keep variant="outline" size="sm" className="cursor-pointer" onClick={keep}>Keep this name</Button>}
             <Button data-name-draw variant="ghost" size="sm" className="cursor-pointer text-(--mf-wl-body)" onClick={draw}><Shuffle strokeWidth={1.9} />Draw another</Button>
@@ -181,14 +185,15 @@ export function BookPage({ still, onReady }: PageProps): React.JSX.Element {
 
         <motion.div {...rise(2)} className={LABEL}>You are</motion.div>
         <motion.div {...rise(2)}>
-          <div role="radiogroup" aria-label="You are" className="flex gap-3" onPointerLeave={() => setHovered(null)}>
+          {/* Spread across the field, each face as wide as its name: squeezed, “The curious” ran into “Too many apps”. */}
+          <div role="radiogroup" aria-label="You are" className="flex justify-between gap-2" onPointerLeave={() => setHovered(null)}>
             {WHO.map((one) => {
               const on = one.id === setup.who
               return (
                 <button key={one.id} type="button" role="radio" aria-checked={on} data-who={one.id}
                   onPointerEnter={() => setHovered(one.id)} onFocus={() => setHovered(one.id)} onBlur={() => setHovered(null)}
                   onClick={() => (chime('tap'), change(on ? { who: null, use: null } : { who: one.id, use: one.use }))}
-                  className="group flex min-w-[3.875rem] cursor-pointer flex-col items-center gap-[0.3125rem] outline-none active:scale-[0.97]">
+                  className="group flex min-w-[3.875rem] shrink-0 cursor-pointer flex-col items-center gap-[0.3125rem] outline-none active:scale-[0.97]">
                   <img src={one.face} alt="" draggable={false}
                     className={`h-[3.625rem] w-[2.875rem] rounded-[3px] object-cover transition-[filter,opacity,translate] duration-200 group-hover:-translate-y-0.5 group-focus-visible:-translate-y-0.5 ${on ? '' : 'opacity-55 [filter:grayscale(1)_sepia(.15)]'}`} />
                   <span className={`text-[0.71875rem] whitespace-nowrap ${on ? 'font-semibold text-foreground' : 'font-medium text-(--mf-wl-body)'}`}>{one.name}</span>
@@ -242,12 +247,12 @@ export function BookPage({ still, onReady }: PageProps): React.JSX.Element {
       </div>
 
       {/* The book's real cover, standing as it will on the shelf: the name as typed, faded while it is only offered. */}
-      <motion.figure className="mt-11 flex w-[18.75rem] shrink-0 flex-col items-center"
+      <motion.figure className="flex w-[17.5rem] shrink-0 flex-col items-center"
         initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.2, 0.7, 0.2, 1], delay: 0.2 }}>
         <div aria-live="polite" data-book-cover className="transition-opacity duration-200" style={{ opacity: named ? 1 : 0.45 }}>
           <ReaderCard seed={seed} named={shown} bare watching={!still} />
         </div>
-        <figcaption className="mt-[1.125rem] text-center text-[0.78125rem] leading-[1.45] text-(--mf-wl-body)">Its cover, as it will stand on your shelf. It changes as you type.</figcaption>
+        <figcaption className="mt-1 text-center text-[0.78125rem] leading-[1.45] text-(--mf-wl-body)">Its cover, as it will stand on your shelf. It changes as you type.</figcaption>
       </motion.figure>
     </div>
   )
