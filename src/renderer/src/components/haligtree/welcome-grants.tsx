@@ -34,7 +34,7 @@ export function GrantsPage({ still }: PageProps): React.JSX.Element {
       initial={still ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE, delay: 0.12 }}>
       {/* The count stands over the panel's right edge, belonging to the rows it counts; it takes no room, so the panel's top is every page's. */}
       {count && (
-        <p aria-live="polite" data-permit-count={`${count.given}/${count.shown}`} className="absolute right-0 bottom-[calc(100%+0.75rem)] text-[0.8125rem] font-semibold tabular-nums text-foreground/80">
+        <p aria-live="polite" data-permit-count={`${count.given}/${count.shown}`} className="absolute right-0 bottom-[calc(100%+0.75rem)] text-[0.8125rem] font-semibold tabular-nums text-(--mf-muted-strong)">
           <Rolling text={`${num(count.given)} of ${num(count.shown)} granted`} />
         </p>
       )}

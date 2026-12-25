@@ -7,7 +7,7 @@ import { useOnboarding } from '@/lib/onboarding'
 import { SANDBOX } from '@/lib/sandbox'
 import { keyFor, useKeyChanges } from '@/lib/keys'
 import { Button } from '@/components/ui/button'
-import { dayjs, num } from '../../../../main/dates'
+import { dayjs, plural } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
 import { ReaderCard } from './reader-card'
 import { Pressed } from './ui'
@@ -39,7 +39,7 @@ export function ReadyPage({ still, onSandbox }: PageProps & {
   const rows: { id: string; icon: LucideIcon; said: ReactNode }[] = [
     ...(first ? [{ id: 'note', icon: FileText, said: <><b>Your first note is waiting:</b> {quoted(first.title, 80)}{first.tags.length ? `, tagged ${first.tags.map((tag) => `#${tag.replace(/^#/, '')}`).join(' ')}` : ''}.</> }] : []),
     ...(key ? [{ id: 'catch', icon: Zap, said: <><b>Catch a thought from any app</b> with <span className="ml-1 inline-flex gap-1 align-middle"><Pressed keys="⌘." each className="h-7 min-w-7 text-[0.875rem]" /></span></> }] : []),
-    ...(goal ? [{ id: 'goal', icon: Flag, said: <><b>{goal}</b> counts down on your desktop{left !== null && left >= 0 ? `: ${num(left)} ${left === 1 ? 'day' : 'days'} left.` : '.'}</> }] : [])
+    ...(goal ? [{ id: 'goal', icon: Flag, said: <><b>{goal}</b> counts down on your desktop{left !== null && left >= 0 ? `: ${plural(left, 'day')} left.` : '.'}</> }] : [])
   ]
   return (
     // The rows start just under the title, as the mock-up sets them; centred in the room left, they stood far below it.
@@ -52,7 +52,7 @@ export function ReadyPage({ still, onSandbox }: PageProps & {
               <motion.div key={row.id} data-ready={row.id} className="flex items-center gap-3.5 border-t border-foreground/15 py-3 last:border-b"
                 initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE, delay: 0.15 + i * 0.08 }}>
                 <span aria-hidden className="flex size-[1.875rem] shrink-0 items-center justify-center rounded-[9px] bg-accent text-primary shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]"><Icon className="size-4" strokeWidth={1.9} /></span>
-                <p className="min-w-0 text-foreground/80">{row.said}</p>
+                <p className="min-w-0 text-(--mf-muted-strong)">{row.said}</p>
               </motion.div>
             )
           })}

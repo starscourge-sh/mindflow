@@ -5694,11 +5694,11 @@ html[data-split-pin] [data-pin-coming] { visibility: visible; }
 }
 
 /* The welcome's pages 2 and 3 (welcome-write.tsx, welcome-back.tsx): only these two pages read this block. */
-/* A panel is an island on the grain: the page's paper, a hairline ring, a lit top edge and the one panel shadow. */
+/* A panel is an island on the grain: the page's paper, a hairline ring, a lit edge inside it and the one panel shadow. */
 [data-welcome-p23] [data-welcome-island] {
   border-radius: 16px;
   background: color-mix(in oklab, var(--background) 94%, transparent);
-  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 16%, transparent), inset 0 1px 0 color-mix(in oklab, white 10%, transparent), var(--mf-panel-shadow);
+  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 16%, transparent), inset 0 0 0 1px color-mix(in oklab, white 10%, transparent), var(--mf-panel-shadow);
 }
 :root:is(.light, .paper) [data-welcome-p23] [data-welcome-island] {
   box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 16%, transparent), inset 0 1px 0 color-mix(in oklab, white 80%, transparent), var(--mf-panel-shadow);

@@ -167,7 +167,7 @@ export function BookPage({ still, onReady }: PageProps): React.JSX.Element {
           <input id="mf-book-name" data-welcome-book-name autoFocus spellCheck={false} aria-required value={name} placeholder={drawn} maxLength={60}
             onChange={(event) => setTyped(event.target.value)}
             // Room kept on the right for the buttons there: “Keep this name” goes once it has one, and the name takes its room.
-            className={`${INPUT} ${UNDER} h-11 ${named ? 'pr-32' : 'pr-60'} text-[1.5625rem] leading-none [font-family:'Haligtree_Signature',cursive] placeholder:text-foreground/35`} />
+            className={`${INPUT} ${UNDER} h-11 ${named ? 'pr-32' : 'pr-60'} text-[1.5625rem] leading-none [font-family:'Haligtree_Signature',cursive] placeholder:text-muted-foreground`} />
           <div className="absolute top-[0.4375rem] right-0 flex items-center gap-1">
             {!named && <Button data-name-keep variant="outline" size="sm" className="cursor-pointer" onClick={keep}>Keep this name</Button>}
             <Button data-name-draw variant="ghost" size="sm" className="cursor-pointer text-(--mf-wl-body)" onClick={draw}><Shuffle strokeWidth={1.9} />Draw another</Button>

@@ -78,11 +78,11 @@ function Tile({ name, at, enter, loop, children }: { name: string; at: CSSProper
 function Centre(): React.JSX.Element {
   return (
     <div className="wm-centre" style={{ gridColumn: '2 / 4', gridRow: '1 / 3' }}>
-      <img src={appIcon} alt="Haligtree" style={{ width: 52, height: 52, filter: 'drop-shadow(0 8px 12px color-mix(in oklab, var(--mf-shadow-ink) 26%, transparent))' }} />
-      <p style={{ marginTop: 16, fontSize: 13, fontWeight: 650, color: 'var(--primary)' }}>A commonplace book for your Mac</p>
-      <h1 className="wm-display" style={{ margin: '6px 0 0', fontSize: 40 }}>Welcome to Haligtree.</h1>
-      <p style={{ margin: '12px auto 0', maxWidth: 390, fontSize: 13, lineHeight: 1.5 }}><b className="wm-deep" style={{ fontWeight: 650 }}>A notes app where notes don’t rot.</b> Your writing, the quotes you keep, your journal, your tasks and your flashcards, in one book that connects them and quietly brings them back to you.</p>
-      <p style={{ marginTop: 12, fontSize: 10, whiteSpace: 'nowrap', color: 'color-mix(in oklab, var(--primary) 75%, var(--background))' }}>write · resurface · remember</p>
+      <img className="wm-line" src={appIcon} alt="Haligtree" style={{ width: 52, height: 52, filter: 'drop-shadow(0 8px 12px color-mix(in oklab, var(--mf-shadow-ink) 26%, transparent))' }} />
+      <p className="wm-line" style={{ marginTop: 16, fontSize: 13, fontWeight: 650, color: 'var(--primary)' }}>A commonplace book for your Mac</p>
+      <h1 className="wm-display wm-line" style={{ margin: '6px 0 0', fontSize: 40 }}>Welcome to Haligtree.</h1>
+      <p className="wm-line" style={{ margin: '12px auto 0', maxWidth: 390, fontSize: 13, lineHeight: 1.5 }}><b className="wm-deep" style={{ fontWeight: 650 }}>A notes app where notes don’t rot.</b> Your writing, the quotes you keep, your journal, your tasks and your flashcards, in one book that connects them and quietly brings them back to you.</p>
+      <p className="wm-line" style={{ marginTop: 12, fontSize: 10, whiteSpace: 'nowrap', color: 'color-mix(in oklab, var(--primary) 75%, var(--background))' }}>write · resurface · remember</p>
     </div>
   )
 }
@@ -110,7 +110,7 @@ function PageTile(): React.JSX.Element {
           <li>Penelope, last. She tests him with the bed.</li>
         </ol>
         <p className="wm-deep wm-shade" style={{ marginTop: 7, borderRadius: 8, padding: '6px 9px', fontSize: 10.5, lineHeight: 1.42 }}><b style={{ fontWeight: 650 }}>My take:</b> the closer someone is, the more proof they need.</p>
-        <span className="wm-gempill a-pill"><Gem style={{ width: 10, height: 10 }} strokeWidth={2} aria-hidden />Save as a gem</span>
+        <span className="wm-gempill a-pill"><Gem style={{ width: 10, height: 10 }} strokeWidth={2} aria-hidden />Remember</span>
         <div className="wm-deep" style={{ position: 'relative', marginTop: 7, fontSize: 10.5, lineHeight: 1.55 }}>
           Compare with{' '}
           <span className="wm-shade" style={{ borderRadius: 5, padding: '1px 5px', fontWeight: 550, WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>
@@ -255,7 +255,7 @@ function PeopleTile(): React.JSX.Element {
         </div>
         <div className="wm-app" style={{ flex: 1, minWidth: 0, padding: '9px 10px 7px' }}>
           <p className="wm-deep" style={{ fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>On her page <span className="wm-faded" style={{ fontWeight: 500 }}>· 3</span></p>
-          <div style={{ marginTop: 4, borderTop: '1px solid color-mix(in oklab, var(--foreground) 10%, transparent)', paddingTop: 3, fontSize: 10.5 }}>
+          <div className="wm-over" style={{ marginTop: 4, paddingTop: 3, fontSize: 10.5 }}>
             {row(BookOpen, 'Frankenstein, 1818', 'Book · 2 quotes', 1)}
             {row(CalendarDays, 'Book club, Sunday', 'Event · 19:00', 2)}
             {row(FileText, 'Villa Diodati, 1816', 'Note', 3)}
@@ -275,7 +275,7 @@ function CardTile(): React.JSX.Element {
       <div className="wm-card">
         <p className="wm-faded" style={{ fontSize: 10 }}>The Odyssey · 3 due today</p>
         <p className="wm-serif wm-deep" style={{ marginTop: 3, fontSize: 13, lineHeight: 1.28 }}>Who knows Odysseus first when he comes home?</p>
-        <p className="wm-deep a-rev" style={{ marginTop: 5, paddingTop: 5, borderTop: '1px dashed color-mix(in oklab, var(--foreground) 20%, transparent)', fontSize: 12 }}>Argos, his old dog.</p>
+        <p className="wm-deep a-rev wm-over-dashed" style={{ marginTop: 5, paddingTop: 5, fontSize: 12 }}>Argos, his old dog.</p>
       </div>
       <div style={{ marginTop: 13, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
         {GRADES.map(([grade, when, tone]) => {
@@ -334,7 +334,7 @@ function FeedTile(): React.JSX.Element {
   return (
     <Tile name="Your saved lines (gems), in a Feed" at={{ gridColumn: 1, gridRow: 3 }} enter={1.08} loop={1.68}>
       <div className="wm-app" style={{ height: 132, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '7px 10px 6px', borderBottom: '1px solid color-mix(in oklab, var(--foreground) 10%, transparent)', fontSize: 9.5, whiteSpace: 'nowrap' }}>
+        <div className="wm-under" style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '7px 10px 6px', fontSize: 9.5, whiteSpace: 'nowrap' }}>
           <span className="wm-faded wm-shade" style={{ borderRadius: 999, padding: '2px 8px' }}>Search today’s Feed</span>
           <span className="wm-faded">7 quotes and 13 more</span>
         </div>

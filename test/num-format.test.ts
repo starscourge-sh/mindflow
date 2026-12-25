@@ -61,7 +61,6 @@ const ALLOWED: [file: string, bit: string, why: string][] = [
   ['src/renderer/src/components/code/json-tree.tsx', '${here}:${rows.length}', 'a change key'],
   ['src/renderer/src/components/haligtree/first-screen.tsx', '${text.length}:', 'a key made from a text and its hash'],
   ['src/renderer/src/components/haligtree/note-window.tsx', ':${trail.length}', 'a React key'],
-  ['src/renderer/src/components/haligtree/permissions.tsx', '${given}/${shown.length}', 'an attribute read by the probes, not shown'],
   ['src/renderer/src/components/haligtree/span-strip.tsx', 'repeat(${days.length}', 'a CSS grid column count'],
   ['src/renderer/src/lib/docx.ts', 'rLink${links.length}', 'an id inside an exported Word file'],
   ['src/main/kept-things.ts', '${made.length}', 'a sum in the error a failed move logs, read by the developer, never shown'],
