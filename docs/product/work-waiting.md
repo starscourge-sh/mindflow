@@ -5,6 +5,15 @@ This file is the source of truth: keep it current (see AGENTS.md, "Keep the hand
 Status words: **done** (date, commit) · **working** (who) · **queued** · **ask first** (plan with the owner before any
 work) · **needs your OK** · **on ice**.
 
+## 26 Dec: the digest's ticket, and the strip at the screen's edge
+
+- "remove / and make 'theme' the default" (the digest's “Graph colours”). **done 26 Dec**: the charts always wear the theme's colours.
+- "remember that we are mimmicing spotify wrapped so make sure that the download of the summary feels as much of an experience / and
+  that what is downloaded well attributes the app and well names the file". **done 26 Dec**: “Get your ticket” prints it out of a slot;
+  the picture carries Haligtree's name; the file is “Haligtree digest · 2026.png”, the PDF “Haligtree digest · 2026.pdf”.
+- "we cant really differentiate what each kind is / no one can telll that one is a goal and the other is todays tasks" (the strip).
+  Drawn: https://claude.ai/artifact/J3Csfi32Hsq6i6mfbLdajk. **needs your OK**: build nothing of it before that.
+
 ## 24 Dec: the hidden small screens (branch `helpers-23dec`)
 
 The owner, with a picture of the practice notice: "we've done a lot of work to improve the ui of bland components like these that look
