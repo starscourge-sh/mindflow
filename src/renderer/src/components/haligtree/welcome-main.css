@@ -40,7 +40,7 @@
 .wm-shade { background: var(--wm-shade); }
 .wm-ic { width: 12px; height: 12px; flex: none; }
 .wm-centre { position: relative; background: radial-gradient(ellipse 46% 40% at 50% 30%, color-mix(in oklab, var(--primary) 22%, transparent), transparent 72%), color-mix(in oklab, var(--popover) 60%, var(--background)); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 12px; }
-.wm-tag { display: inline-flex; align-items: center; height: 14px; border-radius: 999px; padding: 0 5px 1px; background: var(--tt-color-highlight-green); color: var(--tt-color-text-green); box-shadow: inset 0 0 0 0.75px color-mix(in oklab, var(--tt-color-text-green) 30%, transparent); }
+.wm-tag { display: inline-flex; align-items: center; height: 14px; border-radius: 999px; corner-shape: round; padding: 0 5px 1px; background: var(--tt-color-highlight-green); color: var(--tt-color-text-green); box-shadow: inset 0 0 0 0.75px color-mix(in oklab, var(--tt-color-text-green) 30%, transparent); }
 
 /* Every example plays on its own loop, all starting together as the page opens; their lengths differ, so they drift
    apart and nothing waits on anything else. With motion off each rests finished, so the page always reads whole. */
@@ -135,14 +135,14 @@
 @keyframes wm-car3 { 0%, 24.88% { opacity: 0 } 25.6%, 55.84% { opacity: 1 } 56.56%, 100% { opacity: 0 } }
 @keyframes wm-pop { 0%, 56.56% { opacity: 0; transform: translateY(4px) } 60.88%, 100% { opacity: 1; transform: none } }
 @keyframes wm-hit { 0%, 66.64% { transform: none } 68.8% { transform: scale(0.93) } 71.68%, 100% { transform: none } }
-.wm-qcwin { position: relative; height: 133px; border-radius: 16px; background: radial-gradient(130% 90% at 0% 0%, var(--wm-app) 0%, transparent 55%), linear-gradient(color-mix(in oklab, var(--popover) 80%, white), var(--popover)); color: var(--wm-body); box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 24%, transparent), inset 0 1px 0 color-mix(in oklab, white 95%, transparent), 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 10%, transparent), 0 10px 24px -8px color-mix(in oklab, var(--mf-shadow-ink) 28%, transparent), 0 26px 48px -24px color-mix(in oklab, var(--mf-shadow-ink) 30%, transparent); }
+.wm-qcwin { position: relative; height: 133px; border-radius: 16px; background: radial-gradient(130% 90% at 0% 0%, var(--wm-app) 0%, transparent 55%), linear-gradient(color-mix(in oklab, var(--popover) 80%, white), var(--popover)); color: var(--wm-body); box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 24%, transparent), inset 0 0 0 0.5px color-mix(in oklab, white 95%, transparent), 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 10%, transparent), 0 10px 24px -8px color-mix(in oklab, var(--mf-shadow-ink) 28%, transparent), 0 26px 48px -24px color-mix(in oklab, var(--mf-shadow-ink) 30%, transparent); }
 .wm-grip { position: absolute; left: 50%; top: 5px; width: 28px; height: 3px; margin-left: -14px; border-radius: 2px; background: var(--wm-hair); z-index: 2; }
-.wm-mat { border: 0.5px solid color-mix(in oklab, var(--foreground) 20%, transparent); background: linear-gradient(color-mix(in oklab, var(--popover) 70%, white), var(--wm-shade)); box-shadow: inset 0 1px 0 color-mix(in oklab, white 80%, transparent), 0 1px 1.5px color-mix(in oklab, var(--mf-shadow-ink) 10%, transparent); }
-.wm-kind { display: flex; align-items: center; gap: 3px; height: 20px; border-radius: 999px; padding: 0 8px; color: var(--wm-ink); font-weight: 500; }
-.wm-btn { flex: none; display: grid; place-items: center; width: 20px; height: 20px; aspect-ratio: 1; border-radius: 50%; color: var(--wm-body); }
+.wm-mat { border: 0.5px solid color-mix(in oklab, var(--foreground) 20%, transparent); background: linear-gradient(color-mix(in oklab, var(--popover) 70%, white), var(--wm-shade)); box-shadow: inset 0 0 0 0.5px color-mix(in oklab, white 80%, transparent), 0 1px 1.5px color-mix(in oklab, var(--mf-shadow-ink) 10%, transparent); }
+.wm-kind { display: flex; align-items: center; gap: 3px; height: 20px; border-radius: 999px; corner-shape: round; padding: 0 8px; color: var(--wm-ink); font-weight: 500; }
+.wm-btn { flex: none; display: grid; place-items: center; width: 20px; height: 20px; aspect-ratio: 1; border-radius: 50%; corner-shape: round; color: var(--wm-body); }
 .wm-go { flex: none; margin-left: auto; display: flex; align-items: center; gap: 4px; height: 20px; border-radius: 7px; padding: 0 8px; color: var(--wm-ink); font-weight: 550; }
 .wm-go kbd { font: inherit; font-weight: 450; color: var(--wm-faded); }
-.wm-chip { display: inline-flex; align-items: center; border: 0.5px solid color-mix(in oklab, var(--foreground) 20%, transparent); background: linear-gradient(color-mix(in oklab, var(--popover) 70%, white), var(--popover)); box-shadow: inset 0 1px 0 color-mix(in oklab, white 80%, transparent); border-radius: 999px; padding: 2px 9px; }
+.wm-chip { display: inline-flex; align-items: center; border: 0.5px solid color-mix(in oklab, var(--foreground) 20%, transparent); background: linear-gradient(color-mix(in oklab, var(--popover) 70%, white), var(--popover)); box-shadow: inset 0 0 0 0.5px color-mix(in oklab, white 80%, transparent); border-radius: 999px; corner-shape: round; padding: 2px 9px; }
 .wm-chip.wm-tag { padding: 0 5px 1px; height: 15px; font-size: 10px; line-height: 14px; border-color: transparent; }
 .wm-from { margin-left: auto; align-self: center; white-space: nowrap; color: var(--wm-faded); font-size: 9px; }
 .wm-screen { position: relative; height: 156px; border-radius: 9px; overflow: hidden; background-color: #3c3a33; background-position: center 40%; background-size: cover; box-shadow: 0 0 0 0.5px var(--wm-hair), 0 6px 14px -8px var(--wm-drop); }
@@ -156,7 +156,7 @@
 .dk-menu b { font-weight: 700; }
 .dk-win { position: absolute; left: 12px; right: 12px; top: 19px; bottom: -14px; border-radius: 6px; overflow: hidden; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.25), 0 8px 20px -6px rgb(0 0 0 / 0.45); }
 .dk-bar { position: relative; height: 15px; display: flex; align-items: center; gap: 3px; padding: 0 6px; background: linear-gradient(#f6f4f0, #ebe8e2); box-shadow: 0 0.5px 0 rgb(0 0 0 / 0.14); }
-.dk-bar i { width: 5px; height: 5px; border-radius: 50%; box-shadow: inset 0 0 0 0.3px rgb(0 0 0 / 0.2); }
+.dk-bar i { width: 5px; height: 5px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 0.3px rgb(0 0 0 / 0.2); }
 .dk-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 6.5px; font-weight: 600; color: #4a4a4a; pointer-events: none; }
 .dk-url { margin: 0 auto; width: 46%; height: 9px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.15); font-size: 6px; line-height: 9px; text-align: center; color: #555; }
 .dk-body { position: absolute; inset: 15px 0 0; overflow: hidden; font-size: 6.5px; line-height: 1.45; }
@@ -164,7 +164,7 @@
 .dk-book { height: 100%; padding: 10px 34px; background: #fbf7ee; font-family: 'Iowan Old Style', 'Palatino', Georgia, serif; font-size: 7.5px; line-height: 1.5; color: #2b2620; }
 .dk-body:has(.dk-pdf) { background: #9c9a95; }
 .dk-pdf { height: 100%; margin: 0 30px; padding: 9px 12px; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.1); font-family: 'Times New Roman', Times, serif; font-size: 7px; color: #222; }
-.dk-pdf p + p { margin-top: 3px !important; }
+.dk-pdf p:not(:first-child) { margin-top: 3px !important; }
 .dk-pdf mark { background: #fbe38a; color: inherit; padding: 0 1px; }
 .dk-blur { filter: blur(1.2px); opacity: 0.55; }
 .dk-web { height: 100%; padding: 9px 12px; background: #fff; font-family: Georgia, serif; color: #202122; }
@@ -188,7 +188,7 @@
 
 /* The study card, as Review draws it: cut paper, square corners, two sheets of the deck under it. The answer comes
    into focus, and “Good” is pressed. */
-.wm-card { position: relative; isolation: isolate; background: linear-gradient(color-mix(in oklab, var(--popover) 75%, white), var(--popover)); box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 20%, transparent), inset 0 1px 0 color-mix(in oklab, white 80%, transparent), 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 10%, transparent), 0 12px 22px -14px color-mix(in oklab, var(--mf-shadow-ink) 50%, transparent); padding: 8px 11px 9px; }
+.wm-card { position: relative; isolation: isolate; background: linear-gradient(color-mix(in oklab, var(--popover) 75%, white), var(--popover)); box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 20%, transparent), inset 0 0 0 0.5px color-mix(in oklab, white 80%, transparent), 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 10%, transparent), 0 12px 22px -14px color-mix(in oklab, var(--mf-shadow-ink) 50%, transparent); padding: 8px 11px 9px; }
 .wm-card::before, .wm-card::after { content: ''; position: absolute; z-index: -1; top: 12px; background: var(--wm-shade); box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 20%, transparent), 0 2px 3px -1px color-mix(in oklab, var(--mf-shadow-ink) 20%, transparent); }
 .wm-card::before { left: 4px; right: 4px; bottom: -4px; }
 .wm-card::after { left: 9px; right: 9px; bottom: -8px; background: color-mix(in oklab, var(--foreground) 8%, var(--background)); }
@@ -206,8 +206,8 @@
 .wm-post { display: flex; gap: 7px; padding: 6px 0; border-bottom: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); font-size: 10.5px; line-height: 1.35; }
 .wm-post:last-of-type { border-bottom: 0; }
 .wm-post > div { flex: 1; min-width: 0; }
-.wm-face { flex: none; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 12%, transparent); }
-.wm-you { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--tt-color-text-purple); color: var(--background); font-size: 10px; font-weight: 600; }
+.wm-face { flex: none; width: 22px; height: 22px; border-radius: 50%; corner-shape: round; object-fit: cover; box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 12%, transparent); }
+.wm-you { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; corner-shape: round; background: var(--tt-color-text-purple); color: var(--background); font-size: 10px; font-weight: 600; }
 .wm-acts { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 9.5px; color: var(--wm-faded); white-space: nowrap; }
 .wm-acts span { display: flex; align-items: center; gap: 3px; }
 .wm-acts .wm-ic { width: 11px; height: 11px; }
@@ -222,7 +222,7 @@
 .wm-pcwrap { position: relative; margin-top: 10px; padding: 0 4px; }
 .wm-postcard { position: relative; z-index: 1; rotate: -2.5deg; border-radius: 11px; background: var(--mf-postcard); padding: 5px; box-shadow: 0 4px 10px -5px color-mix(in oklab, var(--mf-shadow-ink) 35%, transparent); }
 .wm-postcard > div { position: relative; overflow: hidden; border-radius: 7px; background: var(--background); padding: 6px 10px; }
-.wm-pcshadow { position: absolute; left: 10%; right: 10%; bottom: -13px; height: 9px; border-radius: 50%; background: color-mix(in oklab, var(--mf-shadow-ink) 42%, transparent); filter: blur(5px); }
+.wm-pcshadow { position: absolute; left: 10%; right: 10%; bottom: -13px; height: 9px; border-radius: 50%; corner-shape: round; background: color-mix(in oklab, var(--mf-shadow-ink) 42%, transparent); filter: blur(5px); }
 .wm-sig { font-family: 'Haligtree Signature', cursive; font-size: 13.5px; line-height: 1; color: var(--wm-ink); }
 .a-land { animation: wm-land 12s; }
 @keyframes wm-land { 0% { opacity: 0; transform: translateY(8px) scale(0.96); animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1) } 6%, 96% { opacity: 1; transform: none } 100% { opacity: 0; transform: translateY(-4px) } }
@@ -236,13 +236,17 @@
 @keyframes wm-rise { from { opacity: 0; transform: translateY(10px) } }
 @keyframes wm-alone { from { opacity: 0; transform: translateY(14px) scale(1.02) } }
 .wm-centre > * { animation: wm-alone 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
-.wm-centre > :nth-child(1) { animation-delay: 0.1s; }
-.wm-centre > :nth-child(2) { animation-delay: 0.16s; }
-.wm-centre > :nth-child(3) { animation-delay: 0.22s; }
-.wm-centre > :nth-child(4) { animation: wm-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.7s backwards; }
-.wm-centre > :nth-child(5) { animation: wm-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.78s backwards; }
+.wm-line:nth-child(1) { animation-delay: 0.1s; }
+.wm-line:nth-child(2) { animation-delay: 0.16s; }
+.wm-line:nth-child(3) { animation-delay: 0.22s; }
+.wm-line:nth-child(4) { animation: wm-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.7s backwards; }
+.wm-line:nth-child(5) { animation: wm-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.78s backwards; }
 .wm-tile > .wm-tt { animation: wm-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) var(--in) backwards; }
 .wm-tile > .wm-ex { animation: wm-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--in) + 0.07s) backwards; }
 
 /* Motion off (the app's switch or Reduce motion): everything rests on its finished frame. */
 .wm[data-still] .wm-centre > *, .wm[data-still] .wm-tile > .wm-tt, .wm[data-still] .wm-tile > .wm-ex, .wm[data-still] .wm-tile [class*='a-'] { animation: none; }
+/* The hairlines inside a tile: over what follows, dashed over an answer, under a header. */
+.wm-over { border-top: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); }
+.wm-over-dashed { border-top: 1px dashed color-mix(in oklab, var(--foreground) 20%, transparent); }
+.wm-under { border-bottom: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); }

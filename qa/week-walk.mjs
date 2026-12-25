@@ -30,7 +30,7 @@
 //   qa/run-one.sh out-x week-walk [QA_ONLY=plan|week|year|journal]
 // Each part is its own launch on its own Sunday, well under 300 s (the whole walk takes about 530 s): qa/standing.txt
 // runs it as four lines. Unset, every part runs in one launch.
-import { checks } from './harness.mjs'
+import { checks, until } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 import { paste } from './pasteboard.mjs'
 // Hal AI on, as a stand-in in main (main/write.ts), so the Week's draft is written and kept as a person keeps it.
@@ -1047,14 +1047,12 @@ try {
       check('Journal › Month, narrow: what a day says, its cards due among it, stays inside its own day', cut.some((one) => /card/.test(one.says)) && cut.every((one) => one.past <= 0), JSON.stringify(cut.filter((one) => one.past > 0 || /card/.test(one.says)).slice(0, 8)))
       if (shots) await h.screenshot({ path: `${shots}/month-narrow.png` })
       await cmdk("year's page", "year's page"); await wait(1200)
-      const last = h.locator('[data-page="yearpage"] [data-year-questions] [role="tab"]').last()
-      await last.scrollIntoViewIfNeeded(); await last.click(); await wait(900)
-      const parts = await h.evaluate(() => {
-        const tab = document.querySelector('[data-page="yearpage"] [data-year-questions] [role="tab"][aria-selected="true"]')
-        const [one, page] = [tab?.getBoundingClientRect(), document.querySelector('[data-year-questions] [data-year-box]')?.getBoundingClientRect()]
-        return one && page ? { says: tab.textContent, right: Math.round(one.right), edge: Math.round(page.right) } : null
+      const asked = await h.evaluate(() => {
+        const [page, part] = ['[data-page="yearpage"]', '[data-page="yearpage"] [data-year-questions]'].map((one) => document.querySelector(one))
+        const right = Math.min(innerWidth, page.getBoundingClientRect().right)
+        return { questions: part.querySelectorAll('[data-year-box] > [data-write-box]').length, past: [part, ...part.querySelectorAll('*')].filter((one) => one.checkVisibility() && one.getBoundingClientRect().right > right + 1).map((one) => one.className?.toString().slice(0, 40)).slice(0, 5) }
       })
-      check('Journal › Year, narrow: the last part of its questions, pressed, is whole inside the page', parts?.says === 'What comes next' && parts.right <= parts.edge + 1, JSON.stringify(parts))
+      check('Journal › Year, narrow: its five questions stand whole inside the page', asked.questions === 5 && !asked.past.length, JSON.stringify(asked))
       if (shots) await h.screenshot({ path: `${shots}/year-questions-narrow.png` })
     } finally { await s.size(1300, 900); await wait(900) }
   })
@@ -1439,7 +1437,8 @@ try {
     // Read on every frame from the press (or from writing mode coming or going) for 700 ms: the words' size, and the
     // gaps between frames while what fades (the room's box, or the words in writing mode) is part way faded, the move
     // itself; and how long from the press until the move is first seen.
-    const roomMoveFrom = (kind, fades = 'box') => h.evaluate(([kind, fades]) => new Promise((done) => {
+    const roomMove = (kind, fades) => h.evaluate(([kind, fades]) => new Promise((done) => {
+      window.__listening = true
       const sizes = [], gaps = []
       let last = 0, start = 0, was = null, seen = null
       // Said, not judged: each frame over 30 ms and what held it (Chromium's long-animation-frame: the scripts by name,
@@ -1475,6 +1474,14 @@ try {
       const watch = new MutationObserver(() => root.hasAttribute('data-day-writing') !== now && (watch.disconnect(), clearTimeout(seen8), go()))
       watch.observe(root, { attributes: true, attributeFilter: ['data-day-writing'] })
     }), [kind, fades])
+    // Fifteen seconds at most, and what the window was doing then: once the walk stood here till its ten minutes ran out, and
+    // nothing said why (25 Dec).
+    const capped = (asked, ms) => { let timer; return Promise.race([asked, new Promise((go) => (timer = setTimeout(() => go(undefined), ms)))]).finally(() => clearTimeout(timer)) }
+    const roomMoveFrom = async (kind, fades = 'box') => (await capped(roomMove(kind, fades), 15_000)) ?? { frames: 0, longest: 0, over20: 0, seen: null, sizes: [], room: false, writing: false,
+      stuck: (await capped(h.evaluate(() => `answers, ${document.visibilityState}, writing ${document.documentElement.hasAttribute('data-day-writing')}, room ${!!document.querySelector('[data-room]')}`), 3000)) ?? 'the window does not answer' }
+    // Pressed only once the page listens: a key takes another road to the window than the asking, and now and then came first,
+    // so its press was never heard and the walk waited for it to the end (25 Dec, twice).
+    const listening = () => until(() => h.evaluate(() => { const on = window.__listening === true; window.__listening = false; return on }))
     const sizeNow = () => h.evaluate(() => { const one = document.querySelector('[data-day-write] .tiptap.ProseMirror'); return one ? Math.round(parseFloat(getComputedStyle(one).fontSize) * 10) / 10 : null })
     await s.holdFrames(true)
     const pageSize = await sizeNow()
@@ -1482,11 +1489,13 @@ try {
     // The ways in step out while you type and come back as the pointer moves: moved, as a hand reaches for the button.
     await h.mouse.move(200, 200, { steps: 4 }); await h.mouse.move(420, 480, { steps: 4 }); await wait(500)
     const intoRoom = roomMoveFrom('pointerdown')
+    await listening()
     await wayIn.click()
     const goneIn = await intoRoom
     await wait(600)
     const roomSize = await sizeNow()
     const outOfRoom = roomMoveFrom('keydown')
+    await listening()
     await h.keyboard.press('Escape')
     const goneOut = await outOfRoom
     await wait(600)
@@ -1494,10 +1503,12 @@ try {
     // and Esc out; its words take the same larger step, under a short fade, never a glide.
     await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
     const intoWriting = roomMoveFrom('writing', 'words')
+    await listening()
     await h.keyboard.type('One more line for the day ', { delay: 60 })
     const wentWriting = await intoWriting
     await wait(400)
     const outOfWriting = roomMoveFrom('writing', 'words')
+    await listening()
     await h.keyboard.press('Escape')
     const leftWriting = await outOfWriting
     await wait(400)

@@ -463,19 +463,26 @@ const stands = () => h.evaluate((ED) => { const page = [...document.querySelecto
 async function carry(spec, to, again = true) {
   const from = await find(spec)
   if (!from) throw new Error(`no ${spec.words ?? spec.kind} to carry`)
-  await frame()
+  // One offer giving way to another (the tag's under the words, the name's over them) moves the page for a third of a
+  // second, a second after a drop: a person waits until it stands before aiming (25 Dec).
+  for (let was = null, still = 0, i = 0; still < 6 && i < 60; i++) { const { top, tall } = await stands(); still = was === `${top}|${tall}` ? still + 1 : 0; was = `${top}|${tall}`; await wait(40) }
   const at = await find(spec)
   const stood = (await stands()).top
   const point = spec.at ? await spec.at(at) : spec.words ? { x: at.x + 20, y: at.y } : { x: (at.left + at.right) / 2, y: at.top + Math.min(12, (at.bottom - at.top) / 2) }
   await h.mouse.move(point.x, point.y, { steps: 3 })
   const band = { top: (at.line?.top ?? at.top) - 10, bottom: (spec.words ? at.line?.bottom : at.bottom) + 10 }
   // Where it settles beside its block, never mid-glide (qa/grip-lib.mjs says why).
-  const { x: sx, y: sy } = await reachGrip(h, { top: band.top - 30, bottom: band.bottom + 30 })
+  // The page moved meanwhile (an offer under the note gone, 25 Dec): the grip stands beside its line, 70 px from where it was looked for.
+  const reached = await reachGrip(h, { top: band.top - 30, bottom: band.bottom + 30 }).catch((error) => error)
+  if (reached instanceof Error) { if (again && (await stands()).top !== stood) return carry(spec, to, false); throw reached }
+  const { x: sx, y: sy } = reached
   await wait(80)
   // An offer that comes to the note (or goes) as the hand is on its way moves the page: the grip is not where it was
   // seen, so a person looks for it again before pressing. Once it is in the hand, nothing may move it (carry.page).
   if (again && (await stands()).top !== stood) return carry(spec, to, false)
   await h.mouse.down()
+  // Moved between the look and the press: nothing is in the hand yet, so it is let go and looked for again.
+  if (again && (await stands()).top !== stood) { await h.mouse.up(); await wait(200); return carry(spec, to, false) }
   const target = await to()
   const chosen = await stands()
   let sign = false

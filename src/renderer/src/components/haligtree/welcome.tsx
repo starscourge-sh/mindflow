@@ -11,7 +11,7 @@ import { enterSandbox, SANDBOX, sandboxState, type Carry } from '@/lib/sandbox'
 import { wayOf } from '@/lib/keys'
 import { examples, fillBox, holdKeys, tellBox } from '@/lib/welcome-box'
 import { pickStory } from '@/lib/welcome-stories'
-import { dayjs } from '../../../../main/dates'
+import { dayjs, num } from '../../../../main/dates'
 import { Kbd, Tip, toast } from './ui'
 import { isMac } from '@/lib/tiptap-utils'
 import { Button } from '@/components/ui/button'
@@ -586,7 +586,7 @@ function Header({ words, last }: { words: PageWords; last: boolean }): React.JSX
 /** Where you are: eight short marks, the pages behind darker, the one you are on longer and in the accent. */
 function Marks({ at }: { at: number }): React.JSX.Element {
   return (
-    <div data-marks aria-label={`Page ${at + 1} of ${PAGES.length}`} role="img" className="col-span-full row-start-2 flex gap-1.5 self-end justify-self-center">
+    <div data-marks aria-label={`Page ${num(at + 1)} of ${num(PAGES.length)}`} role="img" className="col-span-full row-start-2 flex gap-1.5 self-end justify-self-center">
       {PAGES.map((one, i) => (
         <span key={one.id} className={`h-[2px] rounded-[1px] transition-[width,background-color] duration-300 ease-(--mf-ease) ${i === at ? 'w-6 bg-primary' : i < at ? 'w-3.5 bg-[color-mix(in_oklab,var(--foreground)_64%,var(--background))]' : 'w-3.5 bg-[color-mix(in_oklab,var(--foreground)_30%,var(--background))]'}`} />
       ))}

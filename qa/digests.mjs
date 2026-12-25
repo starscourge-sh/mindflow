@@ -169,7 +169,7 @@ const everydayWeek = async () => {
   check('a gem pressed opens over the page', over.onTop, JSON.stringify({ name, ...over }))
   await shot('page-gem')
   // Written in there, its own menus stand in front of both pages: the list a “/” opens and the right-click menu. Each goes with one Esc, the note staying.
-  await h.locator('[data-over-page] .ProseMirror p').last().click(); await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter'); await h.keyboard.type('/', { delay: 30 }); await wait(700)
+  await h.locator('[data-over-page] .ProseMirror:not([data-thought-dock] *) p').last().click(); await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter'); await h.keyboard.type('/', { delay: 30 }); await wait(700)
   const front = (sel) => h.evaluate((sel) => {
     const at = [...document.querySelectorAll(sel)].find((one) => one.checkVisibility() && one.getBoundingClientRect().height > 40)?.getBoundingClientRect()
     return !!at && !!document.elementFromPoint(at.x + at.width / 2, at.y + Math.min(at.height / 2, 60))?.closest(sel)
@@ -177,7 +177,7 @@ const everydayWeek = async () => {
   const slash = await front('.tiptap-slash-menu, [data-selector="tiptap-slash-dropdown-menu"]')
   await shot('page-gem-slash')
   await h.keyboard.press('Escape'); await h.keyboard.press('Backspace'); await h.keyboard.press('Backspace'); await wait(300)
-  await h.locator('[data-over-page] .ProseMirror p').last().click({ button: 'right' }); await wait(500)
+  await h.locator('[data-over-page] .ProseMirror:not([data-thought-dock] *) p').last().click({ button: 'right' }); await wait(500)
   const right = await front('[role="menu"][data-state="open"]')
   await shot('page-gem-menu')
   await h.keyboard.press('Escape'); await wait(400)

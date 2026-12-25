@@ -51,6 +51,8 @@ const listed = (names: string[]): string => (names.length > 1 ? `${names.slice(0
 /** What the page did as it was left (the first note kept, the answers acted on), one leaving after another, so a goal is never made twice. */
 let settling: Promise<unknown> = Promise.resolve()
 
+/** The letters of an offered name that fit before its two buttons at the field's full size. */
+const FITS = 18
 // The labels and the line under each field, as the mock-up sets them: 13px labels beside, 12px lines under.
 const LABEL = 'pt-[0.5625rem] text-[0.8125rem] font-medium text-(--mf-wl-body)'
 // Every line under a field keeps one line's height whatever it says, so nothing below it moves (the owner: "dont like
@@ -167,7 +169,9 @@ export function BookPage({ still, onReady }: PageProps): React.JSX.Element {
           <input id="mf-book-name" data-welcome-book-name autoFocus spellCheck={false} aria-required value={name} placeholder={drawn} maxLength={60}
             onChange={(event) => setTyped(event.target.value)}
             // Room kept on the right for the buttons there: “Keep this name” goes once it has one, and the name takes its room.
-            className={`${INPUT} ${UNDER} h-11 ${named ? 'pr-32' : 'pr-60'} text-[1.5625rem] leading-none [font-family:'Haligtree_Signature',cursive] placeholder:text-foreground/35`} />
+            className={`${INPUT} ${UNDER} h-11 ${named ? 'pr-32' : 'pr-60'} text-[1.5625rem] leading-none [font-family:'Haligtree_Signature',cursive] placeholder:text-[color-mix(in_oklab,var(--foreground)_45%,var(--background))]`}
+            // A name only offered is lighter than one written, and is whole: a long one is written smaller, so the buttons never cut it.
+            style={named || drawn.length <= FITS ? undefined : { fontSize: `${(1.5625 * FITS) / drawn.length}rem` }} />
           <div className="absolute top-[0.4375rem] right-0 flex items-center gap-1">
             {!named && <Button data-name-keep variant="outline" size="sm" className="cursor-pointer" onClick={keep}>Keep this name</Button>}
             <Button data-name-draw variant="ghost" size="sm" className="cursor-pointer text-(--mf-wl-body)" onClick={draw}><Shuffle strokeWidth={1.9} />Draw another</Button>
