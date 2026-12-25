@@ -1,0 +1,12 @@
+The six faces on the welcome's “You are” row (welcome-book.tsx): painted portraits, public domain, taken from the
+Haligtree site's strip of painted portraits (haligtree-site public/art/faces), as the approved welcome mock-up uses them.
+
+  students.webp     site faces/41.webp
+  researchers.webp  site faces/12.webp
+  writers.webp      site faces/03.webp
+  readers.webp      site faces/15.webp
+  curious.webp      site faces/21.webp
+  apps.webp         site faces/04.webp
+
+Changes: resized to 174px tall (three times the size shown) and saved as WebP; the site's files were not changed.
+The painter and title of each are not recorded on the site yet: to be filled in here before the app ships.

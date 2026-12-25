@@ -1,0 +1,248 @@
+/*
+ * The welcome's first page (welcome-main.tsx): the welcome alone in the middle, seven examples round it on one paper
+ * card with hairlines between. Drawn at the approved mock-up's own size (1022 by 589) and scaled as one piece to the
+ * window, so every loop's measured path (the pointer, the sticker, the selection) stays true. Colours are the theme's:
+ * the mock-up's hex was the light paper theme. Only the picture of another app's window (the desktop behind quick
+ * capture) keeps its own colours, as a picture does.
+ */
+.wm {
+  --wm-ink: var(--foreground);
+  --wm-body: var(--mf-wl-body);
+  --wm-faded: color-mix(in oklab, var(--foreground) 64%, var(--background));
+  --wm-tile: color-mix(in oklab, var(--popover) 30%, var(--background));
+  --wm-line: color-mix(in oklab, var(--foreground) 11%, var(--background));
+  --wm-app: var(--popover);
+  --wm-shade: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  --wm-hair: color-mix(in oklab, var(--foreground) 16%, transparent);
+  --wm-drop: color-mix(in oklab, var(--mf-shadow-ink) 45%, transparent);
+  --wm-gem: var(--tt-color-highlight-red);
+  --wm-gem-ink: var(--tt-color-text-red);
+  --wm-select: rgb(120 160 230 / 0.4);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  /* The mock-up's own line height, the browser's: the app's 1.5 made every line without its own a few pixels taller,
+     so the top row grew past its share and the study card's grades were cut off at the bottom of the card. */
+  line-height: normal;
+  letter-spacing: -0.01em;
+  color: var(--wm-body);
+}
+.wm p { margin: 0; }
+.wm ol { margin: 0; }
+.wm-display { font-family: var(--mf-display); font-weight: 560; letter-spacing: -0.02em; line-height: 1.02; font-variation-settings: 'SOFT' 30, 'WONK' 1, 'opsz' 96; color: var(--wm-ink); }
+.wm-serif { font-family: var(--mf-display); font-weight: 560; font-variation-settings: 'SOFT' 30, 'WONK' 1; }
+.wm-faded { color: var(--wm-faded); }
+.wm-deep { color: var(--wm-ink); }
+
+.wm-grid { display: grid; grid-template-columns: 304px 1fr 1.5fr 304px; grid-template-rows: auto auto auto; gap: 1px; background: var(--wm-line); border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 0.5px var(--wm-hair), 0 24px 50px -28px var(--wm-drop); }
+.wm-tile { background: var(--wm-tile); padding: 13px 14px 14px; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.wm-tt { margin: 0 0 9px !important; font-size: 14px; font-weight: 600; letter-spacing: -0.005em; color: var(--wm-ink); white-space: nowrap; }
+.wm-ex { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wm-app { border-radius: 12px; background: var(--wm-app); color: var(--wm-body); box-shadow: 0 0 0 0.5px var(--wm-hair), 0 12px 24px -16px var(--wm-drop); }
+.wm-shade { background: var(--wm-shade); }
+.wm-ic { width: 12px; height: 12px; flex: none; }
+.wm-centre { position: relative; background: radial-gradient(ellipse 46% 40% at 50% 30%, color-mix(in oklab, var(--primary) 22%, transparent), transparent 72%), color-mix(in oklab, var(--popover) 60%, var(--background)); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 12px; }
+.wm-tag { display: inline-flex; align-items: center; height: 14px; border-radius: 999px; padding: 0 5px 1px; background: var(--tt-color-highlight-green); color: var(--tt-color-text-green); box-shadow: inset 0 0 0 0.75px color-mix(in oklab, var(--tt-color-text-green) 30%, transparent); }
+
+/* Every example plays on its own loop, all starting together as the page opens; their lengths differ, so they drift
+   apart and nothing waits on anything else. With motion off each rests finished, so the page always reads whole. */
+.wm-tile [class*='a-'] { animation-iteration-count: infinite; animation-fill-mode: both; animation-delay: var(--d, 0s); }
+
+/* A page to think on (14 s): “/sticker” is typed at the end of the last line, the shelf opens, a cut-out is picked,
+   pressed onto the page, then picked up and stuck on the note's corner. Then a line of the note is selected with the
+   pointer and kept as a gem: the selection turns the gem's colour and the gem's mark follows it. */
+.wm-typed { display: inline-block; vertical-align: top; white-space: nowrap; overflow: hidden; max-width: var(--w); }
+.a-slash { animation: wm-slash 14s; }
+@keyframes wm-slash { 0%, 21.6% { opacity: 1 } 22.6%, 100% { opacity: 0 } }
+.a-slasht { animation: wm-slasht 14s; }
+@keyframes wm-slasht { 0%, 0.7% { max-width: 0; animation-timing-function: steps(8, end) } 6.2%, 21.6% { max-width: var(--w) } 22.6%, 100% { max-width: 0 } }
+.a-shelf { animation: wm-shelf 14s; transform-origin: 0 100%; }
+@keyframes wm-shelf { 0%, 7.5% { opacity: 0; transform: scale(0.95) } 8.9%, 21.6% { opacity: 1; transform: none } 23%, 100% { opacity: 0; transform: scale(0.95) } }
+.a-cell { animation: wm-cell 14s; }
+@keyframes wm-cell { 0%, 14.7% { background-color: transparent } 15.4%, 21.9% { background-color: var(--wm-line) } 22.6%, 100% { background-color: transparent } }
+.a-ptr { animation: wm-ptr 14s; }
+@keyframes wm-ptr {
+  0%, 6.9% { opacity: 0; left: calc(var(--sx) + 70px); top: calc(var(--sy) + 50px) }
+  8.2% { opacity: 1; left: calc(var(--sx) + 70px); top: calc(var(--sy) + 50px); animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1) }
+  13%, 22.1% { left: var(--sx); top: var(--sy); animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1) }
+  26.1%, 32.8% { left: var(--px); top: var(--py); animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1) }
+  40%, 42% { opacity: 1; left: var(--fx); top: var(--fy); animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1) }
+  46% { opacity: 1; left: 123.6px; top: 82.2px }
+  46.4%, 60% { opacity: 0; left: 123.6px; top: 82.2px }
+  60.4% { opacity: 0; left: 127.8px; top: 97.1px }
+  60.8%, 61% { opacity: 1; left: 127.8px; top: 97.1px; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1) }
+  65%, 68% { opacity: 1; left: var(--bx); top: var(--by) }
+  72%, 100% { opacity: 0; left: var(--bx); top: var(--by) } }
+.a-press { animation: wm-press 14s; transform-origin: 2px 2px; }
+@keyframes wm-press { 0%, 14.7% { transform: none } 15.2% { transform: scale(0.86) } 15.9%, 29.3% { transform: none } 29.8%, 40% { transform: scale(0.86) } 40.8%, 50.5% { transform: none } 51%, 58% { transform: scale(0.86) } 58.6%, 66.4% { transform: none } 66.9% { transform: scale(0.86) } 67.6%, 100% { transform: none } }
+/* A sticker's die-cut white edge is the note's own paper. */
+.wm-note {
+  --flat: drop-shadow(1.25px 0 0 var(--wm-app)) drop-shadow(-1.25px 0 0 var(--wm-app)) drop-shadow(0 1.25px 0 var(--wm-app)) drop-shadow(0 -1.25px 0 var(--wm-app)) drop-shadow(0 0.5px 0.5px rgb(0 0 0 / 0.3)) drop-shadow(0 2px 4px rgb(0 0 0 / 0.14));
+  --held: drop-shadow(1.25px 0 0 var(--wm-app)) drop-shadow(-1.25px 0 0 var(--wm-app)) drop-shadow(0 1.25px 0 var(--wm-app)) drop-shadow(0 -1.25px 0 var(--wm-app)) drop-shadow(0 2px 2px rgb(0 0 0 / 0.16)) drop-shadow(0 12px 14px rgb(0 0 0 / 0.24));
+  --lift: drop-shadow(1.25px 0 0 var(--wm-app)) drop-shadow(-1.25px 0 0 var(--wm-app)) drop-shadow(0 1.25px 0 var(--wm-app)) drop-shadow(0 -1.25px 0 var(--wm-app)) drop-shadow(0 16px 18px rgb(0 0 0 / 0.2));
+  --sx: 25px; --sy: 209px; --px: 131px; --py: 172px; --fx: 242px; --fy: 14px; --pl: 103px; --pt: 144px; --sl: 214px; --st: -14px; --bxl: 104px; --byt: 52px; --bx: 150px; --by: 62px;
+  position: relative; padding: 13px 14px 12px; border-radius: 3px; height: 310px;
+}
+.wm-stk { position: absolute; width: 56px; left: var(--sl); top: var(--st); rotate: 4deg; filter: var(--flat); }
+.a-stk { animation: wm-stk 14s; }
+@keyframes wm-stk {
+  0%, 21.9% { opacity: 0; left: var(--pl); top: var(--pt); rotate: 0deg; scale: 1.16; filter: var(--lift) }
+  23.7% { opacity: 1; left: var(--pl); top: var(--pt); rotate: 0deg; scale: 1; filter: var(--flat) }
+  29.3% { left: var(--pl); top: var(--pt); rotate: 0deg; scale: 1; filter: var(--flat); animation-timing-function: ease-out }
+  30.4%, 32.8% { left: var(--pl); top: var(--pt); rotate: -3deg; scale: 1.06; filter: var(--held); animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1) }
+  40% { left: var(--sl); top: var(--st); rotate: -9deg; scale: 1.06; filter: var(--held); animation-timing-function: cubic-bezier(0.34, 1.5, 0.64, 1) }
+  43.2%, 96% { opacity: 1; left: var(--sl); top: var(--st); rotate: 4deg; scale: 1; filter: var(--flat) }
+  100% { opacity: 0; left: var(--sl); top: var(--st); rotate: 4deg; scale: 1; filter: var(--flat) } }
+
+/* The kept line: plain, then selected as the pointer drags over it, then a gem. */
+.wm-gem { border-radius: 3px; padding: 0 1px; -webkit-box-decoration-break: clone; box-decoration-break: clone; background-color: var(--wm-gem); }
+.wm-w { background-image: linear-gradient(var(--wm-select), var(--wm-select)); background-repeat: no-repeat; background-size: 0% 100%; }
+.wm-gemic { display: inline-block; width: 10px; height: 10px; margin-left: 3px; vertical-align: -1px; color: var(--wm-gem-ink); }
+.a-gem { animation: wm-gemon 14s; }
+@keyframes wm-gemon { 0%, 67% { background-color: transparent } 67.4%, 96% { background-color: var(--wm-gem) } 100% { background-color: transparent } }
+.a-w0 { animation: wm-w0 14s } @keyframes wm-w0 { 0%, 49% { background-size: 0% 100%; animation-timing-function: linear } 49.75%, 66.8% { background-size: 100% 100% } 67.3%, 100% { background-size: 0% 100% } }
+.a-w1 { animation: wm-w1 14s } @keyframes wm-w1 { 0%, 49.75% { background-size: 0% 100%; animation-timing-function: linear } 50.59%, 66.8% { background-size: 100% 100% } 67.3%, 100% { background-size: 0% 100% } }
+.a-w2 { animation: wm-w2 14s } @keyframes wm-w2 { 0%, 50.59% { background-size: 0% 100%; animation-timing-function: linear } 51.24%, 66.8% { background-size: 100% 100% } 67.3%, 100% { background-size: 0% 100% } }
+.a-w3 { animation: wm-w3 14s } @keyframes wm-w3 { 0%, 51.24% { background-size: 0% 100%; animation-timing-function: linear } 52.4%, 66.8% { background-size: 100% 100% } 67.3%, 100% { background-size: 0% 100% } }
+.a-w4 { animation: wm-w4 14s } @keyframes wm-w4 { 0%, 52.4% { background-size: 0% 100%; animation-timing-function: linear } 53.15%, 66.8% { background-size: 100% 100% } 67.3%, 100% { background-size: 0% 100% } }
+.a-w5 { animation: wm-w5 14s } @keyframes wm-w5 { 0%, 53.15% { background-size: 0% 100%; animation-timing-function: linear } 54%, 66.8% { background-size: 100% 100% } 67.3%, 100% { background-size: 0% 100% } }
+/* The second line is taken whole as the pointer drops to it. */
+.a-w6 { animation: wm-w6 14s } @keyframes wm-w6 { 0%, 55.4% { background-size: 0% 100% } 55.5%, 66.8% { background-size: 100% 100% } 67.3%, 100% { background-size: 0% 100% } }
+.wm-ibeam { position: absolute; z-index: 3; width: 9px; height: 16px; opacity: 0; left: 119.1px; top: 74.2px; overflow: visible; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25)); }
+.a-ib { animation: wm-ib 14s; }
+@keyframes wm-ib { 0%, 46% { opacity: 0; left: 119.1px; top: 74.2px } 46.4%, 49% { opacity: 1; left: 119.1px; top: 74.2px; animation-timing-function: linear } 54% { left: 254.6px; top: 74.2px; animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1) } 57%, 60% { opacity: 1; left: 123.3px; top: 89.1px } 60.4%, 100% { opacity: 0; left: 123.3px; top: 89.1px } }
+.a-gemic { animation: wm-gemic 14s; }
+@keyframes wm-gemic { 0%, 67% { opacity: 0; transform: scale(0.4) } 69% { opacity: 1; transform: scale(1.25) } 71%, 96% { opacity: 1; transform: none } 100% { opacity: 0 } }
+.wm-gempill { position: absolute; left: var(--bxl); top: var(--byt); z-index: 2; display: flex; align-items: center; gap: 4px; border-radius: 7px; background: var(--foreground); color: var(--background); padding: 3px 8px; font-size: 10px; font-weight: 600; white-space: nowrap; opacity: 0; box-shadow: 0 6px 14px -6px var(--wm-drop); }
+.a-pill { animation: wm-pill 14s; transform-origin: 50% 100%; }
+@keyframes wm-pill { 0%, 59% { opacity: 0; transform: translateY(3px) scale(0.95) } 61%, 66.9% { opacity: 1; transform: none } 68%, 100% { opacity: 0; transform: scale(0.97) } }
+.wm-pointer { position: absolute; z-index: 3; left: var(--fx); top: var(--fy); opacity: 0; overflow: visible; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.3)); }
+
+/* Caught over any app: a note, a quote, a link and a task, one after another over the app each came from; each is
+   typed and saved. 8 s each. */
+.wm-lay { position: absolute; inset: 0; opacity: 0; }
+.wm-lay1 { opacity: 1; }
+.wm-caret { display: inline-block; width: 1.5px; height: 1.05em; margin-left: 1px; vertical-align: -0.12em; background: var(--primary); opacity: 0; }
+.a-lay1 { animation: wm-lay1 32s linear } .a-lay2 { animation: wm-lay2 32s linear } .a-lay3 { animation: wm-lay3 32s linear } .a-lay4 { animation: wm-lay4 32s linear }
+@keyframes wm-lay1 { 0%, 24.5% { opacity: 1 } 25%, 99.5% { opacity: 0 } 100% { opacity: 1 } }
+@keyframes wm-lay2 { 0%, 24.5% { opacity: 0 } 25%, 49.5% { opacity: 1 } 50%, 100% { opacity: 0 } }
+@keyframes wm-lay3 { 0%, 49.5% { opacity: 0 } 50%, 74.5% { opacity: 1 } 75%, 100% { opacity: 0 } }
+@keyframes wm-lay4 { 0%, 74.5% { opacity: 0 } 75%, 99.5% { opacity: 1 } 100% { opacity: 0 } }
+.a-ty1 { animation: wm-ty1 8s } .a-ty2 { animation: wm-ty2 8s } .a-pop { animation: wm-pop 8s } .a-hit { animation: wm-hit 8s }
+@keyframes wm-ty1 { 0%, 25.6% { max-width: 0; animation-timing-function: steps(var(--n), end) } 43.6%, 100% { max-width: var(--w) } }
+@keyframes wm-ty2 { 0%, 45.04% { max-width: 0; animation-timing-function: steps(var(--n), end) } 55.12%, 100% { max-width: var(--w) } }
+.a-car1 { animation: wm-car1 8s } .a-car2 { animation: wm-car2 8s } .a-car3 { animation: wm-car3 8s }
+@keyframes wm-car1 { 0%, 24.88% { opacity: 0 } 25.6%, 44.32% { opacity: 1 } 45.04%, 100% { opacity: 0 } }
+@keyframes wm-car2 { 0%, 44.32% { opacity: 0 } 45.04%, 62.32% { opacity: 1 } 63.04%, 100% { opacity: 0 } }
+@keyframes wm-car3 { 0%, 24.88% { opacity: 0 } 25.6%, 55.84% { opacity: 1 } 56.56%, 100% { opacity: 0 } }
+@keyframes wm-pop { 0%, 56.56% { opacity: 0; transform: translateY(4px) } 60.88%, 100% { opacity: 1; transform: none } }
+@keyframes wm-hit { 0%, 66.64% { transform: none } 68.8% { transform: scale(0.93) } 71.68%, 100% { transform: none } }
+.wm-qcwin { position: relative; height: 133px; border-radius: 16px; background: radial-gradient(130% 90% at 0% 0%, var(--wm-app) 0%, transparent 55%), linear-gradient(color-mix(in oklab, var(--popover) 80%, white), var(--popover)); color: var(--wm-body); box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 24%, transparent), inset 0 1px 0 color-mix(in oklab, white 95%, transparent), 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 10%, transparent), 0 10px 24px -8px color-mix(in oklab, var(--mf-shadow-ink) 28%, transparent), 0 26px 48px -24px color-mix(in oklab, var(--mf-shadow-ink) 30%, transparent); }
+.wm-grip { position: absolute; left: 50%; top: 5px; width: 28px; height: 3px; margin-left: -14px; border-radius: 2px; background: var(--wm-hair); z-index: 2; }
+.wm-mat { border: 0.5px solid color-mix(in oklab, var(--foreground) 20%, transparent); background: linear-gradient(color-mix(in oklab, var(--popover) 70%, white), var(--wm-shade)); box-shadow: inset 0 1px 0 color-mix(in oklab, white 80%, transparent), 0 1px 1.5px color-mix(in oklab, var(--mf-shadow-ink) 10%, transparent); }
+.wm-kind { display: flex; align-items: center; gap: 3px; height: 20px; border-radius: 999px; padding: 0 8px; color: var(--wm-ink); font-weight: 500; }
+.wm-btn { flex: none; display: grid; place-items: center; width: 20px; height: 20px; aspect-ratio: 1; border-radius: 50%; color: var(--wm-body); }
+.wm-go { flex: none; margin-left: auto; display: flex; align-items: center; gap: 4px; height: 20px; border-radius: 7px; padding: 0 8px; color: var(--wm-ink); font-weight: 550; }
+.wm-go kbd { font: inherit; font-weight: 450; color: var(--wm-faded); }
+.wm-chip { display: inline-flex; align-items: center; border: 0.5px solid color-mix(in oklab, var(--foreground) 20%, transparent); background: linear-gradient(color-mix(in oklab, var(--popover) 70%, white), var(--popover)); box-shadow: inset 0 1px 0 color-mix(in oklab, white 80%, transparent); border-radius: 999px; padding: 2px 9px; }
+.wm-chip.wm-tag { padding: 0 5px 1px; height: 15px; font-size: 10px; line-height: 14px; border-color: transparent; }
+.wm-from { margin-left: auto; align-self: center; white-space: nowrap; color: var(--wm-faded); font-size: 9px; }
+.wm-screen { position: relative; height: 156px; border-radius: 9px; overflow: hidden; background-color: #3c3a33; background-position: center 40%; background-size: cover; box-shadow: 0 0 0 0.5px var(--wm-hair), 0 6px 14px -8px var(--wm-drop); }
+.wm-float { position: absolute; left: 5px; right: 5px; top: 17px; }
+.a-float { animation: wm-qcfloat 8s; }
+@keyframes wm-qcfloat { 0%, 17% { opacity: 0; transform: translateY(-6px) scale(0.97) } 23%, 80% { opacity: 1; transform: none } 85%, 100% { opacity: 0; transform: translateY(-3px) scale(0.98) } }
+
+/* The desktop behind it: a picture of another app's window, in that app's own colours. */
+.dk { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; color: #1d1d1f; }
+.dk-menu { position: absolute; left: 0; right: 0; top: 0; height: 12px; display: flex; align-items: center; gap: 7px; padding: 0 7px; background: rgb(246 242 234 / 0.72); font-size: 6.5px; white-space: nowrap; box-shadow: 0 0.5px 0 rgb(0 0 0 / 0.12); }
+.dk-menu b { font-weight: 700; }
+.dk-win { position: absolute; left: 12px; right: 12px; top: 19px; bottom: -14px; border-radius: 6px; overflow: hidden; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.25), 0 8px 20px -6px rgb(0 0 0 / 0.45); }
+.dk-bar { position: relative; height: 15px; display: flex; align-items: center; gap: 3px; padding: 0 6px; background: linear-gradient(#f6f4f0, #ebe8e2); box-shadow: 0 0.5px 0 rgb(0 0 0 / 0.14); }
+.dk-bar i { width: 5px; height: 5px; border-radius: 50%; box-shadow: inset 0 0 0 0.3px rgb(0 0 0 / 0.2); }
+.dk-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 6.5px; font-weight: 600; color: #4a4a4a; pointer-events: none; }
+.dk-url { margin: 0 auto; width: 46%; height: 9px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.15); font-size: 6px; line-height: 9px; text-align: center; color: #555; }
+.dk-body { position: absolute; inset: 15px 0 0; overflow: hidden; font-size: 6.5px; line-height: 1.45; }
+.dk-h { font-size: 5.5px; letter-spacing: 0.12em; color: #8a7f70; margin-bottom: 4px !important; }
+.dk-book { height: 100%; padding: 10px 34px; background: #fbf7ee; font-family: 'Iowan Old Style', 'Palatino', Georgia, serif; font-size: 7.5px; line-height: 1.5; color: #2b2620; }
+.dk-body:has(.dk-pdf) { background: #9c9a95; }
+.dk-pdf { height: 100%; margin: 0 30px; padding: 9px 12px; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.1); font-family: 'Times New Roman', Times, serif; font-size: 7px; color: #222; }
+.dk-pdf p + p { margin-top: 3px !important; }
+.dk-pdf mark { background: #fbe38a; color: inherit; padding: 0 1px; }
+.dk-blur { filter: blur(1.2px); opacity: 0.55; }
+.dk-web { height: 100%; padding: 9px 12px; background: #fff; font-family: Georgia, serif; color: #202122; }
+.dk-wt { font-size: 11px; line-height: 1.2; border-bottom: 0.5px solid #a2a9b1; padding-bottom: 2px; }
+.dk-ws { font-family: -apple-system, system-ui, sans-serif; font-size: 5.5px; color: #54595d; margin: 2px 0 4px !important; }
+.dk-web p:last-child { font-family: -apple-system, system-ui, sans-serif; font-size: 6.5px; }
+.dk-mail { height: 100%; display: flex; }
+.dk-list { flex: none; width: 38%; background: #f7f6f3; box-shadow: 0.5px 0 0 rgb(0 0 0 / 0.1); }
+.dk-list p { padding: 4px 6px; box-shadow: 0 0.5px 0 rgb(0 0 0 / 0.07); color: #666; font-size: 6px; }
+.dk-list b { display: block; color: #1d1d1f; font-size: 6.5px; }
+.dk-list .on { background: #2f6fd6; color: rgb(255 255 255 / 0.85); }
+.dk-list .on b { color: #fff; }
+.dk-msg { flex: 1; padding: 7px 9px; }
+.dk-msg b { display: block; font-size: 8px; margin-bottom: 3px; }
+
+/* A person's page gathers what names them, one link at a time. */
+.a-l1 { animation: wm-l1 7s } .a-l2 { animation: wm-l2 7s } .a-l3 { animation: wm-l3 7s }
+@keyframes wm-l1 { 0%, 8% { opacity: 0; transform: translateY(4px) } 14%, 94% { opacity: 1; transform: none } 99%, 100% { opacity: 0 } }
+@keyframes wm-l2 { 0%, 20% { opacity: 0; transform: translateY(4px) } 26%, 94% { opacity: 1; transform: none } 99%, 100% { opacity: 0 } }
+@keyframes wm-l3 { 0%, 32% { opacity: 0; transform: translateY(4px) } 38%, 94% { opacity: 1; transform: none } 99%, 100% { opacity: 0 } }
+
+/* The study card, as Review draws it: cut paper, square corners, two sheets of the deck under it. The answer comes
+   into focus, and “Good” is pressed. */
+.wm-card { position: relative; isolation: isolate; background: linear-gradient(color-mix(in oklab, var(--popover) 75%, white), var(--popover)); box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 20%, transparent), inset 0 1px 0 color-mix(in oklab, white 80%, transparent), 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 10%, transparent), 0 12px 22px -14px color-mix(in oklab, var(--mf-shadow-ink) 50%, transparent); padding: 8px 11px 9px; }
+.wm-card::before, .wm-card::after { content: ''; position: absolute; z-index: -1; top: 12px; background: var(--wm-shade); box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 20%, transparent), 0 2px 3px -1px color-mix(in oklab, var(--mf-shadow-ink) 20%, transparent); }
+.wm-card::before { left: 4px; right: 4px; bottom: -4px; }
+.wm-card::after { left: 9px; right: 9px; bottom: -8px; background: color-mix(in oklab, var(--foreground) 8%, var(--background)); }
+.a-rev { animation: wm-rev 7s; }
+@keyframes wm-rev { 0%, 26% { filter: blur(5px); opacity: 0.5 } 34%, 100% { filter: none; opacity: 1 } }
+.wm-grade { border-radius: 8px; padding: 6px 0 5px; text-align: center; }
+.wm-grade b { display: block; font-size: 12px; font-weight: 600; }
+.wm-grade i { display: block; font-style: normal; font-size: 10px; letter-spacing: -0.01em; white-space: nowrap; color: var(--wm-faded); }
+.a-good { animation: wm-good 7s; }
+@keyframes wm-good { 0%, 52% { background-color: transparent; transform: none } 55% { background-color: var(--tt-color-text-green); transform: scale(0.94) } 59%, 100% { background-color: var(--tt-color-text-green); transform: none } }
+.a-goodB { animation: wm-goodB 7s } .a-goodI { animation: wm-goodB 7s }
+@keyframes wm-goodB { 0%, 52% { color: var(--tt-color-text-green) } 55%, 100% { color: var(--background) } }
+
+/* The Feed scrolls down the day's posts to its end, a quote liked on the way. */
+.wm-post { display: flex; gap: 7px; padding: 6px 0; border-bottom: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); font-size: 10.5px; line-height: 1.35; }
+.wm-post:last-of-type { border-bottom: 0; }
+.wm-post > div { flex: 1; min-width: 0; }
+.wm-face { flex: none; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 12%, transparent); }
+.wm-you { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--tt-color-text-purple); color: var(--background); font-size: 10px; font-weight: 600; }
+.wm-acts { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 9.5px; color: var(--wm-faded); white-space: nowrap; }
+.wm-acts span { display: flex; align-items: center; gap: 3px; }
+.wm-acts .wm-ic { width: 11px; height: 11px; }
+.a-scroll { animation: wm-scroll 13s; }
+@keyframes wm-scroll { 0% { opacity: 0; transform: none } 3%, 16% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1) } 22%, 36% { transform: translateY(-98px); animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1) } 42%, 56% { transform: translateY(-202px); animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1) } 62%, 96% { opacity: 1; transform: translateY(-300px) } 100% { opacity: 0; transform: translateY(-300px) } }
+.a-heart { animation: wm-heart 13s; transform-origin: 50% 55%; }
+@keyframes wm-heart { 0%, 62% { fill-opacity: 0; stroke: var(--wm-faded); transform: none } 64% { fill-opacity: 1; stroke: var(--wm-gem-ink); transform: scale(1.4) } 67%, 100% { fill-opacity: 1; stroke: var(--wm-gem-ink); transform: none } }
+
+/* The postcard a year on, as the app draws it (memory-postcard.tsx): a print's border, the page's own paper inside,
+   the stamp and the postmark on their own row at the top right of a narrow card, the words under them. It floats a
+   little above the tile, tilted like a card set down by hand, its shadow softer as it rises. */
+.wm-pcwrap { position: relative; margin-top: 10px; padding: 0 4px; }
+.wm-postcard { position: relative; z-index: 1; rotate: -2.5deg; border-radius: 11px; background: var(--mf-postcard); padding: 5px; box-shadow: 0 4px 10px -5px color-mix(in oklab, var(--mf-shadow-ink) 35%, transparent); }
+.wm-postcard > div { position: relative; overflow: hidden; border-radius: 7px; background: var(--background); padding: 6px 10px; }
+.wm-pcshadow { position: absolute; left: 10%; right: 10%; bottom: -13px; height: 9px; border-radius: 50%; background: color-mix(in oklab, var(--mf-shadow-ink) 42%, transparent); filter: blur(5px); }
+.wm-sig { font-family: 'Haligtree Signature', cursive; font-size: 13.5px; line-height: 1; color: var(--wm-ink); }
+.a-land { animation: wm-land 12s; }
+@keyframes wm-land { 0% { opacity: 0; transform: translateY(8px) scale(0.96); animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1) } 6%, 96% { opacity: 1; transform: none } 100% { opacity: 0; transform: translateY(-4px) } }
+.a-bob { animation: wm-bob 5s ease-in-out; }
+@keyframes wm-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
+.a-shad { animation: wm-shad 5s ease-in-out; }
+@keyframes wm-shad { 0%, 100% { transform: scaleX(1); opacity: 1 } 50% { transform: scaleX(0.9); opacity: 0.7 } }
+
+/* How the page arrives: the welcome alone in the middle first, its words after, then each tile's name and its example
+   rising in turn, column by column, left to right. */
+@keyframes wm-rise { from { opacity: 0; transform: translateY(10px) } }
+@keyframes wm-alone { from { opacity: 0; transform: translateY(14px) scale(1.02) } }
+.wm-centre > * { animation: wm-alone 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.wm-centre > :nth-child(1) { animation-delay: 0.1s; }
+.wm-centre > :nth-child(2) { animation-delay: 0.16s; }
+.wm-centre > :nth-child(3) { animation-delay: 0.22s; }
+.wm-centre > :nth-child(4) { animation: wm-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.7s backwards; }
+.wm-centre > :nth-child(5) { animation: wm-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.78s backwards; }
+.wm-tile > .wm-tt { animation: wm-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) var(--in) backwards; }
+.wm-tile > .wm-ex { animation: wm-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--in) + 0.07s) backwards; }
+
+/* Motion off (the app's switch or Reduce motion): everything rests on its finished frame. */
+.wm[data-still] .wm-centre > *, .wm[data-still] .wm-tile > .wm-tt, .wm[data-still] .wm-tile > .wm-ex, .wm[data-still] .wm-tile [class*='a-'] { animation: none; }
