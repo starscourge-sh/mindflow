@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useBeforePaint } from '@/lib/before-paint'
-import { dayFull, dm, inDays, isLate, mins, minutesIn, mondayOf, named, nextOf, plan as change, plusDays, weekMinutes, type Checkpoint, type GoalPlan } from '@/lib/goal-plan'
+import { dayFull, dm, inDays, isLate, mins, minutesIn, mondayOf, moveDays, named, nextOf, plusDays, weekMinutes, type Checkpoint, type GoalPlan } from '@/lib/goal-plan'
 import { haligtree, type Item } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { dayKey, dayMonth, noon, num, plural, spelled } from '../../../../main/dates'
@@ -34,19 +34,16 @@ export function YearPage({ lines, today, onOpen, year, have, narrow, step }: Spa
   const pc = (day: string): number => (Math.max(0, Math.min(whole, daysTo(start, day))) / whole) * 100
   const isNow = today >= start && today <= edge
   const { say, tip } = useFollowTip()
-  // What is held, and what was let go of until its goal and its plan both say it: nothing ever steps back to where it was.
-  const [held, setHeld] = useState<{ line: Line; move: Moved; saving?: boolean } | null>(null)
-  const drawn = lines.map((line) => {
-    if (held?.line.goal.id !== line.goal.id) return line
-    const waits = !held.saving || held.line.plan === line.plan || ((held.move.to ?? held.move.from) && held.line.goal === line.goal)
-    return waits ? withMove(held.line, held.move) : line
-  })
+  // What is held. Let go of, it lands as every move does (goal-plan.ts `moveDays`): kept here until the book said it, a
+  // move taken back at once stayed on the line for good, for the book then said what it had said before (25 Dec).
+  const [held, setHeld] = useState<{ line: Line; move: Moved } | null>(null)
+  const drawn = lines.map((line) => (held?.line.goal.id === line.goal.id ? withMove(held.line, held.move) : line))
   const shown = drawn.filter((line) => line.from <= edge && (!line.to || line.to >= start || !line.won))
   const save = (line: Line, move: Moved | null, said: string): void => {
     if (!move || !move.points.some((one) => line.plan.checkpoints.find((point) => point.id === one.id)?.day !== one.day) && move.to === (line.goal.goalAt ?? undefined)) return (chime('stay'), setHeld(null))
     chime('move')
-    setHeld({ line, move, saving: true })
-    void change(line.goal.id, 'setGoal', [{ from: move.from, to: move.to, points: move.points }], said).catch(() => setHeld(null))
+    setHeld(null)
+    void moveDays(line.goal.id, move, said).catch(() => undefined)
   }
 
   /* --- The hours. --- */
