@@ -96,6 +96,19 @@ try {
   await home()
   await press('Enter')
   await press('ArrowRight')
+  // Every name offered is whole beside its two buttons, however long (25 Dec: “Lantern Hall of Quie”).
+  const cut = []
+  for (let i = 0; i < 12; i++) {
+    const one = await field.evaluate(async (input) => {
+      const look = getComputedStyle(input), pen = document.createElement('canvas').getContext('2d')
+      await document.fonts.ready
+      pen.font = `${look.fontSize} ${look.fontFamily}`
+      return { name: input.placeholder, over: Math.round(pen.measureText(input.placeholder).width - (input.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight))) }
+    })
+    if (one.over > 0) cut.push(one)
+    await h.locator('[data-name-draw]').click(); await h.waitForTimeout(60)
+  }
+  check('twelve names offered, each whole beside its buttons', !cut.length, JSON.stringify(cut))
   check('with no name, ↵ and → stay on the Book page', (await where()).id === 'book', JSON.stringify(await where()))
   // Esc with no name says no: there is nothing to leave to yet.
   await press('Escape')
