@@ -11,17 +11,16 @@ import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable'
 
 /** dnd-kit moves no row itself: where each one slides is worked out once, for rows and panels alike (Shaped). */
 const unmoved: SortingStrategy = () => null
-import { ChevronRight, Folder as FolderLine, FolderOpen as FolderOpenLine, ImagePlus, Layers, Plus, X as Cross } from 'lucide-react'
+import { ChevronRight, Folder as FolderLine, FolderOpen as FolderOpenLine, Layers, Plus, X as Cross } from 'lucide-react'
 import closedFull from '@/assets/folders/closed-full.png'
 import closedEmpty from '@/assets/folders/closed-empty.png'
 import openFull from '@/assets/folders/open-full.png'
 import openEmpty from '@/assets/folders/open-empty.png'
-import { saveImage } from '@/extensions/image-drop'
-import { pickFiles } from '@/lib/pick-files'
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
-import { IconPicker } from '@/components/emoji/icon-picker'
+import { ICON_MENU, IconMenu } from '@/components/emoji/icon-menu'
+import { LINES, LINE_CHOICES, isPicture } from '@/lib/line-icons'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { chime, click } from '@/lib/sound'
 import { pastEdge } from '@/lib/drag-edge'
@@ -37,7 +36,7 @@ import { CarriedCard, CarriedCount, CarryRow, Carrying, Hand, INDENT, byHand, OU
 import { Swatch } from './dot'
 import { MenuIsland } from './menu-island'
 import { Hinted, copy } from './row-menu'
-import { AppNamed, Count, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, Rolling, Tip, VirtualList, refuse, toast, quietly } from './ui'
+import { AppNamed, Count, Rolling, Tip, VirtualList, refuse, toast, quietly } from './ui'
 import type { Entry } from './note-list'
 import { ROW_PAD, ROW_SHAPE, ROW_TILE, tileTint } from './row-shape'
 /** A group's title bar: as tall as a thumbnail, no taller (the old panels' slim head). */
@@ -717,16 +716,15 @@ export function FolderMark({ icon, color, className, empty = false, open = false
   )
 }
 
-/** A picture of your own as a folder's icon: stored with the book's pictures (a GIF keeps moving). */
-const isPicture = (icon: string | null): icon is string => !!icon && icon.startsWith('haligtree://assets/')
-
-/** A group's icon: a picture of your own, an emoji, a kind's drawing, or the stack every group starts with, in its colour. */
+/** A group's icon: a picture of your own, an emoji, a line icon, a kind's drawing, or the stack every group starts with, in its colour. */
 export function GroupIcon({ icon, color, className = 'size-4' }: { icon: string | null; color: string | null; className?: string }): React.JSX.Element {
   const kind = icon?.startsWith('kind:') ? CAPTURE_TYPES.find((one) => one.id === icon.slice(5)) : undefined
   const tint = tintOf(color)
   // Never squeezed: in a row short of room (a folder's path on a narrow page) a shrinking emoji was cut to a sliver
   // ("Writing › ]", 25 Nov); the words beside it give way instead.
   if (kind) return <kind.icon className={cn(className, 'shrink-0')} style={{ color: tint ?? kind.tint }} />
+  const Line = icon ? LINES[icon] : undefined
+  if (Line) return <Line aria-hidden strokeWidth={1.75} className={cn(className, 'shrink-0', !tint && 'text-muted-foreground')} style={{ color: tint }} />
   if (isPicture(icon)) return <img data-folder-picture src={small(icon)} alt="" draggable={false} className={cn(className, 'shrink-0 rounded-[3px] object-contain')} />
   if (icon) return <span className="shrink-0 text-[0.95rem] leading-none">{icon}</span>
   return <Layers className={cn(className, 'shrink-0', !tint && 'text-muted-foreground')} style={{ color: tint }} />
@@ -940,9 +938,9 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
                 </ContextMenuTrigger>
                 <GroupMenu group={group} members={entries.map((entry) => entry.id)} holdsGroups={!!parts?.some((one) => 'group' in one)} onOpenFolder={onOpenFolder && (() => (chime('open'), onOpenFolder(group.id)))} onSeparate={separate} onRename={() => onRenaming(true)} onIcon={() => setPicking(true)} onNewNote={onNewNote} onSort={onSort} onSorted={onSorted} noun={noun === 'goal' ? 'goal' : 'note'} />
               </ContextMenu>
-              {/* Open until an icon is picked, Esc, or a click elsewhere: the focus moving on as the menu shuts never closes it. */}
-              <PopoverContent align="start" className="w-auto gap-0 overflow-hidden p-0" onFocusOutside={(event) => event.preventDefault()}>
-                <IconChoice group={group} onPick={(icon) => (change(group, { icon }), chime('tap'), setPicking(false))} onColor={(color) => change(group, { color })} />
+              {/* Open until Esc or a click elsewhere: the focus moving on as the menu shuts never closes it. */}
+              <PopoverContent align="start" className={ICON_MENU} onFocusOutside={(event) => event.preventDefault()}>
+                <LookMenu group={group} onIcon={(icon) => (change(group, { icon }), chime('tap'))} onColor={(color) => change(group, { color })} onDone={() => setPicking(false)} />
               </PopoverContent>
             </Popover>
             {/* What is left to sort, on its own pill by the name, a click from the pass through them. */}
@@ -1133,59 +1131,13 @@ export function GroupMenu({ group, members, holdsGroups = false, onOpenFolder, o
   )
 }
 
-/**
- * A folder's, group's or project's look, built as the marked-day popover is (milestones.tsx): a "Look" island with its
- * Icon row (the kinds' own drawings), a picture of your own and, where it takes one, its Colour row of squares; then
- * any emoji in an island of its own. A colour picked keeps it open, to see it land; an icon picked closes it.
- */
-export function IconChoice({ group, onPick, onColor }: { group: Pick<GroupView, 'icon' | 'color'>; onPick: (icon: string | null) => void; onColor?: (color: string | null) => void }): React.JSX.Element {
-  const tile = 'grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors duration-150 hover:bg-accent data-[active]:bg-accent data-[active]:ring-1 data-[active]:ring-foreground/15 motion-reduce:transition-none'
+/** A folder's, group's or project's icon and colour, in the app's one icon menu. `none`: what it wears with none picked. */
+export function LookMenu({ group, none = { name: 'The stack', drawn: <GroupIcon icon={null} color={group.color} /> }, onIcon, onColor, onDone }: {
+  group: Pick<GroupView, 'icon' | 'color'>; none?: { name: string; drawn: ReactNode }; onIcon: (icon: string | null) => void; onColor: (color: string | null) => void; onDone: () => void
+}): React.JSX.Element {
+  const kinds = CAPTURE_TYPES.map((kind) => ({ icon: `kind:${kind.id}`, name: kind.label, drawn: <GroupIcon icon={`kind:${kind.id}`} color={group.color} /> }))
   return (
-    <div data-icon-choice="" className={`flex w-[22.5rem] max-w-[90vw] flex-col gap-3 p-3 text-control ${POP_ISLANDS}`}>
-      <Island compact title="Look">
-        <PanelRow label="Icon">
-          <div role="group" aria-label="Its icon" className="flex flex-nowrap items-center gap-0.5">
-            <Tip label="The stack">
-              <button type="button" onClick={() => onPick(null)} data-active={!group.icon ? '' : undefined} className={tile}>
-                <GroupIcon icon={null} color={group.color} />
-              </button>
-            </Tip>
-            {CAPTURE_TYPES.map((kind) => (
-              <Tip key={kind.id} label={kind.label}>
-                <button type="button" onClick={() => onPick(`kind:${kind.id}`)} data-active={group.icon === `kind:${kind.id}` ? '' : undefined} className={tile}>
-                  <GroupIcon icon={`kind:${kind.id}`} color={group.color} />
-                </button>
-              </Tip>
-            ))}
-          </div>
-        </PanelRow>
-        {/* A picture of your own, as Notion lets you: a GIF keeps moving. */}
-        <PanelRow label="Picture">
-          <button type="button" data-folder-upload className={cn(PANEL_FIELD, 'cursor-pointer justify-start py-1 text-foreground hover:bg-accent/50')}
-            onClick={() => void pickFiles({ title: 'Choose a picture for its icon', accept: 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml,image/avif' })
-              .then(([file]) => file && saveImage(file).then(onPick, () => chime('nope')))}>
-            <ImagePlus aria-hidden className="size-4 shrink-0 text-(--mf-muted-strong)" />Upload a PNG, JPG, GIF or SVG
-          </button>
-        </PanelRow>
-        {onColor && (
-          <PanelRow label="Colour">
-            <div role="group" aria-label="Its colour" className="flex flex-nowrap items-center gap-0.5">
-              {GROUP_COLORS.map((one) => (
-                <Tip key={one} label={one[0].toUpperCase() + one.slice(1)}>
-                  <button type="button" aria-label={one} aria-pressed={group.color === one} data-color-dot={one}
-                    onClick={() => (chime('tap'), onColor(group.color === one ? null : one))}
-                    className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md transition-colors duration-150 hover:bg-accent motion-reduce:transition-none">
-                    <Swatch color={`var(--tt-color-text-${one})`} on={group.color === one} />
-                  </button>
-                </Tip>
-              ))}
-            </div>
-          </PanelRow>
-        )}
-      </Island>
-      <Island compact title="Emoji">
-        <IconPicker icon={group.icon ?? ''} className="w-full! rounded-none! border-0! bg-transparent! shadow-none!" onPick={({ icon }) => icon && onPick(icon)} />
-      </Island>
-    </div>
+    <IconMenu picture icon={group.icon} choices={[{ icon: null, ...none }, ...kinds, ...LINE_CHOICES]} onIcon={onIcon} onDone={onDone}
+      colors={GROUP_COLORS} color={group.color} onColor={(one) => (chime('tap'), onColor(group.color === one ? null : one))} />
   )
 }

@@ -4,7 +4,7 @@
 // It wants any day but a Sunday (`sandbox({ at, weekday })`): its session is moved to the day after, in the same week.
 import { pathToFileURL } from 'node:url'
 import { checks, until } from './harness.mjs'
-import { sandbox } from './sandbox-lib.mjs'
+import { iconMenu, sandbox } from './sandbox-lib.mjs'
 
 const DAY = 864e5
 const key = (at) => `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`
@@ -128,6 +128,36 @@ export async function goalsYear({ h, check, s }) {
   check('the hours you have are typed in place', await said('You have 1 hour a week now') && await h.evaluate(async () => (await window.api.haligtree('settings')).goalHours) === 1)
   await undo()
   await until(async () => (await h.evaluate(async () => (await window.api.haligtree('settings')).goalHours)) === had)
+
+  // The goal's own page, opened from the List: its icon and name on one line at the page's edge, the name small and whole
+  // however long, and how far along it is beside its day (the owner, 25 Dec: the icon stood over a name three times as large).
+  const long = 'Run a half marathon by the sea with everyone from the Tuesday club, the slow ones and the fast ones, before the summer is over'
+  await h.evaluate(([id, title]) => window.api.haligtree('item:save', id, { title }), [made.goal, long])
+  await h.getByRole('tab', { name: 'List', exact: true }).click()
+  await h.locator(`[data-goals-table] [data-goal-row="${made.goal}"] [data-goal-name]`).click()
+  const top = h.locator(`[data-open="${made.goal}"] [data-collection-header]`)
+  await top.locator('[data-goal-name]', { hasText: 'Tuesday club' }).waitFor()
+  await h.waitForTimeout(600)
+  const head = await top.evaluate((at) => {
+    const of = (one) => one.getBoundingClientRect(), icon = of(at.querySelector('[data-goal-icon]')), name = at.querySelector('[data-goal-name]'), box = of(name), words = getComputedStyle(name)
+    return { beside: icon.right < box.left && Math.abs(icon.top - box.top) < 3, edge: Math.abs(icon.left - of(at.firstElementChild).left), size: parseFloat(words.fontSize), whole: name.scrollHeight <= name.clientHeight + 2 && of(at).bottom > box.bottom, meta: at.innerText }
+  })
+  check('a goal’s page: its icon beside its name on the page’s edge, the name small and never cut, its checkpoints counted', head.beside && head.edge < 1 && head.size < 24 && head.whole && /0 of 2 checkpoints/.test(head.meta), JSON.stringify(head))
+  // Pressed, its icon opens the one icon menu: an icon and a colour, and nothing about the screen (the owner, 25 Dec: "why
+  // is this showing on an icon menu?"). Whether it is kept on screen is in the goal's own menu.
+  await top.locator('[data-goal-icon]').click()
+  await until(async () => !!(await iconMenu(h)))
+  await h.locator('[data-icon-menu] [data-icon-choice="rocket"]').click()
+  await h.locator('[data-icon-menu] [data-color-dot="green"]').click()
+  const worn = await until(async () => { const one = await h.evaluate((id) => window.api.haligtree('item', id), made.goal); return one.goalIcon === 'rocket' && one.goalColor === 'green' })
+  const menu = await iconMenu(h)
+  if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/icon-goal.png` })
+  check('a goal’s icon opens the icon menu: its icon and its colour, both landing as they are pressed', worn && menu?.said === 'Its icon | Icons | Emoji | Your own | Its colour' && menu.on === 'rocket', JSON.stringify(menu))
+  await h.keyboard.press('Escape')
+  await h.locator(`[data-goal-row="${made.goal}"]`).first().click({ button: 'right' })
+  await h.getByRole('menuitem', { name: 'Keep on screen' }).hover()
+  await h.getByRole('menuitem', { name: /^Always/ }).click()
+  check('“Keep on screen” is in the goal’s menu, and keeps it there', await until(async () => (await h.evaluate((id) => window.api.haligtree('item', id), made.goal)).beacon === 'always'))
   return made
 }
 

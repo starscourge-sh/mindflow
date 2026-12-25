@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { emojis } from "@tiptap/extension-emoji"
 
-import { BLOCK_COLORS, type BlockColor } from "@/extensions/block-color"
 import { listDirection, revealRow } from "@/lib/menu-keys"
 import { realMove } from "@/lib/real-move"
-import { Swatch } from "@/components/haligtree/dot"
 
 type Emoji = (typeof emojis)[number] & { emoji: string }
 
@@ -70,27 +68,20 @@ const STARTS = SECTIONS.map((_, group) =>
  */
 const drawn = (emoji: string): string => (emoji.length === 1 ? `${emoji}️` : emoji)
 
-/** Kept in step with `grid-template-columns` on `.tiptap-icon-picker-grid`. */
-const COLUMNS = 10
+/** Kept in step with `grid-template-columns` on `.mf-icon-grid`. */
+const COLUMNS = 8
 
 /**
- * Pick the icon and the colour of a callout.
+ * Any emoji, by its group or its name: the Emoji side of the icon menu (icon-menu.tsx).
  *
- * Emoji rather than an icon set: an emoji is text, so it needs no registry, no
- * sprite and nothing to resolve a name against - and the extension already
- * ships the list, tagged and grouped, for its `:` autocomplete.
+ * An emoji is text, so it needs no registry, no sprite and nothing to resolve
+ * a name against - and the extension already ships the list, tagged and
+ * grouped, for its `:` autocomplete.
  */
-export function IconPicker({
-  icon,
-  color,
-  className = "",
-  onPick,
-}: {
+export function IconPicker({ icon, onPick }: {
   icon: string
-  /** Left out, the swatches are not offered: not everything takes a colour. */
-  color?: BlockColor
-  className?: string
-  onPick: (change: { icon?: string; color?: BlockColor }) => void
+  /** `done`: picked with ↵, so the choosing is over. */
+  onPick: (icon: string, done: boolean) => void
 }): React.JSX.Element {
   const [query, setQuery] = useState("")
   const [active, setActive] = useState(0)
@@ -133,34 +124,17 @@ export function IconPicker({
       type="button"
       ref={index === active ? activeRef : undefined}
       data-selected={index === active ? "" : undefined}
-      data-active={drawn(item.emoji) === icon ? "" : undefined}
+      aria-pressed={drawn(item.emoji) === icon}
       title={item.name.replace(/_/g, " ")}
       onMouseMove={(event) => realMove(event) && setActive(index)}
-      onClick={() => onPick({ icon: drawn(item.emoji) })}
+      onClick={() => onPick(drawn(item.emoji), false)}
     >
       {drawn(item.emoji)}
     </button>
   )
 
   return (
-    <div className={`tiptap-icon-picker ${className}`.trim()}>
-      {color && (
-      <div className="tiptap-icon-picker-colors">
-        {BLOCK_COLORS.map((swatch) => (
-          <button
-            key={swatch}
-            type="button"
-            data-color={swatch}
-            aria-pressed={swatch === color}
-            title={swatch}
-            onClick={() => onPick({ color: swatch })}
-          >
-            <Swatch color={`var(--tt-color-text-${swatch})`} on={swatch === color} />
-          </button>
-        ))}
-      </div>
-      )}
-
+    <div className="tiptap-icon-picker">
       <input
         type="text"
         autoFocus
@@ -172,7 +146,7 @@ export function IconPicker({
             const item = visible[active]
             if (!item) return
             event.preventDefault()
-            onPick({ icon: drawn(item.emoji) })
+            onPick(drawn(item.emoji), true)
             return
           }
           // A grid, so up and down are a row apart and the arrows along it are
@@ -198,12 +172,12 @@ export function IconPicker({
         {found && !found.length ? (
           <p className="px-2 py-3 text-control text-(--mf-muted-strong)">No emoji by that name. Try another word for it.</p>
         ) : found ? (
-          <div className="tiptap-icon-picker-grid">{found.map(cell)}</div>
+          <div className="mf-icon-grid">{found.map(cell)}</div>
         ) : (
           SECTIONS.map(([label, items], group) => (
             <section key={label}>
               <h3>{label}</h3>
-              <div className="tiptap-icon-picker-grid">
+              <div className="mf-icon-grid">
                 {items.map((item, index) => cell(item, STARTS[group] + index))}
               </div>
             </section>

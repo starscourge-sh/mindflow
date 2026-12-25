@@ -12,7 +12,8 @@ import { openItems } from '@/lib/open-ways'
 import { Branches } from './branches'
 import { glideInto } from '@/lib/fold-glide'
 import { NameInPlace } from './name-in-place'
-import { FolderMark, GroupBlock, GroupIcon, GroupTile, IconChoice } from './kept-groups'
+import { FolderMark, GroupBlock, GroupIcon, GroupTile, LookMenu } from './kept-groups'
+import { ICON_MENU } from '@/components/emoji/icon-menu'
 import type { Part } from './kept-groups'
 import { PICKED, ROW_PAD, ROW_SHAPE, ROW_TILE, tileTint } from './row-shape'
 import { cn } from '@/lib/cn'
@@ -482,7 +483,6 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
   // The app's one chooser for its icon (emoji, icons, a picture of your own), from its menu: pointed at, the icon
   // gives way to the fold, as Notion's does, so the icon is no longer the button that changes it (02ddf7144).
   const pick = (icon: string | null): void => {
-    setPicking(false)
     const was = folder.icon
     if (icon === was) return
     chime('tap')
@@ -577,8 +577,8 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
     </RowMenu>
         </div>
       </PopoverAnchor>
-      <PopoverContent align="start" className="w-auto gap-0 overflow-hidden p-0" onFocusOutside={(event) => event.preventDefault()}>
-        <IconChoice group={folder} onPick={pick} onColor={(color) => { const was = folder.color ?? null; void undoably(store.set(folder.id, { color }), () => void store.set(folder.id, { color: was })) }} />
+      <PopoverContent align="start" className={ICON_MENU} onFocusOutside={(event) => event.preventDefault()}>
+        <LookMenu group={folder} none={kind ? { name: 'The drawers', drawn: <ProjectMark project={{ ...folder, icon: null }} className="size-4" /> } : { name: 'The folder', drawn: <FolderMark icon={null} color={folder.color} className="h-[0.6875rem] w-3.5" /> }} onDone={() => setPicking(false)} onIcon={pick} onColor={(color) => { const was = folder.color ?? null; void undoably(store.set(folder.id, { color }), () => void store.set(folder.id, { color: was })) }} />
       </PopoverContent>
     </Popover>
   )

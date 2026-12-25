@@ -1701,6 +1701,7 @@ try {
     await h.locator('[data-name-day]').first().click(); await wait(600)
     await h.keyboard.type('Results day')
     await h.locator('[data-mark-other] button').click(); await wait(600)
+    await h.locator('[data-icon-menu]').getByRole('button', { name: 'Emoji', exact: true }).click(); await wait(300)
     await h.keyboard.type('thumbs up', { delay: 20 }); await wait(500); await h.keyboard.press('Enter'); await wait(500)
     const leaf = await h.locator('[data-mark-leaf]').innerText().catch(() => '')
     const emoji = await h.locator('[data-mark-other]').getAttribute('data-mark-other')

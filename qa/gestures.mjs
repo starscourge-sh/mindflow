@@ -1029,10 +1029,10 @@ try {
     const whole = (body) => body.includes('"heading"') && body.includes('"image"') && body.includes('example.org/tides')
     check('Inbox: a page caught in quick capture with a photo is one note holding its heading, picture and link', !!note && whole(kept), kept.slice(0, 200))
     await h.locator(`${I} [data-row][data-id="${note?.id}"]`).first().click({ position: { x: 140, y: 12 } }).catch(() => {}); await h.waitForTimeout(900)
-    const chip = await pickKind(h, note?.id, 'A question'); await h.waitForTimeout(1200)
+    const chip = await pickKind(h, note?.id, 'Question'); await h.waitForTimeout(1200)
     const made = await h.evaluate((id) => window.api.captures.get(id), note?.id)
     // Questions are their own section, as Tasks are (the owner, 20 Dec): it leaves the Inbox for Questions, its words whole.
-    check('Inbox: the open page\'s Kind chip, “Note”, made “A question”, takes it to Questions, its words whole', chip === 'Note' && made?.kind === 'question' && made?.status === 'asked' && whole(JSON.stringify(made?.body ?? null)), JSON.stringify({ kind: made?.kind, status: made?.status }))
+    check('Inbox: the open page\'s Kind chip, “Note”, made “Question”, takes it to Questions, its words whole', chip === 'Note' && made?.kind === 'question' && made?.status === 'asked' && whole(JSON.stringify(made?.body ?? null)), JSON.stringify({ kind: made?.kind, status: made?.status }))
     await h.locator('[role="status"]').getByRole('button', { name: /^Open/ }).first().click({ timeout: 4000 }).catch(() => {})
     await h.locator('[data-question-head]').first().waitFor({ timeout: 8000 }).catch(() => {})
     await h.waitForFunction((id) => [...document.querySelectorAll(`[data-open="${id}"] .ProseMirror img`)].some((one) => one.complete && one.naturalWidth > 0), note?.id, { timeout: 8000 }).catch(() => {})

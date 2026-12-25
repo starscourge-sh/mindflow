@@ -847,7 +847,7 @@ const KindsDemo: Demo = ({ live }) => {
         {at === 1 && (
           <motion.div key="list" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.fast} className="rounded-xl border bg-popover p-1 text-meta shadow-[0_6px_16px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]">
             {CAPTURE_TYPES.slice(0, 3).map((one) => (
-              <div key={one.id} className={`flex items-center gap-2 rounded-lg px-2 py-1 text-foreground ${one.id === 'quote' ? 'bg-accent' : ''}`}><one.icon className="size-3.5" style={{ color: one.tint }} />{one.job}</div>
+              <div key={one.id} className={`flex items-center gap-2 rounded-lg px-2 py-1 text-foreground ${one.id === 'quote' ? 'bg-accent' : ''}`}><one.icon className="size-3.5" style={{ color: one.tint }} />{one.label}</div>
             ))}
           </motion.div>
         )}

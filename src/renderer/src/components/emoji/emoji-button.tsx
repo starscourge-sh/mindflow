@@ -1,30 +1,19 @@
 import { useState } from "react"
 
-import { IconPicker } from "@/components/emoji/icon-picker"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/tiptap-ui-primitive/popover"
-
-import type { BlockColor } from "@/extensions/block-color"
+import { ICON_MENU, IconMenu, type Choice } from "@/components/emoji/icon-menu"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { BLOCK_COLORS, type BlockColor } from "@/extensions/block-color"
 
 /**
- * An emoji you can change: the button, and the picker it opens.
+ * An icon kept as an emoji, pressed to change it: a callout's, a marked day's.
  *
- * Shared by the callout and the icon beside a note's title, which want the
- * same thing and only differ in whether a colour comes with it. Leave `color`
- * out and the swatches are not offered.
+ * What is kept stays an emoji, so Obsidian and the menu bar can say it; the
+ * ones in `choices` are drawn as line icons. Leave `color` out and the
+ * swatches are not offered.
  */
-export function EmojiButton({
-  icon,
-  color,
-  className,
-  drawn,
-  onPick,
-  locked = false,
-}: {
+export function EmojiButton({ icon, choices, color, className, drawn, onPick, locked = false }: {
   icon: string
+  choices: Choice[]
   color?: BlockColor
   className?: string
   /** Shown in place of the emoji: a line icon drawn in the app's own look. */
@@ -45,18 +34,16 @@ export function EmojiButton({
         </button>
       </PopoverTrigger>
 
-      {/* Open until an icon is picked, Esc, or a click elsewhere: the editor taking the focus back never closes it. */}
-      <PopoverContent align="center" onFocusOutside={(event) => event.preventDefault()}>
-        <IconPicker
+      {/* Open until Esc or a click elsewhere: the editor taking the focus back never closes it. */}
+      <PopoverContent align="start" className={ICON_MENU} onFocusOutside={(event) => event.preventDefault()}>
+        <IconMenu
           icon={icon}
+          choices={choices}
+          onIcon={(one) => onPick({ icon: one ?? "" })}
+          colors={color && BLOCK_COLORS}
           color={color}
-          className="cursor-pointer"
-          onPick={(change) => {
-            onPick(change)
-            // The colour is a glance; the icon is the thing being chosen, so
-            // only that one closes the picker.
-            if (change.icon) setOpen(false)
-          }}
+          onColor={(one) => onPick({ color: one as BlockColor })}
+          onDone={() => setOpen(false)}
         />
       </PopoverContent>
     </Popover>

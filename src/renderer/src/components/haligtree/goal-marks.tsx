@@ -1,18 +1,9 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
-import {
-  AppWindow, Bike, BookOpen, Brain, Briefcase, Camera, Car, ChartLine, ChefHat, CirclePlay, Code, Coffee, Dog, Dumbbell, Flag, Footprints, GraduationCap, Guitar, Hammer,
-  Heart, House, ImagePlus, Info, KeyRound, Languages, Leaf, Mic, Mountain, Music, Palette, PenLine, PiggyBank, Plane, Rocket, Snowflake, Star, Sun, Target, Telescope, Trophy, Waves, type LucideIcon
-} from 'lucide-react'
+import { Info } from 'lucide-react'
 import { Check } from '@/components/ui/icons'
-import { IconPicker } from '@/components/emoji/icon-picker'
-import { saveImage } from '@/extensions/image-drop'
-import { pickFiles } from '@/lib/pick-files'
+import { LINES, isPicture } from '@/lib/line-icons'
 import { useTypedHint } from '@/lib/typed-hint'
-import { chime } from '@/lib/sound'
-import { plan } from '@/lib/goal-plan'
-import type { Item } from '@/lib/haligtree'
-import { Island, Tip, toast } from './ui'
-import { Chips } from './display'
+import { Island, Tip } from './ui'
 import { OnceHint } from './page-hint'
 import './goals.css'
 
@@ -45,59 +36,10 @@ export function Tick({ on, name, onPress, stone, tip, ...rest }: { on: boolean; 
 
 /* --- A goal's icon. ----------------------------------------------------------------------------------------------- */
 
-const LINES: Record<string, LucideIcon> = {
-  flag: Flag, target: Target, trophy: Trophy, star: Star, heart: Heart, sun: Sun, briefcase: Briefcase, code: Code, 'app-window': AppWindow, rocket: Rocket, 'chart-line': ChartLine, 'piggy-bank': PiggyBank,
-  car: Car, house: House, 'key-round': KeyRound, plane: Plane, mountain: Mountain, telescope: Telescope, snowflake: Snowflake, leaf: Leaf, dumbbell: Dumbbell, footprints: Footprints, bike: Bike, waves: Waves,
-  'book-open': BookOpen, 'pen-line': PenLine, languages: Languages, 'graduation-cap': GraduationCap, music: Music, guitar: Guitar, palette: Palette, camera: Camera, 'circle-play': CirclePlay, mic: Mic,
-  coffee: Coffee, 'chef-hat': ChefHat, dog: Dog, brain: Brain, hammer: Hammer, info: Info
-}
-const NAMES = Object.keys(LINES).filter((one) => one !== 'info')
-const isPicture = (icon: string): boolean => icon.includes('://')
-
 /** A goal's icon as it was chosen: a line icon in the ink, an emoji or a small picture; a flag until one is. */
 export function GoalFace({ icon, large }: { icon?: string | null; large?: boolean }): React.JSX.Element {
   const Line = LINES[icon || 'flag']
-  return <i className="g-face" aria-hidden data-large={large || undefined} data-goal-face={icon || 'flag'}>{Line ? <Line strokeWidth={1.75} /> : isPicture(icon!) ? <img src={icon!} alt="" /> : <b>{icon}</b>}</i>
-}
-
-/** What a goal's icon can be: one of the line icons, any emoji, or a picture of your own. */
-export function GoalIcons({ item, onDone }: { item: Pick<Item, 'id' | 'goalIcon'>; onDone?: () => void }): React.JSX.Element {
-  const now = item.goalIcon || 'flag'
-  const [tab, setTab] = useState<'line' | 'emoji' | 'own'>(LINES[now] ? 'line' : isPicture(now) ? 'own' : 'emoji')
-  const set = (icon: string): void => {
-    if (icon === now) return
-    chime('tap')
-    void plan(item.id, 'setGoal', [{ icon: icon === 'flag' ? null : icon }])
-  }
-  const own = async (): Promise<void> => {
-    const [file] = await pickFiles({ title: 'Choose an icon', accept: 'image/*' })
-    if (!file) return
-    try {
-      set(await saveImage(file))
-      onDone?.()
-    } catch (cause) {
-      chime('nope')
-      toast((cause as Error).message, undefined, 'error')
-    }
-  }
-  return (
-    <div data-goal-icons className="flex flex-col gap-1.5 p-1.5">
-      <Chips options={[{ id: 'line', label: 'Icons' }, { id: 'emoji', label: 'Emoji' }, { id: 'own', label: 'Your own' }]} on={(id) => id === tab} pick={(id) => (chime('tap'), setTab(id as typeof tab))} />
-      {tab === 'line' ? (
-        <div className="g-icons">
-          {NAMES.map((name) => { const Line = LINES[name]; return <button key={name} type="button" aria-label={name.replace('-', ' ')} aria-pressed={now === name} onClick={() => set(name)}><Line strokeWidth={1.75} /></button> })}
-        </div>
-      ) : tab === 'emoji' ? (
-        <IconPicker icon={LINES[now] || isPicture(now) ? '' : now} className="w-full! rounded-none! border-0! bg-transparent! p-0! shadow-none!" onPick={({ icon }) => icon && set(icon)} />
-      ) : (
-        <div className="flex items-start gap-3 px-1 py-1 text-control">
-          {isPicture(now) && <GoalFace icon={now} large />}
-          <span className="min-w-0 flex-1 text-meta leading-snug text-muted-foreground">A picture or a GIF. It is shown small, so a simple one works best.</span>
-          <button type="button" className="g-go" onClick={() => void own()}><ImagePlus />Choose…</button>
-        </div>
-      )}
-    </div>
-  )
+  return <i className="g-face" aria-hidden data-large={large || undefined} data-goal-face={icon || 'flag'}>{Line ? <Line strokeWidth={1.75} /> : isPicture(icon) ? <img src={icon} alt="" /> : <b>{icon}</b>}</i>
 }
 
 /* --- What each part is. ------------------------------------------------------------------------------------------- */

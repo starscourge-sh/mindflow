@@ -6,7 +6,7 @@
  * sit outside all of these (qa/frost.mjs); this holds for any surface a later change puts inside one.
  */
 /** Every frosted surface: FLOAT's mark, and the editor's own menus and panels (haligtree-editor.scss), one material. */
-const FROSTED = '.mf-frost, .tiptap-slash-menu, .tiptap-block-menu, .tiptap-emoji-list, .tiptap-table-menu, .tiptap-image-panel, .tiptap-icon-picker'
+const FROSTED = '.mf-frost, .tiptap-slash-menu, .tiptap-block-menu, .tiptap-emoji-list, .tiptap-table-menu, .tiptap-image-panel'
 
 const breaks = (el: Element): boolean => {
   for (let at = el.parentElement; at && at !== document.documentElement; at = at.parentElement) {

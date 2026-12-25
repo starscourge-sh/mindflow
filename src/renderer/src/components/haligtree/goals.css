@@ -53,11 +53,6 @@
 .g-face > b { font: 400 0.875em/1 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; font-size: 0.8235rem; white-space: nowrap; }
 .g-face[data-large] { width: 1.375rem; height: 1.375rem; margin-top: 0; color: var(--g-ink, var(--foreground)); }
 .g-face[data-large] > b { font-size: 1.1765rem; }
-.g-icons { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.125rem; }
-.g-icons > button { display: grid; place-items: center; aspect-ratio: 1; border-radius: 0.5rem; font-size: 1.0625rem; line-height: 1; cursor: pointer; transition: background-color 0.12s; }
-.g-icons > button svg { width: 1rem; height: 1rem; }
-.g-icons > button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--g-ink) 8%, transparent); }
-.g-icons > button[aria-pressed='true'] { background: color-mix(in srgb, var(--g-ink) 16%, transparent); }
 
 /* What is finished looks finished, as in Tasks: its words struck through, quieter. */
 .g-done { color: var(--g-soft); text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 62%, transparent); }
@@ -208,9 +203,9 @@ button.g-when:is(:hover, :focus-visible) { color: var(--g-ink); text-decoration:
 .g-beside[data-alone] { grid-template-columns: minmax(0, 1fr); }
 .g-beside > .g-part { border: 0; }
 .g-beside > .g-part + .g-part { grid-template-columns: minmax(0, 1fr); gap: 0.5882rem; align-content: start; }
-.g-facebtn { display: grid; flex: none; place-items: center; width: 1.15em; height: 1.15em; border-radius: 0.5rem; cursor: pointer; transition: background-color 0.12s; }
-.g-facebtn:is(:hover, :focus-visible, [data-state='open']) { background: color-mix(in srgb, var(--g-ink) 8%, transparent); }
-.g-facebtn > .g-face { width: 0.78em; height: 0.78em; }
+.g-facebtn { display: grid; flex: none; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 0.5rem; background: var(--g-hair); cursor: pointer; transition: background-color 0.12s; }
+.g-facebtn:is(:hover, :focus-visible, [data-state='open']) { background: color-mix(in srgb, var(--g-ink) 14%, transparent); }
+.g-facebtn > .g-face { width: 1rem; height: 1rem; }
 
 /* TASKS, beside the log. */
 .g-job { display: flex; align-items: flex-start; gap: 0.5882rem; padding: 0.4118rem 0; font-size: 0.8765rem; line-height: 1.25rem; }

@@ -8,7 +8,8 @@ import { projectSaid, addSection, linkFolder, newProjectHere, projectPath, proje
 import { doneIn } from '@/lib/tasks'
 import { openNote, sectionMenu, useFolderNotes, useProjectLook, useSectionNaming } from '@/lib/sections'
 import { haligtree, unloaded, useLive, type Task } from '@/lib/haligtree'
-import { IconChoice } from './kept-groups'
+import { LookMenu } from './kept-groups'
+import { ICON_MENU } from '@/components/emoji/icon-menu'
 import { NameInPlace } from './name-in-place'
 import { RowMenu, openFromGrip, type RowItem } from './row-menu'
 import { pathSaid, useFolders } from '@/lib/folders'
@@ -176,7 +177,6 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
     sayNow(projects.set(id, { name: next }), `Renamed ${project.name} to ${next}`, () => void projects.set(id, { name: project.name }))
   }
   const pick = (icon: string | null): void => {
-    setPicking(false)
     if (icon === project.icon) return
     chime('tap')
     sayNow(projects.set(id, { icon }), `Changed ${project.name}’s icon`, () => void projects.set(id, { icon: project.icon }))
@@ -229,8 +229,8 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
               </Tip>
             </div>
           </RowMenu>
-          <PopoverContent align="start" className="w-auto gap-0 overflow-hidden p-0" onFocusOutside={(event) => event.preventDefault()}>
-            <IconChoice group={project} onPick={pick} onColor={(color) => { const was = project.color ?? null; void undoably(projects.set(id, { color }), () => void projects.set(id, { color: was })) }} />
+          <PopoverContent align="start" className={ICON_MENU} onFocusOutside={(event) => event.preventDefault()}>
+            <LookMenu group={project} none={{ name: 'The drawers', drawn: <ProjectMark project={{ ...project, icon: null }} className="size-4" /> }} onDone={() => setPicking(false)} onIcon={pick} onColor={(color) => { const was = project.color ?? null; void undoably(projects.set(id, { color }), () => void projects.set(id, { color: was })) }} />
           </PopoverContent>
         </Popover>
         {/* A project holds sub-projects; a sub-project holds none (PROJECT_DEPTH), so it has no such button. In a narrow

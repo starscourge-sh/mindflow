@@ -109,15 +109,15 @@ try {
   const undone = await sentNow()
   check('Undo there puts the note back in the Inbox and leaves the task', JSON.stringify(undone.map((one) => one.status)) === '["open"]' && (await openNamed('test 3')) === 1, JSON.stringify(undone))
 
-  // 2. The main window's own way, on that note: its Kind, first of its properties, made “A task” (the owner, 22 Dec),
+  // 2. The main window's own way, on that note: its Kind, first of its properties, made “Task” (the owner, 22 Dec),
   // the same words, one sound.
   const id = undone[0]?.id
   await send('capture', id)
   await h.waitForTimeout(1200)
   // The sounds counted from the choice itself: the list's own opening sound is the list's, not the task's.
-  await pickKind(h, id, 'A task', () => clear(h))
+  await pickKind(h, id, 'Task', () => clear(h))
   const main = { said: await shown(JOINED), box: [], home: (await page.waitForTimeout(600), await cues(h)) }
-  console.log(`(the main window's Kind, “A task”: ${main.said ? `“${JOINED}”` : 'other words'}, sounds ${main.home.join(', ') || 'none'})`)
+  console.log(`(the main window's Kind, “Task”: ${main.said ? `“${JOINED}”` : 'other words'}, sounds ${main.home.join(', ') || 'none'})`)
   check('the main window’s own way says the same words', main.said)
   check('with one sound of its own', one(main, 'nope'), JSON.stringify(main.home))
   await h.keyboard.press('Escape')
@@ -396,7 +396,7 @@ try {
   const lockFound = await command('Lock this note')
   await page.locator('.tiptap-callout-title-text').last().click({ timeout: 2000 }).catch(() => {}); await page.keyboard.press('Meta+ArrowRight'); await page.keyboard.type(' now', { delay: 20 }); await page.waitForTimeout(300)
   await page.locator('.tiptap-callout-icon').last().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(500)
-  const pickerOpen = await page.evaluate(() => !!document.querySelector('.tiptap-icon-picker'))
+  const pickerOpen = await page.evaluate(() => !!document.querySelector('[data-icon-menu]'))
   if (pickerOpen) await page.keyboard.press('Escape')
   await page.locator('.tiptap-excalidraw-empty, .tiptap-excalidraw-preview').last().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(800)
   const locked = await lockBlocks()

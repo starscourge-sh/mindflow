@@ -26,19 +26,19 @@ const tint = (color: BlockColor): string => `var(--tt-color-text-${color})`
  * it - so the list is the documentation for the shortcut and cannot drift from
  * it. Order implies purpose, and Haligtree is writing first: Note, then Task,
  * then the rest, here and everywhere kinds are listed (kindRank). A joke and a book are tags now (#bit, #book), a long paste a quote.
- * `job` is what the pickers ("Make it a…") show: the job in plain words, not the kind's name ("i see all of them as
- * notes", the owner); the name still finds it.
+ * `does` is said under its name in the picker ("Make it a"), one line of it: picked by another name than the note then
+ * wore ("Someone's words", then "Quote"), nothing said the two were one (the owner, 25 Dec).
  */
 export const CAPTURE_TYPES = [
   // The page sign Writing's pages wear: a plain note and a page are one thing to look at (signOf).
-  { id: "note", label: "Note", job: "Note", many: "Notes", icon: FileText, hue: "gray", tint: tint("gray"), does: "Anything else" },
-  { id: "todo", label: "Task", job: "A task", many: "Tasks", icon: ListTodo, hue: "orange", tint: tint("orange"), does: "Goes to your tasks" },
-  { id: "quote", label: "Quote", job: "Someone's words", many: "Quotes", icon: Quote, hue: "purple", tint: tint("purple"), does: "Kept with who said it" },
-  { id: "word", label: "Term", job: "A word to look up", many: "Terms", icon: Bookmark, hue: "green", tint: tint("green"), does: "Its meaning kept with it" },
-  { id: "link", label: "Link", job: "A link", many: "Links", icon: Link, hue: "blue", tint: tint("blue"), does: "Kept as a card" },
+  { id: "note", label: "Note", many: "Notes", icon: FileText, hue: "gray", tint: tint("gray"), does: "Your own words" },
+  { id: "todo", label: "Task", many: "Tasks", icon: ListTodo, hue: "orange", tint: tint("orange"), does: "Goes to your tasks" },
+  { id: "quote", label: "Quote", many: "Quotes", icon: Quote, hue: "purple", tint: tint("purple"), does: "Someone’s words, and who said it" },
+  { id: "word", label: "Term", many: "Terms", icon: Bookmark, hue: "green", tint: tint("green"), does: "A word, with its meaning" },
+  { id: "link", label: "Link", many: "Links", icon: Link, hue: "blue", tint: tint("blue"), does: "Kept as a card" },
   // A note that asks (kept things, 19 Dec): its first line the question, its clues the notes it links to. A kind like
   // any other, so making a note a question only changes its kind.
-  { id: "question", label: "Question", job: "A question", many: "Questions", icon: Orbit, hue: "gray", tint: tint("gray"), does: "Gathers clues, and comes back to you" },
+  { id: "question", label: "Question", many: "Questions", icon: Orbit, hue: "pink", tint: tint("pink"), does: "Stays open until you answer it" },
   // A date, then a question back to you: what a decision and an experiment both were.
 ] as const
 /**

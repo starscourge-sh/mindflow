@@ -15,10 +15,9 @@ import ClockIcon from '@/components/ui/clock-icon'
 import PenIcon from '@/components/ui/pen-icon'
 import UnlinkIcon from '@/components/ui/unlink-icon'
 
-import { CAPTURE_TYPES, KIND_LIST } from '../capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, KindList } from '../capture-kinds/capture-kind-picker'
 import { SUPER_TAGS, type Field } from '../capture-kinds/kind-fields'
 import { Search } from '../search'
-import { Command, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { Slider } from '@/components/ui/slider'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
@@ -51,7 +50,7 @@ import { age, dated as datedAs, dayKey, dayMonth, dayjs, daysFromToday, noon, nu
 import { Switch } from './mono-card'
 import { moment, when } from '@/lib/clock'
 import { DatePicker } from './date-picker'
-import { keyFor, keySaid } from '@/lib/keys'
+import { keyFor } from '@/lib/keys'
 import { Check, Link as Link2, ListTodo as ListChecks, Tag as Tags, Type, X } from '@/components/ui/icons'
 import { quoted } from '../../../../main/clip'
 import { makeQuestions } from './note-questions'
@@ -84,7 +83,6 @@ export function Thumb({ id, className = 'size-9' }: { id: string; className?: st
 /** The kinds as a short list over the page: arrows, a number, or the name, then Enter. */
 export function KindAsker(): React.JSX.Element | null {
   const [asked, setAsked] = useState<{ current: string; id?: string; answer: (kind: string | null) => void } | null>(null)
-  const [row, setRow] = useState('')
   // The row it was asked for, lit while the list is up and the list set just under it (above, near the window's foot):
   // centred over the page with the page dimmed, it covered the row and nothing said which note it was for (the owner,
   // 15 Dec: "it visually loses which item i opened it for"). Asked from an open note (⌘K), there is no row: centred.
@@ -93,7 +91,6 @@ export function KindAsker(): React.JSX.Element | null {
     const onAsk = (event: Event): void => {
       const detail = (event as CustomEvent).detail
       chime('open')
-      setRow(CAPTURE_TYPES.find((type) => type.id === detail.current)?.job ?? '')
       const lit = detail.id ? [...document.querySelectorAll<HTMLElement>(`[data-row][data-id="${CSS.escape(detail.id)}"]`)].find((one) => one.getClientRects().length) : undefined
       const box = lit?.getBoundingClientRect()
       if (lit) lit.dataset.asking = ''
@@ -112,43 +109,9 @@ export function KindAsker(): React.JSX.Element | null {
   }
   return (
     <div className={`fixed inset-0 z-[60] ${at ? '' : 'flex items-start justify-center bg-black/40 pt-[22vh]'}`} onMouseDown={() => done(null)}>
-      {/* The list's Sort / View popover's anatomy (display.tsx), on the marked day's panel (milestones.tsx): the search a
-          field on top, the kinds under a small heading in an island, as the capture's own kind picker has them. */}
-      <div role="dialog" aria-modal="true" aria-label="Make it a" style={at ? { position: 'fixed', ...at } : undefined} className={`w-80 rounded-float bg-popover p-3 text-control shadow-(--mf-panel-shadow) ${POP_ISLANDS}`} onMouseDown={(event) => event.stopPropagation()}>
-        <Command
-          className={KIND_LIST}
-          value={row}
-          onValueChange={(label) => {
-            const at = CAPTURE_TYPES.findIndex((type) => type.job === label)
-            if (at >= 0 && label !== row) step(at)
-            setRow(label)
-          }}
-          onKeyDown={(event) => {
-            event.stopPropagation()
-            if (event.key === 'Escape') return done(null)
-            const picked = CAPTURE_TYPES[Number(keySaid(event)) - 1]
-            if (!picked) return
-            event.preventDefault()
-            done(picked.id)
-          }}
-        >
-          <CommandInput autoFocus placeholder="Make it a…" />
-          <Island compact title="Kinds">
-          <CommandList className="max-h-[min(26rem,60vh)]">
-            {CAPTURE_TYPES.map((type, index) => (
-              <CommandItem key={type.id} value={type.job} keywords={[type.label]} onSelect={() => done(type.id)}>
-                <type.icon style={{ color: type.tint }} />
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-xs">{type.job}</span>
-                  <span className="text-meta text-muted-foreground">{type.does}</span>
-                </span>
-                {type.id === asked.current && <Check className="ml-auto size-4" />}
-                <CommandShortcut className={type.id === asked.current ? 'ml-2' : ''}>{index + 1}</CommandShortcut>
-              </CommandItem>
-            ))}
-          </CommandList>
-          </Island>
-        </Command>
+      <div role="dialog" aria-modal="true" aria-label="Make it a" style={at ? { position: 'fixed', ...at } : undefined} className={`w-80 rounded-float bg-popover p-2 text-control shadow-(--mf-panel-shadow) ${POP_ISLANDS}`} onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => (event.stopPropagation(), event.key === 'Escape' && done(null))}>
+        <KindList value={asked.current} onPick={done} className="max-h-[min(26rem,60vh)]" />
       </div>
     </div>
   )

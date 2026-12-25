@@ -35,6 +35,7 @@ import { MONTH_COLS, MonthNames, dayNumberLook } from './month-plan'
 
 type Asked = { answer: (value: (Partial<Milestone> & { day: string; title: string }) | 'drop' | null) => void; day: string; existing: Milestone | null }
 
+const MARK_CHOICES = MARK_ICONS.map(({ icon, name }) => ({ icon, name, drawn: <MarkGlyph icon={icon} /> }))
 /**
  * The mark on a day, asked over the page: the day's own calendar page, filled in as its name, day, icon and colour are
  * chosen beside it, and a note it can point at.
@@ -128,7 +129,7 @@ export function MilestoneAsker(): React.JSX.Element | null {
                   <button key={one.name} type="button" aria-label={one.name} title={one.name} aria-pressed={bareIcon(icon) === bareIcon(one.icon)} onClick={() => (chime('tap'), setIcon(bareIcon(icon) === bareIcon(one.icon) ? '' : one.icon))} className="sht-icon"><MarkGlyph icon={one.icon} /></button>
                 ))}
                 {/* Any other, from the app's own picker; the one picked there stands here. */}
-                <span className="contents" data-mark-other={other ? icon : ''} title="Another icon"><EmojiButton icon={icon} drawn={other ? <MarkGlyph icon={icon} /> : <Plus />} className={`sht-icon ${other ? 'bg-(--pick)! text-foreground!' : ''}`} onPick={(change) => change.icon && (chime('tap'), setIcon(change.icon))} /></span>
+                <span className="contents" data-mark-other={other ? icon : ''} title="Another icon"><EmojiButton icon={icon} choices={MARK_CHOICES} drawn={other ? <MarkGlyph icon={icon} /> : <Plus />} className={`sht-icon ${other ? 'bg-(--pick)! text-foreground!' : ''}`} onPick={(change) => (chime('tap'), setIcon(change.icon ?? ''))} /></span>
               </div>
             </div>
             <div className="sht-line" data-tall="">

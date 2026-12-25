@@ -70,7 +70,7 @@ export const POWERS: Power[] = [
   // Writing
   { id: 'properties', group: 'Writing', name: 'Properties', tryIt: 'In any note, type Author:: Ursula Le Guin on a line of its own and press ↵.', line: 'Give a note a name and a value, like Author or Rating, and a tag can bring its own to every note it is on.', keys: ['⌥⌘P'],
     show: { view: 'inbox', at: ROW, text: 'Open a note: its properties sit under the title. Press ⌥⌘P or type Name:: value to add one.' } },
-  { id: 'kinds', group: 'Writing', name: 'Kinds', tryIt: 'Open a note, press the word under its title that says “Note”, and pick “Someone’s words”.', line: 'Every note is a Note, a Task, a Quote, a Term, a Link or a Question. Change it under the title and the note goes where that kind lives.', keys: ['⌃L'],
+  { id: 'kinds', group: 'Writing', name: 'Kinds', tryIt: 'Open a note, press the word under its title that says “Note”, and pick “Quote”.', line: 'Every note is a Note, a Task, a Quote, a Term, a Link or a Question. Change it under the title and the note goes where that kind lives.', keys: ['⌃L'],
     show: { view: 'inbox', at: ROW, text: 'Open a note: its kind is the first thing under the title. Press it, or ⌃L, to change it.' } },
   { id: 'dates', group: 'Writing', name: 'Dates lit as you write', needs: 'every', tryIt: 'In any note, write “Essay due Friday 3pm” and rest the pointer on the date.', line: 'A date or a time in a note lights up as you type it, and resting on it says the day it means.',
     show: { view: 'settings', settings: 'Writing', find: 'Dates and times lit', at: '[data-setting]', text: 'On, unless you turn it off here.' } },
@@ -146,7 +146,7 @@ export const POWERS: Power[] = [
     show: { view: 'reading', at: '[data-reading-cover]', text: 'Open a scanned PDF: the line under its bar offers to read it.' } },
 
   // Reading and questions
-  { id: 'questions', group: 'Reading and questions', name: 'Questions you are holding', tryIt: 'Open a question and add a clue.', line: 'Keep a question open for weeks while clues gather under it, until you can answer it. Any note becomes one: press its kind, under the title, and pick “A question”. “Write from this question” starts a note with its clues beside it to quote from.',
+  { id: 'questions', group: 'Reading and questions', name: 'Questions you are holding', tryIt: 'Open a question and add a clue.', line: 'Keep a question open for weeks while clues gather under it, until you can answer it. Any note becomes one: press its kind, under the title, and pick “Question”. “Write from this question” starts a note with its clues beside it to quote from.',
     show: { view: 'questions', at: ROW, text: 'Every open question, with its clues.' }, used: (s) => s.items.some(isQuestion) },
   { id: 'clue', group: 'Reading and questions', name: 'Add a clue to a question', tryIt: 'In quick capture, type + and the start of a question’s name.', line: 'In quick capture, start with + and a question’s or a goal’s name, and what you write joins it.', keys: ['⌘.'],
     show: { view: 'questions', at: ROW, text: 'Each question here gathers clues. In quick capture, type + and the start of its name.' }, used: (s) => s.items.some((item) => isQuestion(item) && item.clues > 0) },

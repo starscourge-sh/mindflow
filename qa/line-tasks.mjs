@@ -537,16 +537,16 @@ const rowNow = (which) => h.evaluate((which) => document.querySelector(which)?.g
 const openBefore = await rowNow('[data-goal-row][data-open]')
 await row.locator('[data-goal-dot]').click()
 await wait(500)
-const swatch = h.locator('[data-goal-colours] [data-goal-swatch]:not([aria-pressed="true"])').first()
-const colour = await swatch.getAttribute('data-goal-swatch').catch(() => null)
+const swatch = h.locator('[data-goal-colours] [data-color-dot]:not([aria-pressed="true"])').first()
+const colour = await swatch.getAttribute('data-color-dot').catch(() => null)
 const beaconShown = await h.locator('[data-goal-colours] [data-goal-beacon]').count()
 await shot('goals-table-colours')
 await swatch.click().catch(() => {})
 await wait(1000)
 const coloured = (await v('item', rowId))?.goalColor
 const openAfter = await rowNow('[data-goal-row][data-open]')
-check('a row’s dot changes its colour in place, with On screen beside it, the goal left unopened',
-  !!colour && coloured === colour && beaconShown === 1 && openAfter === openBefore, JSON.stringify({ colour, coloured, beaconShown, openBefore, openAfter }))
+check('a row’s dot changes its colour in place, with nothing in its menu but its icon and colour, the goal left unopened',
+  !!colour && coloured === colour && beaconShown === 0 && openAfter === openBefore, JSON.stringify({ colour, coloured, beaconShown, openBefore, openAfter }))
 await h.keyboard.press('Escape')
 await wait(400)
 await shot('goals-table')

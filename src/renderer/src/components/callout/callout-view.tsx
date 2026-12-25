@@ -8,19 +8,19 @@ import { useEditable } from "@/lib/editable"
 
 import type { BlockColor } from "@/extensions/block-color"
 import { ChevronRight } from "@/components/ui/icons"
-import { Bug, CircleAlert, CircleCheck, CircleHelp, CircleX, ClipboardList, FlaskConical, Flame, Info, Lightbulb, ListTodo, MessageSquareQuote, OctagonAlert, Pencil, TriangleAlert } from "lucide-react"
+import { Bug, CircleAlert, CircleCheck, CircleHelp, CircleX, ClipboardList, FlaskConical, Flame, Info, Lightbulb, ListTodo, MessageSquareQuote, OctagonAlert, Pencil, TriangleAlert, type LucideIcon } from "lucide-react"
 
 /**
  * Each callout type's own emoji, drawn as a line icon in the callout's colour: a colour emoji (ℹ️, 📝) was the one
  * cartoon on a page of paper and ink, and read as a template pasted in (the user, 24 Nov). An emoji you pick yourself
  * still shows as itself, and the note still saves the emoji, so Obsidian reads it as before.
  */
-const line = (Icon: typeof Info): React.ReactNode => <Icon className="tiptap-callout-drawn" aria-hidden />
-const DRAWN: Record<string, React.ReactNode> = {
-  "💡": line(Lightbulb), "📝": line(Pencil), "ℹ️": line(Info), "📋": line(ClipboardList), "☑️": line(ListTodo), "🔥": line(Flame),
-  "✅": line(CircleCheck), "❓": line(CircleHelp), "⚠️": line(TriangleAlert), "❌": line(CircleX), "⛔": line(OctagonAlert),
-  "🐞": line(Bug), "🧪": line(FlaskConical), "💬": line(MessageSquareQuote), "❗": line(CircleAlert),
+const DRAWN: Record<string, [name: string, Icon: LucideIcon]> = {
+  "💡": ["idea", Lightbulb], "📝": ["note", Pencil], "ℹ️": ["info", Info], "📋": ["summary", ClipboardList], "☑️": ["to do", ListTodo], "🔥": ["tip", Flame],
+  "✅": ["done", CircleCheck], "❓": ["question", CircleHelp], "⚠️": ["warning", TriangleAlert], "❌": ["failure", CircleX], "⛔": ["danger", OctagonAlert],
+  "🐞": ["bug", Bug], "🧪": ["example", FlaskConical], "💬": ["quote", MessageSquareQuote], "❗": ["important", CircleAlert],
 }
+const CHOICES = Object.entries(DRAWN).map(([icon, [name, Icon]]) => ({ icon, name, Icon }))
 
 /**
  * A tinted box with an icon you can change, and anything you like inside.
@@ -28,6 +28,7 @@ const DRAWN: Record<string, React.ReactNode> = {
  */
 export function CalloutView(props: NodeViewProps): React.JSX.Element {
   const { icon, color, type, title, fold } = props.node.attrs as { icon: string; color: BlockColor; type: string; title: string; fold: string }
+  const Drawn = DRAWN[icon]?.[1]
   const folded = fold === "-"
   const field = useRef<HTMLTextAreaElement>(null)
   const editable = useEditable(props.editor)
@@ -62,7 +63,8 @@ export function CalloutView(props: NodeViewProps): React.JSX.Element {
         icon={icon}
         color={color}
         className="tiptap-callout-icon"
-        drawn={DRAWN[icon]}
+        choices={CHOICES}
+        drawn={Drawn && <Drawn className="tiptap-callout-drawn" aria-hidden />}
         onPick={props.updateAttributes}
         locked={!editable}
       />

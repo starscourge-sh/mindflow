@@ -2175,6 +2175,13 @@ body {
    the row as well would only say it twice. */
 [data-menu-scroll] [role^='menuitem']:focus-visible { outline: none; }
 
+/* The cells of the icon menu (emoji/icon-menu.tsx): the app's icons and the emoji beside them, one size and one light. */
+.mf-icon-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.125rem; }
+.mf-icon-grid > button { display: grid; place-items: center; aspect-ratio: 1; border-radius: 0.5rem; font-size: 1.0625rem; line-height: 1; cursor: pointer; outline: none; transition: background-color 0.12s; }
+.mf-icon-grid > button > svg { width: 1rem; height: 1rem; }
+.mf-icon-grid > button:is(:hover, :focus-visible, [data-selected]) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.mf-icon-grid > button[aria-pressed='true'] { background: color-mix(in srgb, var(--foreground) 16%, transparent); }
+
 @property --mf-more { syntax: '<length>'; inherits: false; initial-value: 0px; }
 .mf-more,
 .page-dock-side,
@@ -4927,7 +4934,7 @@ textarea[data-talking]::selection {
   --mf-frost-quiet: color-mix(in oklab, var(--muted-foreground) 42%, var(--popover-foreground));
 }
 @media (prefers-reduced-transparency: no-preference) {
-  :root[data-dim='veil']:not([data-solid]):not([data-style='brutal']) :is(.mf-frost, .tiptap-slash-menu, .tiptap-block-menu, .tiptap-emoji-list, .tiptap-table-menu, .tiptap-image-panel, .tiptap-icon-picker):not([data-frost-off]):not([data-slot$='sub-content']) {
+  :root[data-dim='veil']:not([data-solid]):not([data-style='brutal']) :is(.mf-frost, .tiptap-slash-menu, .tiptap-block-menu, .tiptap-emoji-list, .tiptap-table-menu, .tiptap-image-panel):not([data-frost-off]):not([data-slot$='sub-content']) {
     background-color: color-mix(in oklab, var(--popover) var(--mf-frost-fill), transparent);
     /* How strong, the one frost's own: a surface may ask for less (the room behind the digest, 1.5px), never its own blur. */
     -webkit-backdrop-filter: blur(var(--mf-frost-blur, 24px)) saturate(var(--mf-frost-saturate, 1.6));

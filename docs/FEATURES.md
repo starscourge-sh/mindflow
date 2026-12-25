@@ -55,7 +55,7 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-126 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 126 pass every code check; 0 are flagged in the last column.
+128 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 128 pass every code check; 0 are flagged in the last column.
 
 ### Writing (22)
 
@@ -64,7 +64,7 @@ A note is more than a page of text.
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
 | Properties `properties` | Give a note a name and a value, like Author or Rating, and a tag can bring its own to every note it is on. | In any note, type Author:: Ursula Le Guin on a line of its own and press ↵. | ⌥⌘P |  | wired |
-| Kinds `kinds` | Every note is a Note, a Task, a Quote, a Term, a Link or a Question. Change it under the title and the note goes where that kind lives. | Open a note, press the word under its title that says “Note”, and pick “Someone’s words”. | ⌃L |  | wired |
+| Kinds `kinds` | Every note is a Note, a Task, a Quote, a Term, a Link or a Question. Change it under the title and the note goes where that kind lives. | Open a note, press the word under its title that says “Note”, and pick “Quote”. | ⌃L |  | wired |
 | Dates lit as you write `dates` | A date or a time in a note lights up as you type it, and resting on it says the day it means. | In any note, write “Essay due Friday 3pm” and rest the pointer on the date. |  |  | wired |
 | Offers from your own notes `offers` | Under a note, one quiet line offers what your other notes share with it: a link, a folder, a tag or a person. | Write a few lines that name another note’s title, then stop typing for a moment. |  |  | wired |
 | Writing help `writinghelp` | Hal AI on your Mac fixes the slips in the words you pick, and ↵ takes the fix while Esc keeps yours. | Pick a few sentences in a note and choose “Writing help” on the bar over them, or press ⌃⌘W. | ⌃⌘W | Apple Intelligence (Apple silicon, macOS 26) | wired |
@@ -86,7 +86,7 @@ A note is more than a page of text.
 | Faces framed `faces` | Wherever a picture is cut to a circle or a square, your Mac centres the cut on the face in it. | Give a person a photo: their round face is centred on them. |  |  | wired |
 | Obsidian embeds come with it `embeds` | Paste a note with ![[picture.png]] in it, and the pictures and files it points to come in too. | Paste a note with ![[a picture]] into any page. |  |  | wired |
 
-### Catching (14)
+### Catching (15)
 
 Quick capture does more than keep words, and the notes you already have come in whole.
 
@@ -96,15 +96,15 @@ Quick capture does more than keep words, and the notes you already have come in 
 | Collect what I copy `collect` | Turn it on, and everything you copy in any app goes into one note until you turn it off. | Press ⌃⌥⌘C, copy a few things in any app, then press ⌃⌥⌘C again. | ⌃⌥⌘C |  | wired |
 | Send to Haligtree, from any app `services` | Pick words in any app, right-click and choose “Send to Haligtree” to keep them as a quote, with where they came from. | Pick some words in Safari, right-click them, and choose “Services”, then “Send to Haligtree”. |  |  | wired |
 | Share to Haligtree, from Safari, Dia and most apps `share` | Share a page, or words picked on it, to Haligtree: it keeps the page’s exact address and name, as a quote or a link. | In Safari or Dia, click Share, then “Haligtree”. Not there? Turn it on in System Settings, Extensions. |  |  | wired |
-| A voice note that writes itself down `voicenote` | Your Mac writes what you said under the recording and, with Hal AI on, names it by that. Click its name to change it. | Press ⌘K, choose “Record a voice note”, and say what is on your mind. | ⌘K |  | wired |
 | Record a call or lecture `calls` | Your microphone and your Mac’s sound kept as a page, each voice told apart, with nothing sent off this Mac. | Press ⌃⌥⌘M, or press ⌘K and choose “Record a call or lecture”. | ⌃⌥⌘M |  | wired |
+| A voice note that writes itself down `voicenote` | Your Mac writes what you said under the recording and, with Hal AI on, names it by that. Click its name to change it. | Press ⌘K, choose “Record a voice note”, and say what is on your mind. | ⌘K |  | wired |
 | Letters to future you `letter` | Add @1y, @6m or @2w to a note and it stays out of sight until then, then comes back on Home. | Type Will I still want the farm? @1y and press ⌘↵. | ⌘. |  | wired |
 | Who said it, read from the words `credit` | End a quote with a dash and a name, then where it is from, and both are filled in for you. | In quick capture, type “So it goes.” - Kurt Vonnegut, Slaughterhouse-Five. | ⌘. |  | wired |
 | The idea that keeps coming back `comingback` | Catch the same thought three times, in much the same words, and Haligtree puts it in front of you. | Write the same idea three times in much the same words, and it turns up in the Journal, under its tasks. |  |  | wired |
 | Words in your pictures `picturewords` | Your Mac reads every screenshot, slide and photo of handwriting, so ⌘K finds a picture by what it says. | Press ⌘K and type a word written in one of your pictures. | ⌘K |  | wired |
 | Words in a paused video `videotext` | Pause a video, your own or a YouTube one in a note, and the words in its frame can be picked, to copy them or look them up. | Open a video in Files, pause it, and choose “Live Text” at the frame’s top corner. |  |  | wired |
 | Pinch Files, as in Photos `pinch` | Pinch the pictures in Files to see fewer and larger or more and smaller, down to a mosaic of every one. | In Files, pinch the pictures in or out with two fingers on your trackpad. |  |  | wired |
-| An Obsidian vault or Notion export `vault` | Bring a whole folder of notes in at once, with its links and properties kept. | In Settings, “Import and backups”, choose “Obsidian or Notion…” and pick the folder. It is only read. |  |  | wired |
+| An Obsidian vault or Notion export `vault` | Bring a whole folder of notes in at once, with its links and properties kept. “Undo import” takes it all out again, now or later from File › Import. | In Settings, “Import and backups”, choose “Obsidian or Notion…” and pick the folder. It is only read. |  |  | wired |
 | Highlights and cards `files` | Bring in Readwise and Kindle highlights, Markdown files, bookmarks and Anki cards. | In Settings, “Import and backups”, choose “Files…”. |  |  | wired |
 | A scanned book you can search `scan` | A PDF of pictures of pages is read by your Mac, so you can search, highlight and listen to it like any other. | Open a scanned PDF and choose “Read the text on these pages”. |  |  | wired |
 
@@ -114,7 +114,7 @@ Books and the questions you are holding open.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
-| Questions you are holding `questions` | Keep a question open for weeks while clues gather under it, until you can answer it. Any note becomes one: press its kind, under the title, and pick “A question”. “Write from this question” starts a note with its clues beside it to quote from. | Open a question and add a clue. |  |  | wired |
+| Questions you are holding `questions` | Keep a question open for weeks while clues gather under it, until you can answer it. Any note becomes one: press its kind, under the title, and pick “Question”. “Write from this question” starts a note with its clues beside it to quote from. | Open a question and add a clue. |  |  | wired |
 | Add a clue to a question `clue` | In quick capture, start with + and a question’s or a goal’s name, and what you write joins it. | In quick capture, type + and the start of a question’s name. | ⌘. |  | wired |
 | A reading queue `queue` | Line up what you mean to read, then read it one after another with “Up next” under the page. | Right-click a note, point at “Reading queue”, and choose “Add to queue” or “Read next”. | G B |  | wired |
 | Your books `books` | Every PDF and EPUB as a cover, with All, Want to Read, Finished and your own collections beside them. | Open Books and right-click a cover. | G ; |  | wired |
@@ -125,13 +125,14 @@ Books and the questions you are holding open.
 | #book: stars and a takeaway `book` | Tag a note #book to give it a reading status, a rating out of five and what you will keep from it. | Tag a note #book, then give it stars under “Details” at the top right. |  |  | wired |
 | A map of what links to what `map` | Every note you have linked, drawn as dots and lines. | Open the map and click a dot. | G X |  | wired |
 
-### Remembering (29)
+### Remembering (30)
 
 What you keep comes back, so it stays with you.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
 | Gems come back to you `review` | Give a gem a question and it returns as you start to forget it, and waits longer each time you remember it. | Answer from memory, then say how well it came back. |  |  | wired |
+| A gem a day `dailygem` | The first time you open your Mac each day, one thing you kept comes up in the corner, printed as a stamp. Press it to open it and again for its note; a question keeps its answer covered until you press. “−” has it wait at the screen’s edge until midnight, and “Today’s gem” in the menu bar brings it back. | Open your Mac tomorrow morning and press the stamp in the corner of the screen. | Esc ⌘Z |  | wired |
 | Where your gems came from `camefrom` | Over your gems, a ring shows what you made them from: PDFs, books, web pages, people. Press a part and it opens, down to one book and the gems you made from it. | Open Gems and press a part of the ring at the top, then a book in it. |  |  | wired |
 | Lines that could be gems `gempicks` | A folder offers the lines in it worth keeping, and ↵ keeps one as a gem while ⌫ lets it go. | Open a folder in Writing: when lines in it could be gems, its head offers to show them. | ↵ ⌫ |  | wired |
 | Cards written in a note `linecards` | Write a line as question :: answer in any note and it becomes a review card, kept in step as you edit it. | Type a line like Capital of Peru :: Lima in any note. |  |  | wired |
@@ -205,7 +206,7 @@ Days add up to weeks, months and seasons.
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
 | A page for every day, week and month `pages` | Write on today’s page in the Journal, then step back to the week, the month and the year. | Switch between “Day”, “Week”, “Month” and “Year” at the foot of the Journal. | G P |  | wired |
-| Your month’s digest `wrapped` | Your week, month or year on one page, in your book’s own numbers: what you wrote, added, read and remembered. | Press ⌘K and choose “Your month’s digest”. | ⌘K |  | wired |
+| Your month’s digest `wrapped` | Your week, month or year on one page, in your book’s own numbers: what you wrote, added, read and remembered. Each is kept as it was the day it was made: ⌘K, then “Your digests”, lists them all, and “Save as PDF” makes one a file. | Press ⌘K and choose “Your month’s digest”. | ⌘K |  | wired |
 | The month at a glance `calendar` | Each day on the Month page shows whether it has a page, your reviews, its marked days and the cards to come. | What each mark means. Click a day to open it. | G M |  | wired |
 | An event in one line `eventwords` | Write a new event as you would say it, and the day, the hours, who is coming, the place after @ and every other friday are all read from it. | On the Calendar, make a new event and type Lunch with Sam fri 1-2pm @Cafe. |  |  | wired |
 | Mark a day `milestones` | Give a day a purpose, like Exam or Mum’s birthday, and count down to it from the Journal and the menu bar. | Right-click any day on the year, month or week, or type !milestone Exam on 3 Dec in quick capture. |  |  | wired |

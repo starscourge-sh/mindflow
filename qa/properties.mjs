@@ -105,9 +105,25 @@ try {
   const saved = () => h.evaluate((id) => window.api.captures.get(id).then((one) => one?.kind), made)
   const asNote = await kindNow()
   check('1b. its Kind is shown once, first of its properties, as tall and as coloured a chip as its tags', asNote.n === 1 && asNote.says === 'Note' && asNote.first === true && asNote.washed && asNote.tall[0] === asNote.tall[1], JSON.stringify(asNote))
-  await pickKind(h, made, 'Someone'); await h.waitForTimeout(900)
+  // The six kinds are all there at once, none cut and nothing to scroll, each what it is under its name (the owner, 25 Dec:
+  // the last was cut in half); the start of a name typed goes to it.
+  let menu
+  await pickKind(h, made, 'Quote', async () => {
+    await shot('1b-kinds')
+    await h.keyboard.type('que')
+    menu = await h.evaluate(() => {
+      const list = document.querySelector('[cmdk-list]'), box = list.getBoundingClientRect()
+      const rows = [...list.querySelectorAll('[data-kind-row]')].map((row) => ({ at: row.getBoundingClientRect(), on: row.dataset.selected === 'true', kind: row.dataset.kindRow,
+        name: row.children[1].firstChild, does: row.children[1].lastChild.getBoundingClientRect(), first: [row.children[0], row.children[3]].map((one) => one.getBoundingClientRect()) }))
+      const line = (words) => { const range = document.createRange(); range.selectNode(words); return range.getBoundingClientRect() }
+      return { whole: rows.length === 6 && rows.every((row) => row.at.top >= box.top && row.at.bottom <= box.bottom) && list.scrollHeight <= list.clientHeight,
+        under: rows.every((row) => row.does.top >= line(row.name).bottom - 1 && Math.abs(row.does.left - line(row.name).left) < 1),
+        level: rows.every((row) => row.first.every((one) => Math.abs((one.top + one.bottom) / 2 - (line(row.name).top + line(row.name).bottom) / 2) < 2)), typed: rows.find((row) => row.on)?.kind }
+    })
+  }); await h.waitForTimeout(900)
+  check('1b. its six kinds show whole at once, each named with what it is under its name, its sign level with the name; “que” goes to Question', menu?.whole && menu.under && menu.level && menu.typed === 'question', JSON.stringify(menu))
   const asQuote = await kindNow()
-  check('1b. pressed and “Someone\'s words” picked: the note is a Quote, its chip another colour', (await saved()) === 'quote' && asQuote.says === 'Quote' && asQuote.own !== asNote.own, JSON.stringify({ saved: await saved(), asQuote }))
+  check('1b. pressed and “Quote” picked: the note is a Quote, its chip another colour', (await saved()) === 'quote' && asQuote.says === 'Quote' && asQuote.own !== asNote.own, JSON.stringify({ saved: await saved(), asQuote }))
   // A power user, in the middle of a line: ⌃L, 1, and on typing where they were.
   await h.locator('.tiptap.ProseMirror:has(.mf-property-strip) > p').filter({ visible: true }).last().click(); await h.keyboard.press('End')
   await h.keyboard.press('Control+l'); await h.waitForTimeout(400)

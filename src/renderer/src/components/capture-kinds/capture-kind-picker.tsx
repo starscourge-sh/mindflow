@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { CAPTURE_TYPES, PASSAGE, kindOf, type CaptureType } from "@/lib/kinds"
 import { step } from "@/lib/sound"
 import { keySaid } from "@/lib/keys"
@@ -7,8 +7,6 @@ import { ChevronDown, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Command,
-  CommandEmpty,
-  CommandInput,
   CommandItem,
   CommandList,
   CommandShortcut,
@@ -23,10 +21,56 @@ import { Check } from '@/components/ui/icons'
 export * from "@/lib/kinds"
 
 /**
- * A list of kinds to pick from (this picker, and "Make it a…" over the page): its search a field of its own, as the
- * marked day's name is (milestones.tsx), over the rows' island.
+ * The kinds to pick from, the one list of them: under a note's Kind and quick capture's chip, and over the page beside a
+ * row ("Make it a", note-extras.tsx). Six rows, so no search box: its number picks a kind, or the start of its name goes
+ * to it. Each says its name, as the note then wears it, and what it is; as tall as its rows are, and scrolled only where
+ * the window has no room for them (the owner, 25 Dec: the last of six was cut).
  */
-export const KIND_LIST = '[&_[data-slot=command-input-wrapper]]:rounded-lg [&_[data-slot=command-input-wrapper]]:border [&_[data-slot=command-input-wrapper]]:focus-within:border-foreground/25 [&_[data-slot=command-input]]:h-9 [&_[data-slot=command-input]]:py-0 [&_[data-slot=command-input]]:text-body'
+export function KindList({ value, onPick, className }: { value: string; onPick: (kind: CaptureType) => void; className?: string }): React.JSX.Element {
+  // The row under the cursor, kept here so moving through the list can be heard: at first the kind it is now.
+  const [row, setRow] = useState<string>(value === PASSAGE.id ? CAPTURE_TYPES[0].label : kindOf(value).label)
+  const typed = useRef({ words: '', at: 0 })
+  const to = (label: string): void => {
+    const at = CAPTURE_TYPES.findIndex((type) => type.label === label)
+    if (at >= 0 && label !== row) step(at)
+    setRow(label)
+  }
+  return (
+    <Command label="Make it a" value={row} onValueChange={to} className="outline-hidden"
+      // The keys are its own from the first: there is no field to hold them.
+      ref={useCallback((list: HTMLDivElement | null) => list?.focus({ preventScroll: true }), [])}
+      onKeyDown={(event) => {
+        if (event.metaKey || event.ctrlKey || event.altKey) return
+        const key = keySaid(event)
+        const picked = /^[1-9]$/.test(key) ? CAPTURE_TYPES[Number(key) - 1] : undefined
+        if (picked) return void (event.preventDefault(), onPick(picked.id))
+        if (!/^[a-z]$/i.test(key)) return
+        event.preventDefault()
+        // Letters typed close together are one word, as in the Mac's own menus.
+        const { words, at } = typed.current
+        typed.current = { words: (event.timeStamp - at < 800 ? words : '') + key.toLowerCase(), at: event.timeStamp }
+        const found = CAPTURE_TYPES.find((type) => type.label.toLowerCase().startsWith(typed.current.words))
+        if (found) to(found.label)
+      }}>
+      <Island compact title="Make it a">
+        <CommandList className={className}>
+          {CAPTURE_TYPES.map((type, index) => (
+            // What it is under its name (the owner, 25 Dec); its sign, its tick and its number stand on the name's line.
+            <CommandItem key={type.id} data-kind-row={type.id} value={type.label} onSelect={() => onPick(type.id)} className="items-start *:leading-5">
+              <span className="flex h-5 items-center"><type.icon style={{ color: type.tint }} /></span>
+              <span className="min-w-0 flex-1">
+                {type.label}
+                <span className="block text-meta leading-4 text-muted-foreground">{type.does}</span>
+              </span>
+              <span className="flex h-5 w-4 shrink-0 items-center">{type.id === value && <Check aria-label="Now" />}</span>
+              <CommandShortcut className="ml-0 w-3 text-right tracking-normal tabular-nums">{index + 1}</CommandShortcut>
+            </CommandItem>
+          ))}
+        </CommandList>
+      </Island>
+    </Command>
+  )
+}
 
 /** Quick capture's one-line pill: its kind mark, where ⌃L's list hangs from while the footer's chip is out of sight. */
 const PILL_MARK = { current: { getBoundingClientRect: (): DOMRect => document.querySelector('[data-pill-kind]')?.getBoundingClientRect() ?? new DOMRect() } }
@@ -51,53 +95,11 @@ export function CaptureKindPicker({ value, onChange, suggested = false, asked, p
   const [own, setOwn] = useState(false)
   const open = asked?.open ?? own
   const setOpen = asked?.set ?? setOwn
-  // The row under the cursor, kept here so moving through the list can be heard.
-  const [row, setRow] = useState('')
-  // As tall as its rows, each whole, where the room allows; the fade at the
-  // foot when it scrolls is CommandList's own (mf-more), as on every menu.
-  const watchList = useCallback((list: HTMLDivElement | null) => {
-    if (!list) return
-    // Row to row, gaps between them included, against the room the popover has under it.
-    // Measured in the list's own size: while the popover grows in, the screen sizes are scaled down.
-    const size = (): void => {
-      const [first, second] = [...list.querySelectorAll<HTMLElement>('[cmdk-item]')]
-      if (!first || !second) return
-      const box = list.getBoundingClientRect()
-      const scale = box.height / (list.offsetHeight || 1) || 1
-      const top = (first.getBoundingClientRect().top - box.top) / scale + list.scrollTop
-      const pitch = (second.getBoundingClientRect().top - first.getBoundingClientRect().top) / scale
-      const above = (box.top - (list.closest<HTMLElement>('[data-slot="popover-content"]')?.getBoundingClientRect().top ?? box.top)) / scale
-      // Less what sits under the list inside the popover too (its island's edge, the popover's own padding).
-      const pop = list.closest<HTMLElement>('[data-slot="popover-content"]')
-      const under = pop ? Math.max(0, (pop.getBoundingClientRect().bottom - box.bottom) / scale) : 0
-      const room = (parseFloat(getComputedStyle(list).getPropertyValue('--radix-popover-content-available-height')) || innerHeight) - above - under
-      // Every row whole where they all fit, in the pill and the grown box alike: cut at three and a half, the fourth
-      // ("Word") showed faded and cut off with room to spare below it. Short of room, as many rows as fit, each whole,
-      // the list scrolling for the rest with its own fade at the foot (mf-more) saying there are more.
-      const rows = list.querySelectorAll('[cmdk-item]').length
-      const all = top + pitch * (rows - 1) + first.offsetHeight + 4
-      if (all <= room) return void (list.style.maxHeight = `${all}px`)
-      const whole = Math.max(1, Math.min(rows, Math.floor((room - top - first.offsetHeight - 4) / pitch) + 1))
-      list.style.maxHeight = `${top + pitch * (whole - 1) + first.offsetHeight + 4}px`
-    }
-    size()
-    const watch = new ResizeObserver(size)
-    watch.observe(list)
-    if (list.firstElementChild) watch.observe(list.firstElementChild)
-    // The window growing room under the list (the pill's, for its pop-ups) gives it more rows to show.
-    addEventListener('resize', size)
-    return () => (watch.disconnect(), removeEventListener('resize', size))
-  }, [pill])
   const current = kindOf(value)
-  // Always the one order (kindRank), Note first: each kind keeps its own number for ⌘1-9.
-  const order: CaptureType[] = CAPTURE_TYPES.map((type) => type.id)
-
   // ⌃L, for label; ⌃T is a tag in the editor. Opened by the key, it is simply there.
   const [keyed, setKeyed] = useState(false)
   const byKey = useCallback((next: boolean) => void (setKeyed(true), setOwn(next)), [])
   useShortcut(asked ? null : 'l', byKey, open)
-  // Opened by click or ⌃L, the cursor starts on the type it is now.
-  useEffect(() => void (open && setRow(current.id === PASSAGE.id ? CAPTURE_TYPES[0].job : current.job)), [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const Icon = current.icon
 
   return (
@@ -124,73 +126,12 @@ export function CaptureKindPicker({ value, onChange, suggested = false, asked, p
           makes below the pill as it does for "/" (lib/fit-box.ts). */}
       {pill && <PopoverAnchor virtualRef={PILL_MARK} />}
       {/* In the box, it opens over the box at the size it is, scrolling inside itself when short (lib/fit-box.ts KEEPS). */}
-      {/* The list's Sort / View popover's anatomy (display.tsx): the search a field on top, the kinds under a small
-          heading in an island (KIND_LIST, shared with "Make it a…" in note-extras.tsx). */}
       {/* Closing, the focus goes back to the chip, unless the focus is already in another floating panel:
           taken back from it, that panel would see the focus leave and shut before it was seen. */}
       <PopoverContent data-keeps-size={pill ? undefined : ''} side="bottom" sideOffset={6} className={`w-80 gap-0 p-2 ${POP_ISLANDS}`} style={keyed || asked?.from ? { animation: 'none' } : undefined} align="start"
         // Asked for by ⌃L in the middle of a line, the keys go back to that line.
         onCloseAutoFocus={(event) => { if (asked?.from?.isConnected) return void (event.preventDefault(), asked.from.focus({ preventScroll: true })); if (document.activeElement?.closest('[data-radix-popper-content-wrapper]')) event.preventDefault() }}>
-        <Command
-          className={KIND_LIST}
-          // Each type its own note as you move through them, as the themes
-          // have: a scale under the list. Picking one lands with a chord.
-          value={row}
-          onValueChange={(label) => {
-            const at = CAPTURE_TYPES.findIndex((type) => type.job === label)
-            if (at >= 0 && label !== row) step(at)
-            setRow(label)
-          }}
-          // The number beside each row picks it. Taken before the
-          // input sees it, or the digit is typed into the search instead - no
-          // type has one in its name, so nothing is lost by claiming them.
-          onKeyDown={(event) => {
-            const picked = /^[1-9]$/.test(keySaid(event)) ? CAPTURE_TYPES[Number(keySaid(event)) - 1] : undefined
-            if (!picked) return
-            event.preventDefault()
-            onChange(picked.id)
-            setOpen(false)
-          }}
-        >
-          <CommandInput placeholder="Make it a…" shortcut="⌃L" />
-          <Island compact title="Kinds">
-          <CommandList
-            ref={watchList}
-          >
-            <CommandEmpty>No kind</CommandEmpty>
-            {order.map((id) => {
-              const index = CAPTURE_TYPES.findIndex((type) => type.id === id)
-              const type = CAPTURE_TYPES[index]
-              const Mark = type.icon
-              return (
-                <CommandItem
-                  key={type.id}
-                  // `value` is what the search matches on: the label, not the
-                  // id, because the label is what was typed.
-                  value={type.job}
-                  // Found by its kind's name and old names too: "Quote" still finds Someone's words, "todo" A task.
-                  keywords={[type.label, ...(type.id === "todo" ? ["todo", "to-do", "to do"] : [])]}
-                  onSelect={() => {
-                    onChange(type.id)
-                    setOpen(false)
-                  }}
-                >
-                  <Mark style={{ color: type.tint }} />
-                  {/* What it does, in a few words on the same line: the difference between them, said where you choose. */}
-                  <span className="flex min-w-0 items-baseline gap-1.5">
-                    <span className="shrink-0 text-xs">{type.job}</span>
-                    <span className="text-meta text-muted-foreground">{type.does}</span>
-                  </span>
-                  {type.id === value && <Check className="ml-auto size-4" />}
-                  <CommandShortcut className={type.id === value ? "ml-2" : ""}>
-                    {index + 1}
-                  </CommandShortcut>
-                </CommandItem>
-              )
-            })}
-          </CommandList>
-          </Island>
-        </Command>
+        <KindList value={value} onPick={(kind) => void (onChange(kind), setOpen(false))} />
       </PopoverContent>
     </Popover>
   )

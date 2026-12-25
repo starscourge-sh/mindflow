@@ -117,48 +117,37 @@ export function useTint(src: string | null | undefined, colour: string | null | 
 }
 
 /**
- * The header itself. `title` is the name, or a field to change it in; `meta`
- * its counts, the first part in the ink colour; `actions` the row under it.
- * `length`, the title's characters: a long one is set smaller, as a music app
- * sets a long album name, so a sentence never towers over the page.
+ * The top of a goal's page: its kind, then its icon and name on one line in the plain font, then its facts. A small name,
+ * as the approved drawing has it: what you come for is under it (the owner, 25 Dec). It is never cut, only wrapped.
  */
-export function CollectionHeader({ cover, label, title, length = 0, big, meta, actions }: {
-  cover: ReactNode
-  /** What kind of page it is, small over the name: words, or words with the kind's own mark. */
-  label: ReactNode
+export function CollectionHeader({ label, face, title, meta, actions }: {
+  /** What kind of page it is, small over the name. */
+  label: string
+  face: ReactNode
   title: ReactNode
-  length?: number
-  /** The one thing to know, on its own line under the name, larger than the counts (a goal's days left). */
-  big?: ReactNode
+  /** Its facts, the first in the ink colour. */
   meta: ReactNode[]
   actions?: ReactNode
 }): React.JSX.Element {
   return (
-    <header
-      data-collection-header
-      className="@container/band relative"
-      // No coloured band behind it: a goal's wore its ink as a glow (the owner, 16 Dec: "remove that tacky looking glow").
-    >
-      <div className="page-column relative flex items-end gap-4 px-5 pt-6 pb-4 @[44rem]/band:gap-6 @[44rem]/band:px-8 @[44rem]/band:pt-10 @[44rem]/band:pb-5">
-        {cover}
-        <div className="flex min-w-0 flex-1 flex-col gap-1 @[44rem]/band:gap-2">
-          <span className="flex items-center gap-1.5 text-xs font-medium text-foreground/90">{label}</span>
-          {/* The page's own name, as its heading: what a screen reader lands on and lists. */}
-          <h1 className={`min-w-0 font-heading ${length > 70 ? 'text-[clamp(1.25rem,3.2cqi,2.25rem)] leading-[1.12]' : length > 28 ? 'text-[clamp(1.4rem,4.4cqi,3.25rem)] leading-[1.06]' : 'text-[clamp(1.6rem,6.5cqi,5rem)] leading-[1.02]'} font-bold tracking-[-0.035em] text-balance break-words text-foreground [&>span]:line-clamp-3 [&>span]:-mb-[0.2em] [&>span]:pb-[0.2em]`}>{title}</h1>
-          {big}
-          <p className="mt-1 line-clamp-2 text-control text-muted-foreground">
-            {/* Each part whole on its line ("4 logs", never "4" then "logs"): the line breaks only between parts, after the dot. */}
-            {meta.map((part, index) => (
-              <span key={index}>
-                <span data-meta-part className={`whitespace-nowrap ${index === 0 ? 'font-medium text-foreground' : ''}`}>{part}</span>
-                {index < meta.length - 1 && <><span aria-hidden className="mx-1.5">·</span>{'\u200B'}</>}
-              </span>
-            ))}
-          </p>
-        </div>
+    <header data-collection-header className="page-column flex flex-col gap-2 px-5 pt-6 pb-4 @[44rem]/note:px-8 @[44rem]/note:pt-8">
+      <span className="text-meta font-medium text-muted-foreground">{label}</span>
+      <div className="flex items-start gap-2.5">
+        {face}
+        {/* The page's own name, as its heading: what a screen reader lands on and lists. */}
+        <h1 className="min-w-0 flex-1 font-sans text-lead leading-[1.8rem] font-semibold tracking-[-0.012em] break-words text-foreground">{title}</h1>
       </div>
+      <p className="text-control text-muted-foreground">
+        {/* Each part whole on its line ("4 logs", never "4" then "logs"): the line breaks only between parts, after the dot. */}
+        {meta.map((part, index) => (
+          <span key={index}>
+            <span data-meta-part className={`whitespace-nowrap ${index === 0 ? 'font-medium text-foreground' : ''}`}>{part}</span>
+            {index < meta.length - 1 && <><span aria-hidden className="mx-1.5">·</span>{'\u200B'}</>}
+          </span>
+        ))}
+      </p>
       {/* No row at all when there is nothing to do here: an empty row read as a gap under the date line. */}
-      {actions && <div className="page-column relative flex flex-wrap items-center gap-1 px-5 pb-4 @[44rem]/band:gap-2 @[44rem]/band:px-8 @[44rem]/band:pb-5">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-1 pt-1 @[44rem]/note:gap-2">{actions}</div>}
     </header>
   )
 }
