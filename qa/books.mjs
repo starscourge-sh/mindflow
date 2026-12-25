@@ -70,6 +70,23 @@ const print = () => ({ hash: fileHash(mine), journal: fileHash(`${mine}-journal`
 // A 1x1 PNG, to be the picture.
 const PNG = [...Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')]
 
+/**
+ * The welcome left as a person leaves it: “Skip intro”, then “Skip the welcome”, which stops where a book is named (it needs
+ * one), its name written, skipped again, and the tour's first card skipped if it comes. Nothing when it is not up.
+ */
+const leaveWelcome = async (h) => {
+  if (!(await h.locator('.mf-welcome').waitFor({ timeout: 5000 }).then(() => true, () => false))) return
+  const intro = h.locator('[data-skip-intro]')
+  if (await intro.isVisible().catch(() => false)) await intro.click()
+  const skip = h.locator('.mf-welcome [data-skip]')
+  await skip.click({ timeout: 8000 })
+  await h.locator('#mf-book-name').fill('My book')
+  await h.locator('.mf-welcome [data-skip]:not([aria-disabled])').click({ timeout: 8000 })
+  await h.waitForSelector('.mf-welcome', { state: 'detached', timeout: 15000 })
+  const tour = h.getByRole('button', { name: /^Skip/ }).first()
+  if (await tour.waitFor({ timeout: 2500 }).then(() => true, () => false)) await tour.click()
+}
+
 // --- 1. My book, with a little in it; a new book made and switched to ---------------------
 let book, pictureCapture, linkCapture, draftWords = 'Unsent draft words kept over the switch'
 {
@@ -80,13 +97,7 @@ let book, pictureCapture, linkCapture, draftWords = 'Unsent draft words kept ove
   // An everyday user with one book clicks its name: the menu has no shelf of one book and no “New book…”. A first run
   // opens on the welcome, over the sidebar: left first as a person leaves it (as the pickers part below does).
   {
-    const skipIntro = c.h.locator('[data-skip-intro]')
-    if (await skipIntro.isVisible().catch(() => false)) { await skipIntro.click(); await c.h.waitForTimeout(1200) }
-    await c.h.getByRole('button', { name: /^Skip the welcome/ }).click({ timeout: 8000 }).catch(() => {}); await c.h.waitForTimeout(1200)
-    await c.h.getByRole('button', { name: /^Open my book/ }).click({ timeout: 8000 }).catch(() => {})
-    await c.h.waitForSelector('.mf-welcome', { state: 'detached', timeout: 15000 }).catch(() => {})
-    const tourSkip = c.h.getByRole('button', { name: /^Skip/ }).first()
-    if (await tourSkip.isVisible().catch(() => false)) { await tourSkip.click(); await c.h.waitForTimeout(800) }
+    await leaveWelcome(c.h)
   }
   const alone = await footMenu(c)
   check('one book: the foot\'s menu opens with no shelf and no “New book…” row', alone.menu && !alone.books.length && !alone.newRow, JSON.stringify(alone))
@@ -284,19 +295,8 @@ let throwaway
 {
   const c = await launch('')
   check('My book, for the pickers', (await shelf(c)).current === 'default')
-  // The welcome left as a person leaves it (“Skip the welcome”, then “Open my book”), so it is not over the list: marked
-  // welcomed behind the app's back it stayed up until a reload, which only the old look switch gave (13 Dec: no reload).
-  const skipIntro = c.h.locator('[data-skip-intro]')
-  if (await skipIntro.isVisible().catch(() => false)) { await skipIntro.click(); await c.h.waitForTimeout(1200) }
   // Left already in the first part, on this same book, so it may not come again: left only if it is up.
-  const welcome = c.h.getByRole('button', { name: /^Skip the welcome/ })
-  if (await welcome.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) {
-    await welcome.click(); await c.h.waitForTimeout(1200)
-    await c.h.getByRole('button', { name: /^Open my book/ }).click()
-  }
-  await c.h.waitForSelector('.mf-welcome', { state: 'detached', timeout: 15000 })
-  const tourSkip = c.h.getByRole('button', { name: /^Skip/ }).first()
-  if (await tourSkip.isVisible().catch(() => false)) { await tourSkip.click(); await c.h.waitForTimeout(800) }
+  await leaveWelcome(c.h)
   // A row's own menu moves a note (“Move to book ▸”, no box); copying asks the box, from the selection bar's “More…”.
   // The bar keeps its most used buttons in the line and puts “Copy to book…” under its own “More…”;
   // in a narrow window the whole bar may fold into ⋯ first (the count stays out).
