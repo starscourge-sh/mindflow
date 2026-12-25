@@ -173,10 +173,15 @@ function pump(): void {
   setImmediate(() => {
     const typed = asked.findIndex((one) => TYPED.has(one.kind))
     const short = typed < 0 ? asked.findIndex((one) => !WHOLE.has(one.kind)) : typed
-    const next = asked.splice(short < 0 ? Math.max(0, asked.findIndex((one) => one.kind !== 'report')) : short, 1)[0]
-    // Started, not awaited: one waiting on main (the Mac's reading of words) lets the next begin, as before.
-    void answer(next)
     pumping = false
+    // One whole-book read at a time, in the order they were asked, a digest's last of all: two taking turns part by part
+    // both came as late as the slower, and Decks' year of study waited out every card read ahead for All cards (25 Dec).
+    const whole = short >= 0 || inHand.size - shortInHand > digests ? -1 : asked.findIndex((one) => one.kind !== 'report')
+    const at = short >= 0 ? short : whole >= 0 ? whole : inHand.size ? -1 : asked.findIndex((one) => one.kind === 'report')
+    // None to begin yet: asked again as the one in hand ends (`answer`).
+    if (at < 0) return
+    // Started, not awaited: one waiting on main (the Mac's reading of words) lets the next begin, as before.
+    void answer(asked.splice(at, 1)[0])
     pump()
   })
 }
@@ -208,6 +213,7 @@ async function answer({ id, kind, args }: Extract<ToThread, { kind: unknown }>):
   if (kind === 'report') digests--
   // Picked next, if any: the pump's own turn comes first, so a short ask still waiting is started before a whole read goes on.
   setImmediate(calmed)
+  pump()
   if (kind === 'find' && !warming) warming = setTimeout(warmNear, 0)
   if (unread.size) {
     say({ unread: [...unread] })
