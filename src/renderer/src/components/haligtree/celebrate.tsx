@@ -369,7 +369,9 @@ function usePutAway(onDone: () => void): { done: React.RefObject<(hand?: boolean
       if (event.key !== 'Escape' || leaving.current) return
       // A voice reading aloud is stopped first: its notice says “Esc stops it”, and it is what is heard. The next
       // Esc puts this away.
-      if (layerOpen() || readingNow() || escapeIsWriting(event)) return
+      // Something carried by the pointer has the key too: it is put back (a checkpoint pulled along its year landed, and
+      // this card went instead, 25 Dec).
+      if (layerOpen() || readingNow() || escapeIsWriting(event) || document.documentElement.matches('[data-dragging], [data-split-drag]')) return
       event.preventDefault()
       event.stopImmediatePropagation()
       done.current(true)

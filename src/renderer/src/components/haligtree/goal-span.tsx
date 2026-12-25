@@ -192,7 +192,7 @@ function WeekCard({ card, today, did, onOpen, put }: { card: Card; today: string
     <RowMenu items={items}>
       <Tip label={isDragging ? '' : tip}>
         <button ref={setNodeRef} type="button" {...attributes} {...listeners} role="checkbox" aria-checked={done} data-goal-card={id} data-id={id} data-drag-title={cardName(card)} data-own={own ? '' : undefined} data-gone={day < today || undefined}
-          data-private={line.hidden || own?.private || undefined} className={`gs-card ${isDragging ? 'mf-carried-place' : ''}`} onClick={tick}
+          data-private={line.hidden || own?.private || undefined} data-own-focus="" className={`gs-card ${isDragging ? 'mf-carried-place' : ''}`} onClick={tick}
           onKeyDown={(event) => {
             const by = event.altKey && !event.metaKey && !event.ctrlKey ? { ArrowLeft: -1, ArrowRight: 1 }[event.key] : 0
             if (!by) return

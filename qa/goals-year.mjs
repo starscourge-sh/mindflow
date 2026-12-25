@@ -95,10 +95,13 @@ export async function goalsYear({ h, check, s }) {
   await mark(made.first).scrollIntoViewIfNeeded()
   const at = await mark(made.first).boundingBox()
   const pull = async (x) => { await h.mouse.move(at.x + at.width / 2, at.y + at.height / 2); await h.mouse.down(); await h.mouse.move(at.x + x, at.y + at.height / 2, { steps: 10 }) }
+  // With a celebration up in the corner (the book's own “Book Two finished!”): Esc is the carried mark's, and the card stays.
+  const cheer = h.locator('[data-celebration-headline]')
+  const cheered = await cheer.waitFor({ timeout: 8000 }).then(() => true, () => false)
   await pull(400)
   await h.keyboard.press('Escape')
   await h.mouse.up()
-  check('Esc puts a held checkpoint back', await dayOf(made.first) === on(five), await dayOf(made.first))
+  check('Esc puts a held checkpoint back', await dayOf(made.first) === on(five), `${await dayOf(made.first)}, a celebration up: ${cheered}`)
   await mark(made.first).focus()
   await h.keyboard.press('ArrowRight')
   await said('is on')

@@ -35,7 +35,7 @@ export function Tick({ on, name, onPress, stone, tip, ...rest }: { on: boolean; 
   // Pressed here, it catches the light; one that was filled as the page came does not.
   const [pressed, setPressed] = useState(false)
   const mark = (
-    <button type="button" role="checkbox" aria-checked={on} aria-label={name} disabled={!onPress} className="g-tick" {...rest}
+    <button type="button" role="checkbox" aria-checked={on} aria-label={name} disabled={!onPress} className="g-tick" data-own-focus="" {...rest}
       onClick={(event) => (event.stopPropagation(), setPressed(true), onPress?.())}>
       {stone ? <Stone on={on} fresh={pressed} /> : <i><Check /></i>}
     </button>
