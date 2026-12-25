@@ -40,15 +40,15 @@ export async function newWritingNote(h, title, { delay = 8 } = {}) {
 
 /**
  * An open note's kind picked as a person picks it: its chip under the title (or in its details) pressed, then the kind
- * by its words in the list (`before` runs with the list open). Says what the chip read before, or null when no chip is
+ * by its name in the list (`before` runs with the list open). Says what the chip read before, or null when no chip is
  * in sight.
  */
-export async function pickKind(h, id, job, before = async () => {}) {
+export async function pickKind(h, id, name, before = async () => {}) {
   const chip = h.locator(`[data-open="${id}"] [data-kind-property]`).filter({ visible: true }).first()
   const was = await chip.innerText({ timeout: 4000 }).catch(() => null)
   await chip.click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(400)
   await before()
-  await h.locator('[cmdk-item]', { hasText: job }).first().click({ timeout: 4000 }).catch(() => {})
+  await h.locator('[data-kind-row]', { hasText: name }).first().click({ timeout: 4000 }).catch(() => {})
   return was?.trim() ?? null
 }
 
@@ -302,3 +302,14 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   }
   return { qa, electron, page, h, errors, v, writing, go, send, size, theme, look, both, close, now, boxShown, boxUp, boxAway, mainUp, holdFrames }
 }
+
+/**
+ * The icon menu that is open: the names of its islands and of its tabs, and which icon is pressed. One menu wherever an
+ * icon is chosen (the owner, 25 Dec), so each walk that opens one reads it here.
+ */
+export const iconMenu = (h) => h.evaluate(() => {
+  const menu = [...document.querySelectorAll('[data-icon-menu]')].find((one) => one.closest('[data-state="open"]'))
+  if (!menu) return null
+  const box = menu.closest('[data-slot="popover-content"]').getBoundingClientRect()
+  return { said: menu.innerText.split('\n').map((one) => one.trim()).filter(Boolean).join(' | '), on: menu.querySelector('[data-icon-choice][aria-pressed="true"]')?.dataset.iconChoice ?? null, wide: Math.round(box.width) }
+})

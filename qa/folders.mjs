@@ -10,7 +10,7 @@
 //   QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/folders.mjs
 import { loadavg } from 'os'
 import { mkdirSync, readFileSync } from 'fs'
-import { pickKind, sandbox } from './sandbox-lib.mjs'
+import { iconMenu, pickKind, sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 import { copiedText, paste } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -702,8 +702,18 @@ try {
   await fRow.click({ button: 'right' })
   await wait(300)
   check('its menu offers "Show as a list" for the whole-pane list', (await h.getByRole('menuitem', { name: 'Show as a list' }).count()) === 1)
-  await h.keyboard.press('Escape')
-  await wait(200)
+  // Its icon is chosen in the menu a goal's is: an icon stays to be seen, ↵ on an emoji found by its name is the last word.
+  await h.getByRole('menuitem', { name: 'Change icon…' }).click()
+  await until(async () => !!(await iconMenu(h)))
+  await h.locator('[data-icon-menu] [data-icon-choice="rocket"]').click()
+  const wears = await until(async () => (await fRow.locator('svg.lucide-rocket').count()) > 0)
+  const look = await iconMenu(h)
+  await shot('icon-folder')
+  await h.locator('[data-icon-menu]').getByRole('button', { name: 'Emoji', exact: true }).click(); await wait(300)
+  await shot('icon-folder-emoji')
+  await h.keyboard.type('open book', { delay: 20 }); await h.keyboard.press('Enter')
+  const book = await until(async () => (await fRow.textContent()).includes('📖') && !(await iconMenu(h)))
+  check('“Change icon…” opens the icon menu a goal has, and an icon or an emoji picked there is on the folder at once', wears && look?.said === 'Its icon | Icons | Emoji | Your own | Its colour' && look.on === 'rocket' && book, JSON.stringify({ wears, look, book }))
   await h.locator(`aside [data-folder-fold="${thesis.id}"]`).click()
   await wait(700)
   check('unfolded, it shows what it holds under it', await until(async () => (await inTree.count()) === 1))
@@ -1125,7 +1135,7 @@ try {
   await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
   for (const one of (await ids()).filter((id) => id !== aGem)) { await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${one}"]`), 'Move to the Bin'); await wait(700) }
   check('its pages binned, the folder still lists its gem', !aGem || (await ids()).includes(aGem), JSON.stringify(await ids()))
-  check('the title is still the folder\'s', ((await h.locator('[data-folder-title]').textContent()) ?? '').trim() === 'Thesis')
+  check('the title is still the folder\'s', ((await h.locator('[data-folder-title]').textContent()) ?? '').trim().endsWith('Thesis'))
   await shot('folder-pages-emptied')
   await c.go('home')
   await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
@@ -1219,6 +1229,16 @@ try {
   check('the List leads with Writing\'s folders, every one before any page', folderCount > 0 && sideOrder.slice(0, folderCount).every((one) => one === 'folder') && sideOrder.filter((one) => one === 'folder').length === folderCount, `${folderCount} folders; ${sideOrder.slice(0, folderCount + 2).join(' ')}`)
   check('no row names a folder: a page in one lives inside it', (await side.locator('[data-row-folder]').count()) === 0, String(await side.locator('[data-row-folder]').count()))
   check('no bar over it: no tabs, no search, no ⋯ (the ribbon is the way about)', (await side.locator('[data-list-tabs], [data-side-list-line], [data-list-search]').count()) === 0)
+  // The owner, 25 Dec: "why the heck is the sidebar horizontally scrollable?" The pointer's light, gone out, kept the
+  // width of the last row it lit: the sidebar then pulled narrower by its edge, it stood out past the list.
+  await listRows.first().hover(); await wait(300)
+  const sideEdge = await h.locator('[data-side-width]').boundingBox()
+  await h.mouse.move(sideEdge.x + sideEdge.width - 2, sideEdge.y + 300, { steps: 6 }); await wait(400)
+  await h.mouse.down(); await h.mouse.move(sideEdge.x - 50, sideEdge.y + 300, { steps: 8 }); await h.mouse.up(); await wait(500)
+  const sideways = await h.locator('[data-side-scroll]').evaluate((el) => ({ holds: el.scrollWidth, shows: el.clientWidth }))
+  const sideNow = await h.locator('[data-side-width]').boundingBox()
+  check('the sidebar pulled narrower by its edge never scrolls sideways', sideNow.x < sideEdge.x - 30 && sideways.holds <= sideways.shows, JSON.stringify({ ...sideways, from: sideEdge.x, to: sideNow.x }))
+  await h.mouse.dblclick(sideNow.x + sideNow.width - 2, sideNow.y + 300); await wait(500)
   const firstRow = await listRows.first().evaluate((el) => ({ tile: !!el.querySelector('[data-row-mark]'), text: el.innerText })).catch(() => null)
   check('its pages are Writing\'s rows: a picture or sign in a tile, and an age', !!firstRow && firstRow.tile && /(\d+\s?(m|h|d|w|mo|y)\b|now)/i.test(firstRow.text), JSON.stringify(firstRow))
   // A row's heading and its age come from the same date: "meanings cr…" under "Today" said "1mo" (its making, not its edit).
@@ -2251,9 +2271,9 @@ try {
         return { asks: leftOf(page?.querySelector('[data-no-source]')), words: leftOf([...(page?.querySelectorAll('.tiptap.ProseMirror > p') ?? [])].find((one) => one.textContent.trim())) }
       }, written)
       check('“No source yet” on a remembered note stands on its words\' left edge', edges.asks !== null && edges.words !== null && Math.abs(edges.asks - edges.words) <= 1, JSON.stringify(edges))
-      const wasKind = await pickKind(h, written, 'A task'); await wait(900)
+      const wasKind = await pickKind(h, written, 'Task'); await wait(900)
       const missing = wasKind ? null : 'no Kind chip on its page'
-      check('A kept note\'s Kind chip, made “A task”, makes the task and leaves the note in its folder', !missing && /task/i.test(await said()) && !/Nothing to make|Only a capture still in the Inbox|None of those/.test(await said()) && (await status(written)) === 'filed' && (await whereIs(written)) === kind, missing ?? (await said()))
+      check('A kept note\'s Kind chip, made “Task”, makes the task and leaves the note in its folder', !missing && /task/i.test(await said()) && !/Nothing to make|Only a capture still in the Inbox|None of those/.test(await said()) && (await status(written)) === 'filed' && (await whereIs(written)) === kind, missing ?? (await said()))
       await h.keyboard.press('Escape'); await wait(300)
       // Back to the folder's page, its rows to right-click, as a person goes back to it from the sidebar.
       await kindRow.scrollIntoViewIfNeeded(); await kindRow.click(); await wait(1200)

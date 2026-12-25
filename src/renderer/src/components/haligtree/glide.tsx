@@ -190,21 +190,30 @@ export function makeLight(): Light {
     }
     el.style.transform = `translate(${spot.left}px, ${spot.top}px)`
   }
+  /** Out, it keeps no size: left unseen where it last was, it stood out past a list narrowed since (the sidebar pulled
+   *  in by its edge) and made it scroll sideways (the owner, 25 Dec). */
+  const gone = (): void => {
+    if (!el || at) return
+    base = { width: 0, height: 0 }
+    el.style.width = el.style.height = '0px'
+    el.style.transform = 'none'
+  }
   /** How lit it is this moment: part way through a fade, or at its end. */
   const glow = (): number => {
     const p = fade?.playState === 'running' ? fade.effect?.getComputedTiming().progress : null
     return typeof p === 'number' ? (at ? p : 1 - p) : at ? 1 : 0
   }
-  const fadeTo = (on: boolean): void => {
-    if (!el) return
+  const fadeTo = (on: boolean): Animation | undefined => {
+    if (!el) return undefined
     const from = glow()
     const to = on ? 1 : 0
     fade?.cancel()
     fade = null
     el.style.opacity = String(to)
     // Motion off: simply there, simply gone. Reduce motion keeps the fade and loses the travel.
-    if (from === to || document.hidden || motionOff()) return
+    if (from === to || document.hidden || motionOff()) return undefined
     fade = el.animate({ opacity: [from, to] }, { duration: FADE_MS * Math.abs(to - from), easing: 'cubic-bezier(0.42, 0, 0.58, 1)' })
+    return fade
   }
   return {
     mount(node) {
@@ -220,8 +229,10 @@ export function makeLight(): Light {
       if (!el) return void (at = spot)
       if (!spot) {
         if (!at) return
-        fadeTo(false)
+        const fading = fadeTo(false)
         at = null
+        if (fading) fading.onfinish = gone
+        else gone()
         return
       }
       el.toggleAttribute('data-danger', danger)
