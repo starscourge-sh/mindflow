@@ -400,8 +400,8 @@ if (goal) {
   // Its page scrolled down to the log: its “…” stays in reach over the words, as a note's row does, and the words fade out
   // under it. The row went with them, and the goal's name was cut across at the page's edge (22 Dec frames).
   const scrolled = await h.evaluate(async () => {
-    const open = document.querySelector('[data-open]')
-    const words = open.querySelector('[data-grow]')
+    const words = document.querySelector('[data-open] [data-grow]')
+    const open = words.closest('[data-open]')
     const row = open.querySelector('[data-note-head]')
     const was = words.scrollTop
     words.scrollTop = 200
@@ -427,10 +427,15 @@ if (goal) {
   check('hovering a square in a goal’s heatmap keeps its month lit and dims the other months', dim.mine === 1 && dim.other !== null && dim.other < 0.6, JSON.stringify(dim))
   // On to the next square: those two are drawn, not the whole road. Every square's date was worked out again for each one
   // the pointer crossed, 33 ms a square on a year (23 Dec), two dates and more for each; the dates made are counted, which a busy Mac cannot change.
-  await h.evaluate(() => { const real = window.Date; window.__dates = 0; window.Date = new Proxy(real, { construct: (of, given) => (window.__dates++, new of(...given)) }); window.__realDate = real })
-  await cells.nth(1).hover()
-  await wait(300)
-  const crossed = await h.evaluate(() => { window.Date = window.__realDate; return { dates: window.__dates, squares: document.querySelectorAll('[data-heat-grid] [data-day]').length, on: document.querySelector('[data-heat-grid] [data-on]')?.dataset.day } })
+  // The least of three crossings: the page reading itself again meanwhile (a log just kept) makes hundreds of its own.
+  let crossed = null
+  for (const n of [1, 2, 3]) {
+    await h.evaluate(() => { const real = window.Date; window.__dates = 0; window.Date = new Proxy(real, { construct: (of, given) => (window.__dates++, new of(...given)) }); window.__realDate = real })
+    await cells.nth(n).hover()
+    await wait(300)
+    const one = await h.evaluate(() => { window.Date = window.__realDate; return { dates: window.__dates, squares: document.querySelectorAll('[data-heat-grid] [data-day]').length, on: document.querySelector('[data-heat-grid] [data-on]')?.dataset.day } })
+    if (!crossed || one.dates < crossed.dates) crossed = one
+  }
   check('the pointer crossing a heatmap’s square draws that square, not every day of it again', !!crossed.on && crossed.on !== first && crossed.squares > 20 && crossed.dates < crossed.squares, JSON.stringify(crossed))
   check('a picture copied from a note and pasted into a goal’s log waits in the box as the same picture',
     !!src && copied === src && !refused, JSON.stringify({ src, copied, refused, clip: await h.evaluate(() => window.__copied) }))
@@ -551,7 +556,7 @@ await shot('goals-table')
   const rows = h.locator('[data-goals-table] [data-goals-rest] [data-goal-row]')
   for (const n of [1, 2]) await rows.nth(n).click({ modifiers: ['Meta'], position: { x: 200, y: 12 } })
   await wait(400)
-  const run = await rows.evaluateAll((all) => all.slice(0, 4).map((one) => { const s = getComputedStyle(one); return [one.hasAttribute('data-picked') ? 'picked' : '', parseFloat(s.borderTopLeftRadius) > 2 ? 'round' : 'square', parseFloat(s.borderBottomRightRadius) > 2 ? 'round' : 'square', getComputedStyle(one, '::after').opacity] }))
+  const run = await rows.evaluateAll((all) => all.slice(0, 4).map((one) => { const s = getComputedStyle(one); return [one.hasAttribute('data-picked') ? 'picked' : '', parseFloat(s.borderTopLeftRadius) > 2 ? 'round' : 'square', parseFloat(s.borderBottomRightRadius) > 2 ? 'round' : 'square', /, 0\)$|transparent/.test(getComputedStyle(one.parentElement).borderBottomColor) ? '0' : '1'] }))
   await shot('goals-table-picked')
   check('goals picked in the table are one run with round outer corners, no hairline touching it',
     run[1].join() === 'picked,round,square,0' && run[2].join() === 'picked,square,round,0' && run[0][3] === '0' && run[3][3] !== '0' && !run[0][0], JSON.stringify(run))

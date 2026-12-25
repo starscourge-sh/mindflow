@@ -718,7 +718,7 @@ function GoalRow({ item, run, ...rows }: Rows & { item: Aimed; run?: string }): 
   return (
     <div className="g-goal">
       <RowMenu items={() => menuFor(item.id)}>
-        <div {...rowProps(item, rows, run)} className="g-row">
+        <div {...rowProps(item, rows, run)} className={`g-row ${rows.chosen.includes(item.id) ? PICKED : ''}`}>
           <RowPlus label="Add a checkpoint" keys="S" onPress={add} />
           <span className="g-c-name">
             <RowFace item={item} />
@@ -753,7 +753,7 @@ function FoldedGoals({ sets, onMove, places, ...rows }: Rows & { sets: Record<Ex
     return (
       <div key={item.id} className="g-goal" data-goal-place={part}>
         <RowMenu items={() => menuFor(item.id)}>
-          <div {...rowProps(item, rows)} className="g-row">
+          <div {...rowProps(item, rows)} className={`g-row ${rows.chosen.includes(item.id) ? PICKED : ''}`}>
             <span className="g-c-name">
               {won ? <Tick on data-goal="" name={`${item.title} is reached`} tip="Open it again" onPress={() => reopen(item)} /> : <span className="g-facekey"><GoalFace icon={item.goalIcon ?? (part === 'iced' ? 'snowflake' : part === 'someday' ? 'telescope' : null)} /></span>}
               <span className="g-named"><span data-goal-name className={`private-text ${won ? 'g-done' : ''}`}>{item.title}</span>{total > 0 && <Fold what="Checkpoints" n={plan.checkpoints.filter((one) => one.reached).length} of={total} open={unfolded(item.id)} onTurn={() => onTurn(item.id)} />}</span>

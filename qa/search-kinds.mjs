@@ -9,7 +9,7 @@
 import { mkdirSync } from 'node:fs'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { sandbox } from './sandbox-lib.mjs'
-import { checks } from './harness.mjs'
+import { checks, until } from './harness.mjs'
 import { topGap } from './top-gap.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -439,23 +439,25 @@ try {
     const onNote = await columnNow()
     check('a sample commonplace page (its margin on) keeps Wide as its own width, on its own place in the pane, while the book stays Narrow',
       onNote.wide === 'wide' && (await h.evaluate(() => document.documentElement.dataset.width)) === 'page' && (await h.evaluate(() => !document.querySelector('[data-pane][data-width]'))), JSON.stringify(onNote))
-    // Every frame from the press: the page on show and its column's width.
+    // Every frame from the press until Goals has been on show for ten: the page on show and its column's width.
     await h.evaluate(() => {
       const seen = (window.__widths = [])
-      const until = performance.now() + 900
+      const pressed = performance.now()
+      let shown = 0
       const tick = () => {
         const place = [...document.querySelectorAll('[data-page-place]')].find((one) => !one.hasAttribute('data-page-held') && one.getBoundingClientRect().width > 0)
         const column = place?.querySelector('.page-column:not(header)')
         seen.push([place?.querySelector('[data-page]')?.getAttribute('data-page') ?? null, column ? Math.round(column.getBoundingClientRect().width) : null])
-        if (performance.now() < until) requestAnimationFrame(tick)
+        if (seen.at(-1)[0] === 'goals' && ++shown === 1) window.__arrived = Math.round(performance.now() - pressed)
+        if (shown < 10 && performance.now() < pressed + 5000) requestAnimationFrame(tick)
       }
       requestAnimationFrame(tick)
     })
-    await go('goals'); await h.waitForTimeout(1100)
+    await go('goals'); await until(() => h.evaluate(() => window.__widths.filter(([page]) => page === 'goals').length >= 10), 5500)
     const frames = (await h.evaluate(() => window.__widths)).filter(([page, wide]) => page === 'goals' && wide !== null).map(([, wide]) => wide)
     check('Goals, come to from a Wide note, is at its own width on every frame from its first: it never arrives Wide and glides narrow',
       goalsOwn.column !== null && goalsOwn.card - goalsOwn.column >= 8 && frames.length >= 5 && frames.every((wide) => Math.abs(wide - goalsOwn.column) <= 1),
-      JSON.stringify({ own: goalsOwn, frames: [...new Set(frames)], count: frames.length }))
+      JSON.stringify({ own: goalsOwn, frames: [...new Set(frames)], count: frames.length, arrived: await h.evaluate(() => window.__arrived) }))
   } else console.log('(owner setup: the sample commonplace page and Goals after it are the sandbox\'s, not walked)')
   await c.size(1200, 800); await h.waitForTimeout(400)
   // An everyday reader: a PDF added, a sentence highlighted in it, then looked for by its words in ⌘K.
