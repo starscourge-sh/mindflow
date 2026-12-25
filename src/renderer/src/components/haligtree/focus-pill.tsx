@@ -425,7 +425,8 @@ function Timer({ focus, settings, now, place, onEnded, onAbandoned, onAway }: { 
   // The pointer on it, and whether it has been since it opened.
   const [over_, setOver] = useState(false)
   const seen = useRef(false)
-  useEffect(() => void (over_ && open && (seen.current = true)), [over_, open])
+  // Shut by whatever shut it, the next opening is a new one: a break's end came up and folded a second later, before it was read (25 Dec).
+  useEffect(() => void (seen.current = open && (over_ || seen.current)), [over_, open])
   const menuOpen = useRef(false)
   /** The right-click menu over it, a window of its own: pressing there is not pressing elsewhere. */
   const menuShown = <T,>(shown: Promise<T>): Promise<T> => {
