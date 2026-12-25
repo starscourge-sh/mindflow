@@ -31,7 +31,6 @@ import { weekChoices, WeekChart } from './week-chart'
  * A box with nothing in it is not drawn, and a part with no boxes is not there at all.
  */
 
-export type Paint = 'theme' | 'one' | 'none'
 export type Part = { title: string; body: ReactNode; /** Something for you to do, which a printed page leaves out. */ asks?: true }
 const sum = (list: number[]): number => list.reduce((all, n) => all + n, 0)
 const inline = (icon: React.ElementType): React.JSX.Element => { const One = icon; return <One aria-hidden className="mf-dg-icon" /> }
@@ -47,7 +46,7 @@ function Near({ height, children }: { height: string; children: ReactNode }): Re
   return <div ref={box} style={near ? undefined : { minHeight: height }}>{near && children}</div>
 }
 
-function Wrote({ r, heads, paint }: { r: Report; heads: string[]; paint: Paint }): React.JSX.Element {
+function Wrote({ r, heads }: { r: Report; heads: string[] }): React.JSX.Element {
   const [lit, setLit] = useState<WordLit>({ at: -1, held: false })
   const [land, setLand] = useState(() => 'WebGL2RenderingContext' in window)
   const { rows, rest, gone } = r.on
@@ -57,7 +56,7 @@ function Wrote({ r, heads, paint }: { r: Report; heads: string[]; paint: Paint }
       {r.words.n > 0 && <Box title={BY[r.period]} fact={datesOf(r)}><Total r={r} heads={heads} name="Words you wrote" why={`Typed or spoken by you, in any note, quick capture or Journal page. ${leftOut(r.from)}`} of={r.words} small={r.period === 'year' ? (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : num(n)) : num} /></Box>}
       {land && r.used.words.length >= LAND_LEAST && (
         <Box title="Your words, laid out like a landscape" fact={`The ${num(r.used.words.length)} you used most`}>
-          <Near height="28rem"><WordsLandscape used={r.used} now={NOW[r.period]} paint={paint} lit={lit} onLit={setLit} onGone={() => setLand(false)} /></Near>
+          <Near height="28rem"><WordsLandscape used={r.used} now={NOW[r.period]} lit={lit} onLit={setLit} onGone={() => setLand(false)} /></Near>
         </Box>
       )}
       <Pair>
@@ -139,7 +138,6 @@ function KindTable({ r, heads }: { r: Report; heads: string[] }): React.JSX.Elem
   )
 }
 /** A part of a ring in ink, from the first kind's strength down. */
-const SHADES = [92, 70, 54, 42, 32, 24]
 function Added({ r, heads }: { r: Report; heads: string[] }): React.JSX.Element {
   const { sources } = r.came
   const kinds = r.kinds.map((one, i) => ({ ...one, hue: i + 1 })).filter((one) => one.n)
@@ -149,7 +147,7 @@ function Added({ r, heads }: { r: Report; heads: string[] }): React.JSX.Element 
       <Box title={BY[r.period]} fact="On the day you added each one"><KindTable r={r} heads={heads} /></Box>
       {kinds.length > 1 && (
         <Box title={`Your ${num(r.added.n)} new notes, by kind`} fact="Press one to leave it out">
-          <Donut side total="new notes" parts={kinds.map((one, i) => ({ id: one.kind, name: KIND_SAYS[one.kind].name, count: one.n, hue: one.hue, shade: SHADES[i], icon: <KindIcon kind={one.kind} /> }))} />
+          <Donut side total="new notes" parts={kinds.map((one) => ({ id: one.kind, name: KIND_SAYS[one.kind].name, count: one.n, hue: one.hue, icon: <KindIcon kind={one.kind} /> }))} />
           <Note>The same notes as in the table above. The longer its part of the ring, the bigger its share.</Note>
         </Box>
       )}
@@ -254,7 +252,7 @@ function Older({ r, heads }: { r: Report; heads: string[] }): React.JSX.Element 
           </Box>
           <Pair even>
             <Box title="All the notes you have" fact="Opened or never opened">
-              <Donut total="notes" parts={[{ id: 'now', name: `Opened ${now}`, count: different, shade: 92 }, { id: 'before', name: 'Opened before that', count: Math.max(0, all - never - different), shade: 48 }, { id: 'never', name: 'Never opened', count: never, shade: 18 }]} />
+              <Donut total="notes" parts={[{ id: 'now', name: `Opened ${now}`, count: different }, { id: 'before', name: 'Opened before that', count: Math.max(0, all - never - different) }, { id: 'never', name: 'Never opened', count: never }]} />
               <Note>The {num(never)} never opened are the ones in the table, added up.</Note>
             </Box>
             <Box title="Never opened, kind by kind" fact="Out of all you have">
@@ -400,7 +398,7 @@ function Goals({ r }: { r: Report }): React.JSX.Element {
   )
 }
 
-function Hours({ r, paint }: { r: Report; paint: Paint }): React.JSX.Element {
+function Hours({ r }: { r: Report }): React.JSX.Element {
   const { weekdays, weekend, top, habit } = r.hours
   const all = weekdays.map((n, hour) => n + weekend[hour])
   const [five, two] = [sum(weekdays), sum(weekend)]
@@ -425,7 +423,7 @@ function Hours({ r, paint }: { r: Report; paint: Paint }): React.JSX.Element {
       </Box>
       {r.period !== 'week' && r.added.n >= 8 && (
         <Box title="Every hour of the week" fact={running(r) ? `${name} so far, added up` : `All of ${name} added up`} className="mf-dg-field">
-          <Near height="38rem"><WeekChart span={{ period: r.period, from: r.from, to: r.to }} choices={weekChoices(r.field)} paint={paint} /></Near>
+          <Near height="38rem"><WeekChart span={{ period: r.period, from: r.from, to: r.to }} choices={weekChoices(r.field)} /></Near>
         </Box>
       )}
       {r.period === 'week' && r.added.n >= 8 && five > 0 && two > 0 && (
@@ -513,11 +511,11 @@ function Target({ r }: { r: Report }): React.JSX.Element {
 }
 
 /** Every part there is anything in, in the page's order; `note`: the postcard to yourself (digest-postcard.tsx). */
-export function partsOf(r: Report, paint: Paint, note: ReactNode): Part[] {
+export function partsOf(r: Report, note: ReactNode): Part[] {
   const heads = columnsOf(r)
   const not = missed(r)
   const all: (Part & { there: boolean })[] = [
-    { title: 'What you wrote', there: r.words.n > 0 || r.used.words.length > 0, body: <Wrote r={r} heads={heads} paint={paint} /> },
+    { title: 'What you wrote', there: r.words.n > 0 || r.used.words.length > 0, body: <Wrote r={r} heads={heads} /> },
     { title: 'Your Journal', there: !!r.journal && r.journal.days > 0, body: r.journal && <Journal r={r} of={r.journal} heads={heads} /> },
     { title: 'Notes you added', there: r.added.n > 0, body: <Added r={r} heads={heads} /> },
     { title: 'Your gems', there: r.gems.made.n > 0 || r.gems.back.n > 0 || !r.gems.ever, body: <Gems r={r} heads={heads} /> },
@@ -526,7 +524,7 @@ export function partsOf(r: Report, paint: Paint, note: ReactNode): Part[] {
     { title: 'What you remembered', there: r.cards.n > 0, body: <Remembered r={r} heads={heads} /> },
     { title: 'Tasks and focus time', there: r.tasks.n > 0 || r.focus.n > 0 || r.sites.length > 0, body: <Tasks r={r} heads={heads} /> },
     { title: 'Your goals', there: r.goals.rows.length > 0, body: <Goals r={r} /> },
-    { title: 'When your ideas come', there: r.added.n > 0, body: <Hours r={r} paint={paint} /> },
+    { title: 'When your ideas come', there: r.added.n > 0, body: <Hours r={r} /> },
     { title: 'Your kind of curious', there: !!r.curious, body: r.curious && <Curious r={r} of={r.curious} /> },
     { title: `What you didn’t do ${NOW[r.period]}`, there: not.length > 0, body: <Box title={`But you did ${thenOf(r)}`}>{not.map((one) => <Row key={one.no} icon={one.icon} name={one.no} what={`${one.did} ${num(one.n)} ${thenOf(r)}.`} />)}</Box> },
     { title: 'Waiting for you', there: r.waiting.inbox > 0 || r.waiting.questions.n > 0, body: <Waiting r={r} /> },

@@ -13,14 +13,14 @@ import { Fades } from './ui'
 
 /**
  * The digest's charts (digest-page.tsx). Each draws numbers that already stand in the rows beside it, under the same names,
- * and counts nothing itself. Their colours are the worn theme's, one accent, or none, as the page's “Graph colours” says:
- * `.k` in digest-page.css, `--hue` a thing's own colour and `--shade` its strength in ink.
+ * and counts nothing itself. Their colours are the worn theme's: `.k` in
+ * digest-page.css, `--hue` a thing's own colour.
  */
 
 const TAU = Math.PI * 2
 const two = (n: number): string => (Math.round(n * 100) / 100).toString()
 const sum = (list: number[]): number => list.reduce((all, n) => all + n, 0)
-const own = (hue: number, shade: number): CSSProperties => ({ '--hue': `var(--h${hue})`, '--shade': `${shade}%` }) as CSSProperties
+const own = (hue: number): CSSProperties => ({ '--hue': `var(--h${hue})` }) as CSSProperties
 
 /** True once a third of it has been in view; from the start with Motion off. */
 function useMet(ref: RefObject<HTMLElement | null>): boolean {
@@ -43,7 +43,7 @@ function useGlide(goal: number[], paint: (at: number[]) => void, duration = 0.6)
   }, [goal.join(' '), duration]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export type Part = { id: string; name: string; count: number; icon?: ReactNode; hue?: number; shade: number }
+export type Part = { id: string; name: string; count: number; icon?: ReactNode; hue?: number }
 /**
  * Parts of one whole. A press on a row leaves its part out and the others share the ring; a press on the ring pulls one
  * out. The way it is pressed is after Arc UI's donut chart (MIT, Copyright (c) 2026 Elia Kuratli).
@@ -58,7 +58,6 @@ export function Donut({ total, parts, side = false }: { /** What they are, all t
   const live = parts.map((one) => (out.includes(one.id) ? 0 : one.count))
   const all = sum(live)
   const said = shares(live)
-  const lead = parts.reduce((most, one) => (one.count > most.count ? one : most)).id
   const lit = [over, pinned].map((id) => parts.findIndex((one) => one.id === id && !out.includes(one.id))).find((i) => i >= 0) ?? -1
   const goal = useMemo(() => {
     let at = 0
@@ -79,7 +78,7 @@ export function Donut({ total, parts, side = false }: { /** What they are, all t
     <div ref={box} data-chart="donut" className={`mf-dg-chart ${side ? 'mf-dg-side' : 'mf-dg-stack'}`}>
       <div className="mf-dg-ring">
         <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
-          {parts.map((one, i) => <path key={one.id} ref={(el) => void (paths.current[i] = el)} className="k" data-lead={one.id === lead || undefined} data-dim={(lit >= 0 && lit !== i) || undefined} style={own(one.hue ?? i + 1, one.shade)}
+          {parts.map((one, i) => <path key={one.id} ref={(el) => void (paths.current[i] = el)} className="k" data-dim={(lit >= 0 && lit !== i) || undefined} style={own(one.hue ?? i + 1)}
             onPointerEnter={() => setOver(one.id)} onPointerLeave={() => setOver(null)} onClick={() => setPinned((was) => (was === one.id ? null : one.id))} />)}
         </svg>
         <div className="mf-dg-mid" aria-hidden="true">
@@ -91,7 +90,7 @@ export function Donut({ total, parts, side = false }: { /** What they are, all t
         {parts.map((one, i) => (
           <button key={one.id} type="button" aria-pressed={!out.includes(one.id)} data-lit={lit === i || undefined} onClick={() => leave(one.id)}
             onPointerEnter={() => setOver(one.id)} onFocus={(event) => event.currentTarget.matches(':focus-visible') && setOver(one.id)} onBlur={() => setOver(null)}>
-            <i className="k" data-lead={one.id === lead || undefined} style={own(one.hue ?? i + 1, one.shade)} />{one.icon}
+            <i className="k" style={own(one.hue ?? i + 1)} />{one.icon}
             <span>{one.name}</span><em>{num(one.count)}</em><u><Fades>{out.includes(one.id) ? '' : said[i]}</Fades></u>
           </button>
         ))}
@@ -101,7 +100,7 @@ export function Donut({ total, parts, side = false }: { /** What they are, all t
 }
 
 export type Lap = { name: string; /** In the middle: "3× as many words". */ unit: string; now: number; was: number; then: string }
-const LAPS = [{ from: 91, to: 104, marks: 60, shade: 100 }, { from: 71.4, to: 84.4, marks: 48, shade: 62 }, { from: 51.8, to: 64.8, marks: 36, shade: 36 }]
+const LAPS = [{ from: 91, to: 104, marks: 60 }, { from: 71.4, to: 84.4, marks: 48 }, { from: 51.8, to: 64.8, marks: 36 }]
 const tick = (at: number, from: number, to: number): string => {
   const [s, c] = [Math.sin(at * TAU), Math.cos(at * TAU)]
   return `M${two(104 + from * s)} ${two(104 - from * c)}L${two(104 + to * s)} ${two(104 - to * c)}`
@@ -136,7 +135,7 @@ export function Laps({ rows }: { rows: Lap[] }): React.JSX.Element {
       <div className="mf-dg-ring mf-dg-laps">
         <svg viewBox="0 0 208 208" aria-hidden="true">
           {rows.map((one, i) => (
-            <g key={one.name} ref={(el) => void (groups.current[i] = el)} className="k" data-lead={one === most || undefined} data-dim={(lit >= 0 && lit !== i) || undefined} style={own(i + 1, LAPS[i].shade)} onPointerEnter={() => setLit(i)}>
+            <g key={one.name} ref={(el) => void (groups.current[i] = el)} className="k" data-dim={(lit >= 0 && lit !== i) || undefined} style={own(i + 1)} onPointerEnter={() => setLit(i)}>
               {Array.from({ length: LAPS[i].marks }, (_, n) => <path key={n} data-mark d={tick(n / LAPS[i].marks, LAPS[i].from, LAPS[i].to)} />)}
               <path data-lap /><path data-head="gap" /><path data-head="line" /><circle cx="104" cy="104" r={(LAPS[i].from + LAPS[i].to) / 2} />
             </g>
@@ -147,7 +146,7 @@ export function Laps({ rows }: { rows: Lap[] }): React.JSX.Element {
       <div className="mf-dg-rows">
         {rows.map((one, i) => (
           <div key={one.name} className="mf-dg-row" data-dim={(lit >= 0 && lit !== i) || undefined} onPointerEnter={() => setLit(i)}>
-            <i aria-hidden="true" className="k mf-dg-swatch" data-lead={one === most || undefined} style={own(i + 1, LAPS[i].shade)} />
+            <i aria-hidden="true" className="k mf-dg-swatch" style={own(i + 1)} />
             <div>{one.name}<p>{num(one.now)}, and {num(one.was)} {one.then}</p></div>
             <div className="mf-dg-value">{against(one.now, one.was)}</div>
           </div>
@@ -205,9 +204,9 @@ export function Web({ corners, shapes, most, rest, why, side = false }: { corner
         aria-label={corners.map((one) => `${one.full}: ${one.says.map((said, s) => (shapes.length > 1 ? `${shapes[s].name} ${said}` : said)).join(', ')}`).join('. ')}>
         {[0.25, 0.5, 0.75, 1].map((share) => <path key={share} data-grid d={line(corners.map(() => share))} />)}
         {corners.map((one, i) => <path key={one.name} data-grid d={`M${cx} ${cy}L${spot(i, 1).map(two).join(' ')}`} />)}
-        {shapes.map((_, s) => <path key={s} className="k" data-shape={s} data-lead={s === 0 || undefined} style={own(s + 1, s ? 62 : 100)} />).reverse()}
+        {shapes.map((_, s) => <path key={s} className="k" data-shape={s} style={own(s + 1)} />).reverse()}
         <path data-hand />
-        {shapes.map((_, s) => <circle key={s} className="k" data-dot={s} data-lead={s === 0 || undefined} style={own(s + 1, s ? 62 : 100)} r={s ? 3.5 : 4} />).reverse()}
+        {shapes.map((_, s) => <circle key={s} className="k" data-dot={s} style={own(s + 1)} r={s ? 3.5 : 4} />).reverse()}
         {corners.map((one, i) => {
           const [x, y] = spot(i, 1.11)
           const s = Math.sin((i / many) * TAU)
@@ -219,7 +218,7 @@ export function Web({ corners, shapes, most, rest, why, side = false }: { corner
         <p data-shown={at === rest || undefined}>{why}</p>
         {shapes.map((one, s) => (
           <div key={one.name}>
-            {shapes.length > 1 && <svg viewBox="0 0 22 10" aria-hidden="true"><path className="k" data-shape={s} data-lead={s === 0 || undefined} style={own(s + 1, s ? 62 : 100)} d="M1 5H21" /></svg>}
+            {shapes.length > 1 && <svg viewBox="0 0 22 10" aria-hidden="true"><path className="k" data-shape={s} style={own(s + 1)} d="M1 5H21" /></svg>}
             <span>{one.name}</span><b><Fades>{corners[at].says[s]}</Fades></b>
           </div>
         ))}
@@ -338,7 +337,7 @@ export function HourBars({ hours, top, mark, label }: { hours: number[]; top: nu
   return (
     <div className="mf-dg-hours" data-chart="hours" role="img" aria-label={label}>
       {hours.map((n, hour) => (
-        <span key={hour} data-top={hour === top || undefined}>{n > 0 && <b>{num(n)}</b>}<i className="k" data-lead={hour === top || undefined} data-rest={hour === top ? undefined : ''} data-none={!n || undefined} style={{ height: `${(n / most) * 5.25}rem` }} /></span>
+        <span key={hour} data-top={hour === top || undefined}>{n > 0 && <b>{num(n)}</b>}<i className="k" data-rest={hour === top ? undefined : ''} data-none={!n || undefined} style={{ height: `${(n / most) * 5.25}rem` }} /></span>
       ))}
       {[...marks, ...(top === null ? [] : [top])].map((hour) => <small key={hour} data-hour={hour} data-top={hour === top || undefined} style={{ gridColumn: hour + 1 }}>{mark(hour)}</small>)}
     </div>
@@ -353,7 +352,7 @@ export function Bars({ rows }: { rows: { name: string; n: number }[] }): React.J
   return (
     <div ref={box} data-chart="bars" className="mf-dg-bars" data-in={met || undefined} role="img" aria-label={rows.map((one) => `${one.name}, ${num(one.n)}`).join('. ')}>
       {rows.map((one) => (
-        <div key={one.name}><div><b>{num(one.n)}</b><i className="k" data-lead={one.n === most || undefined} data-rest={one.n === most ? undefined : ''} style={{ height: `calc((100% - 1.55rem) * ${two(one.n / most)})` }} /></div><span>{one.name.split('.').map((bit, i) => <Fragment key={i}>{i > 0 && <>.<wbr /></>}{bit}</Fragment>)}</span></div>
+        <div key={one.name}><div><b>{num(one.n)}</b><i className="k" data-rest={one.n === most ? undefined : ''} style={{ height: `calc((100% - 1.55rem) * ${two(one.n / most)})` }} /></div><span>{one.name.split('.').map((bit, i) => <Fragment key={i}>{i > 0 && <>.<wbr /></>}{bit}</Fragment>)}</span></div>
       ))}
     </div>
   )
@@ -368,7 +367,7 @@ export function BookRing({ reached, read, pages }: { reached: number; read: numb
     <svg viewBox="0 0 76 76" aria-hidden="true">
       <circle data-track cx="38" cy="38" r="33" />
       {before > 0.5 && <circle className="k" data-rest cx="38" cy="38" r="33" pathLength="100" strokeDasharray={`${two(before - 0.9)} 200`} />}
-      <circle className="k" data-lead cx="38" cy="38" r="33" pathLength="100" strokeDasharray={`${two(Math.max(1, now - before - (whole ? 0 : 0.9)))} 200`} strokeDashoffset={two(-before)} />
+      <circle className="k" cx="38" cy="38" r="33" pathLength="100" strokeDasharray={`${two(Math.max(1, now - before - (whole ? 0 : 0.9)))} 200`} strokeDashoffset={two(-before)} />
       <text x="38" y="38" textAnchor="middle" dominantBaseline="central">{percent(reached, pages)}</text>
     </svg>
   )

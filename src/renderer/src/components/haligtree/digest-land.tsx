@@ -18,10 +18,10 @@ const place = (n: number): string => `${n}${n > 3 && n < 21 ? 'th' : (['', 'st',
 /**
  * The words used most, laid out like a landscape (the owner, 23 Dec: “Should words you wrote in the same notes stand near
  * each other, so that the map means something?” “yes”): beside their list, never in its place, with the list's own words
- * and counts. `paint`: the page's “Graph colours”.
+ * and counts.
  */
-export function WordsLandscape({ used, now, paint, lit, onLit, onGone }: {
-  used: Report['used']; /** "this week". */ now: string; paint: 'theme' | 'one' | 'none'
+export function WordsLandscape({ used, now, lit, onLit, onGone }: {
+  used: Report['used']; /** "this week". */ now: string
   lit: WordLit; onLit: (lit: WordLit) => void; /** There is nothing here to draw it with. */ onGone: () => void
 }): React.JSX.Element {
   // A book read again with nothing new in it is the same land: drawn afresh only for other words.
@@ -72,13 +72,11 @@ export function WordsLandscape({ used, now, paint, lit, onLit, onGone }: {
     return () => made.stop()
   }, [words, ties])
 
-  // The theme's own colour on every line, the accent on the tallest hill alone, or ink: as the switch at the top says.
+  // The theme's own colour on every line.
   useEffect(() => {
-    const { ink, card: box, light, hues } = worn
-    const plain = mix(box, ink, light ? 0.72 : 0.66)
-    const line = paint === 'theme' ? hues[0] : plain
-    land?.wear({ line, first: paint === 'none' ? line : hues[0], bright: light ? mix(line, ink, 0.7) : mix(line, [255, 255, 255], 0.7), alone: paint === 'one', haze: light ? 0.3 : 1 })
-  }, [land, worn, paint])
+    const { ink, light, hues: [line] } = worn
+    land?.wear({ line, bright: light ? mix(line, ink, 0.7) : mix(line, [255, 255, 255], 0.7), haze: light ? 0.3 : 1 })
+  }, [land, worn])
   // Pointed at in the list: its hill lights up too.
   useEffect(() => land?.point(lit.at), [land, lit.at])
 

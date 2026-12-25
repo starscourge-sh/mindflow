@@ -23,7 +23,7 @@ export function tabInside(event: React.KeyboardEvent, box: HTMLElement | null): 
 }
 
 /** The focus had before a sheet came up, given back as it goes, unless something else took it meanwhile (a note that opened). */
-function useFocusKept(start?: () => void): React.RefObject<HTMLDivElement | null> {
+export function useFocusKept(start?: () => void): React.RefObject<HTMLDivElement | null> {
   const box = useRef<HTMLDivElement>(null)
   const [had] = useState(() => document.activeElement as HTMLElement | null)
   useEffect(() => {

@@ -14,11 +14,12 @@
 
 .dt-art { position: absolute; isolation: isolate; top: 1.84cqw; bottom: 1.84cqw; overflow: hidden; color: #fff; }
 .dt-art > img { display: block; width: 100%; max-width: none; height: 100%; object-fit: cover; }
-.dt-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, rgb(10 8 6 / 0.5), transparent 34%), linear-gradient(rgb(10 8 6 / 0.26), transparent 7cqw); }
-.dt-art > p { position: absolute; z-index: 1; left: 1.3cqw; top: 1.05cqw; right: 1.3cqw; font-size: 1.4cqw; line-height: 1.32; }
-/* The key comes up over the painting as you point at the ticket or reach it by a key, and stays while it has something to say. */
-.dt-save { position: absolute; z-index: 5; right: 9px; bottom: 9px; min-width: 128px; opacity: 0; transition: opacity 160ms var(--mf-ease), scale 120ms var(--mf-ease), background-color 150ms var(--mf-ease); }
-.dt-stock:hover .dt-save, .dt-save:focus-visible, .dt-save:not([data-ticket-save='idle']) { opacity: 1; }
+.dt-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, rgb(10 8 6 / 0.5), transparent 34%), linear-gradient(rgb(10 8 6 / 0.26), transparent 7cqw), radial-gradient(26cqw 9cqw at 100% 100%, rgb(10 8 6 / 0.62), transparent); }
+.dt-art > p { position: absolute; z-index: 1; }
+.dt-credit { left: 1.3cqw; top: 1.05cqw; right: 1.3cqw; font-size: 1.4cqw; line-height: 1.32; }
+.dt-maker { right: 1.5cqw; bottom: 1.05cqw; display: flex; align-items: center; gap: 0.62cqw; font-family: var(--mf-print-font); font-size: 3.1cqw; font-weight: 700; line-height: 1; letter-spacing: -0.045em; text-shadow: 0 0 0.5cqw rgb(10 8 6 / 0.35); }
+.dt-maker svg { display: block; width: 2.7cqw; height: 2.7cqw; }
+.dt-stock[data-pressed-out] { cursor: pointer; }
 
 .dt-title { position: absolute; display: flex; align-items: center; gap: var(--by, 0.7cqw); }
 .dt-title, .dt-name { white-space: nowrap; }
@@ -87,7 +88,9 @@
   .dt-bars { display: none; }
   .dt-stock > :is(.dt-art, .dt-title, .dt-held) { position: relative; inset: auto; grid-column: 1 / -1; }
   .dt-stock > .dt-art { order: -1; aspect-ratio: 16 / 9; }
-  .dt-art > p { left: 12px; top: 10px; right: 12px; font-size: 12.8px; }
+  .dt-credit { left: 12px; top: 10px; right: 12px; font-size: 12.8px; }
+  .dt-maker { right: 12px; bottom: 10px; gap: 5px; font-size: 24px; }
+  .dt-maker svg { width: 21px; height: 21px; }
   .dt-title { --large: 15cqw; --turned: 5.9cqw; --row: 0.95; --by: 2cqw; }
   [data-digest-ticket='week'] > .dt-title { --large: 16cqw; --turned: 3.05cqw; --row: 0.72; grid-column: 1; }
   [data-digest-ticket='year'] > .dt-title { --large: 33cqw; --turned: 5.6cqw; --row: 0.7; }

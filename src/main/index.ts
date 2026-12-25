@@ -7943,12 +7943,15 @@ app.whenReady().then(() => {
     return true
   })
 
+  // Where the last picture was saved: the one file “Show in Finder” beside it may point at.
+  let pictureAt = ''
+  ipcMain.on('saved-picture:show', () => void (pictureAt && showOutside(pictureAt)))
   ipcMain.handle('save-picture', async (_event, name: unknown, bytes: unknown) => {
     if (typeof name !== 'string' || !(bytes instanceof Uint8Array)) return false
     const { canceled, filePath } = await dialog.showSaveDialog({ defaultPath: name, filters: [{ name: 'PNG picture', extensions: ['png'] }] })
     if (canceled || !filePath) return false
     await writeFile(filePath, bytes)
-    return true
+    return (pictureAt = filePath)
   })
 
   // The clipboard's picture as the system draws it. A paste from Apple Notes

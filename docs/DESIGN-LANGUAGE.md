@@ -398,7 +398,14 @@ most a faint film over its picture. Its paper is square. A painting's credit sta
 again beside it (the owner, 23 Dec). A run of pages is one move, slow at both ends (2.3s for a week); a plane flies in one arc
 into its pin, growing small over its last 1.15s, and is never seen to stop.
 - **The ticket**: one design each for a week, a month and a year, plainly one family: the same cream stock, ink, worn
-  bold letters (`mf-stockpaper`, `mf-printed`; never the serif) and strip of figures, whatever the theme. The small ones of before too. “Save picture” keeps it.
+  bold letters (`mf-stockpaper`, `mf-printed`; never the serif) and strip of figures, whatever the theme. The small ones of before too.
+  Whose it is stands large and white at the foot of its painting, the leaves and “Haligtree”, as the Rijksmuseum's name does on its own.
+- **The ticket printed to keep** (`ticket-out.tsx`; the owner, 26 Dec: the download “feels as much of an experience”, as in
+  Wrapped): “Get your ticket”, or a press on the ticket. The room goes dark, its painting far out of focus behind; the ticket comes
+  out of a steel slot in four pulls (1.7s, a rasp each), is let go, and the light passes over it once. Then “Save picture” and
+  “Copy picture”. A press while it prints has it out at once; with Motion off it is simply there. Files are named “Haligtree
+  digest · 2026.png” and “.pdf”: the app, the thing, its time.
+- **Its charts** wear the theme's own colours, with nothing to choose (the owner, 26 Dec).
 - **The postcard to yourself** wears the theme's paper, ink and colours. Sent, it folds into a plane, and the ring
   calendar that comes up in its place turns to the day it lands. A real object there may answer the pointer: its pins lean away.
 - **The stamp** that says a digest is out (`wrap-stamp.tsx`): one of the ticket's own figures and what it counts.

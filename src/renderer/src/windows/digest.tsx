@@ -4,7 +4,7 @@ import '../components/haligtree/digest-page.css'
 import '../components/haligtree/digest-print.css'
 import { useEffect, useState } from 'react'
 import { MotionGlobalConfig } from 'motion/react'
-import { chartInks, paintNow, Sheet } from '../components/haligtree/digest-page'
+import { chartInks, Sheet } from '../components/haligtree/digest-page'
 import { whyFailed } from '../components/haligtree/ui'
 import { haligtree, windowRootSize } from '../lib/haligtree'
 import { applyTheme } from '../lib/theme'
@@ -67,8 +67,8 @@ function Printed(): React.JSX.Element | null {
   }
   if (!report) return null
   return (
-    <div className="mf-dg" data-paint={paintNow()} style={chartInks(worn)}>
-      <div className="mf-dg-column mf-sections"><Sheet printed r={report} paint={paintNow()} onWhole={() => void whole()} /></div>
+    <div className="mf-dg" style={chartInks(worn)}>
+      <div className="mf-dg-column mf-sections"><Sheet printed r={report} onWhole={() => void whole()} /></div>
     </div>
   )
 }

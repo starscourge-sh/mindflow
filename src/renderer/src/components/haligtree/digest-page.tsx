@@ -1,7 +1,7 @@
 import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { motion } from 'motion/react'
-import { ArrowLeft, Check, Download } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { ArrowLeft, Check, Download, Ticket } from 'lucide-react'
 
 import './digest-page.css'
 import { Button } from '@/components/ui/button'
@@ -14,13 +14,15 @@ import { besideOf, madeSays, summaryOf, thenOf, titleOf } from '@/lib/report-wor
 import { chime } from '@/lib/sound'
 import { css, inks, useWorn, type Worn } from '@/lib/worn'
 import { dayjs, dayKey } from '../../../../main/dates'
+import { APP_NAME } from '../../../../main/name'
 import type { Report } from '../../../../main/report-shape'
 import { spanOf, type Period } from '../../../../main/span-before'
 import { Laps } from './digest-charts'
-import { PartOf, partsOf, type Paint } from './digest-parts'
+import { PartOf, partsOf } from './digest-parts'
 import { NoteToNext } from './digest-postcard'
 import { Box, Marks, Note, Row } from './digest-rows'
 import { DigestTicket } from './digest-ticket'
+import { TicketOut } from './ticket-out'
 import { Orb } from './orb'
 import { PageContents } from './page-contents'
 import { AllDigests, Earlier, earlierOf, nameOf, useDigests } from './past-digests'
@@ -41,9 +43,6 @@ export const chartInks = (worn: Worn): React.CSSProperties => Object.fromEntries
 /** The page that lists every digest kept, opened the same way as one of them (digest-out.tsx openWrap). */
 export const ALL = 'all'
 const PERIODS = [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }] as const
-const PAINTS = [{ value: 'theme', label: 'Theme' }, { value: 'one', label: 'One accent' }, { value: 'none', label: 'None' }] as const
-const PAINT = 'digest-paint'
-export const paintNow = (): Paint => PAINTS.find((one) => one.value === localStorage.getItem(PAINT))?.value ?? 'theme'
 /** The week, month or year the days of another digest are in: by its last day, or today while it still runs. */
 const beside = (id: string, period: Period): string => {
   const { to } = spanOf(id)
@@ -54,17 +53,24 @@ const beside = (id: string, period: Period): string => {
 const OVER_IT = '[data-over-page], [role="menu"], [role="alertdialog"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"])), [role="dialog"]:not([data-digest-page])'
 
 /** The page's own words and boxes over its parts: the ticket, the title, the span beside the one before, and the words used. */
-function Top({ r, save }: { r: Report; save?: ReactNode }): React.JSX.Element {
+function Top({ r, printed }: { r: Report; printed: boolean }): React.JSX.Element {
+  const [out, setOut] = useState(false)
   const rows = r.first ? [] : ([['Words you wrote', 'words', r.words], ['Notes you added', 'notes', r.added], ['Gems you went back to', 'gems gone back to', r.gems.back]] as const)
     .filter(([, , of]) => of.n && of.before && !of.since).map(([name, unit, of]) => ({ name, unit, now: of.n, was: of.before, then: thenOf(r) }))
   const passages = r.kinds.some((one) => one.kind === 'passage' && one.n)
   const gems = r.gems.made.n + r.gems.back.n > 0
   return (
     <>
-      <DigestTicket report={r} />
+      <DigestTicket report={r} onOut={printed ? undefined : () => setOut(true)} />
+      <AnimatePresence>{out && <TicketOut key={r.id} report={r} onClose={() => (chime('fold'), setOut(false))} />}</AnimatePresence>
       <h1 className="mf-dg-title">{titleOf(r)}</h1>
       <p className="mf-dg-sum">{summaryOf(r)}</p>
-      <div className="mf-dg-made" data-digest-made={r.made ?? ''}><p>{madeSays(r)}</p>{save}</div>
+      <div className="mf-dg-made" data-digest-made={r.made ?? ''}><p>{madeSays(r)}</p>
+        {!printed && <span className="mf-dg-keep">
+          <Button variant="outline" size="sm" data-ticket-get onClick={() => setOut(true)}><Ticket aria-hidden />Get your ticket</Button>
+          <SavePdf r={r} />
+        </span>}
+      </div>
       {rows.length > 0 && (
         <Box title={besideOf(r)} fact={rows.length > 1 ? 'The outer ring is the first row' : undefined}>
           <Laps rows={rows} />
@@ -92,7 +98,7 @@ function SavePdf({ r }: { r: Report }): React.JSX.Element {
     if (is === 'busy') return
     setIs('busy')
     try {
-      const kept = await window.api.digestPdf(r.id, `Digest, ${nameOf(r.id)}`)
+      const kept = await window.api.digestPdf(r.id, `${APP_NAME} digest · ${nameOf(r.id)}`)
       if (kept) chime('saved')
       setIs(kept ? 'saved' : 'idle')
     } catch (error) {
@@ -104,12 +110,12 @@ function SavePdf({ r }: { r: Report }): React.JSX.Element {
 }
 
 /** One report, its top at once and its parts after, one to a frame and always under what is already there, so a long year opens without a wait and nothing on it moves. `onWhole`: all of it is drawn. */
-export function Sheet({ r, swapped = false, printed = false, paint, end, onWhole }: {
-  r: Report; /** Come in place of another span's: it fades in. */ swapped?: boolean; paint: Paint; onWhole: () => void
+export function Sheet({ r, swapped = false, printed = false, end, onWhole }: {
+  r: Report; /** Come in place of another span's: it fades in. */ swapped?: boolean; onWhole: () => void
   /** On paper: all of it at once, and nothing there to press or fill in. */ printed?: boolean; /** What stands after its last part: the digests before it. */ end?: ReactNode
 }): React.JSX.Element {
   // Once the next one is out, a note written on this one has no day left to come on.
-  const parts = useMemo(() => partsOf(r, paint, arrivesOn(r) > dayKey() && <Box title="A note to yourself"><NoteToNext report={r} /></Box>).filter((one) => !printed || !one.asks), [r, paint, printed])
+  const parts = useMemo(() => partsOf(r, arrivesOn(r) > dayKey() && <Box title="A note to yourself"><NoteToNext report={r} /></Box>).filter((one) => !printed || !one.asks), [r, printed])
   const [drawn, setDrawn] = useState(printed ? parts.length : 0)
   const whole = drawn >= parts.length
   useEffect(() => {
@@ -118,7 +124,7 @@ export function Sheet({ r, swapped = false, printed = false, paint, end, onWhole
     return () => cancelAnimationFrame(frame)
   }, [drawn, whole]) // eslint-disable-line react-hooks/exhaustive-deps
   // Drawn once, not again with every part that comes under it.
-  const top = useMemo(() => <Top r={r} save={!printed && <SavePdf r={r} />} />, [r, printed])
+  const top = useMemo(() => <Top r={r} printed={printed} />, [r, printed])
   return <div className={swapped ? 'mf-dg-swapped' : undefined}>{top}{parts.slice(0, drawn).map((part) => <PartOf key={part.title} part={part} />)}{whole && end}</div>
 }
 
@@ -130,7 +136,6 @@ export function DigestPage({ id, onClose, onSeen }: { /** A digest, or ALL. */ i
   const report = useLive<Report | null>(() => (at ? haligtree.report(at) : Promise.resolve(null)), null, [at], undefined, 'report')
   // The few before it, made as it opens where they were not yet.
   const past = useDigests(({ kept, left }) => left > 0 && !!at && !earlierOf(at, kept)?.whole, at ?? '')
-  const [paint, setPaint] = useState(paintNow)
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   const [page, setPage] = useState<HTMLDivElement | null>(null)
   // The one whose every part is drawn, and so can be listed at the side.
@@ -196,7 +201,7 @@ export function DigestPage({ id, onClose, onSeen }: { /** A digest, or ALL. */ i
   const earlier = past && report ? earlierOf(report.id, past.kept) : null
   const quick = still() ? 0 : 1
   return createPortal(
-    <motion.div ref={root} role="dialog" aria-modal="true" aria-label={listed ? 'Your digests' : report ? titleOf(report) : 'Digest'} data-wrap-story={listed ? ALL : at} data-digest-page data-over-host data-paint={paint} data-whole={shown && whole === shown ? '' : undefined}
+    <motion.div ref={root} role="dialog" aria-modal="true" aria-label={listed ? 'Your digests' : report ? titleOf(report) : 'Digest'} data-wrap-story={listed ? ALL : at} data-digest-page data-over-host data-whole={shown && whole === shown ? '' : undefined}
       className="mf-dg fixed inset-0 z-50 bg-background text-foreground [-webkit-app-region:no-drag]" style={chartInks(worn)}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.14 * quick, ease: EASE } }} transition={{ duration: 0.2 * quick, ease: EASE }}
       onKeyDown={(event) => onKey(event.nativeEvent)} onAnimationComplete={(to) => typeof to === 'object' && 'opacity' in to && to.opacity === 1 && setCovers(true)}>
@@ -206,13 +211,9 @@ export function DigestPage({ id, onClose, onSeen }: { /** A digest, or ALL. */ i
           {listed || !at ? <AllDigests onOpen={go} /> : <>
           <div className="mf-dg-first" onPointerOver={({ target }) => { const next = (target as Element).closest<HTMLElement>('[data-digest-span]')?.dataset.digestSpan; if (next) warmReport(beside(at, next as Period)) }}>
             <TabChips name="digest-span" data="digest-span" tabs={PERIODS} value={spanOf(at).period} onChange={(next) => startTransition(() => setWay([...way.slice(0, -1), beside(at, next)]))} />
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted-foreground">
-              <span>Graph colours</span>
-              <TabChips name="digest-paint" data="digest-paint" tabs={PAINTS} value={paint} onChange={(next) => (setPaint(next), localStorage.setItem(PAINT, next))} />
-            </div>
           </div>
           {report ? (
-            <Sheet key={report.id} swapped={report.id !== id} r={report} paint={paint} onWhole={() => setWhole(report.id)} end={earlier && (
+            <Sheet key={report.id} swapped={report.id !== id} r={report} onWhole={() => setWhole(report.id)} end={earlier && (
               <section className="mf-dg-part" data-group={earlier.title} data-part={earlier.title}>
                 <SectionHead chip="Part" title={earlier.title} /><Earlier list={earlier.list} onOpen={go} />
                 <div className="mt-5 flex justify-center"><Button variant="outline" size="sm" data-all-digests onClick={() => (chime('open'), go(ALL))}>All your digests</Button></div>

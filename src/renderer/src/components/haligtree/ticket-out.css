@@ -1,0 +1,28 @@
+/* A ticket being printed to keep (ticket-out.tsx): a dark room, the ticket's own painting far behind it, and the paper's cream for its keys. */
+.mf-tout { --cream: #f8f2e6; --ink: #1a1715; position: fixed; inset: 0; z-index: var(--layer-sheet); display: grid; place-items: center; overflow: hidden auto; padding: 4rem 1.5rem 2rem; background: #0b0a09; color: var(--cream); outline: none; -webkit-app-region: no-drag; }
+.mf-tout-room { position: fixed; inset: -6%; width: 112%; max-width: none; height: 112%; object-fit: cover; filter: blur(34px) brightness(0.36) saturate(1.1); pointer-events: none; }
+/* As wide as the window lets the whole of it be seen, with its keys under it. */
+.mf-tout-stand { position: relative; width: min(60rem, 100%, (100vh - 15rem) * 800 / var(--of)); }
+.mf-tout-mouth { position: relative; margin: 0 -1.5rem; padding: 0 1.5rem; }
+[data-ticket-out='printing'] .mf-tout-mouth { overflow: hidden; }
+.mf-tout .dt { margin: 0; }
+.mf-tout .dt-stock { box-shadow: 0 2px 3px rgb(0 0 0 / 0.4), 0 28px 50px -22px rgb(0 0 0 / 0.85); }
+/* The machine's mouth: a steel lip, lit from above, over the dark the ticket comes out of. */
+.mf-tout-slot { position: absolute; z-index: 6; left: -1.1rem; right: -1.1rem; top: -0.62rem; height: 0.72rem; border-radius: 3px; background: linear-gradient(#5b5751, #34312d 34%, #1b1917 66%, #050403 68%, #050403); box-shadow: 0 1px 0 rgb(255 255 255 / 0.12) inset, 0 9px 10px -4px rgb(0 0 0 / 0.75); transition: opacity 260ms var(--mf-ease), translate 260ms var(--mf-ease); }
+[data-ticket-out='out'] .mf-tout-slot { opacity: 0; translate: 0 -0.9rem; }
+
+.mf-tout-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 2.2rem; transition: opacity 260ms var(--mf-ease) 120ms; }
+.mf-tout-keys[inert] { opacity: 0; }
+.mf-tout-keys button { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 9.4rem; height: 2.6rem; padding: 0 1.1rem; border-radius: 0.6rem; background: var(--cream); color: var(--ink); font-size: var(--text-body); font-weight: 560; cursor: pointer; outline: none; transition: background-color 150ms var(--mf-ease), scale 120ms var(--mf-ease); }
+.mf-tout-keys button:is(:hover, :focus-visible) { background: #fff; }
+.mf-tout-keys button[data-plain] { background: rgb(248 242 230 / 0.12); color: var(--cream); }
+.mf-tout-keys button[data-plain]:is(:hover, :focus-visible) { background: rgb(248 242 230 / 0.24); }
+.mf-tout-keys button:active { scale: 0.97; }
+.mf-tout-keys svg { width: 1.05rem; height: 1.05rem; }
+.mf-tout-at { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.2rem 0.8rem; min-height: 1.5rem; margin: 1rem 0 0; font-size: var(--text-control); line-height: 1.5rem; opacity: 0; transition: opacity 200ms var(--mf-ease); }
+.mf-tout-at[data-on] { opacity: 1; }
+.mf-tout-at button { font-weight: 560; text-decoration: underline; text-decoration-color: rgb(248 242 230 / 0.45); text-underline-offset: 3px; cursor: pointer; }
+.mf-tout-at button:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
+.mf-tout-close { position: fixed; top: 1rem; right: 1.1rem; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 0.55rem; color: var(--cream); cursor: pointer; outline: none; transition: background-color 150ms var(--mf-ease), scale 120ms var(--mf-ease); }
+.mf-tout-close:is(:hover, :focus-visible) { background: rgb(248 242 230 / 0.16); }
+.mf-tout-close:active { scale: 0.94; }

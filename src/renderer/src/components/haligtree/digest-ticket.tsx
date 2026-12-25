@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Check, Download } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
+import mark from '@/assets/mark.svg?raw'
 import { lamp, lightOnce } from '@/lib/film'
 import { watchInView } from '@/lib/in-view'
 import { EASE, still } from '@/lib/motion'
@@ -11,6 +10,7 @@ import { pictureName } from '@/lib/picture-name'
 import { issueOf } from '@/lib/share-card'
 import { chime } from '@/lib/sound'
 import { dayjs, num } from '../../../../main/dates'
+import { APP_NAME } from '../../../../main/name'
 import { figuresOf, type Report } from '../../../../main/report-shape'
 import { FIBRE, inWords, labelled, paintingFor, TOOTH } from './digest-prints'
 import { RowMenu } from './row-menu'
@@ -27,6 +27,7 @@ import './digest-ticket.css'
  * few numbers they are larger and the ticket is lower. Cream in every theme, as a ticket is.
  *
  * It stands still as its page opens; once it is on show its numbers roll in, one after another as you would read them.
+ * Pressed, it is printed for you to keep (ticket-out.tsx).
  */
 
 const NAMES = { words: 'Words you wrote', notes: 'Notes you added', gems: 'Gems you made', pages: 'Pages you read', tasks: 'Tasks you finished', cards: 'Cards you answered' } as const
@@ -73,13 +74,43 @@ const place = (i: number, held: number): { wide: number; starts: boolean } => {
 /** What the ticket is for, in the largest type, with REPORT turned up its left side. */
 const Title = ({ children }: { children: ReactNode }): React.JSX.Element => <div aria-hidden className="dt-title mf-printed"><span className="mf-clear">REPORT</span><b>{children}</b></div>
 
-function Ticket({ report, art }: { report: Report; art: (shown: { painting: ReactNode; numbers: ReactNode }) => ReactNode }): React.JSX.Element {
+/** Whose ticket it is, large and white at the foot of its painting, as a museum's name stands on its own (the Rijksmuseum's). */
+const Maker = (): React.JSX.Element => <p className="dt-maker"><span dangerouslySetInnerHTML={{ __html: mark.replace('#000', 'currentColor') }} />{APP_NAME}</p>
+
+/** A ticket's file: whose it is, then what it is of. */
+const fileOf = (report: Report): string => pictureName(`${APP_NAME} digest`, facts(report, 0).name)
+/** Drawn again at one size, so it is the same picture from a narrow window as from a wide one. */
+const drawn = (stock: HTMLElement, report: Report): Promise<Uint8Array> => pictureOfElement(stock, '[data-film]', { width: 1080, height: (1080 * facts(report, figuresOf(report).length).high) / 800 })
+/** The ticket inside `box` as a picture: where it was saved, or null when that was called off or could not be (which it says). */
+export async function saveTicket(box: HTMLElement, report: Report): Promise<string | null> {
+  try {
+    const at = await window.api.savePicture(fileOf(report), await drawn(box.querySelector<HTMLElement>('.dt-stock') ?? box, report))
+    if (at) chime('shutter')
+    return at || null
+  } catch (error) {
+    refuse(`Could not save the picture: ${whyFailed(error)}`, 'error')
+    return null
+  }
+}
+export async function copyTicket(box: HTMLElement, report: Report): Promise<boolean> {
+  try {
+    if (!(await window.api.copyPicture(await drawn(box.querySelector<HTMLElement>('.dt-stock') ?? box, report)))) throw new Error('the clipboard did not take it')
+    chime('copy')
+    return true
+  } catch (error) {
+    refuse(`Could not copy the picture: ${whyFailed(error)}`, 'error')
+    return false
+  }
+}
+
+type Shown = { report: Report; /** Pressed. */ onOut?: () => void; /** Its numbers are there from the start, as on a ticket just printed. */ whole?: boolean }
+function Ticket({ report, onOut, whole = false, art }: Shown & { art: (shown: { painting: ReactNode; numbers: ReactNode }) => ReactNode }): React.JSX.Element {
   const figures = figuresOf(report)
   const { name, high, days } = facts(report, figures.length)
   const painting = paintingFor(report.period, report.from)
   const [title, by] = labelled(painting.title)
   const stock = useRef<HTMLDivElement>(null)
-  const [on, setOn] = useState(still)
+  const [on, setOn] = useState(whole || still)
   useEffect(() => {
     if (on) return
     return watchInView(stock.current!, (seen) => {
@@ -89,53 +120,22 @@ function Ticket({ report, art }: { report: Report; art: (shown: { painting: Reac
     }, { part: 0.8 })
   }, [on])
 
-  const [is, setIs] = useState<'idle' | 'busy' | 'saved'>('idle')
-  useEffect(() => {
-    if (is !== 'saved') return
-    const late = setTimeout(() => setIs('idle'), 2600)
-    return () => clearTimeout(late)
-  }, [is])
-  // Drawn again at one size, so it is the same picture from a narrow window as from a wide one.
-  const drawn = (): Promise<Uint8Array> => pictureOfElement(stock.current!, '[data-film], .dt-save', { width: 1080, height: (1080 * high) / 800 })
-  const save = async (): Promise<void> => {
-    if (is === 'busy') return
-    setIs('busy')
-    try {
-      const kept = await window.api.savePicture(pictureName(name), await drawn())
-      if (kept) chime('shutter')
-      setIs(kept ? 'saved' : 'idle')
-    } catch (error) {
-      setIs('idle')
-      refuse(`Could not save the picture: ${whyFailed(error)}`, 'error')
-    }
-  }
-  const copy = async (): Promise<void> => {
-    try {
-      if (!(await window.api.copyPicture(await drawn()))) throw new Error('the clipboard did not take it')
-      chime('copy')
-      toast('Copied as a picture: paste it anywhere')
-    } catch (error) {
-      refuse(`Could not copy the picture: ${whyFailed(error)}`, 'error')
-    }
-  }
   return (
-    <RowMenu items={[{ label: 'Save picture', run: () => void save() }, { label: 'Copy picture', run: () => void copy() }]}>
-      <div ref={stock} role="group" data-digest-ticket={report.period} data-held={figures.length} className="dt-stock mf-stockpaper" style={{ '--high': high } as CSSProperties} {...lamp}
-        aria-label={`A ticket for ${name}${days && `, ${days}`}, with ${title} on it${figures.map(({ what, n }) => `. ${NAMES[what]}: ${num(n)}`).join('')}`}>
+    <RowMenu items={[{ label: 'Save picture', run: () => void saveTicket(stock.current!, report).then((at) => at && toast('Saved as a picture')) }, { label: 'Copy picture', run: () => void copyTicket(stock.current!, report).then((did) => did && toast('Copied as a picture: paste it anywhere')) }]}>
+      <div ref={stock} role="group" onClick={onOut} data-pressed-out={onOut ? '' : undefined} data-digest-ticket={report.period} data-held={figures.length} className="dt-stock mf-stockpaper" style={{ '--high': high } as CSSProperties} {...lamp}
+        aria-label={`${APP_NAME}’s ticket for ${name}${days && `, ${days}`}, with ${title} on it${figures.map(({ what, n }) => `. ${NAMES[what]}: ${num(n)}`).join('')}`}>
         <svg aria-hidden className="dt-waves" viewBox={`0 0 800 ${high}`} preserveAspectRatio="none"><path d={waves(high)} /></svg>
         {art({
           painting: (
             <div data-lit className="dt-art">
               <img src={painting.src} alt="" decoding="sync" draggable={false} />
-              <p aria-hidden>{title}<br />{by}</p>
-              <Button variant="secondary" size="lg" data-ticket-save={is} className="dt-save" onClick={() => void save()}>
-                {is === 'saved' ? <Check aria-hidden /> : <Download aria-hidden />}<span aria-live="polite">{{ idle: 'Save picture', busy: 'Saving…', saved: 'Saved' }[is]}</span>
-              </Button>
+              <p aria-hidden className="dt-credit">{title}<br />{by}</p>
+              <Maker />
             </div>
           ),
           numbers: (
             <div aria-hidden className="dt-held">
-              {figures.map(({ what, n }, i) => <div key={what} data-starts={(report.period === 'week' ? i === 0 : place(i, figures.length).starts) ? '' : undefined} style={{ '--wide': place(i, figures.length).wide } as CSSProperties}><p className="mf-clear">{NAMES[what]}</p><b className="mf-printed"><Rolling text={n} arrives={{ on, after: 260 + i * 130 }} /></b></div>)}
+              {figures.map(({ what, n }, i) => <div key={what} data-starts={(report.period === 'week' ? i === 0 : place(i, figures.length).starts) ? '' : undefined} style={{ '--wide': place(i, figures.length).wide } as CSSProperties}><p className="mf-clear">{NAMES[what]}</p><b className="mf-printed">{whole ? num(n) : <Rolling text={n} arrives={{ on, after: 260 + i * 130 }} />}</b></div>)}
             </div>
           )
         })}
@@ -146,12 +146,12 @@ function Ticket({ report, art }: { report: Report; art: (shown: { painting: Reac
 }
 
 /** The week: under its painting its days, its name and its numbers. With one number or two there is one row under it, and the painting takes the room of the other. */
-function WeekTicket({ report }: { report: Report }): React.JSX.Element {
+function WeekTicket({ report, ...how }: Shown): React.JSX.Element {
   const [a, b] = [dayjs(report.from), dayjs(report.to)]
   const no = issueOf('week', report.from)
   const said = inWords(no)
   return (
-    <Ticket report={report} art={({ painting, numbers }) => (
+    <Ticket report={report} {...how} art={({ painting, numbers }) => (
       <>
         {painting}
         <Title>{a.format('D')}–{b.format('D')}</Title>
@@ -163,23 +163,23 @@ function WeekTicket({ report }: { report: Report }): React.JSX.Element {
     )} />
   )
 }
-function MonthTicket({ report }: { report: Report }): React.JSX.Element {
+function MonthTicket({ report, ...how }: Shown): React.JSX.Element {
   const a = dayjs(report.from)
-  return <Ticket report={report} art={({ painting, numbers }) => <><Title>{a.format('MMMM')}<br />{a.format('YYYY')}</Title>{numbers}{painting}<Code stands value={a.format('YYYY-MM')} /></>} />
+  return <Ticket report={report} {...how} art={({ painting, numbers }) => <><Title>{a.format('MMMM')}<br />{a.format('YYYY')}</Title>{numbers}{painting}<Code stands value={a.format('YYYY-MM')} /></>} />
 }
-function YearTicket({ report }: { report: Report }): React.JSX.Element {
+function YearTicket({ report, ...how }: Shown): React.JSX.Element {
   const [year, till] = [dayjs(report.from).format('YYYY'), dayjs(report.till).format('D MMM')]
-  return <Ticket report={report} art={({ painting, numbers }) => <>{painting}<Title>{year}</Title>{numbers}<Code stands value={year} said={`1 Jan to ${till}`} /></>} />
+  return <Ticket report={report} {...how} art={({ painting, numbers }) => <>{painting}<Title>{year}</Title>{numbers}<Code stands value={year} said={`1 Jan to ${till}`} /></>} />
 }
 
 const TICKETS = { week: WeekTicket, month: MonthTicket, year: YearTicket }
 /** The first ticket of a page is simply there; another report's in its place fades in. */
-export function DigestTicket({ report }: { report: Report }): React.JSX.Element {
+export function DigestTicket({ report, onOut, whole }: Shown): React.JSX.Element {
   const One = TICKETS[report.period]
   return (
     <div className="dt">
       <AnimatePresence initial={false}>
-        <motion.div key={report.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.22, ease: EASE }}><One report={report} /></motion.div>
+        <motion.div key={report.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.22, ease: EASE }}><One report={report} onOut={onOut} whole={whole} /></motion.div>
       </AnimatePresence>
     </div>
   )

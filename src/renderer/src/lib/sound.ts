@@ -478,6 +478,8 @@ const CLICKS = {
   slap: { duration: 0.018, frequency: 650, q: 0.7, volume: 0.24, decay: 70, ease: [0.42, 0, 0.58, 1] as const },
   // The welcome's seal pressed on its last page: a low, soft thud of a stamp on paper, felt more than heard.
   thud: { duration: 0.035, frequency: 170, q: 0.8, volume: 0.32, decay: 90, ease: [0.42, 0, 0.58, 1] as const },
+  // A ticket pulled out of its machine: a short, low rasp of card against the slot, once a pull.
+  feed: { duration: 0.12, frequency: 1500, q: 0.8, volume: 0.13, decay: 2100, ease: [0.42, 0, 0.58, 1] as const },
   // The eraser: lower and duller, rubber on paper.
   rub: { duration: 0.11, frequency: 1300, q: 0.7, volume: 0.09, decay: 1600, ease: [0.42, 0, 0.58, 1] as const }
 }

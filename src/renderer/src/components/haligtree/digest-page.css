@@ -25,7 +25,7 @@
 .mf-dg-sum { max-width: 62ch; margin: 0.5rem 0.3rem 0; font-size: 1.0625rem; line-height: 1.5; color: var(--dg-soft); text-wrap: pretty; }
 .mf-dg-made { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0.8rem 0.3rem 0; font-size: var(--text-meta); line-height: 1.5; color: var(--dg-soft); }
 .mf-dg-made > p { max-width: 74ch; text-wrap: pretty; }
-.mf-dg-made > button { flex: none; color: var(--foreground); }
+.mf-dg-keep { display: flex; flex: none; flex-wrap: wrap; gap: 0.5rem; color: var(--foreground); }
 .mf-dg-back { display: flex; align-items: center; gap: 0.4rem; min-height: 1.75rem; margin-bottom: 0.6rem; font-size: var(--text-control); font-weight: 500; color: var(--dg-soft); cursor: pointer; transition: color 150ms var(--mf-ease); }
 .mf-dg-back:is(:hover, :focus-visible) { color: var(--foreground); }
 .mf-dg-part { margin-top: 3.4rem; scroll-margin-top: 1.5rem; }
@@ -110,12 +110,9 @@ button.mf-dg-row:is(:hover, :focus-visible) { background: color-mix(in srgb, var
 .mf-dg-shelf text { font-size: 15px; font-weight: 600; fill: var(--foreground); }
 .mf-dg-shelf small { display: block; font-size: var(--text-meta); color: var(--dg-soft); }
 
-/* --- what a chart colours. `--hue` is a thing's own colour of the theme, `--shade` its strength in ink; [data-lead] the one thing that stands out, [data-rest] what is beside it. */
+/* --- what a chart colours. `--hue` is a thing's own colour of the theme, [data-rest] what stands beside the one that leads. */
 .mf-dg .k { --c: var(--hue, var(--h1)); }
 .mf-dg .k[data-rest] { --c: color-mix(in oklab, var(--h1) 45%, var(--dg-box)); }
-.mf-dg:is([data-paint='one'], [data-paint='none']) .k { --c: color-mix(in oklab, var(--foreground) var(--shade, 42%), var(--dg-box)); }
-.mf-dg:is([data-paint='one'], [data-paint='none']) .k[data-lead] { --shade: 100%; }
-.mf-dg[data-paint='one'] .k[data-lead] { --c: var(--h1); }
 .mf-dg :is(.k, .k path, .k circle) { transition: fill 350ms var(--mf-ease), stroke 350ms var(--mf-ease), background-color 350ms var(--mf-ease), opacity 200ms var(--mf-ease); }
 
 /* A chart: a picture at the left with its words at the right, or one over the other in a narrow box. */
@@ -193,7 +190,6 @@ button.mf-dg-row:is(:hover, :focus-visible) { background: color-mix(in srgb, var
 :root[data-light] .mf-dg-slope g { --c: color-mix(in oklab, var(--foreground) 58%, var(--dg-box)); }
 .mf-dg .mf-dg-slope g[data-on] { --c: var(--foreground); }
 .mf-dg .mf-dg-slope g[data-lead] { --c: var(--h1); }
-.mf-dg[data-paint='none'] .mf-dg-slope g[data-lead] { --c: var(--foreground); }
 .mf-dg-slope [data-line] { fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke 150ms var(--mf-ease); }
 .mf-dg-slope[data-in] [data-line] { stroke-dashoffset: 0; transition: stroke-dashoffset 700ms var(--mf-ease), stroke 150ms var(--mf-ease); }
 .mf-dg-slope [data-lean] { fill: none; stroke: color-mix(in srgb, var(--foreground) 26%, transparent); }

@@ -12,7 +12,7 @@ import type { Lists, Over, Reach } from '../../../../main/over-time'
 import { ActivityHeatmap } from './activity-heatmap'
 import { Web } from './digest-charts'
 import { WRAP_ROW, openWrap } from './digest-out'
-import { chartInks, paintNow, warmReport } from './digest-page'
+import { chartInks, warmReport } from './digest-page'
 import { Bars, KeptUpSection } from './focus-stats'
 import { Switch } from './mono-card'
 import { GoalStepsSection } from './more-stats'
@@ -139,7 +139,7 @@ function Clock({ hours: { weekdays, weekend } }: { hours: Over['hours'] }): Reac
   return (
     <div className="mf-st-box" data-measure="hours">
       <div className="mf-st-in"><h3>When your ideas come</h3><p className="mf-st-why">Your {num(all)} new notes by the hour each was added. Midnight is at the top, noon at the bottom. Further out is more notes.</p></div>
-      <div className="mf-dg" data-paint={paintNow()} style={chartInks(worn)}>
+      <div className="mf-dg" style={chartInks(worn)}>
         <Web side corners={both.map((_, i) => ({ name: cap(hourWords(i * 3)), full: `${cap(hourWords(i * 3))} to ${hourWords((i * 3 + 3) % 24)}`, says: [plural(five[i], 'note'), plural(two[i], 'note')] }))}
           shapes={[{ name: 'Monday to Friday', values: five }, { name: 'Weekend', values: two }]} most={Math.max(...five, ...two)} rest={both.indexOf(Math.max(...both))} why="The most notes in three hours" />
       </div>

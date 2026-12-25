@@ -15,25 +15,25 @@ const FAR = 7.4
 const REST = { yaw: 0, pitch: 0.6 }
 
 const VERTEX = `#version 300 es
-in vec3 p; uniform mat4 M; uniform float grow, tall; uniform vec4 hill[${MANY}]; uniform vec2 lead; out float h, deep, lit, own;
+in vec3 p; uniform mat4 M; uniform float grow, tall; uniform vec4 hill[${MANY}]; out float h, deep, lit;
 void main() {
   float up = 0.; lit = 0.; h = p.y * grow;
   for (int i = 0; i < ${MANY}; i++) { float d = distance(p.xz, hill[i].xy); lit = max(lit, hill[i].z * (1. - smoothstep(.2, 1.02, d))); up += hill[i].z * exp(-d * d / .16); }
-  own = 1. - smoothstep(.32, .9, distance(p.xz, lead)); gl_Position = M * vec4(p.x, h * tall + up * .055, p.z, 1.); deep = gl_Position.w;
+  gl_Position = M * vec4(p.x, h * tall + up * .055, p.z, 1.); deep = gl_Position.w;
 }`
 const FRAGMENT = `#version 300 es
-precision highp float; in float h, deep, lit, own; out vec4 ink; uniform float lines, dpr, beatAt, beat, haze, phase; uniform vec2 reach; uniform vec4 word[${MANY}]; uniform float said[${MANY}]; uniform vec3 line, first, bright;
+precision highp float; in float h, deep, lit; out vec4 ink; uniform float lines, dpr, beatAt, beat, haze, phase; uniform vec2 reach; uniform vec4 word[${MANY}]; uniform float said[${MANY}]; uniform vec3 line, bright;
 void main() {
   float v = h * lines + phase, w = max(fwidth(v), 1e-5), k = floor(v + .5), off = abs(v - k) / w, back = smoothstep(reach.x, reach.y, deep), heavy = (mod(k, 5.) < .5 && k > .5) ? 1. : 0.;
   float wide = dpr * mix(mix(.62, .4, back), mix(1.05, .7, back), heavy) * (1. + .22 * lit), edge = dpr * mix(.42, .75, back), on = k < .5 ? 0. : 1. - smoothstep(wide - edge, wide + edge, off);
   on = mix(on, min(1., 2. * wide * w), smoothstep(.22, .5, w));
   float hot = lit + beat * lit * exp(-pow((h - beatAt) / .07, 2.)), up = smoothstep(0., .8, h), strong = mix(mix(.42, 1., up), 1., heavy * .5) * mix(1., .34, back);
-  vec3 c = mix(line, first, own); c = mix(c, bright, clamp(.26 * up * (1. - back) + .66 * hot, 0., 1.)); strong = mix(strong, 1., clamp(hot, 0., 1.) * .85);
+  vec3 c = mix(line, bright, clamp(.26 * up * (1. - back) + .66 * hot, 0., 1.)); strong = mix(strong, 1., clamp(hot, 0., 1.) * .85);
   // The lines break where a name stands, as they do on a printed map.
   float gap = 0.; for (int i = 0; i < ${MANY}; i++) gap = max(gap, said[i] * (1. - smoothstep(0., 7. * dpr, length(max(abs(gl_FragCoord.xy - word[i].xy) - word[i].zw, 0.))))); strong *= 1. - .86 * gap;
   float glow = k < .5 ? 0. : exp(-off * off / (26. * dpr * dpr)) * (.07 * up * (1. - back) + .42 * clamp(hot, 0., 1.5)) * haze * (1. - gap);
   // Bare ground is left clear, so that the paper of the box shows through; it still hides what stands behind it.
-  float tint = .055 * up * (1. - back) + .07 * lit * up; ink = vec4(mix(line, first, own) * tint, tint); ink = mix(ink, vec4(mix(line, first, own), 1.), glow); ink = mix(ink, vec4(c, 1.), on * strong);
+  float tint = .055 * up * (1. - back) + .07 * lit * up; ink = vec4(line * tint, tint); ink = mix(ink, vec4(line, 1.), glow); ink = mix(ink, vec4(c, 1.), on * strong);
 }`
 
 /** One canvas for the whole app, moved to wherever the land stands now: a browser only allows a few. */
@@ -80,7 +80,7 @@ function start(): Pen | null {
 export type Box = [left: number, top: number, right: number, bottom: number]
 /** `top`: where the chosen hill's summit will be once everything rests. */
 export type LandView = { moved: boolean; close: boolean; top: [number, number] | null; W: number; H: number }
-export type LandLook = { line: Rgb; first: Rgb; bright: Rgb; /** Only the tallest hill wears `first`. */ alone: boolean; haze: number }
+export type LandLook = { line: Rgb; bright: Rgb; haze: number }
 export type WordsLand = { wear: (look: LandLook) => void; home: () => void; point: (at: number) => void; fly: (at: number) => void; stop: () => void }
 
 /** Null where there is no graphics chip to draw it. `labels`: each word's name, laid over its summit; `taken`: what else stands on the stage, which names step round. */
@@ -267,9 +267,7 @@ export function wordsLand(stage: HTMLElement, { tall, ties, labels, onPick, onVi
     gl.uniform1fv(slot('said'), said)
     for (const [name, n] of Object.entries({ grow: view.grow, tall: TALL, lines: most / step, haze: look.haze, phase, dpr: k, beatAt: beat.i < 0 ? 0 : land.hills[beat.i][2] * (1 - beat.t), beat: beat.i < 0 ? 0 : 1.5 * (1 - beat.t) })) gl.uniform1f(slot(name), n)
     gl.uniform2f(slot('reach'), FAR - 1.6, FAR + 2.1)
-    const lead = land.hills[tall.indexOf(most)]
-    gl.uniform2fv(slot('lead'), look.alone ? [lead[0], lead[1]] : [99, 99])
-    for (const name of ['line', 'first', 'bright'] as const) gl.uniform3fv(slot(name), look[name].map((x) => x / 255))
+    for (const name of ['line', 'bright'] as const) gl.uniform3fv(slot(name), look[name].map((x) => x / 255))
     gl.drawElements(gl.TRIANGLES, many, gl.UNSIGNED_INT, 0)
     return busy
   }
@@ -306,7 +304,7 @@ export function wordsLand(stage: HTMLElement, { tall, ties, labels, onPick, onVi
       const { from, to, at: began } = wearing
       const k = clamp((now - began) / 380, 0, 1)
       const e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2
-      look = k === 1 ? to : { ...to, alone: to.alone || from.alone, line: mix(from.line, to.line, e), first: mix(from.first, to.first, e), bright: mix(from.bright, to.bright, e) }
+      look = k === 1 ? to : { ...to, line: mix(from.line, to.line, e), bright: mix(from.bright, to.bright, e) }
       if (k === 1) wearing = null
       busy = true
     }

@@ -196,8 +196,10 @@ const api = {
   /** A PNG on the system clipboard, ready to paste anywhere. */
   copyPicture: (bytes: Uint8Array): Promise<boolean> => ipcRenderer.invoke('copy-picture', bytes),
 
-  /** A PNG saved where the user picks; false when they cancel. */
-  savePicture: (name: string, bytes: Uint8Array): Promise<boolean> => ipcRenderer.invoke('save-picture', name, bytes),
+  /** A PNG saved where the user picks: where that is, or false when they cancel. */
+  savePicture: (name: string, bytes: Uint8Array): Promise<string | false> => ipcRenderer.invoke('save-picture', name, bytes),
+  /** The picture saved last, picked out in Finder. */
+  showSavedPicture: (): void => ipcRenderer.send('saved-picture:show'),
 
   /** Put a stored image on the system clipboard. */
   copyImage: (src: string): Promise<boolean> => ipcRenderer.invoke('copy-image', src),
