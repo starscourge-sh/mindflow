@@ -103,14 +103,14 @@ function SavePdf({ r }: { r: Report }): React.JSX.Element {
   return <Button variant="outline" size="sm" data-digest-pdf={is} onClick={() => void save()}>{is === 'saved' ? <Check aria-hidden /> : <Download aria-hidden />}<span aria-live="polite">{{ idle: 'Save as PDF', busy: 'Saving…', saved: 'Saved' }[is]}</span></Button>
 }
 
-/** One report, its top at once and its parts after, a few to a frame and always under what is already there, so a long year opens without a wait and nothing on it moves. `onWhole`: all of it is drawn. */
+/** One report, its top at once and its parts after, one to a frame and always under what is already there, so a long year opens without a wait and nothing on it moves. `onWhole`: all of it is drawn. */
 export function Sheet({ r, swapped = false, printed = false, paint, end, onWhole }: {
   r: Report; /** Come in place of another span's: it fades in. */ swapped?: boolean; paint: Paint; onWhole: () => void
   /** On paper: all of it at once, and nothing there to press or fill in. */ printed?: boolean; /** What stands after its last part: the digests before it. */ end?: ReactNode
 }): React.JSX.Element {
   // Once the next one is out, a note written on this one has no day left to come on.
   const parts = useMemo(() => partsOf(r, paint, arrivesOn(r) > dayKey() && <Box title="A note to yourself"><NoteToNext report={r} /></Box>).filter((one) => !printed || !one.asks), [r, paint, printed])
-  const [drawn, setDrawn] = useState(printed ? parts.length : 1)
+  const [drawn, setDrawn] = useState(printed ? parts.length : 0)
   const whole = drawn >= parts.length
   useEffect(() => {
     if (whole) return onWhole()

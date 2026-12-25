@@ -110,7 +110,7 @@ try {
       const said = book?.style.transform ?? ''
       const deg = (name) => { const one = new RegExp(`${name}\\((-?[\\d.]+)deg\\)`).exec(said); return one ? Number(one[1]) : 0 }
       const turn = ((deg('rotateY') % 360) + 540) % 360 - 180
-      seen.push({ turn: Math.round(turn * 10) / 10, tip: Math.round(deg('rotateX') * 10) / 10 })
+      seen.push({ at: performance.now(), turn: Math.round(turn * 10) / 10, tip: Math.round(deg('rotateX') * 10) / 10 })
       if (seen.length >= most) return done(seen)
       requestAnimationFrame(read)
     }
@@ -134,11 +134,20 @@ try {
     // Grabbed, spun a good way round and let go with the pointer still on it.
     const from = { x: bookBox.x + bookBox.width * 0.25, y: bookBox.y + bookBox.height * 0.45 }
     await h.mouse.move(from.x, from.y); await wait(500)
+    await h.evaluate(() => { const hand = (window.__hand = {}); for (const kind of ['pointermove', 'pointerup']) addEventListener(kind, () => void (hand.up || (hand[kind === 'pointerup' ? 'up' : 'moved'] = performance.now())), true) })
     await h.mouse.down()
+    const after = bookFrames(130)
     await h.mouse.move(from.x + bookBox.width * 0.5, from.y, { steps: 8 })
-    const after = bookFrames(110)
     await h.mouse.up()
-    const spun = await after
+    const all = await after
+    const hand = await h.evaluate(() => window.__hand)
+    // Let go, it goes on at the speed the hand gave it: it all but stood still for a frame and set off again from a stop
+    // (25 Dec, 9.5 degrees a frame in the hand, then half a degree). In degrees a millisecond, over the last of the hand
+    // and the first of the throw; a hand that rested before it let go gives no speed, and is no throw.
+    const speed = (from, to) => { const part = all.filter((one) => one.at >= from && one.at <= to); return part.length < 2 ? 0 : moves(part).reduce((sum, one) => sum + one, 0) / (part.at(-1).at - part[0].at) }
+    const [inHand, thrown] = [speed(hand.up - 45, hand.up), speed(hand.up, hand.up + 45)]
+    check('…spun and let go, it goes on at the hand\'s own speed, never from a stop', hand.up - hand.moved > 25 || thrown > inHand * 0.6, JSON.stringify({ inHand: Math.round(inHand * 100) / 100, thrown: Math.round(thrown * 100) / 100, rested: Math.round(hand.up - hand.moved) }))
+    const spun = all.filter((one) => one.at >= hand.up)
     const spinSteps = moves(spun)
     const landed = spun.at(-1)
     // Smooth: no frame's step stands out from those beside it (a jump is one step many times its neighbours), and the

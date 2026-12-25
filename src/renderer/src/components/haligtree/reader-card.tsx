@@ -106,12 +106,21 @@ const ARRIVE_PAST = -0.2
 const HOVER_TURN = -18
 const HOVER_LEAN = 5
 /**
+ * A spring that arrives in about `seconds`, given as its stiffness and damping: one given as a time (`visualDuration`)
+ * starts from a stop whatever speed it is handed, so a book let go mid-spin all but stood still for a frame before it
+ * went on (settings-walk, 25 Dec).
+ */
+const arriving = (seconds: number, bounce: number): { type: 'spring'; stiffness: number; damping: number } => {
+  const pace = (2 * Math.PI) / (seconds * 1.2)
+  return { type: 'spring', stiffness: pace * pace, damping: 2 * (1 - bounce) * pace }
+}
+/**
  * How the pose and the lean follow: a spring with no bounce, which eases in and out from standing and keeps its speed
  * when the target moves on, so a pointer moving across it is followed smoothly, never started again from a stop.
  */
-const POSE = { type: 'spring', bounce: 0, visualDuration: 0.45 } as const
+const POSE = arriving(0.45, 0)
 /** A throw let go settles home on a soft spring that carries the throw's speed into it, a touch past and back. */
-const THROWN = { type: 'spring', bounce: 0.12, visualDuration: 0.7 } as const
+const THROWN = arriving(0.7, 0.12)
 /** How far from the book, in pixels, the pointer turns it fully; beyond, it keeps following at half that, across the whole page. */
 const NEAR_BOOK = 160
 

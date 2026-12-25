@@ -96,16 +96,25 @@ const drag = async (from, to, watch) => {
     window.addEventListener('pointerup', () => void (dropped = true), { capture: true, once: true })
     const look = () => {
       const under = [...document.querySelectorAll(`aside [data-side-thing="${id}"]`)].map((one) => one.closest('[data-folder-group]')?.getAttribute('data-folder-group') ?? 'loose')
+      // The carried card itself, seen on its way down; and the row's old place, empty (its words out of sight) or not.
+      const card = [...document.querySelectorAll('[data-landing]')].some((one) => { const box = one.getBoundingClientRect(); return Number(getComputedStyle(one).opacity) > 0.5 && box.width > 40 && box.height > 8 })
+      const emptied = !!document.querySelector('[data-carried-from]')
       const toast = [...document.querySelectorAll('[role="status"]')].some((one) => /Moved|Favorites/.test(one.textContent ?? ''))
       // A row carried off is never drawn again where it was taken, not even a copy of it fading out (22 Dec).
-      if (there) frames.push({ dropped, into: !!document.querySelector(there), was: !!here && !!document.querySelector(here), ghost: !!document.querySelector('[data-page] [data-crumple]:not(.fixed *)'), toast })
-      else frames.push({ dropped, into: under.includes(into), was: under.includes(was), toast })
+      if (there) frames.push({ dropped, into: !!document.querySelector(there), was: !!here && !!document.querySelector(here), ghost: !!document.querySelector('[data-page] [data-crumple]:not(.fixed *)'), toast, card, emptied })
+      else frames.push({ dropped, into: under.includes(into), was: under.includes(was), toast, card, emptied })
       if (frames.length < 240) requestAnimationFrame(look)
     }
     requestAnimationFrame(look)
   }, watch)
   await h.mouse.up()
   await wait(700)
+}
+// At its new place in the first frame after the let-go; or its card seen landing there, its old place empty, and at its new
+// place in the second.
+const inPlaceAtOnce = ([one, two]) => {
+  const there = (frame) => !!frame?.into && !frame.was
+  return there(one) || (!!one?.card && one.emptied && there(two))
 }
 try {
   if (ONLY.includes('first')) {
@@ -891,12 +900,14 @@ try {
   check('its card was in the hand from the first moves to the folder, never coming and going on the rows between', seen.length === 14 && seen.slice(3).every((n) => n === 1), JSON.stringify(seen))
   // The owner, 16 Dec: "when you drop something. it first disappears, then i see the toast and beam indicating success and
   // then i see it pop in where i dropped it". Let go, the row is in the folder from the very next frame, out of the one it
-  // left, and in no frame is it in neither, before the notice or after.
+  // left, and in no frame is it in neither, before the notice or after. In that one frame the card in the hand is seen
+  // landing on the folder, the row's old place empty; the lists are drawn with the move in the next (25 Dec: all in one
+  // frame held the window for up to 74 ms).
   {
     const frames = await h.evaluate(() => window.__landing ?? [])
     const after = frames.filter((one) => one.dropped)
-    const at = (one) => (one ? `${one.into ? 'in Reading list' : 'not in Reading list'}, ${one.was ? 'still in Thesis' : 'out of Thesis'}${one.toast ? ', notice up' : ''}` : 'no frame after the drop')
-    check('the frame after the drop shows the page in Reading list\'s open rows, out of Thesis', !!after[0]?.into && !after[0].was, at(after[0]))
+    const at = (one) => (one ? `${one.into ? 'in Reading list' : 'not in Reading list'}, ${one.was ? 'still in Thesis' : 'out of Thesis'}${one.card ? ', its card landing' : ''}${one.emptied ? ', its old place empty' : ''}${one.toast ? ', notice up' : ''}` : 'no frame after the drop')
+    check('let go, the page\'s card is landing in the first frame and the page is in Reading list\'s open rows, out of Thesis, by the second', inPlaceAtOnce(after), `${at(after[0])}; then ${at(after[1])}`)
     const lost = after.findIndex((one) => !one.into && !one.was)
     check('in no frame after the drop is the page in neither folder, before or after the notice', after.length > 0 && lost < 0, lost < 0 ? `${after.length} frames` : `frame ${lost + 1} of ${after.length}: ${at(after[lost])}; the notice first up at frame ${after.findIndex((one) => one.toast) + 1}`)
   }
@@ -923,13 +934,13 @@ try {
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Notes/ }).first().click().catch(() => {}); await wait(600)
 
   // The owner, 16 Dec, of every drop ("it first disappears, then i see the toast ... and then i see it pop in"): an Inbox
-  // note carried onto a folder in the sidebar, and a note carried onto Favorites, are at their new place in the first
-  // frame after the drop, and never missing from both places in between. Read every frame from the drop, as above.
+  // note carried onto a folder in the sidebar, and a note carried onto Favorites, land at once: their card in the first
+  // frame, they themselves by the second, and never missing from both places in between. Read every frame from the drop, as above.
   const landed = (frames, where, from) => {
     const after = frames.filter((one) => one.dropped)
-    const at = (one) => (one ? `${one.into ? `in ${where}` : `not in ${where}`}${from ? `, ${one.was ? `still in ${from}` : `out of ${from}`}` : ''}${one.toast ? ', notice up' : ''}` : 'no frame after the drop')
+    const at = (one) => (one ? `${one.into ? `in ${where}` : `not in ${where}`}${from ? `, ${one.was ? `still in ${from}` : `out of ${from}`}` : ''}${one.card ? ', its card landing' : ''}${one.emptied ? ', its old place empty' : ''}${one.toast ? ', notice up' : ''}` : 'no frame after the drop')
     const lost = after.findIndex((one) => !one.into && !one.was)
-    return { first: at(after[0]), firstOk: !!after[0]?.into && !after[0].was, lost: lost < 0 ? null : `frame ${lost + 1} of ${after.length}: ${at(after[lost])}`, count: after.length }
+    return { first: `${at(after[0])}; then ${at(after[1])}`, firstOk: inPlaceAtOnce(after), lost: lost < 0 ? null : `frame ${lost + 1} of ${after.length}: ${at(after[lost])}`, count: after.length }
   }
   {
     await c.go('inbox')
@@ -940,7 +951,7 @@ try {
     await drag(h.locator(`[data-page="inbox"] button[data-row][data-id="${note}"]`), h.locator(`[data-side-folder="${reading.id}"]`), { id: note, there: `aside [data-folder-group="${reading.id}"] [data-side-thing="${note}"]`, here: `[data-page="inbox"] [data-id="${note}"]` })
     check('an Inbox note carried onto a folder in the sidebar goes into it', await until(async () => (await inFolder()) === reading.id), JSON.stringify(await inFolder()))
     const got = landed(await h.evaluate(() => window.__landing ?? []), 'Reading list', 'the Inbox')
-    check('the frame after the drop shows the note under Reading list in the sidebar, out of the Inbox', got.firstOk, got.first)
+    check('let go, the note\'s card is landing in the first frame and the note is under Reading list in the sidebar, out of the Inbox, by the second', got.firstOk, got.first)
     check('in no frame after the drop is the note in neither place, before or after the notice', got.count > 0 && !got.lost, got.lost ?? `${got.count} frames`)
     const ghosts = await h.evaluate(() => (window.__landing ?? []).filter((one) => one.dropped && one.ghost).length)
     check('…and no copy of it stands in the Inbox while it lands', ghosts === 0, `${ghosts} frames`)
