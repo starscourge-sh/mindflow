@@ -42,7 +42,7 @@
 // as a link or ⌘K opens it. The book is only read, never written behind the app's back.
 //   QA_ONLY=<part>[,<part>]  (default: build). Each part is its own launch, well under 280 s:
 //   qa/run-one.sh out-x editor-stress QA_ONLY=move
-import { checks } from './harness.mjs'
+import { checks, until } from './harness.mjs'
 import { newWritingNote, sandbox } from './sandbox-lib.mjs'
 import { reachGrip } from './grip-lib.mjs'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -874,6 +874,9 @@ try {
     // Every row but the cut out, each taken back; the cut out last, kept, to look at the picture after it.
     await everyRow('picture', pic, KINDS.picture.title, { skip: /^Cut out the subject$/, step: '6.' })
     await useRow('picture', pic, 'Effects', { sub: 'Cut out the subject', slow: 20000, keep: true, step: '6.' })
+    // Seconds on this Mac: a person looks at the picture once “Cutting out…” is gone. Pressed sooner, the menu was the old
+    // picture's, and it closed as the cut-out took that picture's place (25 Dec).
+    await until(() => h.evaluate(() => !document.querySelector('[data-picture-busy]')), 20000); await wait(300)
     const cut = await h.evaluate((ED) => { let on = null; [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.type.name === 'image') on = !!node.attrs.cutoutOn }); return on }, ED)
     if (!cut) console.log('NOTE  the cut out did not come on (this Mac may not cut out); its picture is still checked as a picture')
     let title = null
