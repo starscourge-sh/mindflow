@@ -386,8 +386,8 @@ if (goal) {
   // Its page scrolled down to the log: its “…” stays in reach over the words, as a note's row does, and the words fade out
   // under it. The row went with them, and the goal's name was cut across at the page's edge (22 Dec frames).
   const scrolled = await h.evaluate(async () => {
-    const open = document.querySelector('[data-open]')
-    const words = open.querySelector('[data-grow]')
+    const words = document.querySelector('[data-open] [data-grow]')
+    const open = words.closest('[data-open]')
     const row = open.querySelector('[data-note-head]')
     const was = words.scrollTop
     words.scrollTop = 200
