@@ -187,8 +187,10 @@
 @keyframes wm-l3 { 0%, 32% { opacity: 0; transform: translateY(4px) } 38%, 94% { opacity: 1; transform: none } 99%, 100% { opacity: 0 } }
 
 /* The study card, as Review draws it: cut paper, square corners, two sheets of the deck under it. The answer comes
-   into focus, and “Good” is pressed. */
-.wm-card { position: relative; isolation: isolate; background: linear-gradient(color-mix(in oklab, var(--popover) 75%, white), var(--popover)); box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 20%, transparent), inset 0 0 0 0.5px color-mix(in oklab, white 80%, transparent), 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 10%, transparent), 0 12px 22px -14px color-mix(in oklab, var(--mf-shadow-ink) 50%, transparent); padding: 8px 11px 9px; }
+   into focus, and “Good” is pressed. The sheets sit in the deck's layer (.wm-deck), not the card's own: a card that
+   made its own layer drew them over its face, two boxes across the question. */
+.wm-deck { position: relative; isolation: isolate; }
+.wm-card { position: relative; background: linear-gradient(color-mix(in oklab, var(--popover) 75%, white), var(--popover)); box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 20%, transparent), inset 0 0 0 0.5px color-mix(in oklab, white 80%, transparent), 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 10%, transparent), 0 12px 22px -14px color-mix(in oklab, var(--mf-shadow-ink) 50%, transparent); padding: 8px 11px 9px; }
 .wm-card::before, .wm-card::after { content: ''; position: absolute; z-index: -1; top: 12px; background: var(--wm-shade); box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 20%, transparent), 0 2px 3px -1px color-mix(in oklab, var(--mf-shadow-ink) 20%, transparent); }
 .wm-card::before { left: 4px; right: 4px; bottom: -4px; }
 .wm-card::after { left: 9px; right: 9px; bottom: -8px; background: color-mix(in oklab, var(--foreground) 8%, var(--background)); }
@@ -198,7 +200,12 @@
 .wm-grade b { display: block; font-size: 12px; font-weight: 600; }
 .wm-grade i { display: block; font-style: normal; font-size: 10px; letter-spacing: -0.01em; white-space: nowrap; color: var(--wm-faded); }
 .a-good { animation: wm-good 7s; }
-@keyframes wm-good { 0%, 52% { background-color: transparent; transform: none } 55% { background-color: var(--tt-color-text-green); transform: scale(0.94) } 59%, 100% { background-color: var(--tt-color-text-green); transform: none } }
+/* The green is its own layer over the button's paper (a background colour sits under the paper's gradient and never
+   showed, leaving pale words on pale paper after the press). With motion off it simply stands pressed. */
+.wm-grade.a-good { position: relative; isolation: isolate; }
+.wm-grade.a-good::before { content: ''; position: absolute; inset: -0.5px; z-index: -1; border-radius: inherit; background: var(--tt-color-text-green); animation: wm-goodFill 7s var(--d, 0s) infinite both; }
+@keyframes wm-good { 0%, 52% { transform: none } 55% { transform: scale(0.94) } 59%, 100% { transform: none } }
+@keyframes wm-goodFill { 0%, 52% { opacity: 0 } 55%, 100% { opacity: 1 } }
 .a-goodB { animation: wm-goodB 7s } .a-goodI { animation: wm-goodB 7s }
 @keyframes wm-goodB { 0%, 52% { color: var(--tt-color-text-green) } 55%, 100% { color: var(--background) } }
 
@@ -245,7 +252,7 @@
 .wm-tile > .wm-ex { animation: wm-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--in) + 0.07s) backwards; }
 
 /* Motion off (the app's switch or Reduce motion): everything rests on its finished frame. */
-.wm[data-still] .wm-centre > *, .wm[data-still] .wm-tile > .wm-tt, .wm[data-still] .wm-tile > .wm-ex, .wm[data-still] .wm-tile [class*='a-'] { animation: none; }
+.wm[data-still] .wm-centre > *, .wm[data-still] .wm-tile > .wm-tt, .wm[data-still] .wm-tile > .wm-ex, .wm[data-still] .wm-tile [class*='a-'], .wm[data-still] .wm-grade.a-good::before { animation: none; }
 /* The hairlines inside a tile: over what follows, dashed over an answer, under a header. */
 .wm-over { border-top: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); }
 .wm-over-dashed { border-top: 1px dashed color-mix(in oklab, var(--foreground) 20%, transparent); }

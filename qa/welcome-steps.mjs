@@ -68,6 +68,19 @@ try {
   const main = await measure()
   check('page 1: nothing runs under the footer', main.below <= 0, JSON.stringify(main))
   await shot('1-main')
+  // The study card tile once “Good” is pressed (about 6 s in): its green is drawn over the button's paper, so its pale
+  // words read; and the deck's two sheets lie under the card, never across the question (the owner, 26 Dec: "wtf").
+  await wait(4500)
+  const card = await h.evaluate(() => {
+    const good = document.querySelector('.mf-welcome .wm-grade.a-good')
+    const face = document.querySelector('.mf-welcome .wm-card')
+    if (!good || !face) return null
+    const fill = getComputedStyle(good, '::before')
+    return { fill: fill.content !== 'none' && Number(fill.opacity) > 0.9, ownLayer: getComputedStyle(face).isolation === 'isolate' }
+  })
+  check('page 1: “Good” stands pressed in green, its words readable', !!card?.fill, JSON.stringify(card))
+  check('page 1: the deck’s sheets lie under the study card, not across its face', card && !card.ownLayer, JSON.stringify(card))
+  if (SHOTS) await h.locator('.mf-welcome .wm-deck').locator('xpath=../..').screenshot({ path: join(SHOTS, 'steps-1-card.jpg'), type: 'jpeg', quality: 90 })
 
   // Tab stays inside the welcome: thirty presses never reach the app under it.
   let outside = 0

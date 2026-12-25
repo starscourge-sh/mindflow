@@ -272,16 +272,16 @@ const GRADES = [['Again', 'in 10 min', 'red'], ['Hard', 'in 4 days', 'orange'], 
 function CardTile(): React.JSX.Element {
   return (
     <Tile name="Asked back as a card" at={{ gridColumn: 4, gridRow: 3 }} enter={1.4} loop={2}>
-      <div className="wm-card">
+      <div className="wm-deck"><div className="wm-card">
         <p className="wm-faded" style={{ fontSize: 10 }}>The Odyssey · 3 due today</p>
         <p className="wm-serif wm-deep" style={{ marginTop: 3, fontSize: 13, lineHeight: 1.28 }}>Who knows Odysseus first when he comes home?</p>
         <p className="wm-deep a-rev wm-over-dashed" style={{ marginTop: 5, paddingTop: 5, fontSize: 12 }}>Argos, his old dog.</p>
-      </div>
+      </div></div>
       <div style={{ marginTop: 13, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
         {GRADES.map(([grade, when, tone]) => {
           const good = grade === 'Good'
           return (
-            <div key={grade} className={`wm-grade wm-mat ${good ? 'a-good' : ''}`} style={good ? { backgroundColor: 'var(--tt-color-text-green)' } : undefined}>
+            <div key={grade} className={`wm-grade wm-mat ${good ? 'a-good' : ''}`}>
               <b className={good ? 'a-goodB' : ''} style={{ color: good ? 'var(--background)' : `var(--tt-color-text-${tone})` }}>{grade}</b>
               <i className={good ? 'a-goodI' : ''} style={good ? { color: 'var(--background)' } : undefined}>{when}</i>
             </div>
