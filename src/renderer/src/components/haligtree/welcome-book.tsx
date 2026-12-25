@@ -160,7 +160,7 @@ export function BookPage({ still, onReady }: PageProps): React.JSX.Element {
     // cover fit under the header at the welcome's smallest window, 1100 by 748, with nothing under the footer.
     <div data-welcome-page="book" className="flex w-full items-start justify-between gap-10">
       {/* Wide enough that the six apps under “Before, you used” stand on one line. */}
-      <div className="grid w-[min(40rem,100%)] grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-4">
+      <div className="grid w-[min(42rem,100%)] grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-4">
         <motion.label {...rise(0)} htmlFor="mf-book-name" className={LABEL}>Its name</motion.label>
         <motion.div {...rise(0)} className="relative">
           {/* Written in the pen's hand, as the owner signs a new book inside its cover. */}
@@ -207,14 +207,14 @@ export function BookPage({ still, onReady }: PageProps): React.JSX.Element {
 
         <motion.div {...rise(3)} className={LABEL}>Before, you used</motion.div>
         <motion.div {...rise(3)}>
-          <div className="flex flex-wrap gap-1.5 pt-[0.1875rem]">
+          <div className="flex gap-1.5 pt-[0.1875rem]">
             {FROM.map((app) => {
               const on = setup.from.includes(app)
               // Nothing yet stands alone; anything else takes it away.
               const next = on ? setup.from.filter((one) => one !== app) : app === 'Nothing yet' ? [app] : [...setup.from.filter((one) => one !== 'Nothing yet'), app]
               return (
                 <button key={app} type="button" aria-pressed={on} data-from={app} onClick={() => (chime('tap'), change({ from: next }))}
-                  className={`cursor-pointer rounded-md border px-2.5 py-1.5 text-[0.78125rem] font-medium transition-[background-color,border-color,color,scale] duration-150 active:scale-[0.97] ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-foreground/20 text-foreground hover:bg-foreground/[0.05]'}`}>
+                  className={`cursor-pointer rounded-md border px-2 py-1.5 text-[0.78125rem] whitespace-nowrap font-medium transition-[background-color,border-color,color,scale] duration-150 active:scale-[0.97] ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-foreground/20 text-foreground hover:bg-foreground/[0.05]'}`}>
                   {app}
                 </button>
               )

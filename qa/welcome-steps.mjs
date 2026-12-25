@@ -27,7 +27,6 @@ const where = () => h.evaluate(() => ({
 const waitFor = async (test, ms = 6000) => { for (let t = 0; t < ms; t += 150) { const got = await test().catch(() => null); if (got) return got; await wait(150) } return null }
 const at = (id) => waitFor(async () => (await where()).id === id)
 const shot = (name) => SHOTS && h.screenshot({ type: 'jpeg', quality: 82, scale: 'css', path: join(SHOTS, `steps-${name}.jpg`) })
-// A second press within 400ms is taken as the same press (welcome.tsx, go): a person's beat between them.
 const press = async (key) => { await h.keyboard.press(key); await wait(520) }
 const home = () => h.locator('.mf-welcome').focus()
 /**
@@ -36,12 +35,14 @@ const home = () => h.locator('.mf-welcome').focus()
  * inside its tile, and its unseen end once read as 312px under the footer.
  */
 const measure = () => h.evaluate(() => {
-  const title = document.querySelector('.mf-welcome [data-welcome-header] h1')
+  // The page now shown, not the one still turning away: both are in the window while a page turns.
+  const id = document.querySelector('.mf-welcome')?.getAttribute('data-page-id')
+  const page = document.querySelector(`.mf-welcome [data-welcome-page="${id}"]`)
+  const title = page?.closest('section')?.querySelector('[data-welcome-header] h1')
   const box = title?.getBoundingClientRect()
   const size = title ? parseFloat(getComputedStyle(title).fontSize) : 0
-  const lines = document.querySelector('.mf-welcome')?.getAttribute('data-page-id') === 'ready' ? 2 : 1
+  const lines = id === 'ready' ? 2 : 1
   const foot = document.querySelector('.mf-welcome footer')?.getBoundingClientRect()
-  const page = document.querySelector('.mf-welcome [data-welcome-page]')
   const shown = (one) => {
     let bottom = one.getBoundingClientRect().bottom
     for (let up = one.parentElement; up && page?.contains(up); up = up.parentElement) {
@@ -105,8 +106,7 @@ try {
   check('named, “Continue” is ready', await h.evaluate(() => document.querySelector('.mf-welcome [data-next]')?.getAttribute('aria-disabled') !== 'true'))
   await field.press('Enter')
   check('↵ in the name goes on to Look', await at('look'), JSON.stringify(await where()))
-  // A person's beat before the next key, and the page settled: two presses inside 400ms are one (welcome.tsx, go), and
-  // ⌘[ pressed at once after ↵ was taken as the same press, so the page stayed, and every later step was one off.
+  // Settled, as the other pages are, before it is pictured and measured.
   await wait(900)
   await shot('5-look')
   const look = await measure()

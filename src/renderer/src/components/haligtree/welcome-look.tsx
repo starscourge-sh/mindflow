@@ -34,6 +34,8 @@ export function LookPage({ still }: PageProps): React.JSX.Element {
   const rise = (n: number): RiseIn => riseIn(still, n)
   // Drawn at its own size and scaled whole to the room under the header, as page 1 is: every choice is there at the
   // welcome's smallest window and nothing runs under the footer or reflows as the window changes. Never larger than drawn.
+  // Scaled by a transform, not CSS zoom: a transform leaves the sheet's measured height as drawn, so the fit is right
+  // the first time and every time (with zoom it ran 45px under the footer at 1100 by 748).
   const box = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(1)
@@ -51,7 +53,7 @@ export function LookPage({ still }: PageProps): React.JSX.Element {
   if (!settings) return <div data-welcome-page="look" className="h-full" />
   return (
     <div ref={box} data-welcome-page="look" className="h-full w-full">
-      <div ref={sheet} className={`grid grid-cols-[28.5rem_minmax(0,1fr)] items-start gap-9 ${TIGHT}`} style={{ width: W, zoom }}>
+      <div ref={sheet} className={`grid grid-cols-[28.5rem_minmax(0,1fr)] items-start gap-9 ${TIGHT}`} style={{ width: W, transform: `scale(${zoom})`, transformOrigin: 'top left' }}>
         <div className="flex flex-col gap-3">
           <motion.div {...rise(0)}>
             <Group name="Theme" line="Click one to wear it."><ThemeTiles preview={false} few={FIVE} /></Group>

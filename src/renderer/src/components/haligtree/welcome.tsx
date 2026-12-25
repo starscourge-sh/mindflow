@@ -72,7 +72,7 @@ const DEFAULT_BOOK = 'My book'
 // Held back in the main window while the welcome runs, ahead of the app's own keys; said in the footer.
 // ⌘[ and ⌘], the app's own Back and Forward, are the welcome's Back and Next while it runs.
 holdKeys(() => document.documentElement.hasAttribute('data-welcoming'), false, (event) =>
-  window.dispatchEvent(event.metaKey && !event.shiftKey && (event.key === '[' || event.key === ']') ? new CustomEvent('haligtree:welcome-step', { detail: event.key === '[' ? -1 : 1 }) : new CustomEvent('haligtree:held')))
+  event.repeat || window.dispatchEvent(event.metaKey && !event.shiftKey && (event.key === '[' || event.key === ']') ? new CustomEvent('haligtree:welcome-step', { detail: event.key === '[' ? -1 : 1 }) : new CustomEvent('haligtree:held')))
 
 // --- the welcome ----------------------------------------------------------------
 
@@ -205,8 +205,6 @@ export function Welcome(): React.JSX.Element | null {
     setRushed(true)
     setArrival((n) => n + 1)
   }
-  // A second press within 400ms is one press, not two.
-  const pressedAt = useRef(0)
   const dialog = useRef<HTMLDivElement>(null)
   // Watched once the welcome is on screen (before, there is no page to watch).
   useNameEgg(dialog, at >= 0)
@@ -216,8 +214,7 @@ export function Welcome(): React.JSX.Element | null {
   const unnamed = at >= BOOK && !named
 
   const go = (to: number, backward = false): void => {
-    if (to < 0 || to > LAST || to === at || performance.now() - pressedAt.current < 400) return
-    pressedAt.current = performance.now()
+    if (to < 0 || to > LAST || to === at) return
     setAsking(false)
     // A page of the book turned, heard as one.
     pageTurn(true)
@@ -402,7 +399,8 @@ export function Welcome(): React.JSX.Element | null {
   useEffect(() => {
     if (at < 0) return
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.isTrusted) return
+      // A key held down turns one page, not one per repeat; two real presses, however quick, turn two.
+      if (!event.isTrusted || event.repeat) return
       // On the way into the sandbox: no key does anything, here or in the app under it.
       if (opening) return void (event.preventDefault(), event.stopPropagation())
       // Turning over into the book: any key there at once.

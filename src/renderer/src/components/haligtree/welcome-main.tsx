@@ -93,7 +93,7 @@ const QUOTE = ['“Be ', 'still, ', 'my ', 'heart; ', 'you ', 'have ', 'borne ',
    onto it; then its best line kept as a gem. Writing leads, in the tallest tile. */
 function PageTile(): React.JSX.Element {
   return (
-    <Tile name="A pages to think on" at={{ gridColumn: 1, gridRow: '1 / 3' }} enter={1} loop={1.6}>
+    <Tile name="A page to think on" at={{ gridColumn: 1, gridRow: '1 / 3' }} enter={1} loop={1.6}>
       <div className="wm-app wm-note">
         <p className="wm-serif wm-deep" style={{ fontSize: 18, lineHeight: 1.15 }}>Odysseus comes home</p>
         <p className="wm-faded" style={{ marginTop: 5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3px 5px', fontSize: 10 }}>The Odyssey, books 17 to 23 <span className="wm-tag">#homer</span></p>

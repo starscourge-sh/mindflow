@@ -43,7 +43,7 @@ const welcome = () => h.evaluate(() => (document.querySelector('[role="dialog"][
 const page = () => h.evaluate(() => document.querySelector('.mf-welcome')?.getAttribute('data-page-id') ?? '')
 const waitFor = async (test, ms = 15000) => { for (let t = 0; t < ms; t += 200) { const got = await test().catch(() => null); if (got) return got; await wait(200) } return null }
 const at = (id) => waitFor(async () => (await page()) === id, 5000)
-/** A click on the footer's button, as a person makes it, then a beat (two presses inside 400ms are one). */
+/** A click on the footer's button, as a person makes it, then a beat for the page to turn. */
 const press = async (which) => { await h.click(`.mf-welcome [data-${which}]`); await wait(600) }
 const step = async (name, run) => { try { await run() } catch (error) { await shot(`err-first-${name.replace(/\W+/g, '-')}`); check(`${name}: ran`, false, String(error?.message ?? error).split('\n').filter((line) => /intercept|visible|waiting for|Timeout/.test(line)).slice(-3).join(' / ')) } }
 
@@ -59,9 +59,7 @@ try {
     await h.locator('.mf-welcome').focus()
     await h.keyboard.press('Escape')
     check('Esc on page 1 with no name goes to the Book page, the welcome still up', await at('book'), await page())
-    // A person's beat before the next press: two presses inside 400ms are one (welcome.tsx, go). Clicked at once, Back
-    // was taken as the Esc again and did nothing, and every later click met a dimmed “Continue”.
-    await wait(600)
+    // Clicked at once after Esc: each press is its own.
     await press('back')
     check('Back returns to page 1, where they were', await at('main'), await page())
     // The wrong click: “Skip the welcome” before anything was named.
