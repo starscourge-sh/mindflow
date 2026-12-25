@@ -74,16 +74,23 @@ try {
   // Tasks' first opening brings its tip line under the page: the tabs at the foot stand over it from the frame it takes its
   // room. They glided up after it, on the tip's own words for a third of a second (22 Dec).
   await h.evaluate(() => {
-    const till = performance.now() + 1500
-    window.__onTip = { frames: 0, over: [] }
+    // A second and a half from the tip's first frame, however long the page took to come (counted from the press, a busy Mac's
+    // walk was over before the tip was there, and nothing was read, 25 Dec). Eight seconds at most.
+    let till = performance.now() + 8000
+    window.__onTip = { frames: 0, over: [], done: false }
     const read = () => {
       const [tabs, tip] = ['[data-float-switch]', '[data-hint-line]'].map((one) => document.querySelector(one)?.getBoundingClientRect())
-      if (tabs?.height && tip?.height) { window.__onTip.frames++; if (tabs.bottom > tip.top + 1) window.__onTip.over.push(Math.round(tabs.bottom - tip.top)) }
+      if (tabs?.height && tip?.height) { if (!window.__onTip.frames) till = performance.now() + 1500; window.__onTip.frames++; if (tabs.bottom > tip.top + 1) window.__onTip.over.push(Math.round(tabs.bottom - tip.top)) }
       if (performance.now() < till) requestAnimationFrame(read)
+      else window.__onTip.done = true
     }
     requestAnimationFrame(read)
   })
-  await h.locator('aside [data-side-row]', { hasText: /^Tasks/ }).first().click(); await h.waitForTimeout(1700)
+  const pressed = Date.now()
+  await h.locator('aside [data-side-row]', { hasText: /^Tasks/ }).first().click()
+  await h.locator('[data-page] [data-task-row]').first().waitFor()
+  console.log(`note  Tasks' first opening, from the press to its rows: ${Date.now() - pressed} ms`)
+  await h.waitForFunction(() => window.__onTip.done, null, { timeout: 12000 })
   const onTip = await h.evaluate(() => window.__onTip)
   check('Tasks opened the first time: its tabs never stand on its tip line', onTip.frames > 10 && onTip.over.length <= 1, JSON.stringify({ frames: onTip.frames, over: onTip.over.slice(0, 12) }))
   // A fresh start's leftovers: some on hold, as on the user's book.
