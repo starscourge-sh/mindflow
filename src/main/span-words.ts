@@ -98,21 +98,29 @@ export function feelingsIn(entries: { day: string; text: string }[]): Feeling[] 
  * more without seeing them, and the one you had gone longest without. A private card is counted and never named, and one
  * you have since put away the same.
  */
-export function stillKnew(db: DatabaseSync, since: string, until: string): { card: { prompt: string; days: number } | null; kept: number; of: number } {
-  // Only the cards of the span are followed back, never every review the book holds.
-  const gaps = `select item_id, grade, reviewed_at, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) as gap from review_log
-    where item_id in (select item_id from review_log where reviewed_at >= ?1 and reviewed_at <= ?2)`
-  const held = 'g.grade > 1 and g.gap >= 7 and g.reviewed_at >= ?1 and g.reviewed_at <= ?2'
-  const long = db.prepare(`select n.prompt as prompt, gem_name(n.title, n.body) as title, label('', n.body) as answer, g.gap as gap from (${gaps}) g join nuggets n on n.id = g.item_id
-    where ${held} and n.private = 0 and n.archived_at is null order by g.gap desc limit 1`).get(since, until) as { prompt: string | null; title: string; answer: string | null; gap: number } | undefined
-  // A fill-in card is said by its whole sentence, never with the blank (as Review's "still knew it" does).
-  const prompt = ((long?.prompt?.includes('_____') ? long.answer?.trim() || long.prompt : long?.prompt || long?.title) ?? '').replace(/\s+/g, ' ').trim()
-  const count = (sql: string): number => (db.prepare(sql).get(since, until) as { n: number }).n
-  return {
-    card: long && prompt ? { prompt: clip(prompt, 200), days: Math.round(long.gap) } : null,
-    kept: count(`select count(distinct g.item_id) as n from (${gaps}) g where ${held}`),
-    of: count('select count(distinct item_id) as n from review_log where reviewed_at >= ? and reviewed_at <= ?')
+export async function stillKnew(db: DatabaseSync, since: string, until: string, breathe: () => Promise<void>): Promise<{ card: { prompt: string; days: number } | null; kept: number; of: number }> {
+  // Only the cards of the span are followed back, never every review the book holds, and a few hundred at a time: in one
+  // read, a year of 30,000 cards held the reading thread 0.9 s, and Review opened behind it (25 Dec).
+  const cards = (db.prepare('select distinct item_id as id from review_log where reviewed_at >= ? and reviewed_at <= ?').all(since, until) as { id: string }[]).map((one) => one.id)
+  const longest = db.prepare(`select item_id as id, max(gap) as gap from (
+      select item_id, grade, reviewed_at, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) as gap from review_log where item_id in (select value from json_each(?3)))
+    where grade > 1 and gap >= 7 and reviewed_at >= ?1 and reviewed_at <= ?2 group by item_id`)
+  const held: { id: string; gap: number }[] = []
+  for (let n = 0; n < cards.length; n += 500) {
+    held.push(...(longest.all(since, until, JSON.stringify(cards.slice(n, n + 500))) as { id: string; gap: number }[]))
+    await breathe()
   }
+  const said = db.prepare("select prompt, gem_name(title, body) as title, label('', body) as answer from nuggets where id = ? and private = 0 and archived_at is null")
+  let card: { prompt: string; days: number } | null = null
+  for (const { id, gap } of [...held].sort((a, b) => b.gap - a.gap)) {
+    const long = said.get(id) as { prompt: string | null; title: string; answer: string | null } | undefined
+    if (!long) continue
+    // A fill-in card is said by its whole sentence, never with the blank (as Review's "still knew it" does).
+    const prompt = ((long.prompt?.includes('_____') ? long.answer?.trim() || long.prompt : long.prompt || long.title) ?? '').replace(/\s+/g, ' ').trim()
+    card = prompt ? { prompt: clip(prompt, 200), days: Math.round(gap) } : null
+    break
+  }
+  return { card, kept: held.length, of: cards.length }
 }
 
 /** The lines of a day's words that hold a word, as sentences (a stem of it, in any form). */

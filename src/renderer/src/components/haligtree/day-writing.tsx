@@ -10,7 +10,7 @@ import { useCounts } from '@/components/count/word-count'
 import { ofTheWriting } from '@/lib/writing-floats'
 import { scapeStop } from '@/lib/sound'
 import { EASING, still, useStill } from '@/lib/motion'
-import { useLive, haligtree, type Settings } from '@/lib/haligtree'
+import { afterPaint, useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { read as aimOf } from '@/components/count/word-aim'
 import { Kbd, Rolling } from './ui'
 import { num } from '../../../../main/dates'
@@ -191,11 +191,13 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
       scroller = null
       cancelAnimationFrame(rising)
       rising = 0
-      if (!root.hasAttribute('data-day-writing')) return void root.removeAttribute('data-day-ready')
+      if (!root.hasAttribute('data-day-writing')) return (root.removeAttribute('data-day-ready'), root.removeAttribute('data-day-shut'))
       // Leaving writing mode hushes its soundscape, whichever way: Esc ("Esc to leave"), a click away, another page.
       // It comes again with the next words (the user, 20 Nov 2026: "pressed escape, it's still playing").
       scapeStop(1)
       root.removeAttribute('data-day-writing')
+      // Every part of the window takes the pointer again in the next frame, never in the one that sets the words' size back.
+      afterPaint(() => void (rising || root.hasAttribute('data-day-writing') || root.removeAttribute('data-day-shut')))
       stepFade(dom, 'out')
       tellDeskWriting()
       settle()
@@ -212,6 +214,7 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
       // What is to fade is told so a frame before it does (main.css data-day-ready): each made a layer of its own then,
       // never in the fade's first frame, which it held 35 ms (week-walk, 19 Dec).
       root.setAttribute('data-day-ready', '')
+      root.setAttribute('data-day-shut', '')
       rising = requestAnimationFrame(() => (rising = requestAnimationFrame(() => {
         rising = 0
         // The words themselves are put in the middle, not the column round them: that column is wider than the words

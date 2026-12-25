@@ -37,7 +37,7 @@ const turn = (): Promise<void> => new Promise((done) => setImmediate(done))
  * Each takes `gone` first: whether its asker has left since it was asked.
  */
 /** `breathe`: the pause between two parts of a whole-book read; the reading thread's waits until no short ask is left. */
-export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeeds, breathe: () => Promise<void> = turn) {
+export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeeds, breathe: () => Promise<void> = turn, /** The digests', which wait until nothing else is left. */ breatheLast = breathe) {
   const finder = bookFinder(db, pictures)
   const offers = bookOffers(db, needs)
   const feed = bookFeed(db)
@@ -61,7 +61,7 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
     return clip((typeof read === 'string' ? mdWords(read, true) : plain(read, true)).replace(/\n{2,}/g, '\n').trim(), 280)
   }
   const charts = bookCharts(db, glance)
-  const report = bookReport(db, breathe)
+  const report = bookReport(db, breatheLast)
   type Gone = () => boolean
   return {
     jobs: {

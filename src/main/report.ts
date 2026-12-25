@@ -273,8 +273,14 @@ export function bookReport(db: DatabaseSync, breathe: () => Promise<void>): (id:
 
     // --- cards, deck by deck
     type Answers = { item: string; day: string; n: number; knew: number }
-    const answers = all<Answers>("select item_id as item, date(reviewed_at, 'localtime') as day, count(*) as n, sum(grade > 1) as knew from review_log where reviewed_at >= ? and reviewed_at <= ? group by 1, 2", ...range)
-    await breathe()
+    // A month at a time: every answer of the spans in one read held the reading thread 0.6 s on 90,000 of them, and Review
+    // opened behind it (25 Dec).
+    const answers: Answers[] = []
+    for (let day = dayjs(begins); dayKey(day) <= till; day = day.add(1, 'month')) {
+      const end = dayKey(day.add(1, 'month').subtract(1, 'day'))
+      answers.push(...all<Answers>("select item_id as item, date(reviewed_at, 'localtime') as day, count(*) as n, sum(grade > 1) as knew from review_log where reviewed_at >= ? and reviewed_at <= ? group by 1, 2", ...time({ from: dayKey(day), till: end < till ? end : till })))
+      await breathe()
+    }
     const [cardDays, rightDays]: [Tally, Tally] = [new Map(), new Map()]
     for (const one of answers) { plus(cardDays, one.day, one.n); plus(rightDays, one.day, one.knew) }
     const made = new Set(all<{ tag: string }>('select tag from tag_meta where deck = 1').map((one) => one.tag))
@@ -301,7 +307,7 @@ export function bookReport(db: DatabaseSync, breathe: () => Promise<void>): (id:
       side.right += one.knew
       if (n % 500 === 499) await breathe()
     }
-    const knew = stillKnew(db, since, until)
+    const knew = await stillKnew(db, since, until, breathe)
     await breathe()
 
     // --- tasks, focus and goals

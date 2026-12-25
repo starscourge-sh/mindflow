@@ -101,10 +101,18 @@ let shortInHand = 0
 const calm: (() => void)[] = []
 const busy = (): boolean => shortInHand > 0 || asked.some((one) => !WHOLE.has(one.kind))
 const breathe = (): Promise<void> => new Promise((done) => setImmediate(() => (busy() ? calm.push(done) : done())))
+// A digest's count goes on only once nothing else at all is asked: Home counts each digest that is out (in late December
+// the year's too, 1.5 s of a big book) for its stamp alone, and shared turn and turn about with it, Decks' own reads of
+// 30,000 cards took twice as long (25 Dec, review-scale).
+let digests = 0
+const quiet: (() => void)[] = []
+const others = (): boolean => inHand.size > digests || asked.some((one) => one.kind !== 'report')
+const breatheLast = (): Promise<void> => new Promise((done) => setImmediate(() => (others() ? quiet.push(done) : done())))
 const calmed = (): void => {
   if (!busy()) for (const done of calm.splice(0)) done()
+  if (!others()) for (const done of quiet.splice(0)) done()
 }
-const book = bookJobs(db, pictures, { keptFile, understand, named: (_name, run) => run() }, breathe)
+const book = bookJobs(db, pictures, { keptFile, understand, named: (_name, run) => run() }, breathe, breatheLast)
 /** The asks in hand, and those among them whose asker has left. */
 const inHand = new Set<number>()
 const left = new Set<number>()
@@ -165,7 +173,7 @@ function pump(): void {
   setImmediate(() => {
     const typed = asked.findIndex((one) => TYPED.has(one.kind))
     const short = typed < 0 ? asked.findIndex((one) => !WHOLE.has(one.kind)) : typed
-    const next = asked.splice(short < 0 ? 0 : short, 1)[0]
+    const next = asked.splice(short < 0 ? Math.max(0, asked.findIndex((one) => one.kind !== 'report')) : short, 1)[0]
     // Started, not awaited: one waiting on main (the Mac's reading of words) lets the next begin, as before.
     void answer(next)
     pumping = false
@@ -186,6 +194,7 @@ async function answer({ id, kind, args }: Extract<ToThread, { kind: unknown }>):
   inHand.add(id)
   const short = !WHOLE.has(kind)
   if (short) shortInHand++
+  if (kind === 'report') digests++
   try {
     await ready
     const value = await (book.jobs[kind] as (gone: () => boolean, ...args: unknown[]) => unknown)(() => left.has(id), ...args)
@@ -196,6 +205,7 @@ async function answer({ id, kind, args }: Extract<ToThread, { kind: unknown }>):
   inHand.delete(id)
   left.delete(id)
   if (short) shortInHand--
+  if (kind === 'report') digests--
   // Picked next, if any: the pump's own turn comes first, so a short ask still waiting is started before a whole read goes on.
   setImmediate(calmed)
   if (kind === 'find' && !warming) warming = setTimeout(warmNear, 0)

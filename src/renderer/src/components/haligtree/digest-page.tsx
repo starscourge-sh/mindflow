@@ -117,7 +117,9 @@ export function Sheet({ r, swapped = false, printed = false, paint, end, onWhole
     const frame = requestAnimationFrame(() => startTransition(() => setDrawn((n) => n + 1)))
     return () => cancelAnimationFrame(frame)
   }, [drawn, whole]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className={swapped ? 'mf-dg-swapped' : undefined}><Top r={r} save={!printed && <SavePdf r={r} />} />{parts.slice(0, drawn).map((part) => <PartOf key={part.title} part={part} />)}{whole && end}</div>
+  // Drawn once, not again with every part that comes under it.
+  const top = useMemo(() => <Top r={r} save={!printed && <SavePdf r={r} />} />, [r, printed])
+  return <div className={swapped ? 'mf-dg-swapped' : undefined}>{top}{parts.slice(0, drawn).map((part) => <PartOf key={part.title} part={part} />)}{whole && end}</div>
 }
 
 export function DigestPage({ id, onClose, onSeen }: { /** A digest, or ALL. */ id: string; onClose: () => void; /** A digest that has been on show. */ onSeen: (id: string) => void }): React.JSX.Element {
@@ -203,7 +205,7 @@ export function DigestPage({ id, onClose, onSeen }: { /** A digest, or ALL. */ i
           {back && <button type="button" className="mf-dg-back" data-digest-back onClick={goBack}><ArrowLeft aria-hidden className="size-4" />{back}</button>}
           {listed || !at ? <AllDigests onOpen={go} /> : <>
           <div className="mf-dg-first" onPointerOver={({ target }) => { const next = (target as Element).closest<HTMLElement>('[data-digest-span]')?.dataset.digestSpan; if (next) warmReport(beside(at, next as Period)) }}>
-            <TabChips name="digest-span" data="digest-span" tabs={PERIODS} value={spanOf(at).period} onChange={(next) => setWay([...way.slice(0, -1), beside(at, next)])} />
+            <TabChips name="digest-span" data="digest-span" tabs={PERIODS} value={spanOf(at).period} onChange={(next) => startTransition(() => setWay([...way.slice(0, -1), beside(at, next)]))} />
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted-foreground">
               <span>Graph colours</span>
               <TabChips name="digest-paint" data="digest-paint" tabs={PAINTS} value={paint} onChange={(next) => (setPaint(next), localStorage.setItem(PAINT, next))} />

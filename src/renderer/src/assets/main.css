@@ -2295,7 +2295,7 @@ html[data-card-focus] [data-cursor] {
 :root[data-day-writing] :is([data-float-room], [data-day-path]) [data-page-scroll] { mask-image: none; animation: none; }
 /* The page's round ↓ fades with the switch as you write (it is beside the words' way: data-day-aside), and its button,
    which asks for the pointer itself, passes every click while it is faded. */
-:root[data-day-writing] [data-day-path] [data-page-scroll] ~ [data-more-below] button { pointer-events: none !important; }
+:root[data-day-writing] [data-day-path] [data-page-scroll] ~ [data-more-below] { interactivity: inert; }
 
 /* Typed: each word of a hint sentence arrives in turn, from a soft blur. Hidden only by its animation (both: unseen
    through its wait, there after it), never by a resting opacity of 0: a word whose animation was stopped or never
@@ -4240,9 +4240,13 @@ html:not([data-light]) {
    after the pick once writing mode came quick (19 Dec, week-walk), and B, I and the link went with it. */
 [data-day-aside]:not([data-day-write], [data-writer-line], [data-spell-hint], [data-selection-layer], .tiptap-suggestion-popup, :has(.tiptap-suggestion-popup), [data-radix-popper-content-wrapper], :has([data-scape-choice]), [role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going], :has([role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going])) {
   :root[data-day-writing] & {
-    opacity: 0; pointer-events: none;
+    opacity: 0;
     transition: opacity 200ms var(--mf-quick-in);
   }
+  /* What takes the pointer is handed down to all a box holds, so saying it works out every part of the window again: 14 of
+     the 23 ms Esc's one frame spent on styles, with the words' size changing in it too (25 Dec). Said as the boxes are made
+     ready, before the fade, and let go a frame after Esc (day-writing.tsx), it never shares the frame of the change. */
+  :root[data-day-shut] & { pointer-events: none; }
   /* Kept drawn while unseen: once its fade ended at nothing the browser stopped drawing it, and Esc had the whole window
      (the sidebar, the bar, the tasks and their pictures) drawn again in the first frame back, which held the frames after
      it: one of 35 ms some 68 ms into the way back, two runs running (19 Dec, week-walk). Told the opacity will change, it
@@ -4255,16 +4259,16 @@ html:not([data-light]) {
 }
 /* The floating "New" (home.tsx) is the one box that cannot be faded by the rules above: its own motion writes opacity and
    transition inline, which outweigh any rule here, and its button asks for the pointer itself. So it says each thing
-   outright: fades with the rest, the lift's glide kept beside, its button and what is in it passing every click, and
-   hidden once faded so no key can reach it. Not the page root, which wears data-new-float too. */
+   outright: fades with the rest, the lift's glide kept beside, inert, so its button passes every click whatever
+   it asks, and hidden once faded so no key can reach it (said of `*` in it, the browser took every part of the window for
+   one it might mean, and each way in or out of writing worked them all out again: 20 ms, 25 Dec). Not the page root, which wears data-new-float too. */
 :root[data-day-open] [data-new-float]:not(:root) {
   transition: opacity 150ms var(--mf-quick-in), visibility 150ms var(--mf-quick-in), translate 200ms var(--mf-ease) !important;
 }
 :root[data-day-writing] [data-new-float]:not(:root) {
-  opacity: 0 !important; visibility: hidden;
+  opacity: 0 !important; visibility: hidden; interactivity: inert;
   transition: opacity 200ms var(--mf-quick-in), visibility 200ms var(--mf-quick-in), translate 200ms var(--mf-ease) !important;
 }
-:root[data-day-writing] [data-new-float]:not(:root) * { pointer-events: none !important; }
 /* Map settings runs down the map's right side to its foot, in New's corner, with rows to the bottom: New steps away
    while it is open, as it does over a book's panel (home.tsx), never standing on a control. Named on the root while it
    is open (map-panel.tsx data-map-open), never asked as :root:has(): see html[data-box-page] above. */

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Smile } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -533,6 +533,7 @@ export function partsOf(r: Report, paint: Paint, note: ReactNode): Part[] {
   return all.filter((one) => one.there)
 }
 
-export function PartOf({ part: { title, body } }: { part: Part }): React.JSX.Element {
+/** Kept as drawn while the parts after it come. */
+export const PartOf = memo(function PartOf({ part: { title, body } }: { part: Part }): React.JSX.Element {
   return <section className="mf-dg-part" data-group={title} data-part={title}><SectionHead chip="Part" title={title} />{body}</section>
-}
+})
