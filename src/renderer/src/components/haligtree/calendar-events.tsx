@@ -252,7 +252,8 @@ export function NextEvent({ onOpen, className = '' }: { onOpen?: (type: string, 
   const next = list.find((one) => !one.allDay && Date.parse(one.end) > now.getTime())
   if (!next) return null
   const started = Date.parse(next.start) <= now.getTime()
-  const minutes = Math.round((Date.parse(next.start) - now.getTime()) / 60000)
+  // Rounded up: the last half minute read “in 0 minutes”.
+  const minutes = Math.ceil((Date.parse(next.start) - now.getTime()) / 60000)
   const when = started ? `now, until ${clock(next.end)}` : minutes < 60 ? `in ${plural(minutes, 'minute')}, at ${clock(next.start)}` : `at ${clock(next.start)}`
   return (
     <div data-next-event={next.key} className={`flex min-w-0 animate-in items-start gap-2 fade-in-0 duration-200 motion-reduce:animate-none ${className}`}>

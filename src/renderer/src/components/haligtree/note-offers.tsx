@@ -238,8 +238,16 @@ let views = 0
  * one goes from the other too (item 21, the owner, 7 Dec: two panes offered "Consistency Criticized Repeatedly" and
  * "Consistency Criticized"). Let go with its last view, so a note opened again later is asked afresh.
  */
-type Shared = { views: number; name?: Promise<string | null>; tags?: Promise<Fit[] | null>; clear: Set<() => void> }
+type Shared = { views: number; name?: { of: string; said: Promise<string | null> }; tags?: Promise<Fit[] | null>; clear: Set<() => void> }
 const shared = new Map<string, Shared>()
+
+/** The note's name from Hal AI, asked once while its words stay mostly the same: a name for words since replaced is about another note. */
+function nameOf(mine: Shared, words: string): Promise<string | null> {
+  const [was, now] = [mine.name?.of ?? '', words].map((text) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)))
+  const kept = [...was].filter((word) => now.has(word)).length
+  if (!mine.name || kept < was.size / 2) mine.name = { of: words, said: nameFor(words) }
+  return mine.name.said
+}
 
 /**
  * Whether an offer's button goes under its words. Beside the button the words need a column to read in: 12rem at the
@@ -297,7 +305,6 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
   const asked = useRef(0)
   const canName = useRef(false)
   canName.current = useHas('ai')
-  const named = useRef<string | null>(null)
   // Hal AI's tags, asked once a note, as its name is: the model is not run again at every pause in the typing.
   const picks = useRef<Fit[] | null>(null)
   useEffect(() => void haligtree.settings().then((settings) => (setOn(settings.noteOffers !== false), setNaming(settings.nameOffers !== false))), [])
@@ -375,14 +382,14 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       // 22 Nov): Apple Intelligence offers a short one, and the whole title is kept as the note's first line.
       const long = item?.title?.trim() ?? ''
       if (naming && canName.current && titled && isLong(long) && !gone.has(`${own}|name`)) {
-        named.current ??= await (mine.name ??= nameFor(`${long}\n${text}`))
-        if (named.current && named.current.length < long.length && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current, shorter: { id, meaning: long, first: !item || isNote(item) } })
+        const name = await nameOf(mine, `${long}\n${text}`)
+        if (name && name.length < long.length && live && turn === asked.current) all.unshift({ kind: 'name', name, shorter: { id, meaning: long, first: !item || isNote(item) } })
       }
       // A quote or a passage goes by its own words and who said them: a name on top would be the app's words in theirs.
       const theirs = !!item && isNote(item) && ['quote', 'passage'].includes(item.kind)
       if (naming && canName.current && !titled && !theirs && unnamed(editor) && !gone.has(`${own}|name`)) {
-        named.current ??= await (mine.name ??= nameFor(text))
-        if (named.current && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current })
+        const name = await nameOf(mine, text)
+        if (name && live && turn === asked.current) all.unshift({ kind: 'name', name })
       }
       ownKey.current = own
       show(all.find(fresh) ?? null)
@@ -413,7 +420,6 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
     setOff(new Set())
     setWhole(false)
     // Another note's name and tags are never offered on this one, should the same view be handed another note.
-    named.current = null
     picks.current = null
   }, [id])
   // A celebration on screen (a milestone, "100 captures kept") is a rare moment of its own: the offer waits

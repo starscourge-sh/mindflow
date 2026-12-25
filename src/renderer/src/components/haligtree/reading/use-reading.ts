@@ -189,7 +189,7 @@ export function shelfMenu(one: Shelved, collections: Collection[]): RowItem[] {
   const finished = one.status === 'finished'
   return [
     !finished && { label: one.status === 'want' ? 'Take off Want to Read' : 'Want to Read', run: () => setWant(one, one.status !== 'want') },
-    { label: finished ? 'Read again' : 'Mark as finished', hint: one.status === 'reading' || (one.status !== 'want' && (one.book.page ?? 0) > 0) ? 'Off Continue reading' : undefined, run: () => (finished ? markUnfinished(one) : markFinished(one)) },
+    { label: finished ? 'Read it again' : 'Mark as finished', hint: finished ? undefined : one.status === 'reading' || (one.status !== 'want' && (one.book.page ?? 0) > 0) ? 'Off Continue reading' : undefined, run: () => (finished ? markUnfinished(one) : markFinished(one)) },
     {
       label: 'Add to collection',
       items: [

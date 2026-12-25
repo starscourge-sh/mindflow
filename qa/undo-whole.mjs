@@ -377,6 +377,9 @@ try {
       await bar.locator('input[placeholder="Find"]').fill('orbit')
       // Once the bar shows what it found, as a person waits to see it.
       await h.waitForFunction(() => /[1-9]/.test(document.querySelector('.tiptap-find-bar-count')?.textContent.split('/')[1] ?? ''), null, { timeout: 5000 })
+      // It lay across the middle of the “A thought for later…” bar (25 Dec frames).
+      const over = await h.evaluate(() => { const at = (one) => document.querySelector(one)?.getBoundingClientRect(); return { find: Math.round(at('.tiptap-find-bar').bottom), thought: Math.round(at('[data-thought-dock] [data-composer]')?.top ?? 0) } })
+      if (over.thought) check('Find stands over the thought bar, never across it', over.find <= over.thought, JSON.stringify(over))
       await bar.locator('input[placeholder="Replace with"]').click(); await h.keyboard.type('path 🌌 https://example.org/replaced')
       await h.keyboard.press('Alt+Enter'); await changed()
     })

@@ -104,7 +104,7 @@ export async function takeBack(night: string, ids: string[]): Promise<void> {
 }
 
 /** What the empty line says: what goes there, never a made-up task that reads as one of yours (owner, 1 Dec, item 305). */
-const HINT = 'Something to do tomorrow, a line each'
+const hint = (today: boolean): string => `Something to do ${today ? 'today' : 'tomorrow'}, a line each`
 
 /**
  * The lines themselves: what tonight's list holds, each written straight
@@ -304,7 +304,7 @@ export function TomorrowLines({ night, alsoAbove = false, label = 'A line for to
             {/* The hint, typed in as the app's hints are, where the words will go. */}
             {!draft && (
               <span aria-hidden data-tomorrow-example className="pointer-events-none absolute inset-0 truncate text-[0.9375rem] leading-snug text-muted-foreground">
-                <Typed text={lines.length ? 'Another one' : HINT} step={30} delay={600} />
+                <Typed text={lines.length ? 'Another one' : hint(alsoAbove)} step={30} delay={600} />
               </span>
             )}
             <DayLine lineKey="new" register={field('new')} value="" label={label} attrs={{ 'data-tomorrow-field': true, 'data-tomorrow-new': true }}

@@ -5098,6 +5098,8 @@ textarea[data-talking]::selection {
 [data-docked] > [data-dock-scroll] { --mf-band-room: calc(var(--mf-dock-h, 0px) + max(3.25rem, var(--mf-corner-room, 0px))); padding-bottom: var(--mf-band-room); }
 [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain, .haligtree-editor-wrapper *) > :is(.tiptap-word-count, .mf-session-foot),
 [data-docked] [data-back-to-top] { margin-bottom: var(--mf-dock-h, 0px); }
+/* Find stands over it, never across its words. */
+[data-docked] [data-find-holder] { bottom: var(--mf-dock-h, 0px); }
 
 /* A fact on a page's line with nothing in it (source-page.tsx FactPart) draws nothing at rest, its label and the words
    leading to it included: Andrew Ng's page read "American artificial intelligence researcher · Born" (18 Dec sheets,

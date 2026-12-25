@@ -309,7 +309,7 @@ function PageStrip({ src, name, pages, page, ribbon, cited, marks, onPage, chapt
         <p className="book-bar-ribbon" data-book-ribbon={ribbon.page} data-ribbon-hue={ribbon.hue ?? undefined} style={ribbonInk(ribbon.hue)}>
           <span className="book-bar-ribbon-mark" aria-hidden />
           <span>Ribbon on p. {labelFor(src, ribbon.page)}</span>
-          <button type="button" className="book-bar-ribbon-go" data-book-ribbon-go title="Go to the ribbon  ⇧⌘D" onClick={() => (chime("open"), ribbon.go())}>Go to it</button>
+          {ribbon.page !== page && <button type="button" className="book-bar-ribbon-go" data-book-ribbon-go title="Go to the ribbon  ⇧⌘D" onClick={() => (chime("open"), ribbon.go())}>Go to it</button>}
         </p>
       )}
       <StrokeRule>
