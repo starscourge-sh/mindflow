@@ -1,12 +1,19 @@
-The six faces on the welcome's “You are” row (welcome-book.tsx): painted portraits, public domain, taken from the
-Haligtree site's strip of painted portraits (haligtree-site public/art/faces), as the approved welcome mock-up uses them.
+The six faces on the welcome's “You are” row (welcome-book.tsx): painted portraits, every one public domain, cut to
+head and shoulders, 174px tall (three times the size shown) and saved as WebP. Changed 25 Dec 2026: four of the
+first six (taken from the Haligtree site's strip, where no painter or title was recorded) were swapped for paintings
+whose sources are known; the 1920s portrait among them may not have been public domain.
 
-  students.webp     site faces/41.webp
-  researchers.webp  site faces/12.webp
-  writers.webp      site faces/03.webp
-  readers.webp      site faces/15.webp
-  curious.webp      site faces/21.webp
-  apps.webp         site faces/04.webp
+  students.webp     Jean-Honoré Fragonard (1732 to 1806), A Boy in a Red-Lined Cloak, 1780s. Oil on canvas.
+                    Cleveland Museum of Art 1942.49, Open Access, CC0.
+  researchers.webp  Agnolo Bronzino (1503 to 1572), Portrait of Laura Battiferri, about 1560. Oil on panel.
+                    Palazzo Vecchio, Florence. Public domain (the artist died in 1572); kept from the site's strip.
+  writers.webp      Friedrich von Amerling (1803 to 1887), The Young Eastern Woman, 1838. Oil on canvas.
+                    Cleveland Museum of Art 1991.163, Open Access, CC0; kept from the site's strip.
+  readers.webp      Berthe Morisot (1841 to 1895), Reading, 1873. Oil on fabric; cut to the reader.
+                    Cleveland Museum of Art 1950.89, Open Access, CC0.
+  curious.webp      François Boucher (1703 to 1770), Head of a Young Woman, early 1730s. Oil.
+                    Cleveland Museum of Art 2012.95, Open Access, CC0.
+  apps.webp         Jacques-Louis David (1748 to 1825), Young Woman with a Turban, about 1780. Oil on canvas.
+                    Cleveland Museum of Art 1952.542, Open Access, CC0.
 
-Changes: resized to 174px tall (three times the size shown) and saved as WebP; the site's files were not changed.
-The painter and title of each are not recorded on the site yet: to be filled in here before the app ships.
+The Cleveland files are the museum's own web images (openaccess-cdn.clevelandart.org/<number>/<number>_web.jpg).
