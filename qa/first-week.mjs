@@ -171,6 +171,9 @@ try {
   await c.go('home'); await wait(1200)
   const tagStep = h.locator('[aria-label="Getting started"] button', { hasText: /first (#tag|tag)/ })
   check('Getting started\'s first #tag is ticked by a #tag typed in a note', (await tagStep.count()) === 0 || await tagStep.isDisabled(), (await h.evaluate(() => document.querySelector('[aria-label="Getting started"]')?.innerText ?? 'the guide is done')).slice(0, 300))
+  // The note's words on its card, the tag still a word of its sentence: it read "For , in spring" (25 Dec).
+  const said = await h.locator('[data-page="home"]').innerText()
+  check('Home says the sentence with its tagged word in it', said.includes('For allotment, in spring') && !said.includes('For ,'), said.slice(0, 600))
   await shot('guide-tag')
 } catch (error) {
   check('ran', false, error.stack)

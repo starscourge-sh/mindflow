@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core'
 import type { Item } from '@/lib/haligtree'
-import { withoutTags } from '../../../../main/tag-words'
+import { readWithoutTags } from '../../../../main/tag-words'
 import { withoutFirstPicture } from '@/lib/answer-picture'
 import { printsOf, useCardArt } from '@/lib/card-art'
 import { textOf } from '../rot-cards'
@@ -69,5 +69,5 @@ export function SaidSide({ look, print, asked, said, body, whole, again, foot, .
 /** The answer's side of a card shown as it is. */
 export function ItsAnswer({ card }: { card: Card }): React.JSX.Element {
   const look = lookOfCard(card)
-  return <SaidSide look={look} print={printsOf(look.worn, useCardArt()).back} asked={<WithPictures text={askedOf(card)} small />} said={withoutTags(textOf(card.body)).trim()} body={card.body} />
+  return <SaidSide look={look} print={printsOf(look.worn, useCardArt()).back} asked={<WithPictures text={askedOf(card)} small />} said={readWithoutTags(textOf(card.body)).trim()} body={card.body} />
 }

@@ -6,7 +6,7 @@ import { bookNamer } from './find-files.ts'
 import { LINK_ADDRESS } from './link-facts.ts'
 import { personKey } from './names.ts'
 import { siteAt, siteSaid } from './site-hosts.ts'
-import { withoutTags } from './tag-words.ts'
+import { readWithoutTags } from './tag-words.ts'
 
 /**
  * What a month's or a year's week by the hour (week-chart.tsx), Gems' “Where your gems came from” and the Year page's “Where
@@ -238,7 +238,7 @@ export function bookCharts(db: DatabaseSync, glance: (body: string) => string): 
         const lines = glance((body.get(row.id) as { body: string | null } | undefined)?.body ?? 'null').split('\n').map((line) => line.trim()).filter(Boolean)
         // A passage's last line is the link back to where it was kept, which its place says.
         if (row.body && lines.length > 1 && !lines.at(-1)!.endsWith('…')) lines.pop()
-        return { id: row.id, words: withoutTags(lines.join(' ')).trim(), place: place || dated(row.marked!, 'D MMMM YYYY') }
+        return { id: row.id, words: readWithoutTags(lines.join('\n')).replace(/\s+/g, ' ').trim(), place: place || dated(row.marked!, 'D MMMM YYYY') }
       }) }
     }
   }

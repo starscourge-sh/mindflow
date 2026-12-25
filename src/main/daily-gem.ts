@@ -5,7 +5,7 @@ import { lookOf, type StampKind } from './gem-look.ts'
 import { GEM_NOTE, QUESTION_NOTE, ownTitle, termOf } from './kept-things.ts'
 import { STORED_PICTURE } from './media-words.ts'
 import { lastShown } from './shown-days.ts'
-import { withoutTags } from './tag-words.ts'
+import { readWithoutTags } from './tag-words.ts'
 
 /**
  * The daily gem: one thing you kept, brought back a day, on a stamp at the screen's corner. Which one, and what is printed
@@ -63,7 +63,7 @@ const CARD = (column: string): string => `(select ${column} from nuggets k where
 const SELECT = `select id, kind, title, body, fields, attribution as who, medium, passage, remembered_at as gem, coalesce(remembered_at, captured_at) as made, answer,
   ${CARD('prompt')} as prompt, ${CARD('body')} as prompted, (select name from note_groups f where f.id = captures.folder_id) as folder ${FROM}`
 
-const flat = (words: string): string => withoutTags(words).split('\n').map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n').trim()
+const flat = (words: string): string => readWithoutTags(words).split('\n').map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n').trim()
 const field = (fields: string | null, key: string): string => {
   try { return String((JSON.parse(fields ?? 'null') as Record<string, unknown> | null)?.[key] ?? '').trim() } catch { return '' }
 }

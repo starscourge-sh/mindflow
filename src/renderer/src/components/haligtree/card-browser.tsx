@@ -8,6 +8,7 @@ import { Layers, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { chime } from '@/lib/sound'
 import { keySaid } from '@/lib/keys'
+import { readWithoutTags } from '../../../../main/tag-words'
 import { NO_TASKS, call, haligtree, useLive, type Due } from '@/lib/haligtree'
 import { canSplit, openAside, useHere } from '@/lib/split'
 import { ofTheWriting } from '@/lib/writing-floats'
@@ -181,9 +182,9 @@ function answerShown(card: BrowsedCard): string {
   const quoted = /[“"]([^”"]{2,80})[”"]/.exec(card.prompt)?.[1]
   for (const term of [quoted, card.title, card.prompt.replace(/\?$/, '')].filter(Boolean) as string[]) {
     const lead = new RegExp(`^${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[:\u2013\u2014-]\\s*`, 'i')
-    if (lead.test(answer)) return answer.replace(lead, '').replace(/^\p{Ll}/u, (one) => one.toUpperCase()).replace(/(^|\s)#[\p{L}\p{N}_-]+/gu, '').trim()
+    if (lead.test(answer)) return readWithoutTags(answer.replace(lead, '').replace(/^\p{Ll}/u, (one) => one.toUpperCase())).trim()
   }
-  return answer.replace(/(^|\s)#[\p{L}\p{N}_-]+/gu, '').trim()
+  return readWithoutTags(answer).trim()
 }
 
 /** A live button inside an example's "Try it" line. */

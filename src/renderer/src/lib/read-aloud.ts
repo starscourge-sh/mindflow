@@ -1,4 +1,4 @@
-import { tagsIn } from '../../../main/tag-words'
+import { readWithoutTags, tagsIn } from '../../../main/tag-words'
 
 /** The languages a tag's answers can be read in, by the Mac's own voices (free, offline, nothing to download). */
 export const LANGUAGES = [
@@ -26,7 +26,7 @@ export function voiceFor(language: string): SpeechSynthesisVoice | undefined {
 
 /** The words to say: no #tags, no links' addresses, no markdown marks. */
 const sayable = (text: string): string =>
-  text.replace(/(^|\s)#[\p{L}\p{N}_-]+/gu, ' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`=~]+/g, '').replace(/\s+/g, ' ').trim()
+  readWithoutTags(text).replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`=~]+/g, '').replace(/\s+/g, ' ').trim()
 
 /** The last thing said, for the key that says it again. */
 let last: { text: string; language: string } | null = null
