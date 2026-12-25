@@ -1419,7 +1419,7 @@ try {
     // Read on every frame from the press (or from writing mode coming or going) for 700 ms: the words' size, and the
     // gaps between frames while what fades (the room's box, or the words in writing mode) is part way faded, the move
     // itself; and how long from the press until the move is first seen.
-    const roomMoveFrom = (kind, fades = 'box') => h.evaluate(([kind, fades]) => new Promise((done) => {
+    const roomMove = (kind, fades) => h.evaluate(([kind, fades]) => new Promise((done) => {
       const sizes = [], gaps = []
       let last = 0, start = 0, was = null, seen = null
       // Said, not judged: each frame over 30 ms and what held it (Chromium's long-animation-frame: the scripts by name,
@@ -1455,6 +1455,11 @@ try {
       const watch = new MutationObserver(() => root.hasAttribute('data-day-writing') !== now && (watch.disconnect(), clearTimeout(seen8), go()))
       watch.observe(root, { attributes: true, attributeFilter: ['data-day-writing'] })
     }), [kind, fades])
+    // Fifteen seconds at most, and what the window was doing then: once the walk stood here till its ten minutes ran out, and
+    // nothing said why (25 Dec).
+    const capped = (asked, ms) => { let timer; return Promise.race([asked, new Promise((go) => (timer = setTimeout(() => go(undefined), ms)))]).finally(() => clearTimeout(timer)) }
+    const roomMoveFrom = async (kind, fades = 'box') => (await capped(roomMove(kind, fades), 15_000)) ?? { frames: 0, longest: 0, over20: 0, seen: null, sizes: [], room: false, writing: false,
+      stuck: (await capped(h.evaluate(() => `answers, ${document.visibilityState}, writing ${document.documentElement.hasAttribute('data-day-writing')}, room ${!!document.querySelector('[data-room]')}`), 3000)) ?? 'the window does not answer' }
     const sizeNow = () => h.evaluate(() => { const one = document.querySelector('[data-day-write] .tiptap.ProseMirror'); return one ? Math.round(parseFloat(getComputedStyle(one).fontSize) * 10) / 10 : null })
     await s.holdFrames(true)
     const pageSize = await sizeNow()
