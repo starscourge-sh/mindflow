@@ -33,6 +33,9 @@ const menu = async (target, line) => {
   await wait(250)
   await h.getByRole('menuitem', { name: line }).first().click()
   await wait(350)
+  // The menu blinks and goes, then the picker comes, about 270 ms after the press: a person types once it is up. Typed
+  // sooner, “Quotes to keep” went to Gems' own keys, and its P took the gem's mark off (25 Dec).
+  if (/Move to…/.test(String(line))) await h.locator('[data-folder-picker]').waitFor({ timeout: 4000 }).catch(() => {})
 }
 const shot = async (name) => shots && c.both(`${shots}/${name}`)
 // Asked again until it holds (a save and its notice land a moment after the key), for at most 5 s.
