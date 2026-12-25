@@ -371,6 +371,9 @@ try {
   const after = await pill.$$eval('[data-island-panel] button', (all) => all.map((one) => one.textContent.trim()).filter(Boolean))
   check('38: a break over offers the way back to work and “Done for now”', after.includes('Back to work') && after.includes('Done for now'), after.join(' | '))
   await (await pill.$('[data-island]'))?.screenshot({ path: `${SHOT}/38-break-over.png` })
+  // Nobody has pointed at it since it came up: it waits to be read, however the last one was shut.
+  await pill.waitForTimeout(2500)
+  check('38: a break over stays up until you have seen it', (await island(pill)) === 'open', await island(pill))
   await press(pill)
   await pill.click('[data-island-panel] button:has-text("Done for now")', { timeout: 8000 })
   await pill.waitForTimeout(1500)
