@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { gatherTag, keepIn } from '@/lib/folders'
-import { CAPTURES, KEPT_NOTES, haligtree, liveAll, liveNow, type KeptNote, type Task } from '@/lib/haligtree'
+import { CAPTURES, KEPT_NOTES, afterPaint, haligtree, liveAll, liveNow, type KeptNote, type Task } from '@/lib/haligtree'
 import { carryAnswer, type CarryAnswer, type CarryPlace, type CarryThing } from '@/lib/carry-rule'
 import { putInNote, readFiles } from '@/lib/media-files'
 import { pickedWith } from '@/lib/pick-range'
@@ -1532,8 +1532,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       }
     }
     /** What the place was said to do, done, with every picked thing that can go; the list lets go of its picks with them. */
-    const carryOut = ({ does, place, going }: Promised): void => {
-      const { title, files } = down!.source.carried
+    const carryOut = ({ does, place, going }: Promised, { title, files } = down!.source.carried): void => {
       const ids = going.map((one) => one.id)
       const to = 'id' in place && place.at !== 'group' ? { id: place.id, name: place.name } : null
       pickedWith(ids[0], true)
@@ -1621,9 +1620,20 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
           requestAnimationFrame(() => void moveToBin(going.map(({ type, id }) => ({ type, id })), undefined, undefined, gone))
           return dropIn(shut)
         }
-        carryOut(promised)
+        // The card settles in the frame it is let go, and every list is drawn with the move made in the next one, the row's
+        // slot staying empty between. In one frame, the card, the drag's own clearing and every list of the page held the
+        // window for up to 74 ms (keep-walk, 25 Dec), and the card stood still as it began to land.
+        const [slot, move] = [taken, promised]
         // A picture goes inside the note, where no row of it comes: it is simply let go.
-        return does === 'put' ? reset() : settleIn(room ?? spot ?? null)
+        if (does === 'put') reset()
+        else settleIn(room ?? spot ?? null)
+        if (slot) slot.dataset.carriedFrom = ''
+        afterPaint(() => {
+          carryOut(move, what)
+          // Lists told of a move draw in a microtask: the slot is whole again after it, where its list still holds the row.
+          queueMicrotask(() => void (slot && delete slot.dataset.carriedFrom))
+        })
+        return
       } else if (side) {
         // Where the card was let go, read first, while the page is still as last drawn: read after the drag lets go
         // of the page, it worked out every element's style again in the middle of the drop.
