@@ -30,7 +30,7 @@
 //   qa/run-one.sh out-x week-walk [QA_ONLY=plan|week|year|journal]
 // Each part is its own launch on its own Sunday, well under 300 s (the whole walk takes about 530 s): qa/standing.txt
 // runs it as four lines. Unset, every part runs in one launch.
-import { checks } from './harness.mjs'
+import { checks, until } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 import { paste } from './pasteboard.mjs'
 // Hal AI on, as a stand-in in main (main/write.ts), so the Week's draft is written and kept as a person keeps it.
@@ -1420,6 +1420,7 @@ try {
     // gaps between frames while what fades (the room's box, or the words in writing mode) is part way faded, the move
     // itself; and how long from the press until the move is first seen.
     const roomMove = (kind, fades) => h.evaluate(([kind, fades]) => new Promise((done) => {
+      window.__listening = true
       const sizes = [], gaps = []
       let last = 0, start = 0, was = null, seen = null
       // Said, not judged: each frame over 30 ms and what held it (Chromium's long-animation-frame: the scripts by name,
@@ -1460,6 +1461,9 @@ try {
     const capped = (asked, ms) => { let timer; return Promise.race([asked, new Promise((go) => (timer = setTimeout(() => go(undefined), ms)))]).finally(() => clearTimeout(timer)) }
     const roomMoveFrom = async (kind, fades = 'box') => (await capped(roomMove(kind, fades), 15_000)) ?? { frames: 0, longest: 0, over20: 0, seen: null, sizes: [], room: false, writing: false,
       stuck: (await capped(h.evaluate(() => `answers, ${document.visibilityState}, writing ${document.documentElement.hasAttribute('data-day-writing')}, room ${!!document.querySelector('[data-room]')}`), 3000)) ?? 'the window does not answer' }
+    // Pressed only once the page listens: a key takes another road to the window than the asking, and now and then came first,
+    // so its press was never heard and the walk waited for it to the end (25 Dec, twice).
+    const listening = () => until(() => h.evaluate(() => { const on = window.__listening === true; window.__listening = false; return on }))
     const sizeNow = () => h.evaluate(() => { const one = document.querySelector('[data-day-write] .tiptap.ProseMirror'); return one ? Math.round(parseFloat(getComputedStyle(one).fontSize) * 10) / 10 : null })
     await s.holdFrames(true)
     const pageSize = await sizeNow()
@@ -1467,11 +1471,13 @@ try {
     // The ways in step out while you type and come back as the pointer moves: moved, as a hand reaches for the button.
     await h.mouse.move(200, 200, { steps: 4 }); await h.mouse.move(420, 480, { steps: 4 }); await wait(500)
     const intoRoom = roomMoveFrom('pointerdown')
+    await listening()
     await wayIn.click()
     const goneIn = await intoRoom
     await wait(600)
     const roomSize = await sizeNow()
     const outOfRoom = roomMoveFrom('keydown')
+    await listening()
     await h.keyboard.press('Escape')
     const goneOut = await outOfRoom
     await wait(600)
@@ -1479,10 +1485,12 @@ try {
     // and Esc out; its words take the same larger step, under a short fade, never a glide.
     await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
     const intoWriting = roomMoveFrom('writing', 'words')
+    await listening()
     await h.keyboard.type('One more line for the day ', { delay: 60 })
     const wentWriting = await intoWriting
     await wait(400)
     const outOfWriting = roomMoveFrom('writing', 'words')
+    await listening()
     await h.keyboard.press('Escape')
     const leftWriting = await outOfWriting
     await wait(400)
