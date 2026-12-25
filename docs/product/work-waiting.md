@@ -405,6 +405,15 @@ common place book is"; "i want high fidelitiiy examples, reference the haligtree
 3d and also high fidelity". The mock-up has 8 pages where there were 19 (4 kept as they are, 11 joined into 3 new
 pages, the book as set moved to the end). Nothing is built in the app until the owner says go.
 
+**Built, 25 Dec, on main** ("fix the dino tile, then build the welcome"): the 8 pages of the mock-up are the app's
+welcome now (welcome.tsx and one file per page, welcome-main to welcome-ready). The book needs a name before the welcome
+goes past its page or ends ("ask for the name"); “Skip the welcome” on pages 1 to 3 goes to that page. Pages 2 and 3
+follow one note: a line kept as a gem and a question made a card, then that card asked back in Review and that gem
+back in the Feed ("redraw pages 2 and 3"). Probes: welcome-open 7/7, welcome-steps 32/32, walk-first 27/27. Still open:
+the six portraits on page 4 have no painter or title recorded (src/renderer/src/assets/welcome-people/SOURCES.txt) and
+must before the app ships; page 8 never says the notes came in, because an import ends the welcome; no Emoji choice on
+page 5, since Settings has none.
+
 1. "please reference template 3 of the haligtree website, isee you referenced some of the uglier versions". **Done in
    the mock-up**: pages 1, 4, 5 and 8 drawn from look 3 (its type, its gold button, its drawn parts and pictures).
 2. "tacky looking button" (“Open my book”). **Done in the mock-up**: every page's main button is look 3's gold button.
