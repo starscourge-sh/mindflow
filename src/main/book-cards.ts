@@ -6,8 +6,7 @@ import { cardWords } from './card-words'
 import { LEECH_AT, isLeech, thingsIn } from './study'
 import { tagsIn } from './tag-words'
 import { EXAMPLE_TAG } from './name'
-import { dayKey, dayjs, daysApart, daysFromToday, startOfDay } from './dates'
-import { ADDED_NOTE, sinceFresh } from './counts'
+import { dayKey, daysApart, daysFromToday, startOfDay } from './dates'
 
 /**
  * The card browser's cards (haligtree.ts `cards:all`), as rows of a list. No Electron in it: the whole list is read on
@@ -214,11 +213,10 @@ function* studyParts(db: DatabaseSync) {
     stages[!card ? 'new' : card.state === 1 || card.state === 3 ? 'learning' : 'learnt'] += 1
     from.set(row.source, (from.get(row.source) ?? 0) + 1)
   }
-  // The cards you answered “Again” most, a first look aside: from four times on, Review keeps them under “Struggling” (study.ts).
-  const missed = db.prepare(`select id, coalesce(nullif(prompt, ''), title) as name, private, misses from nuggets
-    join (select item_id, count(*) as misses from review_log where grade = 1 and first = 0 group by item_id having count(*) >= 2) on item_id = id
-    where ${ASKED_CARD} and superseded_by is null order by misses desc, created_at`).all() as { id: string; name: string; private: number; misses: number }[]
-  const again = { held: held.length, days: middle(held), most: missed.slice(0, 6), struggling: missed.filter((one) => isLeech(one.misses)).length }
+  // From four times “Again” on, Review keeps a card under “Struggling” (study.ts).
+  const missed = db.prepare(`select misses from nuggets join (select item_id, count(*) as misses from review_log where grade = 1 and first = 0 group by item_id having count(*) >= 2) on item_id = id
+    where ${ASKED_CARD} and superseded_by is null`).all() as { misses: number }[]
+  const again = { held: held.length, days: middle(held), struggling: missed.filter((one) => isLeech(one.misses)).length }
   const sources = [...from].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, n]) => ({ name: name || 'Typed in', n }))
   yield
   // Twelve weeks, oldest first: known cards at the end of each week (first known on the review that proved it) beside every card made by then.
@@ -238,23 +236,8 @@ function* studyParts(db: DatabaseSync) {
   const madeTimes = sorted(live.map((row) => Date.parse(row.at)))
   const weekEnds = Array.from({ length: 12 }, (_, at) => startOfDay((at - 11) * 7 + 1))
   const growth = weekEnds.map((end) => ({ end: dayKey(new Date(end - 1)), known: before(knownTimes, end), made: before(madeTimes, end) }))
-  // The notes you added and the gems you made in each of the last six months, oldest first.
-  const months = Array.from({ length: 6 }, (_, at) => dayjs().startOf('month').subtract(5 - at, 'month'))
-  // Each from “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's months count none. The six months
-  // read in one pass each, not twelve counts over every card (80 ms on 30,000 cards).
-  const spans = months.map((start) => ({ from: sinceFresh(db, start.toISOString()), to: start.add(1, 'month').toISOString() }))
-  const inSpan = (times: string[], { from, to }: { from: string; to: string }): number => times.filter((one) => one >= from && one < to).length
-  const between = (when: string, where: string): string[] => (db.prepare(`select ${when} as at from captures where ${where} and ${when} >= ? and ${when} < ?`).all(spans[0].from, spans[5].to) as { at: string }[]).map((row) => row.at)
-  const notes = between('captured_at', ADDED_NOTE)
-  // A gem is a note marked to remember (kept things, 19 Dec), counted in the month it was marked.
-  const gems = between('remembered_at', "status != 'discarded' and archived_at is null")
-  const added = {
-    months: months.map((start, at) => ({ month: start.format('YYYY-MM'), notes: inSpan(notes, spans[at]), gems: inSpan(gems, spans[at]) })),
-    // Last month up to this same day and hour, for this month so far to be set beside.
-    before: inSpan(notes, { from: spans[4].from, to: dayjs().subtract(1, 'month').toISOString() })
-  }
   // Reviews on an average day studied, as Anki's heatmap counts it (days off are in the share of days studied).
   const average = reviewedDays ? Math.round([...perDay].filter(([key]) => key >= local(day(1 - span))).reduce((sum, [, n]) => sum + n, 0) / reviewedDays) : 0
-  return { average, month, year: Object.fromEntries(perDay), checked: kept.n, recalled: kept.recalled, due, known, cards, seconds: pace ? Math.round(pace / 1000) : null, days: { reviewed: reviewedDays, of: span }, minutes, stages, sources, growth, added, again, everDays: [...everDays], today: local(day(0)) }
+  return { average, month, year: Object.fromEntries(perDay), checked: kept.n, recalled: kept.recalled, due, known, cards, seconds: pace ? Math.round(pace / 1000) : null, days: { reviewed: reviewedDays, of: span }, minutes, stages, sources, growth, again, everDays: [...everDays], today: local(day(0)) }
 }
 export type StudyRead = ReturnType<typeof studyParts> extends Generator<unknown, infer Read> ? Read : never

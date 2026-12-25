@@ -1,3 +1,4 @@
+import { Fold } from './stats-section'
 import { useReading } from '@/lib/reads-in'
 
 import { unloaded, useLive, haligtree, type Focus } from '@/lib/haligtree'
@@ -57,12 +58,12 @@ export function PracticeStats(): React.JSX.Element | null {
   useReading(unloaded(read))
   if (!all.length) return null
   return (
-    <Island title="Practices" className="mt-8">
+    <Fold title="Practices" count={all.length}>
       {all.map((one) => (
-        <p key={one.id} data-stats-practice={one.id} className="px-4 py-3 text-body text-foreground">
+        <p key={one.id} data-stats-practice={one.id} className="text-body text-foreground">
           <span className="font-semibold">{one.name}</span>: {honestSaid(one.honest!)}
         </p>
       ))}
-    </Island>
+    </Fold>
   )
 }

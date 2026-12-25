@@ -18,6 +18,7 @@ registerHooks({
   }
 })
 const { bookReport } = await import('../src/main/report.ts')
+const { overLists, overTime } = await import('../src/main/over-time.ts')
 const { figuresOf } = await import('../src/main/report-shape.ts')
 const { keepReport, keptDigests, keptReport, makeKeptReports, unmade, veiled } = await import('../src/main/kept-reports.ts')
 const { bookFunctions } = await import('../src/main/book-words.ts')
@@ -276,4 +277,68 @@ test('kept: a week is counted once, and its digest says the same after its notes
   b.put('settings', { key: 'startFresh', value: JSON.stringify({ at: at('2026-12-16', '12:00') }) })
   assert.deepEqual(keptDigests(b.db), [], 'what “Start fresh…” put away is in no list')
   assert.equal(keptReport(b.db, 'week:2026-12-07'), null)
+})
+
+// "Have you actually validated every single claim?" (the owner, 25 Dec). Worked out by hand from the rows below, never read
+// off the page; what the digest counts too must come to the digest's number, and what stands behind a number to the number.
+test('Stats: all fourteen numbers are what the book holds, the same as the digest says, and so are the lists behind them', async () => {
+  const my = book()
+  // What only Stats reads.
+  for (const [table, columns] of Object.entries({ captures: ['first_used_at text', 'edited_at text'], practices: ['target_min integer'], sessions: ['planned_ms integer', 'goal text'], tasks: ['due_at text', 'recurrence text', 'estimate integer', 'reschedules integer not null default 0', 'rollovers integer not null default 0', 'project_id text'] }))
+    for (const column of columns) my.db.exec(`alter table ${table} add column ${column}`)
+  my.db.exec('create table note_groups (id text, list text, archived_at text); create table focus_breaks (at text, ms integer); create table checkpoints (id text, goal_id text, name text, reached_at text)')
+  // Four weeks. The first note begins the book, on Monday 30 November.
+  my.note('one', '2026-11-30', '09:00', 'Harbour #sea', { exited_at: at('2026-12-02'), first_used_at: at('2026-12-04') })
+  my.note('two', '2026-12-09', '22:00', 'Tide #sea', { remembered_at: at('2026-12-10'), exited_at: at('2026-12-10') })
+  my.note('three', '2026-12-12', '22:30', 'On a Saturday', { status: 'open' })
+  my.note('thrown', '2026-12-09', '10:00', 'No', { status: 'discarded', exited_at: at('2026-12-09') })
+  my.note('todo', '2026-12-09', '10:00', 'Milk', { kind: 'todo', status: 'resolved', exited_at: at('2026-12-09') })
+  my.wrote('2026-11-30', 'one', 'boats in the harbour')
+  my.wrote('2026-12-09', 'two', 'tide going out')
+  my.wrote('2026-12-09', '2026-12-09', 'a page of mine', 'day')
+  my.put('note_open_days', { id: 'one', day: '2026-11-30' }, { id: 'one', day: '2026-12-04' }, { id: 'one', day: '2026-12-10' }, { id: 'thrown', day: '2026-12-10' })
+  my.put('nuggets', { id: 'write', tier: 'goal', title: 'Write', created_at: at('2026-11-30') }, { id: 'casa', tier: 'card', deck: 'Spanish', prompt: 'casa', body: page('house') })
+  my.put('review_log', ...[['2026-12-01', 3], ['2026-12-09', 1], ['2026-12-09', 1], ['2026-12-10', 3]].map(([day, grade]) => ({ item_id: 'casa', reviewed_at: at(day as string), grade })))
+  my.put('pdf_titles', { src: 'haligtree://assets/tides.pdf', title: 'The Tides' })
+  my.put('pdf_pages', ...[1, 2, 3].map((n) => ({ src: 'haligtree://assets/tides.pdf', page: n, day: '2026-12-11' })))
+  my.put('tasks', { id: 'late', title: 'Late', status: 'done', goal_id: 'write', created_at: at('2026-12-01'), due_at: at('2026-12-08'), completed_at: at('2026-12-10') },
+    { id: 'on time', title: 'On time', status: 'done', created_at: at('2026-12-01'), due_at: at('2026-12-10'), completed_at: at('2026-12-10') },
+    { id: 'habit', title: 'Pages', status: 'open', goal_id: 'write', recurrence: 'daily', created_at: at('2026-12-01'), due_at: at('2026-12-11') })
+  my.put('task_done', { task_id: 'late', done_at: at('2026-12-10') }, { task_id: 'on time', done_at: at('2026-12-10') }, { task_id: 'habit', done_at: at('2026-12-10') }, { task_id: 'habit', done_at: at('2026-12-11') })
+  my.put('practices', { id: 'daily', task_id: 'habit', target_min: 20 })
+  // On the goal: 40 minutes on its task, and the practice twice: once timed at 15 minutes, once only ticked, its 20.
+  my.focus('a', '2026-12-10', 2400, { task_id: 'late' })
+  my.focus('b', '2026-12-10', 900, { practice_id: 'daily' })
+  my.focus('c', '2026-12-10', 600)
+  my.focus('given up', '2026-12-10', 6000, { abandoned_at: at('2026-12-10', '10:00') })
+  my.put('checkpoints', { id: 'draft', goal_id: 'write', name: 'Draft', reached_at: at('2026-12-10') })
+
+  const over = await overTime(my.db, async () => {})('3', '2026-12-25')
+  assert.deepEqual([over.from, over.cols.map((one) => one.id), over.beside], ['2026-11-30', ['week:2026-11-30', 'week:2026-12-07', 'week:2026-12-14', 'week:2026-12-21'], null])
+  const by = Object.fromEntries(Object.entries(over.of).map(([key, one]) => [key, one.by.slice(0, 2).map((sum) => (sum.of === undefined ? sum.n : [sum.n, sum.of]))]))
+  assert.deepEqual(by, {
+    words: [4, 7], added: [1, 2], sorted: [[1, 1], [3, 4]], older: [1, 1], wait: [[4, 1], [0, 0]], gems: [0, 1], cards: [1, 3], right: [[1, 1], [1, 3]],
+    pages: [0, 3], focus: [0, 65], tasks: [0, 4], intime: [[0, 0], [1, 2]], goals: [0, 75], points: [0, 1]
+  })
+  assert.deepEqual([over.hours.weekdays[9], over.hours.weekdays[22], over.hours.weekend[22]], [1, 1, 1])
+
+  for (const [n, { id }] of over.cols.entries()) {
+    const said = await my.report(id, '2026-12-25')
+    assert.deepEqual(['words', 'added', 'cards', 'pages', 'tasks', 'focus'].map((key) => over.of[key as 'words'].by[n].n), [said.words.n, said.added.n, said.cards.n, said.pages.n, said.tasks.n, said.focus.n], id)
+    assert.deepEqual([over.of.older.by[n].n, over.of.gems.by[n].n, over.of.right.by[n].n], [said.older.opened.n, said.gems.made.n, said.right.n], id)
+  }
+
+  const lists = await overLists(my.db, async () => {})(over.from, over.till)
+  const all = (key: keyof typeof over.of): number => over.of[key].all.n
+  assert.equal(sum(lists.wrote.rows.map((one) => one.n)) + lists.wrote.journal + lists.wrote.gone, all('words'))
+  assert.deepEqual([sum(lists.decks.map((one) => one.n)), sum(lists.decks.map((one) => one.right))], [all('cards'), all('right')])
+  assert.equal(sum(lists.books.map((one) => one.n)), all('pages'))
+  assert.equal(sum(lists.focus.map((one) => one.minutes)), all('focus'))
+  assert.equal(sum(lists.goals.map((one) => one.minutes)), all('goals'))
+  assert.deepEqual([lists.late.length, lists.forgot.map((one) => one.n), lists.tags, lists.inbox.now], [1, [2], [{ name: 'sea', n: 2 }], 1])
+
+  // A longer book has a before: this year's twelve weeks and four days beside the same length.
+  my.note('long ago', '2026-01-05', '09:00', 'Winter')
+  const longer = await overTime(my.db, async () => {})('3', '2026-12-25')
+  assert.deepEqual([longer.beside, longer.of.added.was, longer.of.words.was], [{ now: { from: '2026-09-28', till: '2026-12-25' }, was: { from: '2026-07-01', till: '2026-09-27' } }, { n: 0 }, null])
 })

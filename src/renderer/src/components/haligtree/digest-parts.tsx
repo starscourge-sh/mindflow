@@ -7,7 +7,7 @@ import { kindOf } from '@/components/capture-kinds/capture-kind-picker'
 import { openLooks } from '@/components/image/image-look'
 import { pdfFocus } from '@/components/pdf/pdf-reader'
 import { watchInView } from '@/lib/in-view'
-import { andList, against, BY, begunSays, cap, columnsOf, dayIn, datesOf, ends, exampleOf, hourLong, KIND_SAYS, NEXT_SAYS, nothingSince, NOW, percent, PRIVATE, running, thenHead, thenOf, timeIn } from '@/lib/report-words'
+import { andList, against, BY, begunSays, cap, columnsOf, dayIn, datesOf, ends, exampleOf, hourLong, KIND_SAYS, leftOut, NEXT_SAYS, nothingSince, NOW, percent, PRIVATE, running, thenHead, thenOf, timeIn } from '@/lib/report-words'
 import { small } from '@/lib/small-picture'
 import { chime } from '@/lib/sound'
 import { CURIOUS_LEAST, type Counted, type Report } from '../../../../main/report-shape'
@@ -54,7 +54,7 @@ function Wrote({ r, heads, paint }: { r: Report; heads: string[]; paint: Paint }
   const quick = rest && rest.notes > 0
   return (
     <>
-      {r.words.n > 0 && <Box title={BY[r.period]} fact={datesOf(r)}><Total r={r} heads={heads} name="Words you wrote" why="Typed or spoken by you, in any note, quick capture or Journal page. Pasted words, quotes and imports don’t count." of={r.words} small={r.period === 'year' ? (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : num(n)) : num} /></Box>}
+      {r.words.n > 0 && <Box title={BY[r.period]} fact={datesOf(r)}><Total r={r} heads={heads} name="Words you wrote" why={`Typed or spoken by you, in any note, quick capture or Journal page. ${leftOut(r.from)}`} of={r.words} small={r.period === 'year' ? (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : num(n)) : num} /></Box>}
       {land && r.used.words.length >= LAND_LEAST && (
         <Box title="Your words, laid out like a landscape" fact={`The ${num(r.used.words.length)} you used most`}>
           <Near height="28rem"><WordsLandscape used={r.used} now={NOW[r.period]} paint={paint} lit={lit} onLit={setLit} onGone={() => setLand(false)} /></Near>
@@ -401,7 +401,7 @@ function Goals({ r }: { r: Report }): React.JSX.Element {
 }
 
 function Hours({ r, paint }: { r: Report; paint: Paint }): React.JSX.Element {
-  const { weekdays, weekend, top } = r.hours
+  const { weekdays, weekend, top, habit } = r.hours
   const all = weekdays.map((n, hour) => n + weekend[hour])
   const [five, two] = [sum(weekdays), sum(weekend)]
   const leads = (list: number[]): string => {
@@ -416,8 +416,8 @@ function Hours({ r, paint }: { r: Report; paint: Paint }): React.JSX.Element {
     <>
       <Box title="By hour" fact="Midnight to midnight">
         <div className="mf-dg-count">
-          <div className="mf-dg-row"><span className="mf-dg-name">When you added your {plural(r.added.n, 'new note')}<small>Each bar is one hour, as tall as the number of notes you added in it.{top === null ? ' No hour stands out yet.' : ''}</small></span>
-            {top !== null && <span className="mf-dg-value"><b>{cap(hourWords(top))}</b><small>your busiest hour, {plural(all[top], 'note')}</small></span>}</div>
+          <div className="mf-dg-row"><span className="mf-dg-name">When you added your {plural(r.added.n, 'new note')}<small>Each bar is one hour, as tall as the number of notes you added in it.{top === null ? ' No hour stands out yet.' : habit ? ' One hour leads on so many days that it is hardly luck.' : ' One hour has the most, on too few days to call it a habit.'}</small></span>
+            {top !== null && <span className="mf-dg-value"><b>{cap(hourWords(top))}</b><small>{habit ? 'your usual hour' : 'the most in one hour'}, {plural(all[top], 'note')}</small></span>}</div>
           <HourBars hours={all} top={top} mark={(hour) => (hour === 0 ? 'Midnight' : hour === 12 ? 'Noon' : hourMark(hour))} label={`Notes added in each hour${top === null ? '' : `, most at ${hourWords(top)}`}`} />
         </div>
         {five > 0 && <Row name="Monday to Friday" what={leads(weekdays)} value={plural(five, 'note')} />}
@@ -431,7 +431,7 @@ function Hours({ r, paint }: { r: Report; paint: Paint }): React.JSX.Element {
       {r.period === 'week' && r.added.n >= 8 && five > 0 && two > 0 && (
         <Box title={`Your ${num(r.added.n)} new notes, laid out like a clock`} fact="Midnight at the top, noon at the bottom">
           <Web side corners={both.map((_, i) => ({ name: cap(hourWords(i * 3)), full: `${cap(hourWords(i * 3))} to ${hourWords((i * 3 + 3) % 24)}`, says: [plural(day5[i], 'note'), plural(day2[i], 'note')] }))}
-            shapes={[{ name: 'Monday to Friday', values: day5 }, { name: 'Weekend', values: day2 }]} most={Math.max(...day5, ...day2)} rest={both.indexOf(Math.max(...both))} why="Your busiest three hours" />
+            shapes={[{ name: 'Monday to Friday', values: day5 }, { name: 'Weekend', values: day2 }]} most={Math.max(...day5, ...day2)} rest={both.indexOf(Math.max(...both))} why="The most notes in three hours" />
           <Note>Each corner is the three hours that start there. The further out it is, the more notes you added then.</Note>
         </Box>
       )}
@@ -445,19 +445,22 @@ function Curious({ r, of: { lead: key, names } }: { r: Report; of: NonNullable<R
   const before = String(dayjs(r.from).year() - 1)
   const lead = names.find((one) => one.key === key)
   const over = Math.max(...names.map((one) => one.of))
+  // Fewer than three weeks or months before make nothing usual.
+  const usually = over < 3 ? 'Before, you had' : 'You usually have'
   const usual = (n: number | null): string => (n === null ? '·' : num(n))
   return (
     <Box title="Where the name comes from" fact="No AI, only your own numbers">
       <div className="mf-dg-count mf-dg-won">
         {lead && lead.usual !== null && lead.usual > 0
-          ? <Row name={<b>{lead.name}</b>} what={`${lead.what} ${now}: ${num(lead.had)}. ${year ? `In ${before} you had` : 'You usually have'} ${num(lead.usual)}. No other number of yours was further above its usual.`} value={<Figure text={against(lead.had, lead.usual)} />} under={year ? `than in ${before}` : 'than your usual'} />
-          : lead ? <Row name={<b>{lead.name}</b>} what={`${lead.what} ${now}: ${num(lead.had)}. ${year ? `In ${before} you had` : 'You usually have'} none.`} />
+          ? <Row name={<b>{lead.name}</b>} what={`${lead.what} ${now}: ${num(lead.had)}. ${year ? `In ${before} you had` : usually} ${num(lead.usual)}. No other number of yours was further above its usual.`} value={<Figure text={against(lead.had, lead.usual)} />} under={year ? `than in ${before}` : over < 3 ? 'than before' : 'than your usual'} />
+          : lead ? <Row name={<b>{lead.name}</b>} what={`${lead.what} ${now}: ${num(lead.had)}. ${year ? `In ${before} you had` : usually} none.`} />
             : <Row name={<b>No name this time</b>} what={`Nothing you did ${now} was above your own usual, so there’s nothing to name you after.`} />}
       </div>
-      <Table className="mf-dg-names-table" heads={['Name', { text: 'What it counts', left: true }, cap(now), year ? before : 'Your usual', 'Against usual']}>
+      <Table className="mf-dg-names-table" heads={['Name', { text: 'What it counts', left: true }, cap(now), year ? before : over < 3 ? 'Before' : 'Your usual', 'Against it']}>
         {names.map((one) => <tr key={one.key} data-all={one.key === key || undefined} data-soft={!((one.times ?? 0) > 1 && one.had >= CURIOUS_LEAST) || undefined}><td>{one.name}</td><td data-left>{one.what}</td><td>{num(one.had)}</td><td>{usual(one.usual)}</td><td>{one.had && one.usual ? against(one.had, one.usual) : '·'}</td></tr>)}
       </Table>
       <Note>{year ? `The name you did the most of, against last year, wins. It needs at least ${CURIOUS_LEAST} of its thing.`
+        : over < 3 ? `“Before” is ${over === 1 ? `the ${r.period} before this one` : `the fuller of your last two ${r.period}s`}. The name furthest above it wins. It needs at least ${CURIOUS_LEAST} of its thing.`
         : `“Your usual” is the middle one of your last ${num(over)} ${r.period}s: half of them had more, half had less. The name furthest above its usual wins. It needs at least ${CURIOUS_LEAST} of its thing.`}</Note>
     </Box>
   )

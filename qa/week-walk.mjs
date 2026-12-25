@@ -775,7 +775,7 @@ try {
     // into a task among them.
     const about = await h.evaluate(() => [...document.querySelectorAll('[data-page="weekpage"] [data-about-line="when"], [data-page="weekpage"] [data-about-line="day"]')].map((one) => one.innerText.replace(/\s+/g, ' ')))
     const added = squares.reduce((sum, one) => sum + one.has, 0)
-    check("Week's page: “About you” counts the notes its days' squares add up to", about.length > 0 && about.every((one) => Number(/of (?:your )?([\d,]+)(?: notes| over)/.exec(one)?.[1]?.replace(/,/g, '')) === added), JSON.stringify({ added, about }))
+    check("Week's page: “About you” counts the notes its days' squares add up to", about.length > 0 && about.every((one) => Number(/of ([\d,]+) new notes/.exec(one)?.[1]?.replace(/,/g, '')) === added), JSON.stringify({ added, about }))
     await s.size(1300, 900); await s.look(had === 'paper' ? 'light' : had ?? 'dark'); await wait(1000)
     await field('People').scrollIntoViewIfNeeded(); await field('People').click(); await wait(400)
     check("Week's page: the summary changed, Hal AI's kept draft still not offered again", (await panel()) === 'none', await panel())
@@ -1716,23 +1716,30 @@ try {
     await cmdk('stats', 'Go to Stats')
     const read = await h.evaluate(() => {
       const page = document.querySelector('[data-page="stats"]')
-      const week = page?.querySelector('[data-group="This week"]')
       return {
-        names: [...(page?.querySelectorAll('[data-group]') ?? [])].map((one) => one.dataset.group),
-        cards: [...(page?.querySelectorAll('[data-mono-card]') ?? [])].map((one) => one.getAttribute('aria-label')),
-        week: week?.innerText.replace(/\s+/g, ' ').slice(0, 400) ?? '',
-        old: /caught|\bkept this|tasks closed|dealt with/i.exec(page?.innerText ?? '')?.[0] ?? null
+        names: [...(page?.querySelectorAll('[data-group]') ?? [])].map((one) => one.dataset.group), measures: [...(page?.querySelectorAll('[data-measure]') ?? [])].map((one) => one.dataset.measure),
+        tasks: Number(page?.querySelector('[data-measure="tasks"] [data-now]')?.dataset.n ?? NaN), old: /caught|\bkept this|tasks closed|dealt with/i.exec(page?.innerText ?? '')?.[0] ?? null
       }
     })
-    // When tasks lead the week they are its big figure ("15 tasks you finished since Monday"), not a row.
-    const m = read.week.match(/Tasks you finished (\d+)|(\d+) tasks? you finished since Monday/)
-    const finished = Number(m?.[1] ?? m?.[2] ?? NaN)
-    check('Stats: “This week” counts the tasks you finished as Close the week and the week\'s digest did', finished === weekFigures.task, JSON.stringify({ finished, weekFigures, week: read.week }))
+    check('Stats: this week\'s bar counts the tasks you finished as Close the week and the week\'s digest did', read.tasks === weekFigures.task, JSON.stringify({ weekFigures, read }))
+    // What stands behind a number comes to the number.
+    const behind = async (measure, title) => {
+      const fold = h.locator(`[data-measure="${measure}"]`).getByRole('button', { name: title })
+      await fold.scrollIntoViewIfNeeded(); await fold.click(); await wait(500)
+      return fold.evaluate((one) => ({ all: Number(one.closest('[data-measure]').dataset.all), rows: [...one.parentElement.querySelectorAll('.mf-st-row > b')].reduce((sum, row) => sum + Number(row.textContent.replace(/[^\d]/g, '')), 0) }))
+    }
+    const decks = await behind('cards', /By deck/)
+    check('Stats: “By deck” opens under its number and comes to it', decks.all > 0 && decks.all === decks.rows, JSON.stringify(decks))
+    await h.locator('[data-measure="focus"]').getByRole('button', { name: /Sites it kept you away from/ }).click(); await wait(500)
     // A site with no picture of its own shows the first letter of the name beside it: twitter.com had an X.
-    const letters = await h.evaluate(() => [...document.querySelectorAll('[data-page="stats"] [data-site-row]')].map((one) => ({ letter: one.querySelector('[data-site-icon="letter"]')?.textContent.trim().toLowerCase() ?? null, name: one.children[1]?.textContent.trim() ?? '' })))
+    const letters = await h.evaluate(() => [...document.querySelectorAll('[data-page="stats"] .mf-st-row:has([data-site-icon])')].map((one) => ({ letter: one.querySelector('[data-site-icon="letter"]')?.textContent.trim().toLowerCase() ?? null, name: one.children[1]?.textContent.trim() ?? '' })))
     check('Stats: each site sent away wears the first letter of the name it is given, twitter.com a T', letters.some((one) => one.name === 'twitter.com') && letters.every((one) => one.letter === null || one.name.startsWith(one.letter)), JSON.stringify(letters))
-    const all = [...read.names, ...read.cards]
-    check('Stats: every part once, each in the words the digest has for it', all.length > 8 && new Set(all).size === all.length && !read.old, JSON.stringify(read))
+    check('Stats: every part and every number once, in the words the digest has for them', read.names.length === 6 && read.measures.length > 8 && new Set(read.measures).size === read.measures.length && !read.old, JSON.stringify(read))
+    // A bar is the way to its week.
+    await h.locator('[data-measure="tasks"] [data-chart]').focus(); await h.keyboard.press('ArrowLeft'); await h.keyboard.press('Enter')
+    const digest = await until(() => h.locator('.mf-dg').count())
+    check('Stats: ← to this week’s bar and ↵ opens its digest', digest)
+    await h.keyboard.press('Escape'); await wait(600)
   })
 
   // ---- Recent and the history panel: what was opened this week, opened again.

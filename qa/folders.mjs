@@ -1820,9 +1820,9 @@ try {
   // To the foot of the list first, by the wheel: a long List has its empty room only there.
   // The list where it stands now: measured at the start, its box was the sidebar of 1,300 steps ago, and the wheel
   // turned over whatever lay there since.
-  const sideNow = await sideList.boundingBox().catch(() => null)
-  if (sideNow) {
-    await h.mouse.move(sideNow.x + sideNow.width / 2, sideNow.y + sideNow.height / 2)
+  const pulled = await sideList.boundingBox().catch(() => null)
+  if (pulled) {
+    await h.mouse.move(pulled.x + pulled.width / 2, pulled.y + pulled.height / 2)
     for (let i = 0; i < 40 && (await sideList.evaluate((one) => one.scrollTop + one.clientHeight < one.scrollHeight - 1)); i++) { await h.mouse.wheel(0, 600); await wait(120) }
     await wait(400)
   }

@@ -150,6 +150,8 @@ export async function goalsYear({ h, check, s }) {
   await h.locator('[data-icon-menu] [data-icon-choice="rocket"]').click()
   await h.locator('[data-icon-menu] [data-color-dot="green"]').click()
   const worn = await until(async () => { const one = await h.evaluate((id) => window.api.haligtree('item', id), made.goal); return one.goalIcon === 'rocket' && one.goalColor === 'green' })
+  // Its chosen icon is lit once the window has read the goal again, a moment after the book has it.
+  await until(async () => (await iconMenu(h))?.on === 'rocket')
   const menu = await iconMenu(h)
   if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/icon-goal.png` })
   check('a goal’s icon opens the icon menu: its icon and its colour, both landing as they are pressed', worn && menu?.said === 'Its icon | Icons | Emoji | Your own | Its colour' && menu.on === 'rocket', JSON.stringify(menu))

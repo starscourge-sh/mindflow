@@ -1,63 +1,34 @@
 import { useLive } from '@/lib/haligtree'
 import { useReading } from '@/lib/reads-in'
 import { ActivityHeatmap } from './activity-heatmap'
+import { leftOut } from '@/lib/report-words'
+import { Fact, Fold } from './stats-section'
 import { DotRule } from './time-dots'
-import { Fact, Later, Section } from './stats-view'
-import { dated, num, plural } from '../../../../main/dates'
+import { dated, plural } from '../../../../main/dates'
 
 type Written = {
-  today: number
-  week: number
-  lastWeek: number
   total: number
   daysWritten: number
   /** The first day counted. */
-  since: string
+  since: string | null
   days: { day: string; words: number }[]
-  notes: { id: string; type: string; title: string; private: boolean; words: number }[]
 }
 
-/** Writing days (any day you typed or spoke words in a note or the Journal) before Writing has a week to tell of. */
+/** Days you wrote on before the year has squares to draw. */
 const FEW_DAYS = 3
 
-const NAMED: Record<string, string> = { day: 'Journal', period: 'A week or month page' }
-
-/**
- * Words you wrote (word-log.ts): today, this week against the same days of last week, and in
- * all; today's notes, each with the words it gained; and a year of writing
- * days, shaded by how much. Said as a record, never a target: no goal, no
- * run to keep. Until a few days of writing are in, one quiet line in its place.
- */
-export function WritingSection({ onOpen }: { onOpen?: (type: string, id: string) => void }): React.JSX.Element | null {
+/** Every day of the last year, the bolder the more you wrote on it, and all of it since the first (word-log.ts). A record, never a target. */
+export function WordDays(): React.JSX.Element | null {
   const words = useLive(() => window.api.haligtree('words:stats') as Promise<Written>, null as Written | null)
   useReading(!words)
-  if (!words) return null
-  if (words.daysWritten < FEW_DAYS) return <Later title="Writing" when="shows after a few days of writing" />
-  const change = words.lastWeek ? Math.round(((words.week - words.lastWeek) / words.lastWeek) * 100) : null
-  const amount = Object.fromEntries(words.days.map((one) => [one.day, one.words]))
+  if (!words?.since || words.daysWritten < FEW_DAYS) return null
   return (
-    <Section title="Writing" big={{ value: num(words.today), label: words.today === 1 ? 'word written today' : 'words written today' }}>
-      {/* Figures first, each a row of its own: the week against last week, then all of it (a sentence buried them). */}
-      <div data-words-week><Fact label="This week" value={plural(words.week, 'word', 'words')}
-        note={change === null ? (words.week ? 'Nothing on the same days last week to set it against' : undefined) : change === 0 ? 'The same as by this day last week' : `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)}% on the same days last week`} /></div>
-      <Fact label="In all" value={plural(words.total, 'word', 'words')} note={`On ${plural(words.daysWritten, 'day', 'days')}, counted since ${dated(words.since)}`} />
-      {words.notes.length > 0 && (
-        <ul data-words-notes className="flex flex-col gap-1">
-          {words.notes.map((one) => (
-            <li key={one.id} className="flex items-baseline gap-3 text-body">
-              {onOpen && one.type !== 'day' && one.type !== 'period' ? (
-                <button type="button" onClick={() => onOpen(one.type, one.id)} className={`-my-0.5 min-w-0 flex-1 truncate py-0.5 text-left text-foreground hover:underline ${one.private ? 'private-text' : ''}`}>{one.title || 'New note'}</button>
-              ) : <span className={`min-w-0 flex-1 truncate text-foreground ${one.private ? 'private-text' : ''}`}>{NAMED[one.type] ?? (one.title || 'New note')}</span>}
-              <span className="shrink-0 font-semibold text-foreground tabular-nums">+{num(one.words)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* The newest weeks always in view: in a narrow window the year shows the weeks that fit whole, the oldest left out. */}
+    <Fold title="Each day you wrote, in the last year">
+      <Fact label="Every word you wrote" value={plural(words.total, 'word')} note={`On ${plural(words.daysWritten, 'day')}, counted since ${dated(words.since)}`} />
       {/* What a square is, in one line; the key under the squares says which ink is more. */}
       <DotRule>Each square is a day, the bolder the more words you wrote</DotRule>
-      <div data-words-year><ActivityHeatmap amount={amount} unit={['word', 'words']} label="Words written each day" weeks={52} /></div>
-      <p className="text-control">Words you typed or spoke, in any note, in quick capture or on a page of the Journal. Pasted words, quotes and imports don’t count, and words taken out later never count against you.</p>
-    </Section>
+      <div data-words-year><ActivityHeatmap amount={Object.fromEntries(words.days.map((one) => [one.day, one.words]))} unit={['word', 'words']} label="Words written each day" weeks={52} /></div>
+      <p className="text-control">Words you typed or spoke, in any note, in quick capture or on a page of the Journal. {leftOut(words.since)} Words taken out later never count against you.</p>
+    </Fold>
   )
 }

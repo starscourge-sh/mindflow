@@ -1,19 +1,19 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { weekHours, sourceOf, SOURCE_ROW, type SourceRow } from './book-charts.ts'
 import { noteTags } from './book-tags.ts'
-import { cardWords } from './card-words.ts'
 import { clip } from './clip.ts'
 import { ADDED_NOTE, FOCUSED, freshSince, sessionMs, sinceFresh } from './counts.ts'
 import { siteSaid } from './site-hosts.ts'
 import { dayjs, dayKey } from './dates.ts'
+import { deckNamer, type DeckNamed } from './deck-of.ts'
 import { bookNamer } from './find-files.ts'
 import { goalsInSpan } from './goal-work.ts'
 import { LEARN_TAG } from './name.ts'
+import { habitOf } from './habit.ts'
 import { personKey } from './names.ts'
 import { CURIOUS, CURIOUS_LEAST, REPORT_KINDS, type BackRest, type BackTo, type Came, type CameFrom, type CameKind, type Counted, type CuriousKey, type Named, type Report, type ReportKind } from './report-shape.ts'
 import { spanBefore, spanOf, type Period } from './span-before.ts'
 import { aboutYou, counted, feelingsIn, journalDays, linksIn, linksOf, parse, stillKnew, wordKey } from './span-words.ts'
-import { tagsIn } from './tag-words.ts'
 import { writtenBetween } from './word-count.ts'
 
 /**
@@ -283,19 +283,9 @@ export function bookReport(db: DatabaseSync, breathe: () => Promise<void>): (id:
     }
     const [cardDays, rightDays]: [Tally, Tally] = [new Map(), new Map()]
     for (const one of answers) { plus(cardDays, one.day, one.n); plus(rightDays, one.day, one.knew) }
-    const made = new Set(all<{ tag: string }>('select tag from tag_meta where deck = 1').map((one) => one.tag))
-    const cardRow = db.prepare('select deck, title, prompt, case when deck is null then body end as body from nuggets where id = ? and binned_at is null')
-    // A card stands in one deck: a shared deck by its top name, one of yours by the deck you made for it, or else by its first tag.
-    const deckOf = (item: string): { kind: 'deck' | 'none' | 'gone'; name: string } => {
-      const card = cardRow.get(item) as { deck: string | null; title: string | null; prompt: string | null; body: string | null } | undefined
-      if (!card) return { kind: 'gone', name: '' }
-      if (card.deck) return { kind: 'deck', name: card.deck.split('::')[0] }
-      const tags = tagsIn(`${card.title ?? ''} ${card.prompt ?? ''} ${cardWords(card.body ?? 'null')}`)
-      const name = tags.find((tag) => made.has(tag)) ?? tags[0]
-      return name ? { kind: 'deck', name } : { kind: 'none', name: '' }
-    }
+    const deckOf = deckNamer(db)
     const decks = new Map<string, Report['decks'][number]>()
-    const deckBy = new Map<string, ReturnType<typeof deckOf>>()
+    const deckBy = new Map<string, DeckNamed>()
     for (const [n, one] of answers.entries()) {
       const now = within(one.day, span)
       if (!now && !within(one.day, prior)) continue
@@ -342,6 +332,7 @@ export function bookReport(db: DatabaseSync, breathe: () => Promise<void>): (id:
     const hours = week[0].map((n, hour) => n + week[1][hour])
     const most = Math.max(...hours)
     const top = added.length >= HOUR_FROM && hours.filter((n) => n === most).length === 1 ? hours.indexOf(most) : null
+    const habit = top !== null && habitOf(added.map((one) => one.at), (hour) => hour, 24)?.part === top
 
     // --- your kind of curious: each count beside the middle one of the spans before
     const addedDays = byDay(mine.map((one) => one.day))
@@ -398,7 +389,7 @@ export function bookReport(db: DatabaseSync, breathe: () => Promise<void>): (id:
       cards: count(cardDays), right: count(rightDays), decks: [...decks.values()].sort((a, b) => b.n - a.n || b.before.n - a.before.n || a.name.localeCompare(b.name)),
       knew: knew.of ? { kept: knew.kept, of: knew.of, longest: knew.card } : null,
       tasks: count(tasks), focus, sites, goals,
-      field: weekHours(db, { from, to: till }, { from: prior.from, to: prior.till }), hours: { weekdays: week[0], weekend: week[1], top },
+      field: weekHours(db, { from, to: till }, { from: prior.from, to: prior.till }), hours: { weekdays: week[0], weekend: week[1], top, habit },
       curious: first ? null : { lead, names },
       waiting: { inbox: inbox.n, oldest: inbox.oldest, questions: { n: asking.length, newest: asking.slice(0, 3).map((one) => ({ id: one.id, name: one.private ? null : labelOf(one.id), asked: one.day })) } }
     }

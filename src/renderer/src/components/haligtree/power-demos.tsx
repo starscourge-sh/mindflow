@@ -12,6 +12,7 @@ import { timerFrom } from '@/lib/timer'
 import { clock } from './focus-pill'
 import { BentMark } from './timer-mark'
 import './timer.css'
+import './stats.css'
 import { Flip } from './flip'
 import { CardPanel, CardSide } from './card-face'
 import { LooseWord } from './loose-word'
@@ -1872,6 +1873,23 @@ const MonthDemo: Demo = ({ live }) => {
   )
 }
 
+// One number of Stats, in the page's own bars: what it came to, then what it stood at before.
+const NOTES_BY_WEEK = [3, 5, 4, 6, 5, 8, 7, 9, 8, 12, 11, 14, 6]
+const StatsDemo: Demo = ({ live }) => {
+  const at = useSteps([500, 1300, 2400], live)
+  return (
+    <div className="mf-st w-full max-w-[17rem] !pb-0">
+      <div className="mf-st-figure">
+        <span className="mf-st-big mf-worn"><Rolling text={at >= 1 ? NOTES_BY_WEEK.reduce((sum, n) => sum + n) : 0} /></span>
+        <p className={`transition-opacity duration-300 ${at >= 2 ? 'opacity-100' : 'opacity-0'}`}><strong>40% more</strong>70 in the 3 months before</p>
+      </div>
+      <div className="mf-st-bars mt-3 !h-[4.4rem]">
+        {NOTES_BY_WEEK.map((n, i) => <span key={i} data-now={i === NOTES_BY_WEEK.length - 1 || undefined} style={{ '--h': `${at >= 1 ? (n / 14) * 100 : 0}%` } as CSSProperties}><i /></span>)}
+      </div>
+    </div>
+  )
+}
+
 const EVENTS = [{ at: '10:00', name: 'Dentist' }, { at: '14:30', name: 'Book club: Dune' }]
 const MacCalendarDemo: Demo = ({ live }) => {
   const at = useSteps([1500, 2600], live, 1)
@@ -2914,5 +2932,5 @@ export const DEMOS: Record<string, Demo> = {
   rounds: RoundsDemo, lengths: LengthsDemo, writeday: WriteDayDemo, linetasks: LineTasksDemo, closeday: CloseDayDemo, frog: FrogDemo, '135': OneThreeFiveDemo, pickup: PickupDemo, countin: CountInDemo,
   drawings: DrawingsDemo, collect: CollectDemo, videotext: VideoTextDemo, pinch: PinchDemo, gempicks: GemPicksDemo, letgo: LetGoDemo, projectpicker: ProjectPickerDemo, prioritytick: PriorityTickDemo, projectboard: ProjectBoardDemo,
   books: CoversDemo,
-  calendar: MonthDemo, maccalendar: MacCalendarDemo, digest: DigestDemo, notch: TimerPlacesDemo, news: NewsDemo, bin: BinDemo
+  calendar: MonthDemo, stats: StatsDemo, maccalendar: MacCalendarDemo, digest: DigestDemo, notch: TimerPlacesDemo, news: NewsDemo, bin: BinDemo
 }

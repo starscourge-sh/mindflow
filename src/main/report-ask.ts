@@ -3,6 +3,8 @@ import { database } from './captures'
 import { dayKey } from './dates'
 import { settings } from './haligtree'
 import { keepReport, keptDigests, keptReport, makeKeptReports, unmade, veiled, type Digests } from './kept-reports'
+import { awayDays } from './away'
+import { REACHES } from './over-time'
 import { ownPictures } from './own-pictures'
 import { ask } from './reader'
 import type { Report } from './report-shape'
@@ -32,6 +34,10 @@ export function registerReport(): void {
     return report.to < dayKey() && db.isOpen ? veiled(db, keepReport(db, report)) : report
   }
   ipcMain.handle('haligtree:report', (_event, id: unknown) => read(String(id)))
+
+  // Stats: how things change over a reach, and the lists behind it (over-time.ts).
+  ipcMain.handle('haligtree:stats:over', (_event, reach: unknown) => ask('over', [REACHES.find((one) => one === reach) ?? '3', dayKey()]))
+  ipcMain.handle('haligtree:stats:lists', (_event, from: unknown, till: unknown) => ask('over:lists', [String(from), String(till), [...awayDays()]]))
 
   // The rest are made by themselves: while the Mac is left alone, or while the page that lists them is open and asks.
   let wanted = 0

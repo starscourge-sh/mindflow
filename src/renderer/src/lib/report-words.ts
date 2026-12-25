@@ -82,7 +82,7 @@ export const timeIn = (r: Report) => (minutes: number): string => (r.period === 
 export const hourLong = (minutes: number): string => howLong(minutes, true)
 
 export const KIND_SAYS: Record<ReportKind, { name: string; what: string; one: string }> = {
-  note: { name: 'Raw notes', what: 'your own words', one: 'raw note' },
+  note: { name: 'Raw notes', what: 'any note you gave no other kind', one: 'raw note' },
   quote: { name: 'Quotes', what: 'something somebody else said', one: 'quote' },
   passage: { name: 'Passages', what: 'picked out of something longer', one: 'passage' },
   word: { name: 'Terms', what: 'a word and what it means', one: 'term' },
@@ -101,10 +101,10 @@ export const summaryOf = (r: Report): string => {
   const mine = r.came.rows.find((one) => one.kind === 'you')?.n ?? 0
   const rest = r.added.n - mine
   const places = [...new Set(r.came.rows.flatMap((one) => (one.kind === 'you' ? [] : [PLACES[one.kind]])))].sort((a, b) => Number(a === 'other places') - Number(b === 'other places'))
-  // On a week with no word written, notes with nothing in them yet are never called your own words beside “You didn’t write”.
+  // On a week with no word written, notes with nothing in them yet are never called your own beside “You didn’t write”.
   const notes = !r.added.n ? '' : mine && !on ? `You added ${plural(r.added.n, 'note')}${rest ? `, and ${num(rest)} came from ${andList(places)}` : ''}.`
-    : !rest ? (mine === 1 ? 'The one note you added was in your own words.' : `All ${num(mine)} notes you added were in your own words.`)
-    : mine ? `${num(mine)} of the notes ${mine === 1 ? 'was' : 'were'} your own words, and ${num(rest)} came from ${andList(places)}.`
+    : !rest ? (mine === 1 ? 'The one note you added names no source.' : `None of the ${num(mine)} notes you added names a source.`)
+    : mine ? `${num(mine)} of the notes ${mine === 1 ? 'names' : 'name'} no source, and ${num(rest)} came from ${andList(places)}.`
       : `${r.added.n === 1 ? 'The one note' : `All ${num(r.added.n)} notes`} came from ${andList(places)}.`
   return [days, notes, r.gems.back.n ? `You went back to your gems ${times(r.gems.back.n)}.` : ''].filter(Boolean).join(' ')
 }
@@ -139,7 +139,7 @@ export const exampleOf = (r: Report): string => {
 /** Where some notes came from: a row's name, and what that is (`mine`, for the notes you wrote yourself). */
 export const cameSays = (one: Came, mine: string): { name: string; what: string } => {
   const what = { pdf: 'PDF', book: 'Book', web: 'Website', film: 'Film or video', person: 'Person' } as const
-  if (one.kind === 'you') return { name: 'Written by you', what: mine }
+  if (one.kind === 'you') return { name: 'No source named', what: mine }
   if (one.kind === 'older') return { name: 'Your older notes', what: 'words you picked out of them' }
   if (one.kind === 'private') return { name: 'Private notes', what: '' }
   if (one.kind === 'none') return { name: 'No source kept', what: 'nothing says where they are from' }
@@ -160,3 +160,6 @@ export const begunSays = (r: Report, day: string): string => {
   if (r.period === 'week' && day >= r.from) return 'Started this week'
   return dayjs(r.till).diff(dayjs(day), 'month') < 3 ? `Started ${dated(day, 'D MMMM')}` : `Started in ${dayjs(day).format(dayjs(day).isSame(dayjs(r.from), 'year') ? 'MMMM' : 'MMMM YYYY')}`
 }
+
+/** What a count of words leaves out, said true for the days it is over: pasted ones were counted until 22 December 2026 (main/word-count.ts). */
+export const leftOut = (from: string): string => (from < '2026-12-22' ? 'Quotes and imports don’t count. Pasted words did until 22 December 2026, and don’t since.' : 'Pasted words, quotes and imports don’t count.')

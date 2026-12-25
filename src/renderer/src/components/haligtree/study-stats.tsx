@@ -3,7 +3,7 @@ import { useReading } from '@/lib/reads-in'
 import { useState } from 'react'
 import { Ends, Funnel, MonoCard, PillBars, Spline, Switch, ToneBar, Chip, useHover } from './mono-card'
 import { inkShade } from '@/lib/heat-days'
-import { Fact, Later, N, Section } from './stats-view'
+import { Fact, Fold, N } from './stats-section'
 import { ActivityHeatmap } from './activity-heatmap'
 import { SQUARE } from './time-dots'
 import { YearField } from './year-field'
@@ -12,46 +12,27 @@ import { dayMonth, dayjs, num, plural, startOfDay } from '../../../../main/dates
 /** What `study:stats` hands back (haligtree.ts). */
 type Studied = { streak: { current: number; longest: number; /** Rest days in hand: one for each week in a row, three at most. */ banked?: number }; average: number; month: { day: string; reviews: number }[]; year: Record<string, number>; checked: number; recalled: number; due: number[]; known: number; cards: number; seconds: number | null; days: { reviewed: number; of: number }
   minutes: number[]; stages: { new: number; learning: number; learnt: number }; sources: { name: string; n: number }[]; growth: { end: string; known: number; made: number }[]
-  /** Notes added and gems made in each of the last six months, and the notes of last month up to this same day. */
-  added: { months: { month: string; notes: number; gems: number }[]; before: number }
-  /** How long cards are held (days, the one in the middle), the ones answered “Again” most, and how many of all are “Struggling” in Review. */
-  again: { held: number; days: number | null; most: { id: string; name: string; private: number; misses: number }[]; struggling: number } }
+  /** How long cards are held (days, the one in the middle), and how many are “Struggling” in Review. */
+  again: { held: number; days: number | null; struggling: number } }
 
 /** One read for every part of Stats that is about your cards. */
 export const useStudied = (): Studied | null => useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], NO_TASKS)
 
-/**
- * Remembering, as sentences first and then the charts behind them: how many
- * cards you reviewed in 30 days, how often you remembered one you had seen
- * before, how many fall due in the next two weeks, and a year of review days.
- * Each chart says in a line what it shows, its bars named in their tips.
- */
-/** Remembering, on the Stats page: the number, its sentence and every chart of your cards (Review has no "Stats" of its own: cut list #71). */
+/** Your cards as they stand now, whatever the span picked: how long you hold one, those that keep slipping, and every chart of them (Review has no "Stats" of its own: cut list #71). */
 export function StudySection(): React.JSX.Element | null {
   const studied = useStudied()
   // Days reviewed of the last seven, today included: the week first, which one day off cannot break.
   const today = useLive(haligtree.reviewToday, null as Awaited<ReturnType<typeof haligtree.reviewToday>> | null, [], NO_TASKS)
-  const week = today?.week ?? 0
-  useReading(!studied)
-  if (!studied) return null
-  // Nothing to tell of before the first card: one quiet line on Stats, where the rest of the page is real.
-  if (!studied.cards) return <Later title="Remembering" when="shows once you make cards" />
-  const reviews = studied.month.reduce((sum, one) => sum + one.reviews, 0)
-  const retention = studied.checked ? Math.round((studied.recalled / studied.checked) * 100) : null
+  useReading(!studied || !today)
+  if (!studied?.cards) return null
+  const { days, struggling } = studied.again
   return (
-    <>
-    <Section title="Remembering" big={{ value: retention === null ? '–' : `${retention}%`, label: 'of cards remembered in the last 30 days' }}>
-      {/* One sentence under the number. The cards below say what is due, what is known and how long a card takes, so it
-          says none of them again (it said each twice, the owner's "text vomit" kind, 13 Dec). */}
-      <p data-study-said data-reviews={reviews}>
-        {retention === null ? 'Nothing to measure yet: every card you answered in the last 30 days was new.' : <>You remembered {num(studied.recalled)} of {num(studied.checked)} cards you had seen before.</>}
-        {week > 0 && <>{' '}You answered cards on <N>{`${num(week)} of the last 7 days`}</N>.</>}
-      </p>
-      {studied.again.days !== null && <Fact label="How long you hold a card" value={plural(Math.max(1, Math.round(studied.again.days)), 'day', 'days')} note="Half your cards for longer: the days until you would remember it 9 times in 10" />}
-    </Section>
-    {/* The cards on the page itself, under the sentences, never a box inside a box. */}
-    <div className="mt-3"><StudyCards studied={studied} /></div>
-    </>
+    <Fold title="Your cards as they stand now">
+      {!!today?.week && <p data-study-said>You answered cards on <N>{`${num(today.week)} of the last 7 days`}</N>.</p>}
+      {days !== null && <Fact label="How long you hold a card" value={plural(Math.max(1, Math.round(days)), 'day')} note="Half your cards for longer: the days until you would remember it 9 times in 10" />}
+      {struggling > 0 && <Fact label="Cards that keep slipping" value={num(struggling)} note="Answered “Again” four times or more. They are under “Struggling” in Review, where you can reword one, split it or set it aside" />}
+      <StudyCards studied={studied} />
+    </Fold>
   )
 }
 
@@ -164,36 +145,6 @@ function StudyCards({ studied }: { studied: Studied }): React.JSX.Element {
           <Ends left="today" right="in two weeks" />
         </MonoCard>
       </div>
-    </div>
-  )
-}
-
-/**
- * The notes you added, month by month, and the gems you made: writing, not remembering, so it stands beside the writing,
- * never in Review. A gem is a note too, so the two are never added up; this month so far is set beside the same days of the
- * last one, never beside the whole of it.
- */
-export function AddedCard(): React.JSX.Element | null {
-  const studied = useStudied()
-  const [on, say] = useHover()
-  // Stats waits for it: drawn late, it pushed all under it down a card's height.
-  useReading(!studied)
-  if (!studied) return null
-  const { months, before } = studied.added
-  const now = months[months.length - 1]
-  const drawn = months.filter((one) => one.notes + one.gems).length
-  if (!drawn) return null
-  const change = before ? Math.round(((now.notes - before) / before) * 100) : null
-  return (
-    <div data-added-card className="mt-8">
-      <MonoCard name="added" title="Notes you added, and gems you made" value={now.notes} unit={`${now.notes === 1 ? 'note' : 'notes'} this month`} chips={<Chip>{plural(now.gems, 'gem', 'gems')}</Chip>}
-        hovered={on} trend={change ? (change > 0 ? 'up' : 'down') : undefined}
-        point={change === null ? 'Notes and gems, month by month' : change === 0 ? 'As many notes as by this day last month' : `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)}% on the same days last month`}
-        note="Full line: notes. Dashed: gems, some of them among those notes." enough={drawn >= 2} sparse="Only one month so far: the line starts with a second.">
-        <Spline lines={[{ name: 'notes', values: months.map((one) => one.notes) }, { name: 'gems', values: months.map((one) => one.gems), dashed: true }]}
-          say={(at) => `${plural(months[at].notes, 'note', 'notes')} and ${plural(months[at].gems, 'gem', 'gems')} in ${dayjs(`${months[at].month}-01`).format('MMMM')}`} onHover={say} />
-        <Ends left={dayjs(`${months[0].month}-01`).format('MMMM')} right="this month" />
-      </MonoCard>
     </div>
   )
 }

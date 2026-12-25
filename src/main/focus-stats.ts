@@ -2,8 +2,8 @@ import { ipcMain } from 'electron'
 
 import { awayDays } from './away'
 import { database } from './captures'
-import { focusStats, streaks, taskFocus, type BreakRow, type FocusRow } from './focus-numbers'
-import { freshSince, overCounted } from './counts'
+import { streaks, taskFocus, type FocusRow } from './focus-numbers'
+import { overCounted } from './counts'
 import { RESTING } from './goal-plan'
 
 /**
@@ -53,12 +53,7 @@ export function registerFocusStats(): void {
     const week = since(7)
     const has = (db.prepare("select 1 from sqlite_master where type = 'table' and name = 'reading_queue'").get())
     const read = (from: string): number => has ? (db.prepare('select count(*) n from reading_queue where done_at >= ?').get(from) as { n: number }).n : 0
-    // Goals that ended, by how; and those still under way. One settled before “Start fresh…” is the old book's (counts.ts).
-    const fresh = freshSince(db)
-    const goals = db.prepare("select closed_how as how, count(*) n from nuggets where tier = 'goal' and archived_at is null and (closed_at is null or closed_at >= ?) group by closed_how").all(fresh) as { how: string | null; n: number }[]
-    const how = (said: string | null): number => goals.find((one) => one.how === said)?.n ?? 0
     return {
-      goals: { made: how('made it'), missed: how('missed'), letGo: how('let go'), open: goals.filter((one) => one.how === null).reduce((sum, one) => sum + one.n, 0) },
       routines: routines.length,
       doneWeek: done.filter((row) => row.at >= week).length,
       best,
@@ -66,5 +61,4 @@ export function registerFocusStats(): void {
       readAll: read('0')
     }
   })
-  ipcMain.handle('haligtree:focus:stats', () => focusStats(rows("and (t.id is not null or s.kind = 'focus')"), db.prepare('select at, ms from focus_breaks').all() as BreakRow[], new Date(), awayDays()))
 }

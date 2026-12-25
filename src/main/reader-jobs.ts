@@ -11,6 +11,7 @@ import { lineageOf } from './book-lineage'
 import { bookTags, noteTags } from './book-tags'
 import { bookMap } from './book-map'
 import { bookCharts, type Days, type KeptSpan } from './book-charts'
+import { overLists, overTime, type Reach } from './over-time'
 import { bookReport } from './report'
 import { linesOf } from './kept-words'
 import { firstPictures } from './first-pictures'
@@ -62,6 +63,8 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
   }
   const charts = bookCharts(db, glance)
   const report = bookReport(db, breatheLast)
+  const over = overTime(db, breathe)
+  const behind = overLists(db, breathe)
   type Gone = () => boolean
   return {
     jobs: {
@@ -100,7 +103,6 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
       tag: (_gone: Gone, stamp: number, name: string) => tags.tag(stamp, name),
       'tag:read': (_gone: Gone, stamp: number, name: string) => tags.read(stamp, name),
       /** The tags most notes carry, and how many of those are out of the Inbox (Stats). */
-      'tags:sorted': (_gone: Gone, stamp: number) => tags.sorted(stamp),
       /** One note's own #tags. */
       'note:tags': (_gone: Gone, table: 'captures' | 'nuggets', id: string) => tags.ofNote(table, id),
       /** Every capture as the lists show it (captures.ts `captures:list`), for the book's stamp `_stamp` (so two asks of one stamp are one): its name is worked out of its words, so a big book's list is read here, never on main. */
@@ -156,6 +158,9 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
       'charts:words': (_gone: Gone, stamp: number, id: string, span: KeptSpan, many: number) => charts.words(stamp, id, span, many),
       /** The plain report of a week, a month or a year (report.ts), read a part at a time. */
       report: (_gone: Gone, id: string, today: string) => report(id, today),
+      /** How things change over three months, a year or everything, and the lists behind it (over-time.ts), for Stats. */
+      over: (_gone: Gone, reach: Reach, today: string) => over(reach, today),
+      'over:lists': (_gone: Gone, from: string, till: string, away: string[]) => behind(from, till, away),
       /** The Map (book-map.ts). */
       map: (_gone: Gone, stamp: number) => map(stamp),
       /** The "question :: answer" lines of a note an editor has just saved, from its words as stored (line-cards.ts `lineCardsSoon`). */

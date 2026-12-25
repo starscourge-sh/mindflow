@@ -143,9 +143,9 @@ export type Report = {
     past: { tasks: number; minutes: number }
   }
 
-  /** The week hour by hour (book-charts.ts), and the new notes by hour of the day. `top`: the hour that leads, from eight notes up. */
+  /** The week hour by hour (book-charts.ts), and the new notes by hour of the day. `top`: the hour that leads, from eight notes up; `habit`: whether it leads by more than luck (habit.ts). */
   field: WeekHours
-  hours: { weekdays: number[]; weekend: number[]; top: number | null }
+  hours: { weekdays: number[]; weekend: number[]; top: number | null; habit?: boolean }
 
   /** Every name with its number beside its usual, the furthest above it first. `lead` is yours: the first that is above its usual with enough of its thing. Null in a first span. */
   curious: { lead: CuriousKey | null; names: Curious[] } | null

@@ -37,7 +37,7 @@ export const HINTS: Record<string, string> = {
 /** The pages with no line of their own above, said as briefly: for ⌘K's "Go to" rows only. Stats has no line: a tip
  *  saying what its figures are told nothing its tabs do not (13 Dec). */
 export const ALSO: Record<string, string> = {
-  stats: `How you have been using ${APP_NAME}, in plain figures`,
+  stats: 'What is going up and what is going down, over months',
   questions: 'What you keep wondering about, each one collecting clues',
   lookups: 'The terms you marked to remember, with their meanings',
   weekpage: 'This week on one page: what you wrote, did and kept',

@@ -427,6 +427,19 @@ into its pin, growing small over its last 1.15s, and is never seen to stop.
 - One mark for how far along one thing is. Only the mark takes a colour for a state, never the words. A dot beside words
   that wrap stands on their first line. The picked choice in a switch has the thin border its frame has.
 - Nothing to press in a chart but the chart's own parts.
+- When a person does a thing is a habit only where `habitOf` (`main/habit.ts`) says so: it counts days, never times, and says
+  nothing that luck would do once in twenty. Before that the page says what happened and that it is no habit yet. No other
+  place works out a “usually” or a “busiest” of its own (the owner, 25 Dec: "have you actually validated every single claim?").
+- `leftOut` (`lib/report-words.ts`) says what a count of words leaves out, true for the days it is over.
+
+### Stats (`stats-view.tsx`, `stats-measures.tsx`, `stats-section.tsx`, `stats.css`; approved 25 Dec)
+- Six parts, fourteen numbers, one switch: “3 months”, “A year”, “Everything”. Counted in `main/over-time.ts` as the digest counts.
+- `MeasureBox`: 12px corners, a hairline, a fill of a quarter of `--accent`. Its name 600, what makes it count in `--mf-muted-strong`,
+  its figure in worn ink (2.6rem in a part's first box, 2rem in a pair), the change in 600 over the number before, its bars
+  (6.6rem and 4.4rem tall, one ink, the running one striped, a dot for a week with none).
+- `Fold`: a row 2.6rem high under the number it explains, a chevron at its left, how many at its right; its rows reach the box's
+  edges, and more than twelve scroll in their own box.
+- A part with nothing says “Nothing to count yet.” and what would start it. The clock of hours needs eight notes.
 - What a chart says never pops: a value, a name or an axis that changes as you point, change a tab or a span is wrapped in
   `Fades` (`ui.tsx`), so the old fades out where it stands as the new fades in (the owner, 23 Dec: "new values and label
   just pops in"). A count that only grew rolls (`Rolling`).

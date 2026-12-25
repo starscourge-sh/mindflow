@@ -2,7 +2,7 @@ import { useLive } from '@/lib/haligtree'
 import { useReading } from '@/lib/reads-in'
 import { chime } from '@/lib/sound'
 import { ShowMore, useShowMore } from './show-more'
-import { N, Section } from './stats-view'
+import { Fold, N } from './stats-section'
 import { dayMonth, num, plural } from '../../../../main/dates'
 
 type Read = { href: string; title: string; site: string; words: number; activeMs: number; endAt: string | null; lastAt: string; finished: boolean; minutes: number; needs: number }
@@ -36,7 +36,7 @@ export function ReadingSections({ from }: { from?: string }): React.JSX.Element 
   const rule = <p data-read-rule className="text-meta text-(--mf-muted-strong)">A read counts as finished when you reached its end and spent at least half its reading time on it, counted while the reader was in front and you scrolled, typed or pointed in the last minute.{reads.rows.length > 0 && ` Counted since ${since}.`}</p>
   return (
     <>
-      <Section title="Articles you finished, or left" big={reads.rows.length ? { value: `${num(done.length)} of ${num(reads.rows.length)}`, label: 'articles finished' } : undefined}>
+      <Fold title="Articles you finished, or left" big={reads.rows.length ? { value: `${num(done.length)} of ${num(reads.rows.length)}`, label: 'articles finished' } : undefined}>
         {reads.rows.length ? (
           <p data-read-said>You finished <N>{plural(done.length, 'article')}</N> of the <N>{num(reads.rows.length)}</N> you opened in the reader, and left <N>{num(left.length)}</N> part way.</p>
         ) : <p data-read-said>Nothing read in the reader since <N>{since}</N>, when this began to be counted. Reads from before then are not guessed at.</p>}
@@ -57,8 +57,8 @@ export function ReadingSections({ from }: { from?: string }): React.JSX.Element 
             <ShowMore total={left.length} shown={back.shown.length} few={8} onMore={back.onMore} onFewer={back.onFewer} />
           </div>
         )}
-      </Section>
-      <Section title="What your reading turned into" big={kept.length ? { value: num(sum('gems')), label: sum('gems') === 1 ? 'gem from what you read' : 'gems from what you read' } : undefined}>
+      </Fold>
+      <Fold title="What your reading turned into" big={kept.length ? { value: num(sum('gems')), label: sum('gems') === 1 ? 'gem from what you read' : 'gems from what you read' } : undefined}>
         {kept.length ? (
           <>
             <p data-turned-said>From <N>{plural(kept.length, 'article')}</N> you kept <N>{plural(sum('highlights'), 'highlight')}</N>, made <N>{plural(sum('gems'), 'gem')}</N>, and <N>{plural(sum('cards'), 'card')}</N> of them Review asks you.</p>
@@ -75,7 +75,7 @@ export function ReadingSections({ from }: { from?: string }): React.JSX.Element 
             <ShowMore total={kept.length} shown={turned.shown.length} few={8} onMore={turned.onMore} onFewer={turned.onFewer} />
           </>
         ) : <p data-turned-said>{reads.rows.length ? 'Nothing kept yet from what you read: no highlight, gem or card.' : `Nothing read in the reader since ${since}, so nothing kept from it yet.`}</p>}
-      </Section>
+      </Fold>
     </>
   )
 }

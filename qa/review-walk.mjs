@@ -431,6 +431,8 @@ try {
     // How remembering goes is on the Stats page, every chart of it: Review has no "Stats" tab of its own (cut list #71).
     check('Review has no "Stats" tab', (await h.locator('[data-chips="review"] button', { hasText: 'Stats' }).count()) === 0)
     await go('stats'); await wait(1500)
+    // How cards stand now is folded under “Remembering”.
+    await h.locator('[data-group="Remembering"]').getByRole('button', { name: /Your cards as they stand now/ }).click(); await wait(900)
     await shot('review-stats')
     // Every chart card's head at a wide and a narrow window: each chip whole and clear of the switch, and pointing at a bar
     // moves nothing (the owner, 20 Dec: "29 of 30 days" cut to "29 of 30 da" under "7 days / 30 days").

@@ -325,11 +325,6 @@ export const isSession = (focus: Pick<Focus, 'taskId' | 'kind'>): boolean => !!f
 export type Pin = { id: string; type: 'capture' | 'goal' | 'card'; kind: string; title: string; pinnedAt: string; private: number }
 /** Stats' own few figures (main/haligtree.ts `stats`): every count of a span from counts.ts, one way (work list 303). */
 export type Stats = {
-  today: Counts
-  week: Counts
-  /** Notes added by this day last week. */
-  lastWeek: number
-  thoughts: number
   gems: number
   /** Gems with a question to be tested on. */
   asked: number
@@ -337,7 +332,6 @@ export type Stats = {
   days: string[]
   hints: number
   stopped: number
-  firstUse: number | null
 }
 export type { Counts }
 

@@ -29,15 +29,3 @@ test('Search forgives a slip of the keys, not a different short word', () => {
   assert.ok(!forgives(['bicycle'], 'Sourdough notes'))
 })
 
-test('Task times: each task, the average, and which grew', () => {
-  const at = (day: number, minutes: number, taskId: string) => {
-    const start = new Date(Date.UTC(2026, 9, day, 9))
-    return { id: `${taskId}${day}`, taskId, title: taskId, startedAt: start.toISOString(), endedAt: new Date(start.getTime() + minutes * 60000).toISOString(), pausedMs: 0, plannedMs: null, abandonedAt: null }
-  }
-  const stats = focusStats([at(1, 20, 'Essay'), at(2, 40, 'Essay'), at(3, 30, 'Taxes'), at(4, 10, 'Taxes')], [], new Date(Date.UTC(2026, 9, 5)))
-  assert.equal(stats.taskTimes.average, 50)
-  const essay = stats.taskTimes.tasks.find((one) => one.taskId === 'Essay')!
-  assert.equal(essay.minutes, 60)
-  assert.equal(essay.grew, true)
-  assert.equal(stats.taskTimes.tasks.find((one) => one.taskId === 'Taxes')!.grew, false)
-})

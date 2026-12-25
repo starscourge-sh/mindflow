@@ -309,10 +309,8 @@ try {
     await check('Year: no notes from before under “Where your notes went”', yearSays.length === 0, `still shown: ${yearSays.join(', ')}`)
     await shot('fresh-year')
     await c.go('stats'); await wait(1500)
-    const shades = await h.evaluate(() => { const chart = document.querySelector('[data-tag-split]'); return chart && { inks: new Set([...chart.querySelectorAll('[data-mark]')].map((one) => getComputedStyle(one).backgroundColor)).size, says: /faint part of a bar/.test(chart.parentElement.textContent) } })
-    await check('Stats: “The faint part of a bar” is said only when the tags\' bars show two shades', !!shades && shades.says === shades.inks > 1, JSON.stringify(shades))
-    const statsSays = await h.evaluate(() => ['Today', 'This week'].filter((title) => document.querySelector(`[data-page="stats"] [data-group="${title}"]`)))
-    await check('Stats: “Today” and “This week” count nothing from before', statsSays.length === 0, `still shown: ${statsSays.join(', ')}`)
+    const statsSays = await h.evaluate(() => ({ parts: document.querySelectorAll('[data-page="stats"] [data-group]').length, counted: [...document.querySelectorAll('[data-page="stats"] [data-measure][data-all]')].filter((one) => Number(one.dataset.all)).map((one) => `${one.dataset.measure} ${one.dataset.all}`), says: document.querySelector('[data-stats-sum]')?.textContent ?? '' }))
+    await check('Stats: six parts, nothing counted from before, and no change claimed', statsSays.parts === 6 && !statsSays.counted.length && /too new|be compared/.test(statsSays.says), JSON.stringify(statsSays))
     await shot('fresh-stats')
   }
 

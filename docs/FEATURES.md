@@ -55,7 +55,7 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-128 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 128 pass every code check; 0 are flagged in the last column.
+129 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 129 pass every code check; 0 are flagged in the last column.
 
 ### Writing (22)
 
@@ -199,7 +199,7 @@ Tasks, timers and goals that check in on you.
 | Where you pick up `pickup` | As a focus session ends, say where you will pick up, and the task shows it when you next open it. | Finish a focus session, and answer “Where do you pick up next time?” |  |  | wired |
 | The five-second rule `countin` | A session counts 5, 4, 3, 2, 1 with a tick each before its clock starts. “Count in a session” in Settings turns it off. | Start a session on a task, and be at it by the time the count is done. |  |  | wired |
 
-### Days and seasons (10)
+### Days and seasons (11)
 
 Days add up to weeks, months and seasons.
 
@@ -207,6 +207,7 @@ Days add up to weeks, months and seasons.
 | --- | --- | --- | --- | --- | --- |
 | A page for every day, week and month `pages` | Write on today’s page in the Journal, then step back to the week, the month and the year. | Switch between “Day”, “Week”, “Month” and “Year” at the foot of the Journal. | G P |  | wired |
 | Your month’s digest `wrapped` | Your week, month or year on one page, in your book’s own numbers: what you wrote, added, read and remembered. Each is kept as it was the day it was made: ⌘K, then “Your digests”, lists them all, and “Save as PDF” makes one a file. | Press ⌘K and choose “Your month’s digest”. | ⌘K |  | wired |
+| Am I changing over time? `stats` | Stats sets fourteen counts beside the same length of time before: notes, words, cards, pages, focus, tasks and goals. Open a line under a number for everything behind it. With the bars in focus, ← and → go along them and ↵ opens that digest. | Press a bar for the digest of its week or month. |  |  | wired |
 | The month at a glance `calendar` | Each day on the Month page shows whether it has a page, your reviews, its marked days and the cards to come. | What each mark means. Click a day to open it. | G M |  | wired |
 | An event in one line `eventwords` | Write a new event as you would say it, and the day, the hours, who is coming, the place after @ and every other friday are all read from it. | On the Calendar, make a new event and type Lunch with Sam fri 1-2pm @Cafe. |  |  | wired |
 | Mark a day `milestones` | Give a day a purpose, like Exam or Mum’s birthday, and count down to it from the Journal and the menu bar. | Right-click any day on the year, month or week, or type !milestone Exam on 3 Dec in quick capture. |  |  | wired |

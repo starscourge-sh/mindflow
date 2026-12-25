@@ -1,10 +1,12 @@
-import { dayjs, num, plural } from '../../../main/dates'
+import { dayjs, num, plural } from '../../../main/dates.ts'
+import { habitOf } from '../../../main/habit.ts'
 
 /**
- * A few true, plain sentences about you from your own notes and tasks over a week or a month: when you write most,
- * which day, what you finish against what you carry, and when you finish things. Each says the numbers behind it, and
- * none is said on too little to mean anything (a part of the day from fewer than five notes, say). Worked out here
- * from what the page already read: nothing is guessed, and no model is asked.
+ * A few plain sentences about you from your own notes and tasks over a week or a month: when you add notes, which day had
+ * the most, what you finish against what you carry, and when you tick things off. Each says the numbers behind it. A time
+ * of day is called a habit only where luck would hardly do it (main/habit.ts); until then the line tells what happened and
+ * says that it is no habit yet. A day of the week never is one here: a month has four or five of each. Worked out from what
+ * the page already read: nothing is guessed, and no model is asked. It knows when a note was added, not when it was written.
  */
 export type SelfLine = { id: string; line: string; numbers: string }
 
@@ -18,17 +20,13 @@ const PARTS = [
   { name: 'the evening', from: 17, to: 21, said: '5 and 9 pm' },
   { name: 'the night', from: 21, to: 29, said: '9 pm and 5 am' }
 ] as const
-const partOf = (iso: string): (typeof PARTS)[number] => {
-  const hour = dayjs(iso).hour()
-  const h = hour < 5 ? hour + 24 : hour
-  return PARTS.find((one) => h >= one.from && h < one.to) ?? PARTS[4]
-}
-const most = <T>(list: T[], key: (one: T) => string): { key: string; count: number } | null => {
-  const counts = new Map<string, number>()
+const partOf = (hour: number): number => PARTS.findIndex((one) => (hour < 5 ? hour + 24 : hour) >= one.from && (hour < 5 ? hour + 24 : hour) < one.to)
+/** The one with the most; a tie has none. */
+const leader = (list: string[], key: (one: string) => number): { key: number; count: number } | null => {
+  const counts = new Map<number, number>()
   for (const one of list) counts.set(key(one), (counts.get(key(one)) ?? 0) + 1)
-  let best: { key: string; count: number } | null = null
-  for (const [k, count] of counts) if (!best || count > best.count) best = { key: k, count }
-  return best
+  const [first, second] = [...counts].sort((a, b) => b[1] - a[1])
+  return first && first[1] > (second?.[1] ?? 0) ? { key: first[0], count: first[1] } : null
 }
 const pct = (part: number, whole: number): string => `${Math.round((part / whole) * 100)}%`
 const many = plural
@@ -45,29 +43,35 @@ export function selfLines({ notes: written, tasks: finished }: { notes: string[]
   const carried = tasks.filter((one) => one.status === 'open' && one.dueAt && inside(dayjs(one.dueAt).format('YYYY-MM-DD')) && dayjs(one.dueAt).format('YYYY-MM-DD') < today)
   const lines: SelfLine[] = []
 
-  if (written.length >= 5) {
-    const part = most(written, (one) => partOf(one).name)!
-    const said = PARTS.find((one) => one.name === part.key)!
-    // Said only when one part of the day stands out: at least two in five.
-    if (part.count / written.length >= 0.4) lines.push({ id: 'when', line: `You write most in ${part.key}.`, numbers: `${num(part.count)} of your ${num(written.length)} notes (${pct(part.count, written.length)}) were caught between ${said.said}.` })
+  const about = (at: string[], id: string, usual: (part: string) => string, now: (part: string) => string, count: (n: number, of: number) => string): void => {
+    if (at.length < 5) return
+    const part = leader(at, (one) => partOf(dayjs(one).hour()))
+    if (!part) return
+    const { name, said } = PARTS[part.key]
+    const habit = habitOf(at, partOf, PARTS.length)
+    const numbers = `${count(part.count, at.length)} between ${said}`
+    lines.push(habit?.part === part.key
+      ? { id, line: usual(name), numbers: `${numbers}, on ${num(habit.days)} of ${many(habit.of, 'day')}.` }
+      : { id, line: now(name), numbers: `${numbers}. Not enough days yet to call it a habit.` })
   }
-  if (written.length >= 3) {
-    const day = most(written, (one) => dayjs(one).format('dddd'))!
+  about(written, 'when', (part) => `You usually add notes in ${part}.`, (part) => `More new notes came in ${part} than at any other time.`, (n, of) => `${num(n)} of ${many(of, 'new note')} were added`)
+  if (written.length >= 5) {
+    const day = leader(written, (one) => dayjs(one).day())
     const days = new Set(written.map((one) => dayjs(one).format('YYYY-MM-DD'))).size
-    if (day.count >= 2) lines.push({ id: 'day', line: `${day.key} is your day for writing.`, numbers: `${many(day.count, 'note')} on ${day.key}s, of ${num(written.length)} over ${many(days, 'day')} you wrote on.` })
+    if (day && days > 1) {
+      const name = dayjs().day(day.key).format('dddd')
+      lines.push({ id: 'day', line: `More of your new notes came on a ${name} than on any other day.`, numbers: `${num(day.count)} of ${many(written.length, 'new note')}. You added some on ${many(days, 'day')}.` })
+    }
   }
   const dealt = finished.length + carried.length
   if (dealt >= 3) {
     const ahead = finished.length >= carried.length
     lines.push({
       id: 'carry',
-      line: ahead ? `You finish more than you carry over.` : `You carry over more than you finish.`,
+      line: finished.length === carried.length ? 'You finished as many tasks as you carried over.' : ahead ? 'You finished more tasks than you carried over.' : 'You carried over more tasks than you finished.',
       numbers: `${many(finished.length, 'task')} done, ${num(carried.length)} dated in it and still open: ${pct(finished.length, dealt)} finished.`
     })
   }
-  if (finished.length >= 5) {
-    const part = most(finished, (one) => partOf(one).name)!
-    if (part.count / finished.length >= 0.4) lines.push({ id: 'done', line: `You get things done in ${part.key}.`, numbers: `${num(part.count)} of the ${many(finished.length, 'task')} you finished (${pct(part.count, finished.length)}) were ticked off between ${PARTS.find((one) => one.name === part.key)!.said}.` })
-  }
+  about(finished, 'done', (part) => `You usually tick tasks off in ${part}.`, (part) => `More tasks were ticked off in ${part} than at any other time.`, (n, of) => `${num(n)} of ${many(of, 'task')} were ticked off`)
   return lines
 }

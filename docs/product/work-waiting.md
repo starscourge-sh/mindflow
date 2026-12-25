@@ -541,7 +541,7 @@ At 20:54, on the drawings:
 1. "nice idea i like it, but once again the implementation /display looks like a first ddraft" (the break's line). Redrawn: “Later today, 21:00”, the name, one button. Goes in with the timer.
 2. "i like the look of this but feel off about there being 2 different progress indicators". One mark at a time. In the drawing.
 3. "i like the graph, but whats a 'topic'". Reworded.
-4. "i like this, lets keep it" (When your ideas come). **queued**: into Stats in place of the bars for each hour, right after this update lands.
+4. "i like this, lets keep it" (When your ideas come). **Built 25 Dec**: in Stats, under Writing, from the hour each new note was added (the words' hours are not kept, so it says nothing about writing).
 5. "are these tags, this seems like it owuld fall apart if i keep things and dont tag most of it?" Right: sorted by kind and source, which everything has, never by tag.
 6. "are you sure this was a comprehensive hunt for all the common ways software is badly hard coded?" It was not: a second hunt by a list of the usual kinds is finished. What it found, and what it did not look at, is in `found-22dec.md` (345 on) and `hardcoded-audit.md`.
 

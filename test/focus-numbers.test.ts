@@ -2,7 +2,7 @@
 process.env.TZ = 'Europe/London'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-const { focusStats, taskFocus, streaks, outcomeOf } = await import('../src/main/focus-numbers.ts')
+const { focusSpan, taskFocus, streaks, outcomeOf } = await import('../src/main/focus-numbers.ts')
 
 const row = (start: string, minutes: number, extra: Record<string, unknown> = {}) => ({
   id: start, taskId: 't1', title: 'Budget', startedAt: new Date(start).toISOString(),
@@ -37,40 +37,21 @@ test('a streak runs through yesterday until today is worked', () => {
   assert.deepEqual(streaks(new Set(), '2026-10-12'), { now: 0, best: 0 })
 })
 
-test('Stats: days, weeks, pauses, breaks, best time and top tasks', () => {
-  const now = new Date('2026-10-14T18:00')
-  const stats = focusStats([
-    row('2026-10-14T09:00', 25), row('2026-10-13T09:30', 50, { plannedMs: 50 * 60000, pausedMs: 120000 }),
-    row('2026-10-12T20:00', 25, { taskId: 't2', title: 'Plan' }), row('2026-10-06T09:00', 30, { plannedMs: null }),
-    row('2026-10-05T09:00', 5, { abandonedAt: 'x' })
-  ], [{ at: '2026-10-13T10:25:00Z', ms: 300000 }, { at: '2026-10-13T11:00:00Z', ms: 10000 }], now)
-  assert.equal(stats.today, 25)
-  assert.equal(stats.week, 100)
-  assert.equal(stats.weekBefore, 30)
-  assert.equal(stats.weeks[11].minutes, 100)
-  assert.equal(stats.weeks[10].minutes, 30)
-  assert.deepEqual(stats.streak, { now: 3, best: 3 })
-  assert.equal(stats.sessions, 4)
-  assert.equal(stats.average, 33)
-  assert.equal(stats.longest, 50)
-  assert.deepEqual(stats.best, { part: 'morning', hour: 9 })
-  assert.deepEqual(stats.outcomes, { finished: 4, early: 0, abandoned: 1 })
-  assert.deepEqual(stats.pauses, { sessions: 1, minutes: 2 })
+test('Stats: a span of sessions, how each ended, its pauses, breaks and hours, and what it was on', () => {
+  const span = focusSpan([
+    row('2026-10-05T09:00', 5, { abandonedAt: 'x' }), row('2026-10-06T09:00', 30, { plannedMs: null }), row('2026-10-12T20:00', 25, { taskId: 't2', title: 'Plan' }),
+    row('2026-10-13T09:30', 50, { plannedMs: 50 * 60000, pausedMs: 120000 }), row('2026-10-14T09:00', 25)
+  ], [{ at: '2026-10-13T10:25:00Z', ms: 300000 }, { at: '2026-10-13T11:00:00Z', ms: 10000 }])
+  assert.deepEqual([span.sessions, span.average, span.longest, span.run], [4, 33, 50, 3])
+  assert.deepEqual(span.outcomes, { finished: 4, early: 0, abandoned: 1 })
+  assert.deepEqual(span.pauses, { sessions: 1, minutes: 2 })
   // A break under half a minute is not counted.
-  assert.deepEqual(stats.breaks, { n: 1, minutes: 5 })
-  assert.equal(stats.top[0].title, 'Budget')
-  assert.equal(stats.top[0].minutes, 105)
-  assert.equal(stats.days.length, 28)
-  assert.equal(stats.weeks.length, 12)
-  assert.equal(stats.total.sessions, 4)
-})
-
-test('nothing yet is nothing, not an error', () => {
-  const stats = focusStats([], [], new Date('2026-10-14T18:00'))
-  assert.equal(stats.total.sessions, 0)
-  assert.equal(stats.best, null)
-  assert.equal(stats.average, 0)
-  assert.equal(stats.top.length, 0)
+  assert.deepEqual(span.breaks, { n: 1, minutes: 5 })
+  assert.deepEqual([span.hours[9], span.hours[20]], [105, 25])
+  // Its first session and its latest, so a task that takes longer each time shows it.
+  assert.deepEqual(span.on.map((one) => [one.title, one.minutes, one.sessions, one.first, one.last]), [['Budget', 105, 3, 30, 25], ['Plan', 25, 1, 25, 25]])
+  const none = focusSpan([])
+  assert.deepEqual([none.sessions, none.average, none.longest, none.run, none.on], [0, 0, 0, 0, []])
 })
 
 test('a day the Mac was away for (locked or asleep) neither counts nor breaks a streak', () => {

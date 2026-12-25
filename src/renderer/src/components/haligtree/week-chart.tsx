@@ -128,7 +128,7 @@ function Week({ span, choices, paint }: { span: ChartSpan; choices: WeekChoice[]
         </div>
         {peaks.length > 0 && (
           <div>
-            <h3>Your {peaks.length > 1 ? `${num(peaks.length)} busiest hours` : 'busiest hour'} of the week</h3>
+            <h3>{peaks.length > 1 ? `The ${num(peaks.length)} fullest hours` : 'The fullest hour'}</h3>
             {peaks.map((one, i) => {
               const close = pick.held && pick.at === one.at
               return (
@@ -141,7 +141,7 @@ function Week({ span, choices, paint }: { span: ChartSpan; choices: WeekChoice[]
         )}
         {all >= 5 && days.filter((n) => n === days[best]).length === 1 && (
           <div>
-            <h3>Your busiest day of the week</h3>
+            <h3>The fullest day of the week</h3>
             <b className="text-body leading-normal"><Fades>{day(best * 24)}</Fades></b>
             <span className="block"><Fades>{`${count(days[best])}, ${Math.round((days[best] / all) * 100)}% of ${said.minutes ? 'all of it' : 'them all'}`}</Fades></span>
           </div>

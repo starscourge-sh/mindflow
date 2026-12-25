@@ -469,7 +469,7 @@ const PAGE_LINES: Record<string, string> = {
   queue: 'What you mean to read next.',
   tags: 'Every tag, and what some of them do.',
   sources: 'The people and works your notes come from.',
-  stats: `How you have been using ${APP_NAME}.`,
+  stats: 'What is going up and what is going down, over months.',
   map: 'Your linked notes as dots and lines.',
   media: 'Every picture, video, PDF and recording in your book, on shelves; pinch the pictures to see more.',
   discarded: 'What you moved to the Bin, still there to bring back.',

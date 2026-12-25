@@ -3,7 +3,8 @@ import { useReading } from '@/lib/reads-in'
 import { dayjs } from '../../../../main/dates'
 import { QUESTIONS, type Question } from '../../../../main/journal-words'
 import { Chips } from './display'
-import { Section } from './stats-view'
+import { Section } from './stats-section'
+import { BookOpen } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { PlainField } from './presets'
 import { WRITE_BOX, writeHere } from './ui'
@@ -63,7 +64,7 @@ export function YearOfAnswers(): React.JSX.Element | null {
   if (!rows.length && year === new Date().getFullYear()) return null
   const months = Object.entries(Object.groupBy(mine, (row) => row.day.slice(0, 7)) as Record<string, typeof mine>)
   return (
-    <Section title={`Your ${year}, in your own words`} big={{ value: mine.length, label: mine.length === 1 ? 'night answered' : 'nights answered' }}>
+    <Section icon={BookOpen} title={`Your ${year}, in your own words`} big={{ value: mine.length, label: mine.length === 1 ? 'night answered' : 'nights answered' }}>
       <div data-year-answers className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <Chips options={(Object.keys(QUESTIONS) as Question[]).map((id) => ({ id, label: QUESTIONS[id] }))} on={(id) => id === question} pick={(id) => (chime('tap'), setQuestion(id as Question))} />

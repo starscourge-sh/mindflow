@@ -11,7 +11,7 @@ import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './mee
 import { awayDays } from './away'
 import { keepShown, makeShownDays } from './shown-days'
 import { makeDailyGems } from './daily-gem'
-import { NOTES_IN_BOOK, countSpan, freshSince, sessionMs, sinceFresh, spanBounds, type Counts, type SpanName } from './counts'
+import { NOTES_IN_BOOK, countSpan, freshSince, sessionMs, sinceFresh } from './counts'
 import { overIntoWorked, settleOver } from './overrun'
 import { BrowserWindow, Notification, app, dialog, ipcMain, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
@@ -5675,7 +5675,6 @@ export function registerHaligtree(): void {
   // --- tags, worked out from the words every time so they cannot go stale: read on the reading thread
   // (book-tags.ts), which reads every note's words for them. The book's stamp goes with each ask.
   handle('tags', () => askReader('tags', [bookStamp()]))
-  handle('stats:tags', () => askReader('tags:sorted', [bookStamp()]))
   // Each tag whose answers are read aloud, and in what language.
   handle('tag:speak', () => Object.fromEntries((db.prepare('select tag, speak from tag_meta where speak is not null').all() as { tag: string; speak: string }[]).map((row) => [row.tag, row.speak])))
   // How each tag's typed answers are checked, and the tags with their own new cards a day.
@@ -6178,25 +6177,17 @@ export function registerHaligtree(): void {
   handle('opens', () => db.prepare("select date(opened_at, 'localtime') day, count(*) n from app_opens where opened_at >= ? group by day").all(ago(400)))
   handle('stats', () => {
     const one = <T>(sql: string, ...args: (string | number)[]): T => db.prepare(sql).get(...args) as T
-    const span = (name: SpanName): Counts => { const { from, to } = spanBounds(name); return countSpan(db, from, to) }
-    const monday = dayjs().startOf('week').toISOString()
     // The last 30 days, or from “Start fresh…”, whichever is later (counts.ts `sinceFresh`): nothing of the old book counts.
     const lately = sinceFresh(db, ago(30))
     const gems = `select count(*) n from captures where ${GEM_NOTE} and archived_at is null`
     return {
-      today: span('today'), week: span('week'),
-      // This week so far, set beside the same days of the week before.
-      lastWeek: countSpan(db, dayjs(monday).subtract(1, 'week').toISOString(), dayjs().subtract(1, 'week').toISOString()).captures,
-      // The thoughts added to notes since Monday.
-      thoughts: one<{ n: number }>("select count(*) n from glosses where author = 'user' and created_at >= ?", sinceFresh(db, monday)).n,
       // Every gem you have, as Gems counts them, and those with a question to be tested on.
       gems: one<{ n: number }>(gems).n,
       asked: one<{ n: number }>(`${gems} and exists (select 1 from nuggets k where k.tier = 'card' and k.capture_id = captures.id and coalesce(k.prompt, '') != '')`).n,
       days: (db.prepare("select distinct date(opened_at, 'localtime') day from app_opens where opened_at >= ?").all(ago(84)) as { day: string }[]).map((row) => row.day),
       hints: one<{ n: number }>('select count(*) n from hint_events where shown_at >= ?', lately).n,
       // A hint "stopped you" if you voted it up, or it stayed on screen four seconds or more.
-      stopped: one<{ n: number }>("select count(*) n from hint_events where shown_at >= ? and (reaction = 'up' or dwell_ms >= 4000)", lately).n,
-      firstUse: one<{ days: number | null }>('select avg(julianday(first_used_at) - julianday(captured_at)) days from captures where first_used_at >= ? and archived_at is null', lately).days
+      stopped: one<{ n: number }>("select count(*) n from hint_events where shown_at >= ? and (reaction = 'up' or dwell_ms >= 4000)", lately).n
     }
   })
 

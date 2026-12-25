@@ -53,34 +53,13 @@ export function registerWordLog(): void {
   // Today's words alone, for Today's line toward the day's target (tasks-view.tsx): read on every save, so kept to one sum.
   ipcMain.handle('haligtree:words:today', () => wordsBetween(db, dayKey(new Date()), dayKey(new Date())))
 
-  // Today, this week from Monday, the last seven days before it, a year of days, and today's notes with their words.
+  // A year of days, and all of it since the first.
   ipcMain.handle('haligtree:words:stats', () => {
-    const today = (db.prepare("select date('now', 'localtime') as d").get() as { d: string }).d
-    const monday = (db.prepare("select date('now', 'localtime', '-' || ((cast(strftime('%w', 'now', 'localtime') as integer) + 6) % 7) || ' days') as d").get() as { d: string }).d
-    const sum = (from: string, to: string): number => wordsBetween(db, from, to)
-    const days = db.prepare("select day, sum(words) as words from word_days where day > date('now', 'localtime', '-371 days') group by day order by day").all() as { day: string; words: number }[]
-    const notes = (db.prepare('select id, kind, words from word_days where day = ? order by words desc limit 12').all(today) as { id: string; kind: string; words: number }[]).map((row) => {
-      const note = (): { t: string; p: number; tier?: string } | undefined => db.prepare("select coalesce(nullif(title, ''), label(title, body, null)) as t, private as p, 'capture' as tier from captures where id = ?").get(row.id) as { t: string; p: number; tier: string } | undefined
-      // A page counted before every note was one kind (18 Dec) is a note now, by the same id.
-      const title = row.kind === 'capture' ? note()
-        : row.kind === 'nugget' ? ((db.prepare("select gem_name(title, body) as t, private as p, tier from nuggets where id = ?").get(row.id) as { t: string; p: number; tier: string } | undefined) ?? note())
-        : { t: row.id, p: 0 }
-      const tier = title?.tier
-      return { ...row, type: row.kind === 'nugget' ? tier ?? 'nugget' : row.kind, title: title?.t ?? '', private: !!title?.p }
-    })
-    const week = sum(monday, today)
-    const lastMonday = (db.prepare("select date(?, '-7 days') as d").get(monday) as { d: string }).d
-    const lastSame = (db.prepare("select date(?, '-7 days') as d").get(today) as { d: string }).d
     return {
-      today: sum(today, today),
-      week,
-      // The same days of last week, to set this week against.
-      lastWeek: sum(lastMonday, lastSame),
       total: (db.prepare('select coalesce(sum(words), 0) as n from word_days').get() as { n: number }).n,
       daysWritten: (db.prepare('select count(distinct day) as n from word_days where words > 0').get() as { n: number }).n,
       since: (db.prepare('select min(day) as day from word_days where words > 0').get() as { day: string | null }).day,
-      days,
-      notes
+      days: db.prepare("select day, sum(words) as words from word_days where day > date('now', 'localtime', '-371 days') group by day order by day").all() as { day: string; words: number }[]
     }
   })
 }

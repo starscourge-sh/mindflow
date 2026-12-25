@@ -158,7 +158,7 @@ const TYPED = new Set<string>(['find', 'search', 'items', 'named'])
 // seconds late. The one already running still finishes first.
 // Every job that rests between its parts (`breathe`) is named here: one counted as short waits there for itself, and no
 // answer ever comes (a digest stood on “Gathering your pages…” for good).
-const WHOLE = new Set<string>(['cards:all', 'cards:own', 'cards:art', 'study:stats', 'grown:proofs', 'grown:days', 'glance', 'related:all', 'links:in', 'report'])
+const WHOLE = new Set<string>(['cards:all', 'cards:own', 'cards:art', 'study:stats', 'grown:proofs', 'grown:days', 'glance', 'related:all', 'links:in', 'over', 'over:lists', 'report'])
 const asked: Extract<ToThread, { kind: unknown }>[] = []
 let pumping = false
 // Nothing is picked until the emoji table has loaded (answer waits for it too): picked before, every ask would start
