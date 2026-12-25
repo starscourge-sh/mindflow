@@ -145,7 +145,7 @@ function YearRow({ line, now, today, edge, start, whole, pc, onOpen, say, set, s
       <div ref={track} className="gs-track">
         {!line.to && !won && <span className="gs-open" style={{ left: `${Math.max(from, to)}%` }} aria-hidden />}
         {moves ? (
-          <button type="button" data-goal-line={goal.id} aria-label={`${goal.title}, ${dayFull(line.from)} to ${dayFull(ends)}`} className="gs-line" style={{ left: `${from}%`, width: `${to - from}%` }}
+          <button type="button" data-goal-line={goal.id} aria-label={`${goal.title}, ${dayFull(line.from)} to ${dayFull(ends)}`} className="gs-line" data-own-focus="" style={{ left: `${from}%`, width: `${to - from}%` }}
             onPointerDown={(event) => grab(event, lineTo, lineSaid, (move) => { const end = withMove(now, move); return <><b>{goal.title}</b> {end.to ? `to ${dayFull(end.to)}` : 'moved'}</> })}
             onKeyDown={(event) => byKey(event, lineTo, lineSaid)}
             onPointerEnter={(event) => event.buttons === 0 && say({ x: event.clientX, y: event.currentTarget.getBoundingClientRect().top, words: <><b>{goal.title}</b><br />{dayFull(line.from)} to {line.to ? dayFull(line.to) : 'no day yet'}<small>Drag the line to move all of it, or press ← →</small></> })}
@@ -162,7 +162,7 @@ function YearRow({ line, now, today, edge, start, whole, pc, onOpen, say, set, s
               <RowMenu items={[
                 !won && { label: one.reached ? 'Not reached after all' : 'I reached it', run: () => reachPoint(goal.id, now.plan, one) },
                 { label: 'Open the goal', run: () => (chime('open'), onOpen(goal.id)) }
-              ]}><button type="button" data-goal-mark={one.id} data-late={late || undefined} data-still={still || undefined} aria-label={`${one.name}, ${dayFull(day)}`} className="gs-mark" style={{ left: `${pc(day)}%` }}
+              ]}><button type="button" data-goal-mark={one.id} data-late={late || undefined} data-still={still || undefined} aria-label={`${one.name}, ${dayFull(day)}`} className="gs-mark" data-own-focus="" style={{ left: `${pc(day)}%` }}
                 onClick={() => (chime('open'), onOpen(goal.id))}
                 onPointerDown={(event) => !still && grab(event, markTo, (move) => pointSaid(one, move), (move) => <><b>{one.name}</b> {dayFull(move.points[0].day)}</>)}
                 onKeyDown={(event) => !still && byKey(event, markTo, (move) => pointSaid(one, move))}
@@ -267,7 +267,7 @@ function Hours({ weeks, asks, have: kept, today, say }: { weeks: string[]; asks:
             const fits = have ? Math.min(hours, have) : hours
             return <span key={week} data-goal-week={week} onPointerEnter={(event) => !held && event.buttons === 0 && tell(i, event.currentTarget)}><u style={{ height: `${((hours - fits) / tall) * 100}%` }} data-on={hours > fits} /><i style={{ height: `${(fits / tall) * 100}%` }} /></span>
           })}
-          <button type="button" role="slider" data-goal-have-line aria-label="Hours you have each week" aria-valuemin={1} aria-valuemax={MOST} aria-valuenow={at} aria-valuetext={have ? plural(have, 'hour') : 'Not said yet'} className="gs-have" style={{ bottom: `${(at / tall) * 100}%` }}
+          <button type="button" role="slider" data-goal-have-line aria-label="Hours you have each week" aria-valuemin={1} aria-valuemax={MOST} aria-valuenow={at} aria-valuetext={have ? plural(have, 'hour') : 'Not said yet'} className="gs-have" data-own-focus="" style={{ bottom: `${(at / tall) * 100}%` }}
             onPointerDown={(event) => {
               const [scale, first, room] = [tall, at, bars.current!.clientHeight]
               let to = first

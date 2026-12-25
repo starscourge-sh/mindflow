@@ -283,7 +283,7 @@ button.g-when:is(:hover, :focus-visible) { color: var(--g-ink); text-decoration:
 /* Picked rows are one run, as in every list (main.css .mf-picked): the fill runs on over the line between them. */
 .g-row[data-picked] { --pick-join: 1px; background: var(--pick-fill); }
 .g-goal:has(> .g-row[data-picked]),
-[data-sortable-id]:has(+ [data-sortable-id] > .g-goal > .g-row[data-picked]) > .g-goal { border-bottom-color: transparent; }
+[data-goals-table] [role='list'] > div:has(+ div .g-row[data-picked]) .g-goal { border-bottom-color: transparent; }
 .g-row > .g-plus { top: 0.6rem; }
 .g-c-name { display: flex; align-items: flex-start; gap: 0.5294rem; min-width: 0; }
 .g-row .g-tick { margin-top: 0.0625rem; }
