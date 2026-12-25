@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { DatabaseSync } from 'node:sqlite'
+import { leaveWelcome } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 
 process.setMaxListeners(40)
@@ -70,23 +71,6 @@ const print = () => ({ hash: fileHash(mine), journal: fileHash(`${mine}-journal`
 // A 1x1 PNG, to be the picture.
 const PNG = [...Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')]
 
-/**
- * The welcome left as a person leaves it: “Skip intro”, then “Skip the welcome”, which stops where a book is named (it needs
- * one), its name written, skipped again, and the tour's first card skipped if it comes. Nothing when it is not up.
- */
-const leaveWelcome = async (h) => {
-  if (!(await h.locator('.mf-welcome').waitFor({ timeout: 5000 }).then(() => true, () => false))) return
-  const intro = h.locator('[data-skip-intro]')
-  if (await intro.isVisible().catch(() => false)) await intro.click()
-  const skip = h.locator('.mf-welcome [data-skip]')
-  await skip.click({ timeout: 8000 })
-  await h.locator('#mf-book-name').fill('My book')
-  await h.locator('.mf-welcome [data-skip]:not([aria-disabled])').click({ timeout: 8000 })
-  await h.waitForSelector('.mf-welcome', { state: 'detached', timeout: 15000 })
-  const tour = h.getByRole('button', { name: /^Skip/ }).first()
-  if (await tour.waitFor({ timeout: 2500 }).then(() => true, () => false)) await tour.click()
-}
-
 // --- 1. My book, with a little in it; a new book made and switched to ---------------------
 let book, pictureCapture, linkCapture, draftWords = 'Unsent draft words kept over the switch'
 {
@@ -96,9 +80,7 @@ let book, pictureCapture, linkCapture, draftWords = 'Unsent draft words kept ove
   check('the sidebar says My book', (await c.h.$eval('[data-foot-book]', (one) => one.textContent).catch(() => '')).includes('My book'))
   // An everyday user with one book clicks its name: the menu has no shelf of one book and no “New book…”. A first run
   // opens on the welcome, over the sidebar: left first as a person leaves it (as the pickers part below does).
-  {
-    await leaveWelcome(c.h)
-  }
+  await leaveWelcome(c.h)
   const alone = await footMenu(c)
   check('one book: the foot\'s menu opens with no shelf and no “New book…” row', alone.menu && !alone.books.length && !alone.newRow, JSON.stringify(alone))
   // A power user on keys asks ⌘K for a new book: it is named in Settings › Your book, its name field ready.

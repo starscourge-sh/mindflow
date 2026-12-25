@@ -10,7 +10,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { checks } from './harness.mjs'
+import { checks, leaveWelcome } from './harness.mjs'
 import { sandbox, CALM_HOUR } from './sandbox-lib.mjs'
 process.env.QA_ARGS = ''
 const fresh = mkdtempSync(join(process.env.QA_DATA ? dirname(process.env.QA_DATA) : tmpdir(), 'first-week-'))
@@ -50,7 +50,7 @@ try {
   // Review before a first card: the three ways in sit whole in their cards at a narrow and a wide window, and no year
   // of empty squares ("0 days, 0 cards, 0%") sits under them (the user, 22 Nov).
   // A brand-new book plays its intro and welcome over everything: skipped, as a person in a hurry would.
-  for (const words of ['Skip intro', 'Skip the welcome', 'Close the welcome']) if (await h.getByText(words).count()) { await h.getByText(words).first().click(); await wait(1500) }
+  await leaveWelcome(h)
   // One guide, in one place: Getting started is Home's, not the Journal's day too ("Getting started 0 of 6" on both, 13 Dec).
   await c.go('day'); await wait(1200)
   const onDay = await h.locator('[aria-label="Getting started"]:visible').count()
