@@ -19,13 +19,22 @@ void main(){vec2 p=vec2(gl_FragCoord.x,S.y*Z-gl_FragCoord.y)/Z/K,lamp=L*S/K,to=l
   vec3 c=mix(vec3(1.),hue(f.y+d/330.),.55),e=(c*f.x*.3+hue(dot(p,vec2(.0034,.0062))+L.x*.8)*.045)*near*E;o=vec4(min(e,1.),.3*max(e.r,max(e.g,e.b)));}`
 const WHOLE = '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}'
 const PASS = 1100
+/** The canvas's size to begin with, in the screen's own dots. */
+const ROOM = [1400, 760] as const
 
 type Film = { over: (panel: HTMLElement, x: number, y: number) => void; off: () => void; once: (panel: HTMLElement) => void }
 function make(): Film | null {
-  const film = document.createElement('canvas')
+  // A canvas given another size stands the page still until the graphics chip has made it (a tenth of a second while the
+  // year's digest was opening). So it is made once, larger than most pictures, and shows through a window as large as the
+  // one it is on: only a picture larger still has it grow, and it stays grown.
+  const film = document.createElement('div')
   film.dataset.film = ''
-  Object.assign(film.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', zIndex: '4', pointerEvents: 'none' })
-  const gl = film.getContext('webgl2', { premultipliedAlpha: true, antialias: false })
+  Object.assign(film.style, { position: 'absolute', inset: '0', overflow: 'hidden', zIndex: '4', pointerEvents: 'none' })
+  const light = document.createElement('canvas')
+  ;[light.width, light.height] = ROOM
+  Object.assign(light.style, { position: 'absolute', left: '0', bottom: '0', maxWidth: 'none' })
+  film.append(light)
+  const gl = light.getContext('webgl2', { premultipliedAlpha: true, antialias: false })
   if (!gl) return null
   const program = gl.createProgram()
   for (const [kind, words] of [[gl.VERTEX_SHADER, WHOLE], [gl.FRAGMENT_SHADER, FILM]] as const) {
@@ -47,14 +56,16 @@ function make(): Film | null {
     film.remove()
     on = null
   }
-  film.addEventListener('webglcontextlost', () => ((lost = true), leave()))
+  light.addEventListener('webglcontextlost', () => ((lost = true), leave()))
   // Its picture's size, read as the light is laid on it: read at each frame, it had the whole card laid out again before it was drawn.
   let [w, h] = [0, 0]
   const paint = (): void => {
     const z = Math.min(2, devicePixelRatio)
     if (!w) return
     const [W, H] = [Math.round(w * z), Math.round(h * z)]
-    if (film.width !== W || film.height !== H) [film.width, film.height] = [W, H]
+    if (light.width < W) light.width = W
+    if (light.height < H) light.height = H
+    ;[light.style.width, light.style.height] = [`${light.width / z}px`, `${light.height / z}px`]
     gl.viewport(0, 0, W, H)
     gl.uniform2f(size, w, h)
     gl.uniform1f(sharp, z)

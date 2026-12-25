@@ -196,7 +196,10 @@ const everydayWeek = async () => {
   // A year of a full book, from the same page: no frame of it is held up (nor by the walk's own camera).
   await s.holdFrames(true); await wait(600)
   await h.evaluate(() => {
-    const seen = (window.__gaps = { most: 0, on: true })
+    const seen = (window.__gaps = { most: 0, on: true, again: [] })
+    // Two things that held it up: the whole look put on again, and the light on its ticket given a canvas of another size.
+    new MutationObserver((all) => { for (const m of all) if (m.target === document.documentElement ? m.attributeName === 'data-paper' : m.target.closest('[data-film]')) seen.again.push(m.attributeName) })
+      .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-paper', 'width', 'height'] })
     let last = performance.now()
     const tick = (now) => { seen.most = Math.max(seen.most, now - last); last = now; if (seen.on) requestAnimationFrame(tick) }
     requestAnimationFrame(tick)
@@ -205,6 +208,8 @@ const everydayWeek = async () => {
   await h.waitForSelector('[data-digest-page][data-wrap-story^="year:"][data-whole]', { timeout: 20000 })
   const most = await h.evaluate(() => ((window.__gaps.on = false), Math.round(window.__gaps.most)))
   check('the year opens with no frame over 34 ms', most <= 34, `${most} ms`)
+  const again = await h.waitForFunction(() => document.querySelector('[data-film]'), null, { timeout: 5000 }).then(() => wait(300)).then(() => h.evaluate(() => window.__gaps.again), () => ['no light came'])
+  check('nothing of the year is drawn twice: the look is not put on again, nor the light’s canvas made again', !again.length, again.join(', '))
   await s.holdFrames(false)
   await shot('page-year')
   await h.locator('[data-digest-page] [data-page-scroll]').focus()

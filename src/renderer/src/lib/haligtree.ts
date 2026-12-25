@@ -1253,7 +1253,9 @@ export function useAppearance(): void {
     soundOn(settings.sounds)
     setVolume(settings.volume)
     setPack(settings.soundPack)
-  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.avatars, settings?.tocOpen, settings?.tocMinutes, settings?.smoothScroll, settings?.motion, settings?.paper, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.progressBars, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack])
+    // The two lists are read as words: each reading of the settings brings new ones, and the whole look was put on again for
+    // any setting saved, the page restyled with it.
+  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.avatars, settings?.tocOpen, settings?.tocMinutes, settings?.smoothScroll, settings?.motion, settings?.paper, settings?.folderTint, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.barWords, `${settings?.selectionBarHidden}`, `${settings?.selectionBarOrder}`, settings?.progressBars, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack])
 }
 
 /** The settings as this window last read them, for code that is not a component (a row's menu). */
