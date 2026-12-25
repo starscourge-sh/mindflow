@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { DatabaseSync } from 'node:sqlite'
+import { leaveWelcome } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 
 process.setMaxListeners(40)
@@ -79,15 +80,7 @@ let book, pictureCapture, linkCapture, draftWords = 'Unsent draft words kept ove
   check('the sidebar says My book', (await c.h.$eval('[data-foot-book]', (one) => one.textContent).catch(() => '')).includes('My book'))
   // An everyday user with one book clicks its name: the menu has no shelf of one book and no “New book…”. A first run
   // opens on the welcome, over the sidebar: left first as a person leaves it (as the pickers part below does).
-  {
-    const skipIntro = c.h.locator('[data-skip-intro]')
-    if (await skipIntro.isVisible().catch(() => false)) { await skipIntro.click(); await c.h.waitForTimeout(1200) }
-    await c.h.getByRole('button', { name: /^Skip the welcome/ }).click({ timeout: 8000 }).catch(() => {}); await c.h.waitForTimeout(1200)
-    await c.h.getByRole('button', { name: /^Open my book/ }).click({ timeout: 8000 }).catch(() => {})
-    await c.h.waitForSelector('.mf-welcome', { state: 'detached', timeout: 15000 }).catch(() => {})
-    const tourSkip = c.h.getByRole('button', { name: /^Skip/ }).first()
-    if (await tourSkip.isVisible().catch(() => false)) { await tourSkip.click(); await c.h.waitForTimeout(800) }
-  }
+  await leaveWelcome(c.h)
   const alone = await footMenu(c)
   check('one book: the foot\'s menu opens with no shelf and no “New book…” row', alone.menu && !alone.books.length && !alone.newRow, JSON.stringify(alone))
   // A power user on keys asks ⌘K for a new book: it is named in Settings › Your book, its name field ready.
@@ -284,19 +277,8 @@ let throwaway
 {
   const c = await launch('')
   check('My book, for the pickers', (await shelf(c)).current === 'default')
-  // The welcome left as a person leaves it (“Skip the welcome”, then “Open my book”), so it is not over the list: marked
-  // welcomed behind the app's back it stayed up until a reload, which only the old look switch gave (13 Dec: no reload).
-  const skipIntro = c.h.locator('[data-skip-intro]')
-  if (await skipIntro.isVisible().catch(() => false)) { await skipIntro.click(); await c.h.waitForTimeout(1200) }
   // Left already in the first part, on this same book, so it may not come again: left only if it is up.
-  const welcome = c.h.getByRole('button', { name: /^Skip the welcome/ })
-  if (await welcome.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) {
-    await welcome.click(); await c.h.waitForTimeout(1200)
-    await c.h.getByRole('button', { name: /^Open my book/ }).click()
-  }
-  await c.h.waitForSelector('.mf-welcome', { state: 'detached', timeout: 15000 })
-  const tourSkip = c.h.getByRole('button', { name: /^Skip/ }).first()
-  if (await tourSkip.isVisible().catch(() => false)) { await tourSkip.click(); await c.h.waitForTimeout(800) }
+  await leaveWelcome(c.h)
   // A row's own menu moves a note (“Move to book ▸”, no box); copying asks the box, from the selection bar's “More…”.
   // The bar keeps its most used buttons in the line and puts “Copy to book…” under its own “More…”;
   // in a narrow window the whole bar may fold into ⋯ first (the count stays out).

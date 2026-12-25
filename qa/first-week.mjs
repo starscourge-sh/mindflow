@@ -10,7 +10,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { checks } from './harness.mjs'
+import { checks, leaveWelcome } from './harness.mjs'
 import { sandbox, CALM_HOUR } from './sandbox-lib.mjs'
 process.env.QA_ARGS = ''
 const fresh = mkdtempSync(join(process.env.QA_DATA ? dirname(process.env.QA_DATA) : tmpdir(), 'first-week-'))
@@ -50,7 +50,7 @@ try {
   // Review before a first card: the three ways in sit whole in their cards at a narrow and a wide window, and no year
   // of empty squares ("0 days, 0 cards, 0%") sits under them (the user, 22 Nov).
   // A brand-new book plays its intro and welcome over everything: skipped, as a person in a hurry would.
-  for (const words of ['Skip intro', 'Skip the welcome', 'Close the welcome']) if (await h.getByText(words).count()) { await h.getByText(words).first().click(); await wait(1500) }
+  await leaveWelcome(h)
   // One guide, in one place: Getting started is Home's, not the Journal's day too ("Getting started 0 of 6" on both, 13 Dec).
   await c.go('day'); await wait(1200)
   const onDay = await h.locator('[aria-label="Getting started"]:visible').count()
@@ -171,6 +171,9 @@ try {
   await c.go('home'); await wait(1200)
   const tagStep = h.locator('[aria-label="Getting started"] button', { hasText: /first (#tag|tag)/ })
   check('Getting started\'s first #tag is ticked by a #tag typed in a note', (await tagStep.count()) === 0 || await tagStep.isDisabled(), (await h.evaluate(() => document.querySelector('[aria-label="Getting started"]')?.innerText ?? 'the guide is done')).slice(0, 300))
+  // The note's words on its card, the tag still a word of its sentence: it read "For , in spring" (25 Dec).
+  const said = await h.locator('[data-page="home"]').innerText()
+  check('Home says the sentence with its tagged word in it', said.includes('For allotment, in spring') && !said.includes('For ,'), said.slice(0, 600))
   await shot('guide-tag')
 } catch (error) {
   check('ran', false, error.stack)

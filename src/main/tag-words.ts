@@ -46,3 +46,13 @@ export const withoutTags = (text: string, by = ''): string => (text.includes('#'
  */
 export const nameWithoutTags = (text: string): string =>
   !text.includes('#') ? text.trim() : withoutTags(text.replace(new RegExp(String.raw`^\s*#${TAG}\s*(?:[,;:]|[-\u2013\u2014](?=\s))?`, 'u'), '')).trim()
+
+/**
+ * Words as they are read, without the tags that file them: the ones a line ends on, and the ones before its first
+ * capital ("#idea Create a dashboard"). One inside a sentence is a word of it and stays, without its "#": "For #allotment,
+ * in spring" read "For , in spring" on Home (25 Dec).
+ */
+export const readWithoutTags = (text: string): string =>
+  !text.includes('#') ? text : text.split('\n').map((line) => (line.includes('#') ? line.replace(ENDS_ON, '').replace(STARTS_WITH, '').replace(tagPattern(), (whole) => whole.replace('#', '')) : line)).join('\n')
+const ENDS_ON = new RegExp(String.raw`(?:(?:^|\s+)#${TAG})+\s*$`, 'u')
+const STARTS_WITH = new RegExp(String.raw`^\s*(?:#${TAG}\s+)+(?![\p{Ll}\s])`, 'u')

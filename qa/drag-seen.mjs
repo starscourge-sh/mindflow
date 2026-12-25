@@ -497,7 +497,7 @@ export async function carryWalk(h, go, check) {
       if ((await row.count()) && (await row.getAttribute('aria-expanded')) === 'false') { await row.scrollIntoViewIfNeeded().catch(() => {}); await row.click(); await h.waitForTimeout(800) }
     }
     // The sandbox's pair (Renaissance, inside History, into Films and books); on any other book, what it holds: an open
-    // folder with a page in sight (the one opened above, on the owner's), and a folder in sight that is neither inside it
+    // folder with a page in sight, the one with the most (its first page is at its very top: on 25 Dec that read as its edge), and a folder in sight that is neither inside it
     // nor round it, one inside another first.
     const pair = await h.evaluate(([inView]) => {
       const seen = (one) => { const y = one.getBoundingClientRect().top; return y > inView[0] && y < inView[1] }
@@ -505,7 +505,7 @@ export async function carryWalk(h, go, check) {
       const groups = [...document.querySelectorAll('[data-side-tab-tree] [data-folder-group][data-folder-name]')]
       const named = (name) => groups.find((one) => one.dataset.folderName === name)
       const intoOk = (one) => [...one.querySelectorAll('[data-side-thing]')].some(seen)
-      const into = (named('Films and books') && intoOk(named('Films and books')) && named('Films and books')) || groups.find(intoOk)
+      const into = (named('Films and books') && intoOk(named('Films and books')) && named('Films and books')) || groups.filter(intoOk).sort((a, b) => b.querySelectorAll('[data-side-thing]').length - a.querySelectorAll('[data-side-thing]').length)[0]
       if (!into) return null
       const free = rows.filter((row) => !into.contains(row) && !row.closest('[data-folder-group]')?.contains(into) && row.dataset.folderName !== into.dataset.folderName)
       const mover = free.find((row) => row.dataset.folderName === 'Renaissance') ?? free.find((row) => row.closest('[data-folder-group]')?.parentElement?.closest('[data-folder-group]')) ?? free[0]

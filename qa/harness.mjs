@@ -529,3 +529,20 @@ export const until = async (test, ms = 6000) => {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise((done) => setTimeout(done, 80))) if (await test()) return true
   return false
 }
+
+/**
+ * The welcome left as a person leaves it: “Skip intro”, then “Skip the welcome”, which stops where a book is named (it needs
+ * one), its name written, skipped again, and the tour's first card skipped if it comes. Nothing when it is not up.
+ */
+export const leaveWelcome = async (h) => {
+  if (!(await h.locator('.mf-welcome').waitFor({ timeout: 5000 }).then(() => true, () => false))) return
+  const intro = h.locator('[data-skip-intro]')
+  if (await intro.isVisible().catch(() => false)) await intro.click()
+  const skip = h.locator('.mf-welcome [data-skip]')
+  await skip.click({ timeout: 8000 })
+  await h.locator('#mf-book-name').fill('My book')
+  await h.locator('.mf-welcome [data-skip]:not([aria-disabled])').click({ timeout: 8000 })
+  await h.waitForSelector('.mf-welcome', { state: 'detached', timeout: 15000 })
+  const tour = h.getByRole('button', { name: /^Skip/ }).first()
+  if (await tour.waitFor({ timeout: 2500 }).then(() => true, () => false)) await tour.click()
+}

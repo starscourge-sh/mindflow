@@ -57,7 +57,7 @@ import { bringBackLine } from '@/lib/archive'
 import { actsOn, privateLine } from '@/lib/one-or-many'
 import { ClueWords, reword } from './questions-view'
 import { CollectionHeader, MenuButton, pictureIn as firstPicture } from './collection-header'
-import { aimOf, allReached, inDays, isSomeday, mins, nextOf, NO_PLAN, plan as changePlan, practisedIn, takeUp, undoPlan, usePlans, weekMinutes, type Checkpoint, type GoalLog, type GoalPlan, type PlanStep } from '@/lib/goal-plan'
+import { aimOf, allReached, GOALS, inDays, isSomeday, mins, nextOf, NO_PLAN, plan as changePlan, practisedIn, takeUp, undoPlan, usePlans, weekMinutes, type Checkpoint, type GoalLog, type GoalPlan, type PlanStep } from '@/lib/goal-plan'
 import { openOver } from '@/lib/over-page'
 import { Fold, PlanTree, PointDay, Points, reachPoint, RowPlus, tickStep, useRedatePoint } from './goal-checkpoints'
 import { CheerRows } from './goal-cheers'
@@ -971,7 +971,7 @@ const leave = (item: Item, plan: GoalPlan = NO_PLAN): void =>
 export const GoalsView = (props: Shown): React.JSX.Element => <AddingHere><GoalsPage {...props} /></AddingHere>
 type Shown = { focus?: string; onOpen?: (type: string, id: string) => void; inTasks?: boolean }
 function GoalsPage({ focus, onOpen, inTasks = false }: Shown): React.JSX.Element {
-  const all = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
+  const all = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'], GOALS)
   const today = useToday()
   // Opened from elsewhere with its words already read: on them from the first frame, beside the list it stands in.
   const [open, setOpen] = useState<ItemFull | null>(() => (focus ? readNow<ItemFull>('goal', focus) ?? null : null))

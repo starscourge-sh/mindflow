@@ -107,12 +107,19 @@ export async function goalsYear({ h, check, s }) {
   await said('is on')
   check('→ on a checkpoint is a week later', await dayOf(made.first) === on(five + 7))
   await undo()
+  check('⌘Z puts the week later back', await until(async () => (await dayOf(made.first)) === on(five)), `${await dayOf(made.first)}; on screen: ${await h.evaluate(() => [...document.querySelectorAll('[data-sonner-toast], [data-toast], [role=status]')].map((one) => one.innerText).join(' / '))}; the keys on ${await h.evaluate(() => document.activeElement?.outerHTML.slice(0, 120))}`)
   await until(async () => (await dayOf(made.first)) === on(five) && Math.abs((await mark(made.first).boundingBox()).x - at.x) < 1)
+  // A slip, taken back in the same breath: the mark goes back too. It stayed a week later on the line for good, over a book that said otherwise (25 Dec).
+  await h.keyboard.press('ArrowRight')
+  await h.keyboard.press('Meta+z')
+  await until(async () => (await dayOf(made.first)) === on(five))
+  check('moved and taken back at once, the mark is back where it was', await until(async () => Math.abs((await mark(made.first).boundingBox()).x - at.x) < 1), JSON.stringify([await mark(made.first).boundingBox(), at]))
+  const stood = await mark(made.first).boundingBox()
   await pull(600)
   await h.mouse.up()
   // Asked of the plan itself: the notice of the week later may still be fading, with the same words.
   const stopped = await until(async () => (await dayOf(made.first)) === on(ten - 1), 4000)
-  check('dragged past the next checkpoint, it stops the day before it', stopped, `${await dayOf(made.first)}, not ${on(ten - 1)}`)
+  check('dragged past the next checkpoint, it stops the day before it', stopped, `${await dayOf(made.first)}, not ${on(ten - 1)}; the other ${await dayOf(made.last)}; the mark stood at ${JSON.stringify(stood)}, pulled from ${JSON.stringify(at)}`)
   await undo()
   // The hours you have: never filled in by the app; typed, the weeks that ask too much are said.
   const had = await h.evaluate(async () => (await window.api.haligtree('settings')).goalHours)

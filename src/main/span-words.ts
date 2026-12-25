@@ -6,7 +6,7 @@ import { dayjs, dayKey } from './dates.ts'
 import { feltIn } from './feeling-words.ts'
 import { ownLines } from './gem-worth.ts'
 import { LEARN_TAG } from './name.ts'
-import { tagsIn, withoutTags } from './tag-words.ts'
+import { readWithoutTags, tagsIn } from './tag-words.ts'
 
 /**
  * What a span's own words say, read by the digest's report (report.ts): the words you
@@ -117,7 +117,7 @@ export function stillKnew(db: DatabaseSync, since: string, until: string): { car
 
 /** The lines of a day's words that hold a word, as sentences (a stem of it, in any form). */
 const lineWith = (text: string, stem: string): string => {
-  const hit = text.split(/(?<=[.!?])\s+|\n+/).map((one) => withoutTags(one).trim()).filter((one) => one.length >= 20 && (one.toLowerCase().match(/\p{L}+/gu) ?? []).some((word) => word.length > 3 && (word.length > 5 ? stemOf(word) : word) === stem))
+  const hit = text.split(/(?<=[.!?])\s+|\n+/).map((one) => readWithoutTags(one).trim()).filter((one) => one.length >= 20 && (one.toLowerCase().match(/\p{L}+/gu) ?? []).some((word) => word.length > 3 && (word.length > 5 ? stemOf(word) : word) === stem))
   return clip(hit.sort((a, b) => Math.abs(a.length - 90) - Math.abs(b.length - 90))[0] ?? '', 180)
 }
 /** Words a journal is full of without being about them ("Read: chapter 15", "Glad of: the answer"): never a theme you keep returning to. */

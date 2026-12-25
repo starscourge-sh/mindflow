@@ -736,7 +736,11 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     // nears the row's very edges, so a hand that drifts a little never flips it back (kept-groups.tsx `sided`'s dead band).
     // Only a nest it may make holds on: a refusal held on too, and near a subtask's edge, where a move among the
     // subtasks was meant, the card said "A subtask holds no subtasks of its own" and nothing moved (zz-drag-tasks 1).
-    const going = aimed.current?.act === 'step' && aimed.current.target === target && at > 0.12 && at < 0.88
+    // An open folder's edges are as deep as its own row's, however many rows stand open in it: cut from its whole height,
+    // the first and last pages of a folder of seven were its edges, and a folder let go on them only moved beside it (25 Dec).
+    const edge = Math.min(1, (over.node.querySelector<HTMLElement>('[data-side-folder]')?.offsetHeight ?? over.height) / over.height)
+    const inside = (deep: number): boolean => at > deep * edge && at < 1 - deep * edge
+    const going = aimed.current?.act === 'step' && aimed.current.target === target && inside(0.12)
     // In a task list a row's middle passed on the way up or down is no aim: a move went in as a subtask (one-drag, 1 Dec).
     // Carried one indent right, as a tree reads it, it is: the card says so before anything is let go.
     // A task list makes a subtask one way, by carrying it one indent right (its line steps in, moveSays): a row's middle
@@ -744,7 +748,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     // another part (a Maybe task onto a task), or of a list that does not reorder, still takes it on its middle.
     // A list that does not reorder (sorted by date, not your own order) has no line to step in: there the middle still takes it.
     const right = nestRight === undefined || ((!onMove || (!!parts && parts.of(target) !== parts.of(id))) && pointerAt().x - liftX.current >= nestRight)
-    const may = onNest && right && (going || (at > 0.3 && at < 0.7)) ? (nests ? nests(id, target) : true) : false
+    const may = onNest && right && (going || inside(0.3)) ? (nests ? nests(id, target) : true) : false
     undwell()
     if (may) {
       targets.dim()

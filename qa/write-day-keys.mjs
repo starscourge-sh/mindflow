@@ -38,10 +38,13 @@ try {
   // Scrolled down to the lines just written, with only the last subtasks of the day's three still drawn above them: the
   // three's paper keeps the column's sides, never drawn in to a subtask's (24 Dec). Only a long day has it in view.
   const one = (await v('tasks')).find((task) => task.title === 'Kappa one')
-  const paper = await h.evaluate((id) => {
-    const row = document.querySelector(`[data-task-row][data-id="${id}"]`)?.getBoundingClientRect()
-    return [...document.querySelectorAll('[data-three-band]')].map((band) => band.getBoundingClientRect()).filter((band) => row && band.height && band.bottom > 0).map((band) => [Math.round(band.left - row.left), Math.round(band.right - row.right)])
-  }, one?.id)
+  const sides = await h.evaluate((id) => { const row = document.querySelector(`[data-task-row][data-id="${id}"]`)?.getBoundingClientRect(); return row && { left: row.left, right: row.right } }, one?.id)
+  const bands = () => h.evaluate((row) => [...document.querySelectorAll('[data-three-band]')].map((band) => band.getBoundingClientRect()).filter((band) => row && band.height && band.bottom > 60)
+    .map((band) => [Math.round(band.left - row.left), Math.round(band.right - row.right)]), sides)
+  let paper = await bands()
+  // A day so long that the three are out of sight: back up until their last subtasks show, as a person looking for them would.
+  await h.mouse.move(650, 400)
+  for (let n = 0; process.env.OWNER_SETUP && !paper.length && n < 12; n++) (await h.mouse.wheel(0, -100), await wait(200), (paper = await bands()))
   check("scrolled past the day's three, their paper keeps the column's sides", (paper.length > 0 || !process.env.OWNER_SETUP) && paper.every(([left, right]) => Math.abs(left) <= 4 && Math.abs(right) <= 4), `left and right of a task's row: ${JSON.stringify(paper)}`)
   // Out of the line: with Vim on (the owner's setup) the first Esc is Vim's, to normal mode, and the second leaves.
   for (let n = 0; n < 2 && await h.locator('[data-line-key="write"]').count(); n++) (await h.keyboard.press('Escape'), await wait(300))
@@ -50,17 +53,17 @@ try {
   // both back, and Esc lets a keyed pick go.
   const rows = () => h.evaluate(() => [...document.querySelectorAll('[data-page] [data-row][data-id]')].filter((one) => one.getBoundingClientRect().height > 0)
     .map((one) => ({ id: one.dataset.id, picked: one.hasAttribute('data-picked') })))
-  const open = async () => new Set((await v('tasks')).filter((one) => one.status === 'open').map((one) => one.id))
+  // Each asked for by itself: a task's subtasks are not in the list of all tasks, and the first two rows may be a task and its first.
+  const inBin = async (id) => (await v('task', id))?.status === 'dropped'
+  const binned = async (ids) => (await Promise.all(ids.map(inBin))).filter(Boolean).length
   for (const key of ['g', 'g', 'Shift+J', 'Shift+J', 'Shift+K']) (await h.keyboard.press(key), await wait(250))
   const drawn = await rows()
   const picked = drawn.filter((one) => one.picked).map((one) => one.id)
   check('⇧J ⇧J ⇧K picks the first task and the one under it, no more', picked.length === 2 && picked[0] === drawn[0]?.id && picked[1] === drawn[1]?.id, JSON.stringify(drawn.slice(0, 4)))
   await h.keyboard.press('Backspace'); await wait(900)
-  const gone = await open()
-  check('⌫ puts exactly the two picked in the Bin', picked.length === 2 && picked.every((id) => !gone.has(id)) && !!drawn[2] && gone.has(drawn[2].id), JSON.stringify(picked))
+  check('⌫ puts exactly the two picked in the Bin', picked.length === 2 && (await binned(picked)) === 2 && !!drawn[2] && !(await inBin(drawn[2].id)), JSON.stringify(picked))
   await h.keyboard.press('Meta+z'); await wait(1100)
-  const again = await open()
-  check('⌘Z brings both back', picked.length === 2 && picked.every((id) => again.has(id)), JSON.stringify(picked))
+  check('⌘Z brings both back', picked.length === 2 && (await binned(picked)) === 0, JSON.stringify(picked))
   await h.keyboard.press('Shift+J'); await wait(250)
   const keyed = (await rows()).filter((one) => one.picked).length
   await h.keyboard.press('Escape'); await wait(300)

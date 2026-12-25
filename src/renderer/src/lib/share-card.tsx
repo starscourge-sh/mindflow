@@ -17,6 +17,7 @@ import { linesIn } from '../../../main/blocks'
 import { dayjs, weekNumber } from '../../../main/dates'
 import { STORED_PICTURE } from '../../../main/media-words'
 import { clip } from '../../../main/clip'
+import { readWithoutTags } from '../../../main/tag-words'
 
 /**
  * A note, quote or gem as a picture to send or post. First a spread: the book lying open on a desk, a picture from
@@ -507,14 +508,14 @@ export const wordsIn = (body: unknown, title: string): string => {
     if (one.type === 'heading' || one.type === 'codeBlock' || one.type === 'table') return
     if (one.type === 'paragraph') {
       const sentences = (said(one).match(/[^.!?]+[.!?]+["”’)]?\s*|[^.!?]+$/g) ?? []).filter((s) => !s.includes(MATHS))
-      const clean = sentences.join('').replace(/(^|\s)#[\p{L}\p{N}_/-]+/gu, '$1').replace(/\s{2,}/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim()
+      const clean = readWithoutTags(sentences.join('')).replace(/\s{2,}/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim()
       if (clean && /\p{L}/u.test(clean)) paragraphs.push(clean)
       return
     }
     one.content?.forEach(walk)
   }
   walk(doc)
-  if (!paragraphs.length && !doc) paragraphs.push(...linesIn(body).filter((one) => !one.heading).map((one) => one.text.replace(/(^|\s)#[\p{L}\p{N}_/-]+/gu, '$1').trim()).filter(Boolean))
+  if (!paragraphs.length && !doc) paragraphs.push(...linesIn(body).filter((one) => !one.heading).map((one) => readWithoutTags(one.text).trim()).filter(Boolean))
   return (paragraphs.join('\n') || title).slice(0, 900)
 }
 

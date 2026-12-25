@@ -10,6 +10,7 @@ import { SceneBlur } from './scene-blur'
 import { AnimatePresence, motion } from 'motion/react'
 import { useLive, haligtree, type Mood, type Scene, type Settings } from '@/lib/haligtree'
 import { dayOf } from '@/lib/notes'
+import { landing } from '@/lib/landing'
 import { pickFiles } from '@/lib/pick-files'
 import { facesFit, framedAt } from '@/lib/picture-for'
 import { dayjs } from '../../../../main/dates'
@@ -812,10 +813,8 @@ async function learnBlur(url: string): Promise<void> {
 
 /**
  * The page whose cover is being moved, and where it is now (0 to 100): shared by the drag and the painting under it.
- * `saving`: “Save position” pressed, the picture held where it was put until the saved settings come back with it;
- * let go at once, it showed at its old place for a moment and then jumped to the new one.
  */
-let moving: { page: string; y: number; saving?: boolean } | null = null
+let moving: { page: string; y: number } | null = null
 const movers = new Set<() => void>()
 const setMoving = (next: typeof moving): void => ((moving = next), movers.forEach((tell) => tell()))
 const onMoving = (tell: () => void): (() => void) => (movers.add(tell), () => void movers.delete(tell))
@@ -838,7 +837,8 @@ const keepCover = (settings: Settings, page: string, cover: PageCover | null, sa
   const next = { ...was }
   if (cover) next[page] = cover
   else delete next[page]
-  void haligtree.setSettings({ pageCovers: next })
+  // On every page at once, the book catching up behind it (landing.ts).
+  void landing([[haligtree.settings, (now: Settings | null) => now && { ...now, pageCovers: next }]], () => haligtree.setSettings({ pageCovers: next })).catch(() => undefined)
   chime('scene')
   toast(said, () => void haligtree.setSettings({ pageCovers: was }))
 }
@@ -930,17 +930,14 @@ export function CoverDrag({ page, rounded = '' }: { page: string; rounded?: stri
   const { settings } = useScenery()
   const box = useRef<HTMLDivElement>(null)
   const on = now?.page === page
-  const saving = on && !!now?.saving
-  const kept = settings?.pageCovers?.[page]?.y
-  useEffect(() => void (saving && kept === now?.y && setMoving(null)), [saving, kept, now?.y])
   useEffect(() => {
-    if (!on || saving) return
+    if (!on) return
     const esc = (event: KeyboardEvent): void => void (event.key === 'Escape' && (event.preventDefault(), setMoving(null)))
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
-  }, [on, saving])
+  }, [on])
   useEffect(() => () => void (moving?.page === page && setMoving(null)), [page])
-  if (!on || saving || !settings) return null
+  if (!on || !settings) return null
   const start = (event: React.PointerEvent<HTMLDivElement>): void => {
     if ((event.target as HTMLElement).closest('button')) return
     const el = box.current!
@@ -958,8 +955,8 @@ export function CoverDrag({ page, rounded = '' }: { page: string; rounded?: stri
   }
   const save = (): void => {
     const y = Math.round(moving!.y)
-    setMoving(y === settings.pageCovers?.[page]?.y ? null : { page, y, saving: true })
     keepCover(settings, page, { ...settings.pageCovers?.[page], y }, 'Cover position saved')
+    setMoving(null)
   }
   return (
     <div ref={box} data-cover-drag onPointerDown={start}

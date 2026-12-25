@@ -117,7 +117,7 @@ const PARTS = {
   plan: ['Projects', 'Goals', 'Tasks › Goals', 'Calendar Day', 'Matrix', 'Practices'],
   week: ['Ticking off', 'Close the day', 'Digest', 'Settings search', 'Close the week', "The week's page", 'Sources, a quote with no source', 'Calendar weeks', 'Stats', 'Recent'],
   year: ['Month and Year', "The year's strokes", 'Journal: one column, one writing box'],
-  journal: ['Journal: the boxes make only a few lines', 'Names', 'Tags']
+  journal: ['Journal: the boxes make only a few lines', 'Names', 'Tags', "The day's picture, moved"]
 }
 const ONLY = (process.env.QA_ONLY ?? Object.keys(PARTS).join(',')).split(',')
 const chapter = async (name, run) => {
@@ -2002,6 +2002,26 @@ try {
   // ---- An everyday user takes the tag a note is offered: it goes in the note's Properties and nowhere else (the owner, 18
   // Dec, of “Add the tag” leaving a new last line "#ideas": "why not just add to properities?"). The words stay as
   // typed, the Tags row shows it, the tag's page lists the note, and ✕ on its chip takes it off again.
+  // The day's picture moved by hand, and taken back in the same breath: it is where it was, on the page as in the book.
+  // It stayed where it had been put, held for an answer that had already come and gone (25 Dec).
+  await chapter("The day's picture, moved", async () => {
+    await side('Journal')
+    const banner = h.locator('div:has(> [data-scene=today])', { has: h.locator('[data-day-title]') }).last()
+    const stands = () => h.locator('[data-scene=today] img').last().evaluate((img) => getComputedStyle(img).objectPosition)
+    await h.locator('[data-scene=today][data-shown] img').last().waitFor()
+    const was = await stands()
+    await banner.hover()
+    await h.locator('[data-cover-menu]').last().click()
+    await h.locator('[data-cover-reposition]').click()
+    const box = await h.locator('[data-cover-drag]').boundingBox()
+    const foot = box.y + box.height - 20
+    await h.mouse.move(box.x + 60, foot); await h.mouse.down(); await h.mouse.move(box.x + 60, foot - 60, { steps: 4 }); await h.mouse.up()
+    const put = await stands()
+    await h.locator('[data-cover-save]').click()
+    await h.keyboard.press('Meta+z')
+    const back = await until(async () => (await stands()) === was)
+    check("The day's picture dragged, “Save position” pressed and ⌘Z straight after: it moved, and is back where it was", put !== was && back, JSON.stringify({ was, put, now: await stands() }))
+  })
   await chapter('Tags', async () => {
     await h.keyboard.press('Escape'); await h.keyboard.press('Meta+n'); await wait(1400)
     await h.keyboard.type('Garden ideas', { delay: 4 }); await h.keyboard.press('Enter')

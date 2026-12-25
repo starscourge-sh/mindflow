@@ -176,7 +176,7 @@ export function BookPage({ still, onReady }: PageProps): React.JSX.Element {
             {!named && <Button data-name-keep variant="outline" size="sm" className="cursor-pointer" onClick={keep}>Keep this name</Button>}
             <Button data-name-draw variant="ghost" size="sm" className="cursor-pointer text-(--mf-wl-body)" onClick={draw}><Shuffle strokeWidth={1.9} />Draw another</Button>
           </div>
-          <p data-name-hint className={HINT}>{named ? 'It goes on the cover. Change it any time.' : 'Keep this one, draw another or write your own. It needs a name to go on.'}</p>
+          <p data-name-hint className={HINT}>{named ? 'It goes on the cover. Change it any time.' : 'Keep it, draw another or write your own. It needs a name.'}</p>
         </motion.div>
 
         <motion.label {...rise(1)} htmlFor="mf-book-mind" className={LABEL}>On your mind</motion.label>

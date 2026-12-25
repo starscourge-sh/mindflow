@@ -1,6 +1,6 @@
 import { quietly, sayNow, toast } from '@/components/haligtree/ui'
 import { chime } from './sound'
-import { call, useLive } from './haligtree'
+import { call, useLive, type Item } from './haligtree'
 import { landing, type Landing } from './landing'
 import type { PlanActs, Was } from '../../../main/goal-plan'
 import { dayKey, dayMonth, dayjs, howLong, noon, plural, weekdayName } from '../../../main/dates'
@@ -49,6 +49,16 @@ export const moveSession = (goal: string, id: string, from: string, to: string, 
     [readPlans, (all: Plans) => withIn(all, goal, (one) => ({ ...one, practices: one.practices.map((p) => (p.id === id ? { ...p, odd: { ...p.odd, [mondayOf(from)]: { days: daysMoved(p, from, to), min: ruleOn(p, from).min } } } : p)) }))],
     ['goals:did', (all: Did[]) => all.map((one) => (one.id === id && one.day === from ? { ...one, day: to } : one))]
   ])
+/** The name the Goals page's own list of goals goes by, for a move to land in it (landing.ts). */
+export const GOALS = 'goals'
+/** A checkpoint, or a goal's whole line, moved along the year: its open checkpoints, and the goal's own days with them. */
+export const moveDays = (goal: string, { from, to, points }: { from?: string; to?: string; points: { id: string; day: string }[] }, said: string): Promise<unknown> => {
+  const day = new Map(points.map((one) => [one.id, one.day]))
+  return plan(goal, 'setGoal', [{ from, to, points }], said, [
+    [readPlans, (all: Plans) => withIn(all, goal, (one) => ({ ...one, checkpoints: one.checkpoints.map((point) => ({ ...point, day: day.get(point.id) ?? point.day })) }))],
+    ...(from || to ? [[GOALS, (all: Item[]) => all.map((one) => (one.id === goal ? { ...one, goalAt: to ?? one.goalAt, goalFrom: from ?? one.goalFrom } : one))] as Landing] : [])
+  ])
+}
 /** A step given its day. */
 export const moveStep = (goal: string, id: string, day: string, said: string): Promise<unknown> =>
   plan(goal, 'whenStep', [id, { day }], said, [[readPlans, (all: Plans) => withIn(all, goal, (one) => ({ ...one, steps: one.steps.map((step) => (step.id === id ? { ...step, day } : step)) }))]])

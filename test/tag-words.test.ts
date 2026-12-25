@@ -2,7 +2,7 @@
 // A tag is a tag in any language, and an emoji can be one.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { goesOn, isTagWord, nameWithoutTags, tagWritten, tagsIn, withoutTags } from '../src/main/tag-words.ts'
+import { goesOn, isTagWord, nameWithoutTags, readWithoutTags, tagWritten, tagsIn, withoutTags } from '../src/main/tag-words.ts'
 
 test('tags in any letters, and emoji', () => {
   assert.deepEqual(tagsIn('Notes #français #日本語38 #عربي39 #📚34 #Work'), ['français', '日本語38', 'عربي39', '📚34', 'work'])
@@ -32,6 +32,12 @@ test('a name as the @ list, a link chip and every list show it: its words withou
   assert.equal(nameWithoutTags('Book Star Wars tickets #todo'), 'Book Star Wars tickets')
   // Only tags: nothing, so the caller falls back to the tags themselves.
   assert.equal(nameWithoutTags('#bit #joke'), '')
+})
+
+test('words read elsewhere keep a tag that is a word of their sentence, and lose the ones that file them (25 Dec)', () => {
+  assert.equal(readWithoutTags('For #allotment, in spring'), 'For allotment, in spring')
+  assert.equal(readWithoutTags('Water it twice a week #allotment #jobs'), 'Water it twice a week')
+  assert.equal(readWithoutTags('#idea Create a dashboard\n#work #later\n#allotment needs water'), 'Create a dashboard\n\nallotment needs water')
 })
 
 test('the caret inside a tag already written is told in any script, so picking from the list never splits it (22 Dec)', () => {

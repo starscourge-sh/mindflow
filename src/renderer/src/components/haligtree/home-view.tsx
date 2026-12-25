@@ -9,6 +9,7 @@ import { Children, Fragment, isValidElement, startTransition, useEffect, useMemo
 import { kindOf as kindById, signOf } from '@/lib/kinds'
 import { inInboxWindow, useCaptures } from '@/components/capture-list'
 import { textOf } from '@/components/rot-cards'
+import { readWithoutTags } from '../../../../main/tag-words'
 import { chime } from '@/lib/sound'
 import { useShown } from '@/lib/shown'
 import { issues, type Repeat } from '@/lib/issues'
@@ -123,8 +124,6 @@ const iconOf = (card: Pick<Card, 'type' | 'kind' | 'id' | 'gem'>): typeof Orbit 
 const kindLabel = (card: Card): string => (card.type === 'task' ? 'Task' : card.type === 'goal' ? 'Goal' : card.type === 'card' ? 'Card' : card.gem ? 'Gem' : card.kind === 'question' ? 'Question' : kindOf(card).label)
 /** A card's name without its `#tags`: the heading over it says those. */
 const nameOf = (card: Pick<Card, 'title'>): string => splitTags(card.title).text || card.title || 'New note'
-/** A few words after the name, without the tags it ends on: they are said elsewhere. One inside a sentence is a word of it (“For allotment, in spring”), and stays as its word. */
-const wordsOf = (text = ''): string => text.replace(/(?:(?:^|\s+)#[\p{L}\p{N}_/-]+)+\s*$/u, '').replace(/(^|\s)#(?=\p{L})/gu, '$1').trim()
 /** Words only, for telling whether two say the same: no case, marks or spacing. */
 const flat = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
@@ -302,7 +301,7 @@ function RowCard({ card, actions }: { card: Card; actions: Actions }): React.JSX
                 {kindLabel(card)}
               </span>
               <span className="private-text line-clamp-3 text-[0.9375rem] leading-snug font-semibold hyphens-auto [overflow-wrap:break-word] text-foreground">{nameOf(card)}</span>
-              {wordsOf(card.excerpt) && <span className="private-text line-clamp-3 text-xs hyphens-auto [overflow-wrap:break-word] leading-relaxed text-muted-foreground">{wordsOf(card.excerpt)}</span>}
+              {card.excerpt && <span className="private-text line-clamp-3 text-xs hyphens-auto [overflow-wrap:break-word] leading-relaxed text-muted-foreground">{card.excerpt}</span>}
               {/* The date at the foot. The row's heading names the tag, so the card does not again. */}
               {card.sub && (
                 <span className="mt-auto flex min-w-0 items-center gap-2 pt-1 text-xs text-muted-foreground">
@@ -519,7 +518,7 @@ function Feature({ card, line, actions, shows }: { card: Card; line: string; act
           <div ref={words} className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="text-xs font-medium text-(--mf-muted-strong)">{line}</span>
             <h2 className="private-text line-clamp-2 font-heading text-[1.25rem] leading-[1.15] font-semibold tracking-[-0.02em] text-balance text-foreground @[44rem]/page:text-[1.5rem]">{nameOf(card)}</h2>
-            {!real && wordsOf(card.excerpt) && <p className="private-text line-clamp-2 max-w-[60ch] text-control text-muted-foreground">{wordsOf(card.excerpt)}</p>}
+            {!real && card.excerpt && <p className="private-text line-clamp-2 max-w-[60ch] text-control text-muted-foreground">{card.excerpt}</p>}
             <Signed who={card.who} where={card.where} year={card.year} className="private-text text-control text-muted-foreground" />
             <div className="mt-2 flex items-center gap-1.5">
               <button type="button" data-nav data-drag-open={`${card.type}:${card.id}`} onClick={(event) => actions.open(card, event)}
@@ -814,7 +813,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   // Rot, drawn once a visit like the box's cards: never reshuffled under you.
   const [rot, setRot] = useState<Card[]>(() => unread([]))
   useEffect(() => void window.api.captures.rot().then((found) =>
-    setRot(found.map((one) => ({ type: 'capture', id: one.id, title: String(one.label || one.title || ''), kind: one.kind, private: Number(one.private ?? 0), at: one.capturedAt, excerpt: textOf(one.body).split('\n').slice(1).join(' ').slice(0, 200) })))), [])
+    setRot(found.map((one) => ({ type: 'capture', id: one.id, title: String(one.label || one.title || ''), kind: one.kind, private: Number(one.private ?? 0), at: one.capturedAt, excerpt: readWithoutTags(textOf(one.body).split('\n').slice(1).join('\n')).replace(/\s+/g, ' ').trim().slice(0, 200) })))), [])
 
   // The same idea caught three times or more: one row per idea.
   const ids = useMemo(() => captures.filter((one) => one.status !== 'discarded' && !one.archivedAt).slice(0, 150).map((one) => one.id), [captures])

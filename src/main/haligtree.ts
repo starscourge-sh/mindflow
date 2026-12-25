@@ -83,7 +83,7 @@ import { forgetPractices, practiceFromBin, practiceTables, practiceToBin, practi
 import { goalTouched, goalWork } from './goal-work'
 import { RESTING, didsOf, goalPlanTables, noted, planActs, plansOf, pushCheckpoints, putBack, ruleKept, sessionAfter, wake, type PlanActs, type Was } from './goal-plan'
 import type { Nudge } from './nudge'
-import { isTagWord, nameWithoutTags, tagWritten, tagsIn, withoutTags } from './tag-words'
+import { isTagWord, nameWithoutTags, readWithoutTags, tagWritten, tagsIn } from './tag-words'
 import { tagLine } from './tags-off-name'
 import { linkOpened } from './link-opens'
 import { clueCount, mentionsIn } from './notes'
@@ -6505,7 +6505,7 @@ export function registerHaligtree(): void {
         const text = cardWords(row.body ?? '')
         // A few words after the name, tags out: the card names them below.
         // Nothing after the name (a card whose words are its name): its words all the same, never an empty box (26 Nov).
-        const lines = withoutTags(text, ' ').split('\n').map((line) => line.trim()).filter(Boolean)
+        const lines = readWithoutTags(text).split('\n').map((line) => line.trim()).filter(Boolean)
         const excerpt = cut((lines.some((line) => line !== row.title.trim()) ? lines.filter((line) => line !== row.title.trim()) : lines).join(' '), 220)
         // Rarest first, the ones that say the most.
         const shared = (JSON.parse(row.shared) as [string, number][]).sort((a, b) => a[1] - b[1]).map(([tag]) => tag)

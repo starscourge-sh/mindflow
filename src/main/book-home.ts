@@ -8,6 +8,7 @@ import { noteTags } from './book-tags'
 import { mentionsIn } from './links-in'
 import { GEM_NOTE, PASSAGES_NOTE, QUESTION_NOTE } from './kept-things'
 import { VISITED } from './book-insights'
+import { readWithoutTags } from './tag-words'
 
 /**
  * Home, as a read of the book and nothing else (no Electron in it): what was
@@ -117,7 +118,7 @@ export function bookHome(db: DatabaseSync) {
       if (!excerpts.has(card.id)) {
         const raw = byId.get(card.id)?.body ?? ''
         // Tags out first (the learn deck's tag): the line-marker trim below would leave one as a bare word.
-        const text = cardWords(raw).replace(/(?<=^|\s)#\p{L}[\p{L}\p{N}_/-]*/gmu, '')
+        const text = readWithoutTags(cardWords(raw))
         const lines = text.split('\n').map((line) => line.replace(/^[#>*\-\s]+/, '').trim()).filter(Boolean)
         // Never the title again: drop the lines the title already says (a
         // name can be made from the first line or two), then any of its words.
