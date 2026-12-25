@@ -152,6 +152,10 @@ try {
   await chip('All'); await wait(600)
   // Their colour is the one picked in Settings, Folders, as every other folder's in the app (the owner, 23 Dec: "we should
   // probably match the coloring the user would have picked for the folders in the settings").
+  // The owner, 25 Dec: "whats with that white line below the folder icon": the shadow's own box reached 1px past the front,
+  // and a shadow is never drawn under its box, so a line of bare page showed there.
+  const foot = await h.$eval('[data-pile] .files-folder-front', (el) => ({ front: el.getBoundingClientRect().bottom, shade: el.querySelector('.files-folder-shade').getBoundingClientRect().bottom }))
+  check('a folder stands straight on its shadow, no bare line between', foot.shade < foot.front, JSON.stringify(foot))
   const worn = () => h.$eval('[data-pile] .files-folder-back', (el) => getComputedStyle(el).fill)
   const picked = async (id) => { await go('settings'); await h.locator('[data-section="Appearance"]').first().click(); await wait(700); await h.locator(`[data-choices="Folders"] [data-choice="${id}"]`).first().click(); await wait(400); await go('media'); return worn() }
   const themed = await worn(), blue = await picked('neutral'), again = await picked('theme')

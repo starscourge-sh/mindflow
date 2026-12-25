@@ -107,9 +107,11 @@
 }
 .files-folder-shade {
   position: absolute;
-  inset: 2px 3px -1px;
-  border-radius: 12px;
-  box-shadow: 0 -1px 4px rgb(var(--folder-cast) / calc(var(--folder-deep) * 0.7)), 0 9px 16px -7px rgb(var(--folder-cast) / calc(var(--folder-deep) * 1.4));
+  /* Wholly under the front: a shadow is never drawn under its own box, and a foot 1px past the front left a line of bare
+     page there, white against the shade (the owner, 25 Dec). */
+  inset: 2px 3px 3px;
+  border-radius: 10px;
+  box-shadow: 0 -1px 4px rgb(var(--folder-cast) / calc(var(--folder-deep) * 0.7)), 0 13px 16px -7px rgb(var(--folder-cast) / calc(var(--folder-deep) * 1.4));
 }
 .files-folder-stuff,
 .files-folder-haze,
