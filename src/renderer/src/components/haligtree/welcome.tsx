@@ -27,7 +27,7 @@ import { LookPage, WORDS as LOOK_WORDS } from './welcome-look'
 import { GrantsPage, WORDS as GRANTS_WORDS } from './welcome-grants'
 import { NotesPage, WORDS as NOTES_WORDS } from './welcome-notes'
 import { ReadyPage, WORDS as READY_WORDS, GO as READY_GO } from './welcome-ready'
-import type { What } from './welcome-import'
+import type { Source, What } from './welcome-import'
 
 /**
  * The welcome, the first time Haligtree opens (and again from the Haligtree menu, ⌘K or Settings): eight pages in one
@@ -164,6 +164,8 @@ export function Welcome(): React.JSX.Element | null {
   const [state, setState] = useState<Onboarding | null>(null)
   // The book has its name (the Book page says so): only then can the welcome go past that page, or end.
   const [named, setNamed] = useState(false)
+  // Notes chosen to come in on page 7: brought in as the book opens, so the importer has the whole window.
+  const [bring, setBring] = useState<{ source: Source; what: What } | null>(null)
   const veteran = useRef(false)
   // A key held back (lib main: heldInWelcome), said for a moment.
   const [held, setHeld] = useState(false)
@@ -323,7 +325,7 @@ export function Welcome(): React.JSX.Element | null {
     return () => (offHeld(), window.removeEventListener('haligtree:held', say))
   }, [at < 0]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const leave = (how: 'fresh' | 'sandbox' | 'notes' | 'closed'): void => {
+  const leave = (how: 'fresh' | 'sandbox' | 'closed'): void => {
     if (closing) return
     fillBox(null)
     // The first welcome, going on into the book: its ending, the name carried into the sidebar and the chord come home
@@ -353,14 +355,14 @@ export function Welcome(): React.JSX.Element | null {
       }
       window.dispatchEvent(new CustomEvent('haligtree:book-opened'))
     }
+    // Notes chosen on page 7 come in now, into your own book, with the window to themselves.
+    if (bring && how !== 'sandbox') void window.api.importFrom(bring.what)
     if (how === 'fresh') {
       chime('decided')
       // Home, unless it is hidden from the sidebar: then the Inbox, never a page you put away.
       void inSidebar('home').then((shown) => window.api.openInHome('view', shown ? 'home' : 'inbox'))
     } else if (how === 'sandbox') {
       void enterSandbox().catch(() => (setOpening(false), setAt(-1), toast('The sandbox could not open just now. It waits in ⌘K, under “Open the sandbox”.', undefined, 'warning')))
-    } else if (how === 'notes') {
-      chime('decided')
     } else {
       chime('away')
       toast(`The welcome is in the ${APP_NAME} menu and ⌘K whenever you want it again.`, undefined, 'info')
@@ -390,10 +392,10 @@ export function Welcome(): React.JSX.Element | null {
     chime('open')
     setAsking(true)
   }
-  // Your notes, brought in now: the welcome ends into your book, where the importer opens.
-  const bringIn = (what: What): void => {
-    leave('notes')
-    void window.api.importFrom(what)
+  // Notes chosen on page 7: the welcome goes on to its last page, which says they are coming.
+  const bringIn = (pick: { source: Source; what: What } | null): void => {
+    setBring(pick)
+    if (pick) go(at + 1)
   }
 
   // The keys, ahead of the app under it while the welcome is up.
@@ -496,8 +498,8 @@ export function Welcome(): React.JSX.Element | null {
                 {id === 'book' && <BookPage {...page} />}
                 {id === 'look' && <LookPage {...page} />}
                 {id === 'grants' && <GrantsPage {...page} />}
-                {id === 'notes' && <NotesPage {...page} onImport={bringIn} />}
-                {id === 'ready' && <ReadyPage {...page} onSandbox={() => leave(SANDBOX ? 'fresh' : 'sandbox')} />}
+                {id === 'notes' && <NotesPage {...page} onImport={bringIn} bringing={bring?.source ?? null} />}
+                {id === 'ready' && <ReadyPage {...page} bringing={bring?.source ?? null} onSandbox={() => leave(SANDBOX ? 'fresh' : 'sandbox')} />}
               </>}
             </div>
           </motion.section>

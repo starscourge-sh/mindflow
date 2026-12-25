@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
-import { FileText, Flag, Zap, type LucideIcon } from 'lucide-react'
+import { FileText, Flag, FolderInput, Zap, type LucideIcon } from 'lucide-react'
 import { EASE } from '@/lib/motion'
 import { haligtree, splitTags, useLive, type Settings } from '@/lib/haligtree'
 import { useOnboarding } from '@/lib/onboarding'
@@ -12,6 +12,7 @@ import { quoted } from '../../../../main/clip'
 import { ReaderCard } from './reader-card'
 import { Pressed } from './ui'
 import type { PageProps, PageWords } from './welcome-page'
+import type { Source } from './welcome-import'
 
 /**
  * Page 8 of the welcome, the last: your book standing as you set it (its real name and cover, the reader card's own
@@ -23,9 +24,11 @@ export const WORDS: PageWords = { kicker: 'All set', title: 'Your commonplace bo
 /** The footer's main button on this page, in place of “Continue”. */
 export const GO = 'Open my book'
 
-export function ReadyPage({ still, onSandbox }: PageProps & {
+export function ReadyPage({ still, onSandbox, bringing }: PageProps & {
   /** Into the sandbox, as the welcome's ending does it (welcome.tsx, leave('sandbox')). */
   onSandbox: () => void
+  /** The app chosen on the page before to bring notes from: they come in as the book opens. */
+  bringing: Source | null
 }): React.JSX.Element {
   useKeyChanges()
   const settings = useLive(haligtree.settings, null as Settings | null)
@@ -38,6 +41,7 @@ export function ReadyPage({ still, onSandbox }: PageProps & {
   const left = by ? dayjs(by).startOf('day').diff(dayjs().startOf('day'), 'day') : null
   const rows: { id: string; icon: LucideIcon; said: ReactNode }[] = [
     ...(first ? [{ id: 'note', icon: FileText, said: <><b>Your first note is waiting:</b> {quoted(first.title, 80)}{first.tags.length ? `, tagged ${first.tags.map((tag) => `#${tag.replace(/^#/, '')}`).join(' ')}` : ''}.</> }] : []),
+    ...(bringing ? [{ id: 'notes', icon: FolderInput, said: bringing === 'Other files' ? <><b>The files you choose come in</b> as your book opens.</> : <><b>Your {bringing} notes come in</b> as your book opens.</> }] : []),
     ...(key ? [{ id: 'catch', icon: Zap, said: <><b>Catch a thought from any app</b> with <span className="ml-1 inline-flex gap-1 align-middle"><Pressed keys="⌘." each className="h-7 min-w-7 text-[0.875rem]" /></span></> }] : []),
     ...(goal ? [{ id: 'goal', icon: Flag, said: <><b>{goal}</b> counts down on your desktop{left !== null && left >= 0 ? `: ${plural(left, 'day')} left.` : '.'}</> }] : [])
   ]

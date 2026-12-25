@@ -155,6 +155,12 @@ try {
     promised = await welcome()
     check('the Notes page offers Obsidian, with what each thing becomes', (await page()) === 'notes' && promised.includes('Choose your vault'), `${await page()} / ${promised.slice(-300)}`)
     await h.getByRole('button', { name: 'Choose your vault…' }).click()
+    // Chosen, the welcome goes on to its last page, which says the notes are coming; they come in as the book opens.
+    await waitFor(() => h.$('.mf-welcome [data-welcome-page="ready"]'), 4000)
+    await wait(900)
+    const coming = await h.textContent('.mf-welcome [data-ready="notes"]').catch(() => '')
+    check('the last page says the Obsidian notes come in as the book opens', /Your Obsidian notes come in/.test(coming ?? ''), coming)
+    await h.getByRole('button', { name: 'Open my book' }).click()
   })
 
   await step('obsidian', async () => {

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Check } from 'lucide-react'
 import { EASE } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { useOnboarding } from '@/lib/onboarding'
@@ -21,14 +21,17 @@ export const WORDS: PageWords = {
   line: 'See what each becomes, then bring them in. Or later, from “Settings”.'
 }
 
-export function NotesPage({ still, onImport }: PageProps & {
-  /** The importer started, as the welcome's ending does it (welcome.tsx, bringIn): the welcome ends into your book, where it opens. */
-  onImport: (what: What) => void
+export function NotesPage({ still, onImport, bringing }: PageProps & {
+  /** Chosen to come in (or, with null, not): the import starts as your book opens, with the whole window for its
+   *  sheets, and the welcome carries on to its last page meanwhile (welcome.tsx, bring). */
+  onImport: (pick: { source: Source; what: What } | null) => void
+  /** The app chosen to bring notes from, if one is. */
+  bringing: Source | null
 }): React.JSX.Element {
   const from = useOnboarding()?.setup.from ?? []
   // Your own pick wins; until you make one, the app you said you came from.
   const [picked, setPicked] = useState<Source | null>(null)
-  const source = picked ?? sourceFrom(from) ?? 'Obsidian'
+  const source = picked ?? bringing ?? sourceFrom(from) ?? 'Obsidian'
   const map = MAPS[source]
   return (
     <motion.div data-welcome-page="notes" data-import-map className={`grid w-full grid-cols-[13.25rem_minmax(0,1fr)] overflow-hidden ${PANEL}`}
@@ -58,7 +61,10 @@ export function NotesPage({ still, onImport }: PageProps & {
           <p className="mt-3 text-[0.78125rem] leading-[1.45] text-muted-foreground">{map.note}</p>
         </motion.div>
         <div className="mt-3.5 flex">
-          <Button onClick={() => (chime('open'), onImport(map.what))}>{map.pick}</Button>
+          {/* Chosen, the button says so and takes it back; the notes come in once the book opens. */}
+          {bringing === source
+            ? <Button variant="outline" data-bring-chosen onClick={() => (chime('off'), onImport(null))}><Check aria-hidden className="size-3.5" strokeWidth={2.6} />Comes in as your book opens</Button>
+            : <Button data-bring={source} onClick={() => (chime('on'), onImport({ source, what: map.what }))}>{map.pick}</Button>}
         </div>
       </div>
     </motion.div>
