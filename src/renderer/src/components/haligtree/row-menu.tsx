@@ -11,6 +11,7 @@ import { chime } from '@/lib/sound'
 import { num } from '../../../../main/dates'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { keyFor, keySaid } from '@/lib/keys'
+import { lineChosen } from '@/components/ui/menu-blink'
 import { noteLinkText } from '@/lib/capture-links'
 import { MenuEnd, MenuGlyph } from '@/components/ui/menu-icon'
 import { AliveIcon } from '@/components/ui/alive-icon'
@@ -411,6 +412,9 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
           if (!item || item === 'separator') return
           event.preventDefault()
           event.stopPropagation()
+          // A line is chosen already and the menu is on its way out: a letter typed for what comes next (a folder's name,
+          // after “Move to…”) is never another line. Its P took a gem's mark off, and the folder picker never came (25 Dec).
+          if (!open || pending.current || lineChosen()) return
           // Closed as Escape closes it: the menu has no open switch of its own.
           later(item.run)
           event.currentTarget.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

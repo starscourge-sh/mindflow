@@ -441,6 +441,13 @@ try {
   await c.go('nuggets')
   const gemRow = h.locator('[data-page="nuggets"] button[data-row]').first()
   const gem = await gemRow.getAttribute('data-id')
+  // Someone quick types the folder's name before the menu has gone: its letters choose no other line. A P took
+  // the gem's mark off and the picker never came (25 Dec).
+  await gemRow.click({ button: 'right' }); await wait(250)
+  await h.getByRole('menuitem', { name: /^Move to…/ }).first().click(); await wait(170); await h.keyboard.press('p')
+  check('a letter typed as the menu goes chooses no other line: “Move to…” still opens the folders, and the gem is still a gem',
+    await until(() => h.locator('[data-folder-picker]').isVisible()) && !!(await c.v('item', gem))?.rememberedAt)
+  await h.keyboard.press('Escape'); await wait(400)
   await menu(gemRow, /^Move to…/)
   check('a gem\'s picker offers Writing\'s folders, Thesis among them', await h.locator('[data-folder-picker]').isVisible() && (await h.locator(`[data-folder-pick="${thesis.id}"]`).count()) === 1)
   await h.keyboard.type('Quotes to keep')

@@ -8,6 +8,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '../componen
 import { flat, lines, type RowItem, type Shown } from '../components/haligtree/row-menu'
 import { grouped } from '../lib/menu-fold'
 import { keySaid } from '@/lib/keys'
+import { lineChosen } from '@/components/ui/menu-blink'
 import { useAppearance } from '../lib/haligtree'
 import { Check } from 'lucide-react'
 
@@ -81,6 +82,8 @@ function PopupMenu(): React.JSX.Element | null {
           if (!line || line === 'separator') return
           event.preventDefault()
           event.stopPropagation()
+          // One chosen already, and blinking: a letter chooses no other (row-menu.tsx).
+          if (lineChosen()) return
           line.run()
           event.currentTarget.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
         }}>

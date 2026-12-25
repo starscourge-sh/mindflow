@@ -5,8 +5,11 @@ import { byKeys, still } from "@/lib/motion"
 
 /** Items that have blinked and are now being chosen for real. */
 const chosen = new WeakSet<HTMLElement>()
-/** Items blinking now: a second press meanwhile is the same choice, not another. */
+/** Items blinking now: a second press meanwhile is the same choice, not another. Marked `data-chosen`, for a menu's own keys (`lineChosen`). */
 const blinking = new WeakSet<HTMLElement>()
+
+/** A line of an open menu is chosen and blinks: the menu's keys choose no other until it has gone. */
+export const lineChosen = (): boolean => !!document.querySelector("[data-chosen]")
 
 /**
  * macOS's way with a menu: the item you picked blinks twice, then the menu
@@ -31,11 +34,13 @@ export function holdForBlink<T extends HTMLElement>(onClickCapture?: (event: Rea
     event.preventDefault()
     if (blinking.has(item)) return
     blinking.add(item)
+    item.setAttribute("data-chosen", "")
     const steps = [0, 40, 80, 120]
     steps.forEach((at, index) => setTimeout(() => item.toggleAttribute("data-blink", !(index % 2)), at))
     setTimeout(() => {
       blinking.delete(item)
       item.removeAttribute("data-blink")
+      item.removeAttribute("data-chosen")
       if (!item.isConnected) return
       chosen.add(item)
       item.click()
@@ -53,6 +58,7 @@ export function blinkThen<E extends Event>(onSelect?: (event: E) => void): (even
     event.preventDefault()
     if (blinking.has(item)) return
     blinking.add(item)
+    item.setAttribute("data-chosen", "")
     // Off, on, off, on: about 150ms, as the Finder's menus do it.
     const steps = [0, 40, 80, 120]
     // The light under the rows is what blinks (main.css, data-blink).
@@ -60,6 +66,7 @@ export function blinkThen<E extends Event>(onSelect?: (event: E) => void): (even
     setTimeout(() => {
       blinking.delete(item)
       item.removeAttribute("data-blink")
+      item.removeAttribute("data-chosen")
       // A menu that went away during the blink (a submenu closing as the
       // page under it redraws): the choice still counts.
       if (!item.isConnected) {
