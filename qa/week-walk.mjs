@@ -1029,14 +1029,12 @@ try {
       check('Journal › Month, narrow: what a day says, its cards due among it, stays inside its own day', cut.some((one) => /card/.test(one.says)) && cut.every((one) => one.past <= 0), JSON.stringify(cut.filter((one) => one.past > 0 || /card/.test(one.says)).slice(0, 8)))
       if (shots) await h.screenshot({ path: `${shots}/month-narrow.png` })
       await cmdk("year's page", "year's page"); await wait(1200)
-      const last = h.locator('[data-page="yearpage"] [data-year-questions] [role="tab"]').last()
-      await last.scrollIntoViewIfNeeded(); await last.click(); await wait(900)
-      const parts = await h.evaluate(() => {
-        const tab = document.querySelector('[data-page="yearpage"] [data-year-questions] [role="tab"][aria-selected="true"]')
-        const [one, page] = [tab?.getBoundingClientRect(), document.querySelector('[data-year-questions] [data-year-box]')?.getBoundingClientRect()]
-        return one && page ? { says: tab.textContent, right: Math.round(one.right), edge: Math.round(page.right) } : null
+      const asked = await h.evaluate(() => {
+        const [page, part] = ['[data-page="yearpage"]', '[data-page="yearpage"] [data-year-questions]'].map((one) => document.querySelector(one))
+        const right = Math.min(innerWidth, page.getBoundingClientRect().right)
+        return { questions: part.querySelectorAll('[data-year-box] > [data-write-box]').length, past: [part, ...part.querySelectorAll('*')].filter((one) => one.checkVisibility() && one.getBoundingClientRect().right > right + 1).map((one) => one.className?.toString().slice(0, 40)).slice(0, 5) }
       })
-      check('Journal › Year, narrow: the last part of its questions, pressed, is whole inside the page', parts?.says === 'What comes next' && parts.right <= parts.edge + 1, JSON.stringify(parts))
+      check('Journal › Year, narrow: its five questions stand whole inside the page', asked.questions === 5 && !asked.past.length, JSON.stringify(asked))
       if (shots) await h.screenshot({ path: `${shots}/year-questions-narrow.png` })
     } finally { await s.size(1300, 900); await wait(900) }
   })
