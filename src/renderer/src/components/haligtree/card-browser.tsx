@@ -493,6 +493,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     for (const one of ordered) {
       const stage = stageOf(one)
       if (!one.paused || stage === 'known') out[stage] = (out[stage] ?? 0) + 1
+      else out.paused = (out.paused ?? 0) + 1
       if (one.dueAt && !one.paused && Date.parse(one.dueAt) <= now) out.due += 1
     }
     return out
@@ -855,6 +856,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
           </span>
         ))}
         <span><strong className="font-semibold text-foreground tabular-nums">{num(counts.due)}</strong> due now</span>
+        {counts.paused > 0 && <span><strong className="font-semibold text-foreground tabular-nums">{num(counts.paused)}</strong> paused</span>}
         <span className="text-muted-foreground">{num(ordered.length)} of {num(cards.length)} cards{tag ? ` in the deck ${topName(tag)}` : ''}</span>
       </p>
       {!ordered.length ? (
