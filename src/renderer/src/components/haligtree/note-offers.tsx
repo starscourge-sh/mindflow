@@ -289,6 +289,8 @@ function useStacked(card: React.RefObject<HTMLElement | null>, of: unknown): boo
 
 export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 'nuggets'; id: string; editor: Editor | null; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
   const [offer, setOffer] = useState<Offer | null>(null)
+  const now = useRef<Offer | null>(null)
+  now.current = offer
   // The place under the note's properties (note-powers.tsx), found from this editor: the nearest one around it.
   const [nameSlot, setNameSlot] = useState<HTMLElement | null>(null)
   useEffect(() => {
@@ -392,7 +394,10 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
         if (name && live && turn === asked.current) all.unshift({ kind: 'name', name })
       }
       ownKey.current = own
-      show(all.find(fresh) ?? null)
+      // The one on screen stays while it still stands: “Name it…”, over the words, taking the place of “Tag it…”, under them,
+      // moved the page for a third of a second as a hand reached for a line (editor-stress, 25 Dec).
+      const shown = now.current && idsOf(now.current).join()
+      show(all.find((one) => fresh(one) && idsOf(one).join() === shown) ?? all.find(fresh) ?? null)
     }
     // Read once the words have rested: a while after the last key, never as they are typed.
     const later = (): void => {
