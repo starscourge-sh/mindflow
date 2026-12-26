@@ -1196,8 +1196,11 @@ export function abandoned(): void {
  * the next beat, at ARRIVE_MS.
  */
 export const BEAT_MS = 60000 / 72
-// Eighteen beats: the title card tells its story one thing at a time (the dark, the spark, the burst, then the words, then the window), never all at once.
-export const ARRIVE_MS = Math.round(BEAT_MS * 18)
+// Ten beats: the dark, the spark, the burst, the light whole (7 s, grainient.tsx), one held breath, and the first page
+// on the next beat. Eighteen were timed for a title card standing in the light, which the new welcome no longer has:
+// the window then sat lit and empty for eight seconds (the owner, 26 Dec: "then it hangs"). Ten is the fewest that
+// keep the held breath (1.2 s before the words) after the light's own rise has ended.
+export const ARRIVE_MS = Math.round(BEAT_MS * 10)
 /** The key everything in the welcome is in: D, E, F sharp, A and B, an octave up from the chord. */
 export const PENTA = [587.33, 659.25, 739.99, 880, 987.77] as const
 

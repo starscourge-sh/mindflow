@@ -49,9 +49,15 @@ const step = async (name, run) => { try { await run() } catch (error) { await sh
 
 try {
   await v('settings:set', { sounds: false })
+  // Left to play, the arrival ends a breath after its light is whole: page 1 by about 8 s, never a lit, empty window
+  // for eight more (the owner, 26 Dec: "then a star, then it hangs").
+  const opened = Date.now()
+  await waitFor(() => h.$('.mf-welcome [data-intro]'), 8000)
   await waitFor(() => h.$('[data-welcome-page="main"] h1'), 20000)
+  const took = (Date.now() - opened) / 1000
 
   await step('main', async () => {
+    check('left to play, the arrival lands on page 1 within 10 s', took < 10, `${took.toFixed(1)} s`)
     check('a fresh install opens on the welcome, “Welcome to Haligtree.”', (await welcome()).includes('Welcome to Haligtree.'))
     await wait(2500)
     await shot('01-main')
