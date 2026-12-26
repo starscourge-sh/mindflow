@@ -101,6 +101,15 @@ try {
     check(`${id}: its title is on one line and nothing runs under the footer`, m.title && m.below <= 0, JSON.stringify(m))
   }
   const field = h.locator('[data-welcome-book-name]')
+  // The drawn name comes filled in, so “Continue” goes on at once (the owner, 26 Dec: "auto fill the suggested name").
+  const offered = await h.evaluate(() => ({ name: document.querySelector('[data-welcome-book-name]')?.value ?? '', held: document.querySelector('.mf-welcome [data-next]')?.getAttribute('aria-disabled') === 'true' }))
+  check('the Book page opens with a drawn name filled in, and “Continue” free', offered.name.trim().length > 2 && !offered.held, JSON.stringify(offered))
+  // Writing your own name changes the words on the cover, never its drawing (the owner, 26 Dec).
+  const art = () => h.evaluate(() => { const c = document.querySelector('.mf-welcome [data-book-cover]'); return `${c?.querySelector('[data-reader-shape]')?.getAttribute('data-reader-shape')}|${c?.querySelector('[data-reader-title]')?.getAttribute('data-reader-title')}` })
+  const before = await art(), drew = []
+  await field.fill('')
+  for (const letter of 'reading the doing') { await field.press(letter === ' ' ? 'Space' : letter); drew.push(await art()) }
+  check('typing a name letter by letter keeps the cover’s drawing', drew.every((one) => one === before), JSON.stringify([before, ...new Set(drew)]))
   await field.fill('')
   await wait(300)
   check('with no name, “Continue” and “Skip the welcome” are dimmed', await h.evaluate(() => ['[data-next]', '[data-skip]'].every((one) => document.querySelector(`.mf-welcome ${one}`)?.getAttribute('aria-disabled') === 'true')))
@@ -116,7 +125,8 @@ try {
       const look = getComputedStyle(input), pen = document.createElement('canvas').getContext('2d')
       await document.fonts.ready
       pen.font = `${look.fontSize} ${look.fontFamily}`
-      return { name: input.placeholder, over: Math.round(pen.measureText(input.placeholder).width - (input.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight))) }
+      const shown = input.value || input.placeholder
+      return { name: shown, over: Math.round(pen.measureText(shown).width - (input.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight))) }
     })
     if (one.over > 0) cut.push(one)
     await h.locator('[data-name-draw]').click(); await h.waitForTimeout(60)
@@ -153,6 +163,11 @@ try {
     await shot(`${PAGES.indexOf(id) + 1}-${id}`)
     const m = await measure()
     check(`${id}: its title is on ${id === 'ready' ? 'two lines' : 'one line'} and nothing runs under the footer`, m.title && m.below <= 0, JSON.stringify(m))
+    // Skipped through, page 8 still has its four lines: what was left for later says where it waits (the owner, 26 Dec: "why so empty?").
+    if (id === 'ready') {
+      const lines = await h.evaluate(() => [...document.querySelectorAll('.mf-welcome [data-welcome-page="ready"] [data-ready]')].map((one) => `${one.getAttribute('data-ready')}${one.hasAttribute('data-later') ? ' (later)' : ''}`))
+      check('page 8 shows its four lines, the ones left for later quiet', lines.length === 4 && lines.filter((one) => one.endsWith('(later)')).length >= 2, JSON.stringify(lines))
+    }
   }
   check('the last page’s button says “Open my book”, and the skip is gone', await h.evaluate(() => document.querySelector('.mf-welcome [data-next]')?.textContent?.trim() === 'Open my book' && !document.querySelector('.mf-welcome [data-skip]')))
   await home()

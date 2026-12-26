@@ -39,11 +39,20 @@ export function ReadyPage({ still, onSandbox, bringing }: PageProps & {
   const goal = (setup?.undone ?? []).includes('goal') ? null : (setup?.made?.goalTitle ?? setup?.goal?.trim()) || null
   const by = setup?.made?.goalBy ?? setup?.goalBy ?? null
   const left = by ? dayjs(by).startOf('day').diff(dayjs().startOf('day'), 'day') : null
-  const rows: { id: string; icon: LucideIcon; said: ReactNode }[] = [
-    ...(first ? [{ id: 'note', icon: FileText, said: <><b>Your first note is waiting:</b> {quoted(first.title, 80)}{first.tags.length ? `, tagged ${first.tags.map((tag) => `#${tag.replace(/^#/, '')}`).join(' ')}` : ''}.</> }] : []),
-    ...(bringing ? [{ id: 'notes', icon: FolderInput, said: bringing === 'Other files' ? <><b>The files you choose come in</b> as your book opens.</> : <><b>Your {bringing} notes come in</b> as your book opens.</> }] : []),
+  // The same four lines every time, in the mock-up's order. What you set up says so in bold; what you left for later is
+  // a quiet line saying where it waits, never a page left with one line on it (the owner, 26 Dec: "why so empty?").
+  const keys = <span className="ml-1 inline-flex gap-1 align-middle"><Pressed keys="⌘N" each className="h-7 min-w-7 text-[0.875rem]" /></span>
+  const rows: { id: string; icon: LucideIcon; said: ReactNode; later?: boolean }[] = [
+    first
+      ? { id: 'note', icon: FileText, said: <><b>Your first note is waiting:</b> {quoted(first.title, 80)}{first.tags.length ? `, tagged ${first.tags.map((tag) => `#${tag.replace(/^#/, '')}`).join(' ')}` : ''}.</> }
+      : { id: 'note', icon: FileText, later: true, said: <>Start your first note in your book with {keys}</> },
+    bringing
+      ? { id: 'notes', icon: FolderInput, said: bringing === 'Other files' ? <><b>The files you choose come in</b> as your book opens.</> : <><b>Your {bringing} notes come in</b> as your book opens.</> }
+      : { id: 'notes', icon: FolderInput, later: true, said: <>Bring notes in from Obsidian, Notion, Apple Notes or Anki any time, from “Settings”.</> },
     ...(key ? [{ id: 'catch', icon: Zap, said: <><b>Catch a thought from any app</b> with <span className="ml-1 inline-flex gap-1 align-middle"><Pressed keys="⌘." each className="h-7 min-w-7 text-[0.875rem]" /></span></> }] : []),
-    ...(goal ? [{ id: 'goal', icon: Flag, said: <><b>{goal}</b> counts down on your desktop{left !== null && left >= 0 ? `: ${plural(left, 'day')} left.` : '.'}</> }] : [])
+    goal
+      ? { id: 'goal', icon: Flag, said: <><b>{goal}</b> counts down on your desktop{left !== null && left >= 0 ? `: ${plural(left, 'day')} left.` : '.'}</> }
+      : { id: 'goal', icon: Flag, later: true, said: <>Name a goal any time on your Goals page, and it counts down on your desktop.</> }
   ]
   return (
     // The rows start just under the title, as the mock-up sets them; centred in the room left, they stood far below it.
@@ -53,10 +62,10 @@ export function ReadyPage({ still, onSandbox, bringing }: PageProps & {
           {rows.map((row, i) => {
             const Icon = row.icon
             return (
-              <motion.div key={row.id} data-ready={row.id} className="flex items-center gap-3.5 border-t border-foreground/15 py-3 last:border-b"
+              <motion.div key={row.id} data-ready={row.id} data-later={row.later || undefined} className="flex items-center gap-3.5 border-t border-foreground/15 py-3 last:border-b"
                 initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE, delay: 0.15 + i * 0.08 }}>
-                <span aria-hidden className="flex size-[1.875rem] shrink-0 items-center justify-center rounded-[9px] bg-accent text-primary shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]"><Icon className="size-4" strokeWidth={1.9} /></span>
-                <p className="min-w-0 text-(--mf-muted-strong)">{row.said}</p>
+                <span aria-hidden className={`flex size-[1.875rem] shrink-0 items-center justify-center rounded-[9px] ${row.later ? 'bg-foreground/[0.05] text-muted-foreground' : 'bg-accent text-primary'} shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]`}><Icon className="size-4" strokeWidth={1.9} /></span>
+                <p className={`min-w-0 ${row.later ? 'text-muted-foreground' : 'text-(--mf-muted-strong)'}`}>{row.said}</p>
               </motion.div>
             )
           })}

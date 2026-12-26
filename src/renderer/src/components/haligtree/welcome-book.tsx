@@ -68,15 +68,18 @@ export function BookPage({ still, onReady }: PageProps): React.JSX.Element {
   // The name offered, drawn as a reader card's title is ("Chapel of Anticipation"); "Draw another" draws the next.
   const [drawn, setDrawn] = useState(() => drawBookName())
   const offered = useRef(new Set([drawn]))
-  // A book already named (the welcome played again) starts with its name; otherwise empty, the drawn name its placeholder.
+  // A book already named (the welcome played again) starts with its name; otherwise with the drawn one, filled in, so
+  // “Continue” is never held back by a name you would have kept anyway (the owner, 26 Dec). Emptied, it needs one again.
   const own = shelf && shelf.current !== 'sandbox' && shelf.name !== DEFAULT_BOOK ? shelf.name : ''
   const [typed, setTyped] = useState<string | null>(null)
-  const name = typed ?? own
+  const name = typed ?? (own || drawn)
   const named = !!name.trim()
   useEffect(() => onReady?.(named), [named]) // eslint-disable-line react-hooks/exhaustive-deps
   const shown = name.trim() || drawn
-  // A book with a card of its own keeps it; a new one takes the card its name draws, kept once the page is left.
-  const seed = settings?.readerSeed ?? seedOf(shown)
+  // A book with a card of its own keeps it; a new one takes the card of the name drawn for it, kept once the page is
+  // left. It follows the drawn name, never what you type: a cover that changed with every letter (the owner, 26 Dec:
+  // "why does me typing every character change the drawing"); “Draw another” draws a new card with the new name.
+  const seed = settings?.readerSeed ?? seedOf(drawn)
 
   // The answers, as kept: read once, written at each change, as the old welcome's questions wrote them.
   const [setup, setSetup] = useState<Setup>(NO_SETUP)
@@ -176,7 +179,7 @@ export function BookPage({ still, onReady }: PageProps): React.JSX.Element {
             {!named && <Button data-name-keep variant="outline" size="sm" className="cursor-pointer" onClick={keep}>Keep this name</Button>}
             <Button data-name-draw variant="ghost" size="sm" className="cursor-pointer text-(--mf-wl-body)" onClick={draw}><Shuffle strokeWidth={1.9} />Draw another</Button>
           </div>
-          <p data-name-hint className={HINT}>{named ? 'It goes on the cover. Change it any time.' : 'Keep it, draw another or write your own. It needs a name.'}</p>
+          <p data-name-hint className={HINT}>{!named ? 'Keep it, draw another or write your own. It needs a name.' : offered.current.has(name) ? 'Drawn for you. Keep it, draw another or write your own.' : 'It goes on the cover. Change it any time.'}</p>
         </motion.div>
 
         <motion.label {...rise(1)} htmlFor="mf-book-mind" className={LABEL}>On your mind</motion.label>
